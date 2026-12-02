@@ -1,0 +1,68 @@
+import type { Game, GameEvent, GameSnapshot, InputFrame } from '../game/game';
+import type { Loop } from './loop';
+
+const EVENT_LOG_LIMIT = 200;
+
+/** Dev-only handle on the Game core, for checks in Chrome through the same seam the tests use. */
+export interface DebugHandle {
+  snapshot(): GameSnapshot;
+  /** Events seen since the last call (at most the latest 200), oldest first. */
+  drainEvents(): GameEvent[];
+  /** Queues input frames; each queued frame replaces live input for one simulation step. */
+  pushInput(...frames: InputFrame[]): void;
+  pause(): void;
+  resume(): void;
+  step(input?: InputFrame): GameSnapshot;
+}
+
+declare global {
+  interface Window {
+    __game?: DebugHandle;
+  }
+}
+
+export interface DebugBridge {
+  /** Feed every event the loop sees into the log. */
+  record(events: GameEvent[]): void;
+  /** Next queued input frame, if any. */
+  nextQueuedInput(): InputFrame | undefined;
+  attach(loop: Loop): void;
+}
+
+export function installDebugHandle(game: Game): DebugBridge {
+  let log: GameEvent[] = [];
+  const queued: InputFrame[] = [];
+  let loop: Loop | undefined;
+
+  const requireLoop = () => {
+    if (!loop) throw new Error('Game loop has not started yet');
+    return loop;
+  };
+
+  window.__game = {
+    snapshot: () => game.snapshot(),
+    drainEvents() {
+      const drained = log;
+      log = [];
+      return drained;
+    },
+    pushInput: (...frames) => void queued.push(...frames),
+    pause: () => requireLoop().pause(),
+    resume: () => requireLoop().resume(),
+    step(input) {
+      requireLoop().stepOnce(input);
+      return game.snapshot();
+    },
+  };
+
+  return {
+    record(events) {
+      log.push(...events);
+      if (log.length > EVENT_LOG_LIMIT) log = log.slice(-EVENT_LOG_LIMIT);
+    },
+    nextQueuedInput: () => queued.shift(),
+    attach(started) {
+      loop = started;
+    },
+  };
+}
