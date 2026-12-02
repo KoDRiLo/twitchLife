@@ -1,0 +1,70 @@
+# twitchLife
+
+An original open-world crime sandbox set in a fictional 1980s neon coastal city, played in the browser.
+
+## World
+
+**City**:
+Coral Bay, the whole fictional coastal city the game takes place in; an original place, not a copy of any existing game's map.
+_Avoid_: Map, island, level
+
+**District**:
+A self-contained part of the City (blocks, streets, beach, waterfront) that can be added independently; the demo ships exactly one, Ocean Strip.
+_Avoid_: Zone, area, chunk
+
+**Landmark**:
+A named, stable point in a District (e.g. "the pier", "beach hotel") that future missions and respawns refer to by name.
+_Avoid_: Waypoint, marker, POI
+
+**Respawn**:
+Putting the Player, a Vehicle, a Target Dummy or a Breakable Prop back at its home Landmark or spot after it is lost (drowned, destroyed, flipped).
+_Avoid_: Reset, reload
+
+## Player
+
+**Player**:
+The single human-controlled character in the City.
+_Avoid_: Hero, protagonist, avatar, man
+
+**On foot / In vehicle**:
+The two mutually exclusive states of the Player; controls and camera depend on which one is active.
+_Avoid_: Walking mode, driving mode
+
+**Health**:
+The Player's remaining hit points shown in the HUD; nothing in the demo reduces it.
+_Avoid_: HP, life
+
+## Vehicles
+
+**Vehicle**:
+A drivable car parked in the City that the Player can enter, drive and exit.
+_Avoid_: Car (when meaning the gameplay concept), transport
+
+**Enter / Exit**:
+The Player taking or leaving the driver's seat of a Vehicle.
+_Avoid_: Board, mount, get in, carjack (reserved for taking an occupied Vehicle, which the demo does not have)
+
+## Combat
+
+**Weapon**:
+What the Player currently fights with; the demo has Fists and Pistol.
+_Avoid_: Gun (for the general concept), item
+
+**Fists**:
+The unarmed Weapon; attacks are a short Combo of punches.
+_Avoid_: Melee weapon, hands
+
+**Combo**:
+A chain of 2–3 consecutive Fists attacks triggered by repeated presses.
+
+**Pistol**:
+The only firearm in the demo; aimed, with Reloads and unlimited reserve ammo.
+_Avoid_: Gun, handgun
+
+**Target Dummy**:
+A stationary training figure that reacts to and is knocked down by Fists and Pistol hits; the only "body" in the demo City.
+_Avoid_: NPC, enemy, pedestrian, ped
+
+**Breakable Prop**:
+A street object (crate, lamp post, hydrant) that can be destroyed by hits.
+_Avoid_: Destructible, object
