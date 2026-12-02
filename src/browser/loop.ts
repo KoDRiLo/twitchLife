@@ -1,4 +1,4 @@
-import { STEP_SECONDS, type Game, type GameEvent, type GameSnapshot, type InputFrame } from '../game/game';
+import { NO_INPUT, STEP_SECONDS, type Game, type GameEvent, type GameSnapshot, type InputFrame } from '../game/game';
 
 /** Longest real-time gap simulated in one frame; longer stalls (tab switch, breakpoint) are dropped. */
 const MAX_FRAME_SECONDS = 0.25;
@@ -20,7 +20,7 @@ export interface Loop {
   readonly paused: boolean;
   pause(): void;
   resume(): void;
-  /** Advances exactly one simulation step; meant for use while paused. */
+  /** Advances exactly one simulation step. Only allowed while paused, so it never races the frame loop. */
   stepOnce(input?: InputFrame): void;
 }
 
@@ -67,7 +67,8 @@ export function startLoop(game: Game, options: LoopOptions): Loop {
     resume() {
       paused = false;
     },
-    stepOnce(input = {}) {
+    stepOnce(input = NO_INPUT) {
+      if (!paused) throw new Error('Pause the loop before stepping it manually');
       advance(input);
     },
   };

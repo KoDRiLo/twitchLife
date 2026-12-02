@@ -1,21 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, type DistrictDefinition, type InputFrame } from './game';
+import { createGame, NO_INPUT, STEP_SECONDS, type DistrictDefinition } from './game';
 
-const flatPlaza: DistrictDefinition = {
+const flatTestDistrict: DistrictDefinition = {
   size: 40,
   playerSpawn: { x: 0, y: 5, z: 0 },
 };
 
-const noInput: InputFrame = {};
-
 function stepFor(game: Awaited<ReturnType<typeof createGame>>, seconds: number) {
-  const ticks = Math.round(seconds * 60);
-  for (let i = 0; i < ticks; i++) game.step(noInput);
+  const ticks = Math.round(seconds / STEP_SECONDS);
+  for (let i = 0; i < ticks; i++) game.step(NO_INPUT);
 }
 
 describe('Game core', () => {
   it('Player created above the ground falls and ends up standing on it', async () => {
-    const game = await createGame(flatPlaza);
+    const game = await createGame(flatTestDistrict);
 
     stepFor(game, 3);
 
@@ -27,19 +25,19 @@ describe('Game core', () => {
   });
 
   it('is deterministic: identical inputs give identical snapshots', async () => {
-    const a = await createGame(flatPlaza);
-    const b = await createGame(flatPlaza);
+    const a = await createGame(flatTestDistrict);
+    const b = await createGame(flatTestDistrict);
 
     for (let i = 0; i < 37; i++) {
-      a.step(noInput);
-      b.step(noInput);
+      a.step(NO_INPUT);
+      b.step(NO_INPUT);
       expect(a.snapshot()).toEqual(b.snapshot());
     }
     expect(a.snapshot().tick).toBe(37);
   });
 
   it('reports landing as a single event, and draining clears it', async () => {
-    const game = await createGame(flatPlaza);
+    const game = await createGame(flatTestDistrict);
 
     stepFor(game, 3);
 

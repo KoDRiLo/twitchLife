@@ -5,8 +5,16 @@ export const STEP_SECONDS = 1 / 60;
 
 const GRAVITY = -9.81;
 const PLAYER_RADIUS = 0.35;
-const PLAYER_HALF_HEIGHT = 0.55; // half of the capsule's cylindrical part
-const PLAYER_FEET_OFFSET = PLAYER_HALF_HEIGHT + PLAYER_RADIUS;
+const PLAYER_HALF_HEIGHT = 0.55;
+
+/** The Player's capsule; the renderer draws the same shape. */
+export const PLAYER_SHAPE = {
+  radius: PLAYER_RADIUS,
+  /** Half the length of the capsule's cylindrical part. */
+  halfHeight: PLAYER_HALF_HEIGHT,
+  /** Distance from the feet to the capsule's centre. */
+  feetToCentre: PLAYER_HALF_HEIGHT + PLAYER_RADIUS,
+} as const;
 const CONTROLLER_SKIN = 0.01;
 
 export interface Vec3 {
@@ -25,6 +33,8 @@ export interface DistrictDefinition {
 
 /** Device-independent player intent for one step. Fields arrive with the features that need them (#21+). */
 export type InputFrame = Record<string, never>;
+
+export const NO_INPUT: InputFrame = {};
 
 export interface PlayerSnapshot {
   /** Position of the Player's feet. */
@@ -68,12 +78,12 @@ export async function createGame(district: DistrictDefinition): Promise<Game> {
   const playerBody = world.createRigidBody(
     RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(
       spawn.x,
-      spawn.y + PLAYER_FEET_OFFSET,
+      spawn.y + PLAYER_SHAPE.feetToCentre,
       spawn.z,
     ),
   );
   const playerCollider = world.createCollider(
-    RAPIER.ColliderDesc.capsule(PLAYER_HALF_HEIGHT, PLAYER_RADIUS),
+    RAPIER.ColliderDesc.capsule(PLAYER_SHAPE.halfHeight, PLAYER_SHAPE.radius),
     playerBody,
   );
   const controller = world.createCharacterController(CONTROLLER_SKIN);
@@ -120,7 +130,7 @@ export async function createGame(district: DistrictDefinition): Promise<Game> {
       return {
         tick,
         player: {
-          position: { x: body.x, y: body.y - PLAYER_FEET_OFFSET, z: body.z },
+          position: { x: body.x, y: body.y - PLAYER_SHAPE.feetToCentre, z: body.z },
           onGround,
         },
       };
