@@ -34,5 +34,6 @@ export function flatLayout(options: {
       { name: 'parking', kind: 'vehicle-parking', position: { x: half - 5, y: 0, z: 0 } },
       { name: 'shore', kind: 'shore', position: { x: 0, y: 0, z: half - 5 } },
     ],
+    grid: { tileSize: size, columns: 1, rows: 1, kinds: [['road']] },
   };
 }

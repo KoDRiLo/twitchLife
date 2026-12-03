@@ -1,9 +1,19 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PLAYER_SHAPE, type Look } from '../game/game';
-import type { DistrictLayout, Solid, SolidKind, SurfaceKind } from '../game/district';
+import type { DistrictLayout, SurfaceKind } from '../game/district';
 import { lerpAngle } from '../game/angles';
 import { ThirdPersonCamera } from './camera';
 import type { FrameView } from './loop';
+import { createSky, SUN_DIRECTION } from './scenery/sky';
+import { createOcean } from './scenery/ocean';
+import { createCity } from './scenery/city';
+import { createStreetDressing } from './scenery/streetDressing';
+import { PALETTE } from './scenery/palette';
 
 /** Below this camera distance the Player turns see-through instead of filling the screen. */
 const SEE_THROUGH_DISTANCE = 1.2;
@@ -11,7 +21,8 @@ const SEE_THROUGH_DISTANCE = 1.2;
 /** Height of the facing marker on the placeholder Player, roughly at the face. */
 const NOSE_HEIGHT = 1.45;
 
-const BUILDING_COLORS = ['#f6c6d9', '#a8e6e2', '#ffd59e', '#c9b6f2', '#f7a8a8', '#fbe3c4'];
+const FOG_NEAR = 70;
+const FOG_FAR = 380;
 
 const SURFACE_COLORS: Record<SurfaceKind, string> = {
   road: '#3d3550',
@@ -24,81 +35,68 @@ const SURFACE_COLORS: Record<SurfaceKind, string> = {
   'deep-water': '#1e4f6e',
 };
 
-const materialsByColor = new Map<string, THREE.MeshStandardMaterial>();
-const materialFor = (color: string) => {
-  let found = materialsByColor.get(color);
-  if (!found) {
-    found = new THREE.MeshStandardMaterial({ color, flatShading: true });
-    materialsByColor.set(color, found);
-  }
-  return found;
-};
-
-/** Deterministic pastel per building, so the city looks the same on every load. */
-function buildingColor({ box }: Solid) {
-  const hash = Math.abs(Math.round(box.center.x * 7 + box.center.z * 13));
-  return BUILDING_COLORS[hash % BUILDING_COLORS.length]!;
-}
-
-/** Mesh for a visible solid; edge walls are invisible and never get one. */
-function solidMesh(solid: Solid & { kind: Exclude<SolidKind, 'edge'> }) {
-  const { center, halfExtents } = solid.box;
-  const color = solid.kind === 'building' ? buildingColor(solid) : SURFACE_COLORS[solid.kind];
-  const mesh = new THREE.Mesh(
-    new THREE.BoxGeometry(halfExtents.x * 2, halfExtents.y * 2, halfExtents.z * 2),
-    materialFor(color),
-  );
-  mesh.position.set(center.x, center.y, center.z);
-  return mesh;
-}
-
 export interface Renderer {
   render(view: FrameView): void;
 }
 
+/** Ground surfaces (roads, sidewalks, beach, seabed…), one merged mesh per kind of surface. */
+function createGround(district: DistrictLayout) {
+  const ground = new THREE.Group();
+  const slabsByKind = new Map<SurfaceKind, THREE.BufferGeometry[]>();
+  for (const { kind, box } of district.solids) {
+    if (kind === 'edge' || kind === 'building') continue;
+    const { center, halfExtents } = box;
+    const slab = new THREE.BoxGeometry(halfExtents.x * 2, halfExtents.y * 2, halfExtents.z * 2).translate(
+      center.x,
+      center.y,
+      center.z,
+    );
+    slabsByKind.set(kind, [...(slabsByKind.get(kind) ?? []), slab]);
+  }
+  for (const [kind, slabs] of slabsByKind) {
+    ground.add(
+      new THREE.Mesh(
+        mergeGeometries(slabs),
+        new THREE.MeshStandardMaterial({ color: SURFACE_COLORS[kind], flatShading: true, roughness: 0.9 }),
+      ),
+    );
+  }
+  return ground;
+}
+
 export function createRenderer(canvas: HTMLCanvasElement, district: DistrictLayout): Renderer {
-  const webgl = new THREE.WebGLRenderer({ canvas, antialias: true });
-  webgl.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  // The composer renders into its own targets, so the canvas's own antialiasing would only cost time.
+  const webgl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  webgl.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  webgl.toneMapping = THREE.ACESFilmicToneMapping;
+  webgl.toneMappingExposure = 1.05;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#ff9a8b');
+  scene.fog = new THREE.Fog(PALETTE.fog, FOG_NEAR, FOG_FAR);
 
-  scene.add(new THREE.HemisphereLight('#ffd1e8', '#3a2a5a', 1.2));
-  const sun = new THREE.DirectionalLight('#ffb070', 2);
-  sun.position.set(-20, 30, -10);
-  scene.add(sun);
+  const sky = createSky();
+  scene.add(sky);
+  // Reflections (water, glass) come from the sky itself.
+  const pmrem = new THREE.PMREMGenerator(webgl);
+  const skyOnly = new THREE.Scene();
+  skyOnly.add(createSky());
+  scene.environment = pmrem.fromScene(skyOnly, 0.02).texture;
+  scene.environmentIntensity = 0.6;
+  pmrem.dispose();
 
-  const obstacles: THREE.Object3D[] = [];
-  for (const solid of district.solids) {
-    if (solid.kind === 'edge') continue;
-    const mesh = solidMesh({ kind: solid.kind, box: solid.box });
-    scene.add(mesh);
-    obstacles.push(mesh);
-  }
+  scene.add(new THREE.HemisphereLight(PALETTE.skyLight, PALETTE.groundLight, 1.1));
+  const sunLight = new THREE.DirectionalLight(PALETTE.sunLight, 2.4);
+  sunLight.position.copy(SUN_DIRECTION).multiplyScalar(100).setY(45);
+  scene.add(sunLight);
 
-  const waterMaterial = new THREE.MeshStandardMaterial({
-    color: '#2bb3c0',
-    transparent: true,
-    opacity: 0.75,
-  });
-  for (const body of district.water) {
-    const surface = new THREE.Mesh(
-      new THREE.PlaneGeometry(body.halfExtents.x * 2, body.halfExtents.z * 2),
-      waterMaterial,
-    );
-    surface.rotation.x = -Math.PI / 2;
-    surface.position.set(body.center.x, district.waterLevel, body.center.z);
-    scene.add(surface);
-  }
+  const ground = createGround(district);
+  const city = createCity(district);
+  const ocean = createOcean(district.waterLevel);
+  scene.add(ground, city, ocean.object, createStreetDressing(district));
 
   // Placeholder Player: the simulation capsule with its origin at the feet, plus a "nose" showing where it faces.
   const player = new THREE.Group();
-  const bodyGeometry = new THREE.CapsuleGeometry(
-    PLAYER_SHAPE.radius,
-    PLAYER_SHAPE.halfHeight * 2,
-    4,
-    12,
-  );
+  const bodyGeometry = new THREE.CapsuleGeometry(PLAYER_SHAPE.radius, PLAYER_SHAPE.halfHeight * 2, 4, 12);
   bodyGeometry.translate(0, PLAYER_SHAPE.feetToCentre, 0);
   const bodyMaterial = new THREE.MeshStandardMaterial({ color: '#25d9e6', flatShading: true, transparent: true });
   const noseMaterial = new THREE.MeshStandardMaterial({ color: '#ff3d8b', transparent: true });
@@ -108,11 +106,25 @@ export function createRenderer(canvas: HTMLCanvasElement, district: DistrictLayo
   player.add(nose);
   scene.add(player);
 
-  const thirdPerson = new ThirdPersonCamera(new THREE.PerspectiveCamera(60, 1, 0.1, 500), obstacles);
+  const thirdPerson = new ThirdPersonCamera(new THREE.PerspectiveCamera(60, 1, 0.1, 1000), [
+    ...ground.children,
+    ...city.children,
+  ]);
+
+  // 4x MSAA on the scene pass keeps edges clean without a separate antialiasing pass.
+  const composer = new EffectComposer(
+    webgl,
+    new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }),
+  );
+  composer.addPass(new RenderPass(scene, thirdPerson.camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.75, 0.55, 0.92);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
 
   const resize = () => {
     const { clientWidth: width, clientHeight: height } = canvas;
     webgl.setSize(width, height, false);
+    composer.setSize(width, height);
     thirdPerson.setAspect(width / height);
   };
   window.addEventListener('resize', resize);
@@ -121,6 +133,7 @@ export function createRenderer(canvas: HTMLCanvasElement, district: DistrictLayo
   const from = new THREE.Vector3();
   const to = new THREE.Vector3();
   const look: Look = { yaw: 0, pitch: 0 };
+  const startTime = performance.now();
 
   return {
     render({ previous, current, alpha }) {
@@ -135,7 +148,11 @@ export function createRenderer(canvas: HTMLCanvasElement, district: DistrictLayo
       const opacity = cameraDistance < SEE_THROUGH_DISTANCE ? 0.25 : 1;
       bodyMaterial.opacity = opacity;
       noseMaterial.opacity = opacity;
-      webgl.render(scene, thirdPerson.camera);
+
+      // The sky follows the camera so its horizon never comes closer.
+      sky.position.copy(thirdPerson.camera.position);
+      ocean.update((performance.now() - startTime) / 1000);
+      composer.render();
     },
   };
 }

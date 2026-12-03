@@ -73,6 +73,13 @@ export interface DistrictLayout {
   water: Box[];
   waterLevel: number;
   landmarks: Landmark[];
+  /** What each tile is, row by row (north first), for placing scenery. Tile (col, row) spans x = col * tileSize - width / 2 onwards. */
+  grid: {
+    tileSize: number;
+    columns: number;
+    rows: number;
+    kinds: (SurfaceKind | 'building')[][];
+  };
 }
 
 export class DistrictError extends Error {
@@ -89,7 +96,7 @@ const EDGE_WALL_HEIGHT = 40;
 const EDGE_WALL_THICKNESS = 1;
 
 /** Height of the walkable top of each surface. Neighbouring walkable surfaces differ by less than a curb step. */
-const SURFACE_TOP: Record<SurfaceKind, number> = {
+export const SURFACE_TOP: Record<SurfaceKind, number> = {
   road: 0,
   beach: 0,
   sidewalk: 0.15,
@@ -191,6 +198,12 @@ export function buildDistrict(definition: DistrictDefinition): DistrictLayout {
     water,
     waterLevel: WATER_LEVEL,
     landmarks: landmarks.map(({ landmark, tile }) => placeLandmark(landmark, tile)),
+    grid: {
+      tileSize,
+      columns,
+      rows: rows.length,
+      kinds: tiles.map((row) => row.map((tile) => ('building' in tile ? 'building' : tile.surface))),
+    },
   };
 }
 

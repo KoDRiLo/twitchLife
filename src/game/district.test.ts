@@ -43,6 +43,16 @@ describe('District', () => {
     expect(position.y).toBeCloseTo(start.position.y, 1);
   });
 
+  it('exposes the tile grid, so scenery can be placed by tile', () => {
+    const { grid } = buildDistrict(tiny);
+    expect(grid.columns).toBe(8);
+    expect(grid.rows).toBe(5);
+    expect(grid.tileSize).toBe(4);
+    expect(grid.kinds[1]![1]).toBe('building');
+    expect(grid.kinds[3]![0]).toBe('road');
+    expect(grid.kinds[0]![7]).toBe('deep-water');
+  });
+
   it('Ocean Strip names its places: pier, beach hotel and park', () => {
     const names = buildDistrict(oceanStrip).landmarks.map((landmark) => landmark.name);
     expect(names).toEqual(expect.arrayContaining(['pier', 'beach-hotel', 'park']));
