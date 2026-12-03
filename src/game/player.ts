@@ -38,12 +38,15 @@ export type Locomotion = 'idle' | 'walk' | 'run' | 'airborne';
 export interface PlayerBody {
   /** Moves the body for one step; `lookYaw` makes movement relative to the look direction. Returns true on landing. */
   step(input: Pick<InputFrame, 'move' | 'run' | 'jump'>, lookYaw: number): { landed: boolean };
+  /** Turns the body's collider on or off (off while the Player sits in a Vehicle). */
+  setSolid(solid: boolean): void;
   /** Puts the body's feet at `feet`, standing still on the ground there. */
   teleport(feet: Vec3): void;
   feet(): Vec3;
   readonly facing: number;
   readonly onGround: boolean;
   readonly locomotion: Locomotion;
+  readonly collider: RAPIER.Collider;
 }
 
 export function createPlayerBody(world: RAPIER.World, start: Vec3): PlayerBody {
@@ -116,6 +119,10 @@ export function createPlayerBody(world: RAPIER.World, start: Vec3): PlayerBody {
       return { landed: onGround && !wasOnGround };
     },
 
+    setSolid(solid) {
+      collider.setEnabled(solid);
+    },
+
     teleport(feet) {
       const centre = { x: feet.x, y: feet.y + PLAYER_SHAPE.feetToCentre, z: feet.z };
       body.setTranslation(centre, true);
@@ -140,5 +147,6 @@ export function createPlayerBody(world: RAPIER.World, start: Vec3): PlayerBody {
     get locomotion() {
       return locomotion;
     },
+    collider,
   };
 }

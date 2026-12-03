@@ -7,7 +7,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { PLAYER_SHAPE, type Look } from '../game/game';
 import type { DistrictLayout, SurfaceKind } from '../game/district';
 import { lerpAngle } from '../game/angles';
-import { ThirdPersonCamera } from './camera';
+import { ThirdPersonCamera, type Framing } from './camera';
+import { createVehicleModel } from './vehicleModel';
 import type { FrameView } from './loop';
 import { createSky, SUN_DIRECTION } from './scenery/sky';
 import { createOcean } from './scenery/ocean';
@@ -21,6 +22,9 @@ const SEE_THROUGH_DISTANCE = 1.2;
 
 /** Height of the facing marker on the placeholder Player, roughly at the face. */
 const NOSE_HEIGHT = 1.45;
+
+/** In a Vehicle the camera sits further back and higher, behind the car. */
+const VEHICLE_FRAMING: Framing = { pivotHeight: 1.3, distance: 7.5 };
 
 const FOG_NEAR = 70;
 const FOG_FAR = 380;
@@ -89,6 +93,9 @@ export function createRenderer(canvas: HTMLCanvasElement, district: DistrictLayo
   player.add(nose);
   scene.add(player);
 
+  const vehicle = createVehicleModel();
+  scene.add(vehicle.object);
+
   const thirdPerson = new ThirdPersonCamera(new THREE.PerspectiveCamera(60, 1, 0.1, 1000), [
     ...ground.children,
     ...buildings.obstacles,
@@ -127,7 +134,14 @@ export function createRenderer(canvas: HTMLCanvasElement, district: DistrictLayo
 
       look.yaw = lerpAngle(previous.look.yaw, current.look.yaw, alpha);
       look.pitch = previous.look.pitch + (current.look.pitch - previous.look.pitch) * alpha;
-      const cameraDistance = thirdPerson.update(player.position, look);
+
+      vehicle.update(previous.vehicle, current.vehicle, alpha);
+      const seated = current.player.mode === 'in-vehicle' || current.player.mode === 'exiting';
+      player.visible = !seated;
+
+      const cameraDistance = seated
+        ? thirdPerson.update(vehicle.object.position, look, VEHICLE_FRAMING)
+        : thirdPerson.update(player.position, look);
       const opacity = cameraDistance < SEE_THROUGH_DISTANCE ? 0.25 : 1;
       bodyMaterial.opacity = opacity;
       noseMaterial.opacity = opacity;

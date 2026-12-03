@@ -10,7 +10,9 @@ const BINDINGS = {
   left: ['KeyA'],
   right: ['KeyD'],
   run: ['ShiftLeft', 'ShiftRight'],
+  /** Space is jump on foot and the handbrake in a Vehicle. */
   jump: ['Space'],
+  interact: ['KeyF'],
 } as const satisfies Record<string, readonly string[]>;
 
 type Action = keyof typeof BINDINGS;
@@ -70,6 +72,8 @@ export function createKeyboardMouseInput(canvas: HTMLCanvasElement): KeyboardMou
         move: { x: axis('right', 'left'), z: axis('forward', 'back') },
         run: active('run'),
         jump: active('jump'),
+        interact: active('interact'),
+        handbrake: active('jump'),
         look: { yaw: -mouseX * MOUSE_SENSITIVITY, pitch: -mouseY * MOUSE_SENSITIVITY },
       };
       tapped.clear();

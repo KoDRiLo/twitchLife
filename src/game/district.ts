@@ -262,9 +262,14 @@ export function tileCentre(layout: DistrictLayout, row: number, col: number) {
   };
 }
 
-/** The Landmark the Player starts on. */
-export function playerStart(layout: DistrictLayout): Landmark {
-  const start = layout.landmarks.find((landmark) => landmark.kind === 'player-start');
-  if (!start) throw new DistrictError(layout.name, 'needs a "player-start" Landmark');
-  return start;
+function onlyLandmark(layout: DistrictLayout, kind: LandmarkKind): Landmark {
+  const landmark = layout.landmarks.find((candidate) => candidate.kind === kind);
+  if (!landmark) throw new DistrictError(layout.name, `needs a "${kind}" Landmark`);
+  return landmark;
 }
+
+/** The Landmark the Player starts on. */
+export const playerStart = (layout: DistrictLayout) => onlyLandmark(layout, 'player-start');
+
+/** The Landmark the Vehicle is parked on. */
+export const vehicleParking = (layout: DistrictLayout) => onlyLandmark(layout, 'vehicle-parking');

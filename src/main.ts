@@ -23,7 +23,7 @@ async function main() {
   const game = await createGame(district);
   const renderer = createRenderer(canvas, district);
   const input = createKeyboardMouseInput(canvas);
-  const hud = createHud(element('#hud-health'));
+  const hud = createHud({ health: element('#hud-health'), hint: element('#hud-hint') });
   const fade = createFade(element('#fade'));
 
   let debug: DebugBridge | undefined;

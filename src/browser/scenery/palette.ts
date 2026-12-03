@@ -13,6 +13,8 @@ export const PALETTE = {
   skyLight: '#ffc2e0',
   groundLight: '#3a2050',
   sea: '#167a8c',
+  /** The placeholder Vehicle. */
+  car: { body: '#ff3d8b', cabin: '#1a1030', tyre: '#151515', rim: '#d8d8e0', headlight: '#fff4c8', taillight: '#ff2030' },
   neon: ['#ff2e88', '#22e5ff', '#ffe14d', '#b55cff', '#4dff9a'],
   buildings: ['#f6c6d9', '#a8e6e2', '#ffd59e', '#c9b6f2', '#f7a8a8', '#fbe3c4', '#bfe6c8'],
   roof: '#6b5a7e',
