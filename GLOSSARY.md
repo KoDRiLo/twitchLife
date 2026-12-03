@@ -12,6 +12,14 @@ _Avoid_: Map, island, level (the pictures of it on screen are the Minimap and th
 A self-contained part of the City (blocks, streets, beach, waterfront) that can be added independently; the demo ships exactly one, Ocean Strip.
 _Avoid_: Zone, area, chunk
 
+**Bridge**:
+A road over water, with sidewalks and solid railings, that joins one District to the next; it belongs to the District on whose tiles it stands.
+_Avoid_: Overpass, crossing
+
+**Field**:
+Open land without buildings (grass, waste ground, a few palms) with a road across it, joining one District to the next; like a Bridge, it belongs to one of the two Districts.
+_Avoid_: Countryside, wasteland, outskirts
+
 **Mall**:
 Coral Bay Mall, the big shopping centre at the west end of Ocean Strip: one solid block of glass and concrete with its entrance on the south side, facing its parking lot, where one of every kind of Vehicle stands in a painted bay.
 _Avoid_: Shopping centre, plaza (for the building)
