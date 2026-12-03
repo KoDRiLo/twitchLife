@@ -1,15 +1,36 @@
-/** Coral Bay's sunset palette: our own synthwave colours (see ADR 0001). */
+import type { SurfaceKind } from '../../game/district';
+
+/** Coral Bay's sunset palette: our own synthwave colours (see ADR 0001). Every scenery colour lives here. */
 export const PALETTE = {
   skyTop: '#1d0b3a',
   skyMiddle: '#7b2a7a',
   skyLow: '#ff6f61',
   horizon: '#ffb26b',
   sun: '#ffd27a',
-  fog: '#d9727f',
+  /** Close to the horizon colour, so distant ground fades into the sky without a seam. */
+  fog: '#f39a78',
   sunLight: '#ffad73',
   skyLight: '#ffc2e0',
   groundLight: '#3a2050',
   sea: '#167a8c',
   neon: ['#ff2e88', '#22e5ff', '#ffe14d', '#b55cff', '#4dff9a'],
   buildings: ['#f6c6d9', '#a8e6e2', '#ffd59e', '#c9b6f2', '#f7a8a8', '#fbe3c4', '#bfe6c8'],
+  roof: '#6b5a7e',
+  windowGlass: '#3b3550',
+  windowLight: ['#ffd08a', '#ffb3d9'],
+  palmTrunk: '#8a5a3c',
+  palmLeaves: '#2f9e5b',
+  lampPole: '#2d2440',
+  lampGlobe: '#ffd9f0',
+  roadMarking: '#f4e9c8',
+  surfaces: {
+    road: '#3d3550',
+    sidewalk: '#b9a7b8',
+    park: '#5fbf7a',
+    promenade: '#c99a6b',
+    beach: '#f2d9a0',
+    pier: '#9b7653',
+    'shallow-water': '#d9c58f',
+    'deep-water': '#1e4f6e',
+  } satisfies Record<SurfaceKind, string>,
 } as const;

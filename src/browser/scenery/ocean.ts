@@ -1,14 +1,23 @@
 import * as THREE from 'three';
 import { PALETTE } from './palette';
 
-const OCEAN_SIZE = 1200;
+const OCEAN_SIZE = 800;
+const OCEAN_SEGMENTS = 160;
+/**
+ * Largest wave height above the still water level. Roads and the beach sit just 0.1 m above the water,
+ * so crests must stay lower than that or the sea would show through them.
+ */
+const WAVE_HEIGHT = 0.08;
 
 export interface Ocean {
   object: THREE.Object3D;
   update(seconds: number): void;
 }
 
-/** One big animated sea plane at water level, out to the horizon; land simply stands above it. */
+/**
+ * One big animated sea plane at water level, out to the horizon; land simply stands above it.
+ * It surrounds the District on every side, so the edges of Ocean Strip look out to sea rather than into a void.
+ */
 export function createOcean(waterLevel: number): Ocean {
   const uniforms = { uTime: { value: 0 } };
   const material = new THREE.MeshStandardMaterial({
@@ -25,13 +34,15 @@ export function createOcean(waterLevel: number): Ocean {
         '#include <common>',
         /* glsl */ `#include <common>
         uniform float uTime;
+        const float WAVE_HEIGHT = ${WAVE_HEIGHT.toFixed(3)};
         // Sum of a few travelling sine waves; returns height and its slope.
         vec3 waves(vec2 p) {
           float h = 0.0; vec2 slope = vec2(0.0);
-          vec4 dirs[3] = vec4[3](vec4(0.8, 0.6, 0.16, 0.9), vec4(-0.4, 0.9, 0.28, 1.4), vec4(0.2, -1.0, 0.45, 2.1));
+          // x, y: direction; z: wave number (all waves at least 30 m long, so the mesh can show them); w: speed.
+          vec4 dirs[3] = vec4[3](vec4(0.8, 0.6, 0.09, 0.7), vec4(-0.4, 0.9, 0.14, 1.0), vec4(0.2, -1.0, 0.2, 1.3));
           for (int i = 0; i < 3; i++) {
             vec2 d = normalize(dirs[i].xy);
-            float k = dirs[i].z, speed = dirs[i].w, a = 0.12 / float(i + 1);
+            float k = dirs[i].z, speed = dirs[i].w, a = WAVE_HEIGHT * (i == 0 ? 0.55 : i == 1 ? 0.3 : 0.15);
             float phase = dot(d, p) * k + uTime * speed;
             h += a * sin(phase);
             slope += a * k * cos(phase) * d;
@@ -47,7 +58,7 @@ export function createOcean(waterLevel: number): Ocean {
       .replace('#include <begin_vertex>', /* glsl */ `vec3 transformed = vec3(position.xy, wave.x);`);
   };
 
-  const ocean = new THREE.Mesh(new THREE.PlaneGeometry(OCEAN_SIZE, OCEAN_SIZE, 120, 120), material);
+  const ocean = new THREE.Mesh(new THREE.PlaneGeometry(OCEAN_SIZE, OCEAN_SIZE, OCEAN_SEGMENTS, OCEAN_SEGMENTS), material);
   ocean.rotation.x = -Math.PI / 2;
   ocean.position.y = waterLevel;
 

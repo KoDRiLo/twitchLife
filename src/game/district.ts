@@ -17,6 +17,8 @@ const SURFACE_BY_CODE = {
 
 export type SurfaceKind = (typeof SURFACE_BY_CODE)[keyof typeof SURFACE_BY_CODE];
 export type SolidKind = SurfaceKind | 'building' | 'edge';
+/** What a single tile of the grid is. */
+export type TileKind = SurfaceKind | 'building';
 
 export type LandmarkKind =
   | 'player-start'
@@ -73,12 +75,12 @@ export interface DistrictLayout {
   water: Box[];
   waterLevel: number;
   landmarks: Landmark[];
-  /** What each tile is, row by row (north first), for placing scenery. Tile (col, row) spans x = col * tileSize - width / 2 onwards. */
+  /** What each tile is, row by row (north first); see tileCentre() for where a tile lies. */
   grid: {
     tileSize: number;
     columns: number;
     rows: number;
-    kinds: (SurfaceKind | 'building')[][];
+    kinds: TileKind[][];
   };
 }
 
@@ -250,6 +252,14 @@ function buildLandmarks(
     }
   }
   return placed;
+}
+
+/** World position (on the ground plane) of the centre of the tile at (row, col). */
+export function tileCentre(layout: DistrictLayout, row: number, col: number) {
+  return {
+    x: (col + 0.5) * layout.grid.tileSize - layout.width / 2,
+    z: (row + 0.5) * layout.grid.tileSize - layout.depth / 2,
+  };
 }
 
 /** The Landmark the Player starts on. */

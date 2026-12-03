@@ -11,9 +11,10 @@ import { ThirdPersonCamera } from './camera';
 import type { FrameView } from './loop';
 import { createSky, SUN_DIRECTION } from './scenery/sky';
 import { createOcean } from './scenery/ocean';
-import { createCity } from './scenery/city';
+import { createBuildings } from './scenery/buildings';
 import { createStreetDressing } from './scenery/streetDressing';
 import { PALETTE } from './scenery/palette';
+import { addTo, boxGeometry } from './scenery/helpers';
 
 /** Below this camera distance the Player turns see-through instead of filling the screen. */
 const SEE_THROUGH_DISTANCE = 1.2;
@@ -24,17 +25,6 @@ const NOSE_HEIGHT = 1.45;
 const FOG_NEAR = 70;
 const FOG_FAR = 380;
 
-const SURFACE_COLORS: Record<SurfaceKind, string> = {
-  road: '#3d3550',
-  sidewalk: '#b9a7b8',
-  park: '#5fbf7a',
-  promenade: '#c99a6b',
-  beach: '#f2d9a0',
-  pier: '#9b7653',
-  'shallow-water': '#d9c58f',
-  'deep-water': '#1e4f6e',
-};
-
 export interface Renderer {
   render(view: FrameView): void;
 }
@@ -44,20 +34,13 @@ function createGround(district: DistrictLayout) {
   const ground = new THREE.Group();
   const slabsByKind = new Map<SurfaceKind, THREE.BufferGeometry[]>();
   for (const { kind, box } of district.solids) {
-    if (kind === 'edge' || kind === 'building') continue;
-    const { center, halfExtents } = box;
-    const slab = new THREE.BoxGeometry(halfExtents.x * 2, halfExtents.y * 2, halfExtents.z * 2).translate(
-      center.x,
-      center.y,
-      center.z,
-    );
-    slabsByKind.set(kind, [...(slabsByKind.get(kind) ?? []), slab]);
+    if (kind !== 'edge' && kind !== 'building') addTo(slabsByKind, kind, boxGeometry(box));
   }
   for (const [kind, slabs] of slabsByKind) {
     ground.add(
       new THREE.Mesh(
         mergeGeometries(slabs),
-        new THREE.MeshStandardMaterial({ color: SURFACE_COLORS[kind], flatShading: true, roughness: 0.9 }),
+        new THREE.MeshStandardMaterial({ color: PALETTE.surfaces[kind], flatShading: true, roughness: 0.9 }),
       ),
     );
   }
@@ -90,9 +73,9 @@ export function createRenderer(canvas: HTMLCanvasElement, district: DistrictLayo
   scene.add(sunLight);
 
   const ground = createGround(district);
-  const city = createCity(district);
+  const buildings = createBuildings(district);
   const ocean = createOcean(district.waterLevel);
-  scene.add(ground, city, ocean.object, createStreetDressing(district));
+  scene.add(ground, buildings.group, ocean.object, createStreetDressing(district));
 
   // Placeholder Player: the simulation capsule with its origin at the feet, plus a "nose" showing where it faces.
   const player = new THREE.Group();
@@ -108,7 +91,7 @@ export function createRenderer(canvas: HTMLCanvasElement, district: DistrictLayo
 
   const thirdPerson = new ThirdPersonCamera(new THREE.PerspectiveCamera(60, 1, 0.1, 1000), [
     ...ground.children,
-    ...city.children,
+    ...buildings.obstacles,
   ]);
 
   // 4x MSAA on the scene pass keeps edges clean without a separate antialiasing pass.

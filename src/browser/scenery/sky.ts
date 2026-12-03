@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PALETTE } from './palette';
+import { glowMaterial } from './helpers';
 
 /** Where the sun sits: low over the ocean, east of the city (+X). */
 export const SUN_DIRECTION = new THREE.Vector3(1, 0.07, 0.25).normalize();
@@ -51,7 +52,7 @@ export function createSky(): THREE.Object3D {
   // The sun disc itself, bright enough for bloom.
   const sun = new THREE.Mesh(
     new THREE.CircleGeometry(22, 48),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(PALETTE.sun).multiplyScalar(3), fog: false, toneMapped: false }),
+    glowMaterial(PALETTE.sun, 3, { fog: false }),
   );
   sun.position.copy(SUN_DIRECTION).multiplyScalar(SKY_RADIUS * 0.95);
   sun.lookAt(0, 0, 0);

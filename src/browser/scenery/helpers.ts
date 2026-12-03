@@ -1,0 +1,27 @@
+import * as THREE from 'three';
+
+/** Unlit material bright enough to bloom: neon tubes, lamp globes, the sun. */
+export function glowMaterial(color: string, intensity: number, options: { fog?: boolean } = {}) {
+  return new THREE.MeshBasicMaterial({
+    color: new THREE.Color(color).multiplyScalar(intensity),
+    toneMapped: false,
+    fog: options.fog ?? true,
+  });
+}
+
+/** A box geometry occupying an axis-aligned box. */
+export function boxGeometry(box: { center: THREE.Vector3Like; halfExtents: THREE.Vector3Like }) {
+  const { center, halfExtents } = box;
+  return new THREE.BoxGeometry(halfExtents.x * 2, halfExtents.y * 2, halfExtents.z * 2).translate(
+    center.x,
+    center.y,
+    center.z,
+  );
+}
+
+/** Appends `item` to the list stored under `key`. */
+export function addTo<K, V>(map: Map<K, V[]>, key: K, item: V) {
+  const list = map.get(key);
+  if (list) list.push(item);
+  else map.set(key, [item]);
+}
