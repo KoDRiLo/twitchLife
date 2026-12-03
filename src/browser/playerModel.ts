@@ -5,7 +5,7 @@ import { canFight, RUN_SPEED, WALK_SPEED, type GameEvent, type PlayerSnapshot } 
 import { childNamed } from './assets';
 import { PALETTE } from './scenery/palette';
 import { dress } from './outfit';
-import { putOnBoots } from './boots';
+import { putOnShoes } from './shoes';
 import { putOnSunglasses } from './sunglasses';
 import { createPistolModel } from './pistolModel';
 
@@ -192,7 +192,7 @@ export function createPlayerModel(character: GLTF, moves: GLTF) {
 
   // Clothes and sunglasses, made in code on the character.
   putOnSunglasses(body, eyes, head);
-  putOnBoots(body);
+  putOnShoes(body);
   dress(body);
 
 

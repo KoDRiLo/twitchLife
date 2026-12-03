@@ -9,16 +9,21 @@ import { PALETTE } from './scenery/palette';
  * character's bind pose: metres, Y up, facing +Z, arms out along X.
  */
 
-/** What covers each part of the body: a garment, or the boots (see boots.ts) on the feet. */
-type Region = 'shirt' | 'trousers' | 'feet';
-type Garment = Exclude<Region, 'feet'>;
+type Garment = 'shirt' | 'trousers';
+/** What covers each part of the body: a garment, or a shoe (see shoes.ts), whose skin inside is taken away too. */
+type Cover = Garment | 'shoe';
 
 /** Where the short sleeves end: this far out from the body's middle along the arm (the arm reaches about 0.93). */
 const SLEEVE_END = 0.36;
 /** The shirt's hem (m): just over the top of the trousers, above the seat. */
 const HEM = 0.98;
-/** The trousers end here (m), over the boots' shafts; below it the feet are in the boots. */
-export const ANKLE = 0.13;
+/** The trousers end here (m), just over the shoes (see shoes.ts; the skin goes on down into them). */
+const ANKLE = 0.1;
+/**
+ * The toes' skin, and the rest of the foot's below this height (m), is taken away: it is wholly inside a shoe (the
+ * toes would poke through as they bend), and the cut stays below the shoe's opening for the ankle (see shoes.ts).
+ */
+export const INSIDE_SHOE = 0.04;
 /** The open collar: a V from this height down the front; around the neck the shirt reaches no higher than COLLAR_TOP. */
 const NECKLINE = 1.36;
 const COLLAR_OPENING = 0.6;
@@ -44,18 +49,18 @@ const DIRECTIONS = 48;
 const SMOOTHING_PASSES = 10;
 
 /** What covers the skin a bone moves (named as in the character's skeleton), if anything. */
-function regionAt(bone: string, position: THREE.Vector3): Region | undefined {
+function coverAt(bone: string, position: THREE.Vector3): Cover | undefined {
   const torso = /^(spine_0[123]|clavicle_)/.test(bone);
   const upperArm = bone.startsWith('upperarm_');
   const hips = bone === 'pelvis' || bone.startsWith('thigh_');
   const lowerLeg = /^(calf_|foot_|ball_)/.test(bone);
-  if (lowerLeg && position.y < ANKLE) return 'feet';
+  if (bone.startsWith('ball_') || (bone.startsWith('foot_') && position.y < INSIDE_SHOE)) return 'shoe';
   if (torso || (upperArm && Math.abs(position.x) < SLEEVE_END) || (hips && position.y > HEM)) {
     const inCollar =
       position.z > 0 && position.y > NECKLINE && Math.abs(position.x) < (position.y - NECKLINE) * COLLAR_OPENING;
     return inCollar ? undefined : 'shirt';
   }
-  if (hips || lowerLeg) return 'trousers';
+  if (hips || (lowerLeg && position.y >= ANKLE)) return 'trousers';
   return undefined;
 }
 
@@ -335,7 +340,7 @@ function normalsOf(points: Map<number, THREE.Vector3>, triangles: number[][]) {
 }
 
 /**
- * Dresses `body`: adds the shirt and trousers as skinned meshes beside it, and takes away the skin they or the boots
+ * Dresses `body`: adds the shirt and trousers as skinned meshes beside it, and takes away the skin they or the shoes
  * wholly cover (so it cannot poke through).
  */
 export function dress(body: THREE.SkinnedMesh) {
@@ -366,8 +371,8 @@ export function dress(body: THREE.SkinnedMesh) {
   };
 
   const point = new THREE.Vector3();
-  const regions = Array.from({ length: position.count }, (_, i) =>
-    regionAt(strongestBone(body, i).name, point.fromBufferAttribute(position, i)),
+  const covers = Array.from({ length: position.count }, (_, i) =>
+    coverAt(strongestBone(body, i).name, point.fromBufferAttribute(position, i)),
   );
 
   // A garment takes every triangle that touches it; the skin keeps every triangle not wholly covered.
@@ -378,9 +383,9 @@ export function dress(body: THREE.SkinnedMesh) {
   };
   for (let t = 0; t < index.count; t += 3) {
     const corners = [index.getX(t), index.getX(t + 1), index.getX(t + 2)];
-    const covered = corners.map((i) => regions[i]);
-    for (const region of new Set(covered)) if (region && region !== 'feet') triangles[region].push(...corners);
-    if (covered.some((region) => !region)) triangles.skin.push(...corners);
+    const covered = corners.map((i) => covers[i]);
+    for (const cover of new Set(covered)) if (cover && cover !== 'shoe') triangles[cover].push(...corners);
+    if (covered.some((cover) => !cover)) triangles.skin.push(...corners);
   }
 
   const { ids, firsts } = weld(position);
@@ -393,7 +398,7 @@ export function dress(body: THREE.SkinnedMesh) {
     for (const id of new Set(welded.flat())) {
       const first = firsts[id]!;
       const at = new THREE.Vector3().fromBufferAttribute(position, first);
-      if (regions[first] !== garment) hem(at);
+      if (covers[first] !== garment) hem(at);
       points.set(id, at);
     }
     drape([...points.values()], landmarks);

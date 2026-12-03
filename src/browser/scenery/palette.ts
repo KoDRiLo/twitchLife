@@ -15,11 +15,11 @@ export const PALETTE = {
   sea: '#167a8c',
   /** The Player's hair, beard and eyebrows. */
   player: { hair: '#3a2418' },
-  /** The Player's clothes: a Hawaiian shirt's print, trousers, boots, and the sunglasses (lenses fade top to bottom). */
+  /** The Player's clothes: a Hawaiian shirt's print, trousers, shoes, and the sunglasses (lenses fade top to bottom). */
   outfit: {
     shirt: { base: '#ff6f5e', leaves: ['#0f8f7a', '#17b38f'], flowers: ['#fff4e0', '#ffd23f', '#ff2e88'], centre: '#ffe14d' },
     trousers: '#8fd0f2',
-    boots: { leather: '#6b3d22', sole: '#2b1a10' },
+    shoes: { leather: '#5c3020', stitching: '#3a1e12', sole: '#24160f', laces: '#3a2216' },
     glassesFrame: '#e6e6ee',
     lensTop: '#ff4fb4',
     lensBottom: '#8a4dff',
