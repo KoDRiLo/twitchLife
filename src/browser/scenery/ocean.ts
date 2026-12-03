@@ -90,11 +90,29 @@ export function createOcean(waterLevel: number, bounds: Bounds, seabedAt: (point
   // How deep the sea is at each vertex (the plane lies turned flat: its y runs north, against the world's z).
   const position = geometry.getAttribute('position');
   const depths = new Float32Array(position.count);
-  for (let i = 0; i < position.count; i++) {
-    const point = { x: centre.x + position.getX(i), z: centre.z - position.getY(i) };
+  /**
+   * How deep the sea is at `point`. Under land (where the sea is hidden) it takes the depth of the water just beside,
+   * so that colour carries smoothly up to the shore: shallow by a beach, deep by a river's wall.
+   */
+  const depthAt = (point: GroundPoint) => {
     const inside = point.x > bounds.west && point.x < bounds.east && point.z > bounds.north && point.z < bounds.south;
-    const seabed = inside ? seabedAt(point) : undefined;
-    depths[i] = seabed === undefined ? OPEN_SEA_DEPTH : waterLevel - seabed;
+    if (!inside) return OPEN_SEA_DEPTH;
+    const seabed = seabedAt(point);
+    if (seabed !== undefined) return waterLevel - seabed;
+    const step = OCEAN_SEGMENT / 2;
+    const beside = [
+      { x: point.x + step, z: point.z },
+      { x: point.x - step, z: point.z },
+      { x: point.x, z: point.z + step },
+      { x: point.x, z: point.z - step },
+    ].flatMap((near) => {
+      const below = seabedAt(near);
+      return below === undefined ? [] : [waterLevel - below];
+    });
+    return beside.length > 0 ? Math.min(...beside) : 0;
+  };
+  for (let i = 0; i < position.count; i++) {
+    depths[i] = depthAt({ x: centre.x + position.getX(i), z: centre.z - position.getY(i) });
   }
   geometry.setAttribute('aDepth', new THREE.BufferAttribute(depths, 1));
   const ocean = new THREE.Mesh(geometry, material);
