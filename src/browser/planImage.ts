@@ -11,6 +11,7 @@ const TILE_COLOURS: Record<TileKind, string> = {
   building: PALETTE.plan.building,
   fountain: PALETTE.fountain.water,
   crane: PALETTE.surfaces.quay,
+  gate: PALETTE.surfaces.concrete,
   'bridge-road': PALETTE.bridge.road,
   'bridge-sidewalk': PALETTE.bridge.sidewalk,
 };
@@ -22,6 +23,7 @@ const SOLID_COLOURS: Partial<Record<SolidKind, string>> = {
   containers: PALETTE.plan.containers,
   crane: PALETTE.plan.crane,
   house: PALETTE.plan.house,
+  hangar: PALETTE.plan.hangar,
   lighthouse: PALETTE.lighthouse.red,
   'ship-hull': PALETTE.ship.hull,
   'ship-bridge': PALETTE.ship.bridge,

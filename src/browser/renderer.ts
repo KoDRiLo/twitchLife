@@ -33,6 +33,8 @@ import { SAND_METRES, sandTexture } from './scenery/sand';
 import { PLANK_METRES, planksTexture } from './scenery/wood';
 import { STONE_METRES, stoneTexture } from './scenery/stone';
 import { GRASS_METRES, grassTexture } from './scenery/grass';
+import { CONCRETE_METRES, concreteTexture } from './scenery/concrete';
+import { createHangarYard } from './scenery/hangarYard';
 import { createBoulders } from './scenery/boulders';
 import { createBeachLife } from './scenery/beachLife';
 import { createContainerShips } from './scenery/containerShip';
@@ -78,9 +80,9 @@ const GROUND_COLOURS: Partial<Record<SolidKind, string>> = {
 /**
  * Ground with a texture, each repeat covering so many metres, tinted by its colour (white keeps the texture's own):
  * paving stones on the sidewalks, sand on the beach and the shelf under the shallows, boards on the piers, bare stone
- * on the rocky shores, grass on the parks and Fields.
+ * on the rocky shores, grass on the parks and Fields, concrete in the Hangar Yard.
  */
-const TEXTURED_GROUND: Partial<Record<SolidKind, { texture: 'paving' | 'sand' | 'planks' | 'stone' | 'grass'; colour: string }>> = {
+const TEXTURED_GROUND: Partial<Record<SolidKind, { texture: 'paving' | 'sand' | 'planks' | 'stone' | 'grass' | 'concrete'; colour: string }>> = {
   sidewalk: { texture: 'paving', colour: '#ffffff' },
   'bridge-sidewalk': { texture: 'paving', colour: '#ffffff' },
   beach: { texture: 'sand', colour: PALETTE.surfaces.beach },
@@ -88,6 +90,7 @@ const TEXTURED_GROUND: Partial<Record<SolidKind, { texture: 'paving' | 'sand' | 
   pier: { texture: 'planks', colour: '#ffffff' },
   rocks: { texture: 'stone', colour: PALETTE.surfaces.rocks },
   park: { texture: 'grass', colour: PALETTE.surfaces.park },
+  concrete: { texture: 'concrete', colour: PALETTE.surfaces.concrete },
   field: { texture: 'grass', colour: PALETTE.surfaces.field },
 };
 const TEXTURES = {
@@ -96,6 +99,7 @@ const TEXTURES = {
   planks: { make: planksTexture, metres: PLANK_METRES },
   stone: { make: stoneTexture, metres: STONE_METRES },
   grass: { make: grassTexture, metres: GRASS_METRES },
+  concrete: { make: concreteTexture, metres: CONCRETE_METRES },
 };
 
 /** Ground surfaces (roads, sidewalks, beach, seabed, the Bridge…), one merged mesh per kind of ground. */
@@ -163,8 +167,9 @@ export function createRenderer(
   const island = createIsland(city);
   const boulders = createBoulders(city);
   const ships = createContainerShips(city);
+  const yard = createHangarYard(city);
   const mall = createMall(city);
-  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, boulders.group, ships.group, createBeachLife(city));
+  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, boulders.group, ships.group, yard.group, createBeachLife(city));
   if (mall) scene.add(mall.group);
 
   // The Player: an animated character with its origin at the feet, facing -Z.
@@ -194,6 +199,7 @@ export function createRenderer(
     ...island.obstacles,
     ...boulders.obstacles,
     ...ships.obstacles,
+    ...yard.obstacles,
   ]);
 
   // 4x MSAA on the scene pass keeps edges clean without a separate antialiasing pass.

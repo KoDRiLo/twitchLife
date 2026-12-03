@@ -20,6 +20,10 @@ _Avoid_: Suburb, residential zone
 The City's harbour, south of Ocean Strip across a Field: long warehouses, yards of stacked containers, and cranes and piers along the quay, with the Container Ship moored alongside it.
 _Avoid_: Port district, harbour zone
 
+**Hangar Yard**:
+The southern edge of Pelican Docks, closed off: a row of big hangars on a concrete yard behind a metal fence, its gates shut. Nobody can get in; it is there so the City has no visible edge.
+_Avoid_: Depot, compound, warehouse (those are Pelican Docks' own)
+
 **Container Ship**:
 A big ship moored alongside the quay in Pelican Docks, its deck stacked with containers, which the cranes beside it are always unloading onto the quay. It is solid, but nobody can board it.
 _Avoid_: Boat, vessel, freighter

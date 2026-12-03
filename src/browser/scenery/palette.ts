@@ -90,6 +90,7 @@ export const PALETTE = {
     containers: '#ff9f6b',
     crane: '#ffb03b',
     house: '#ffc6d9',
+    hangar: '#9aa6b8',
     frame: '#ff2e88',
     glow: '#22e5ff',
     player: '#ffe14d',
@@ -147,6 +148,16 @@ export const PALETTE = {
     funnelTop: '#1c1a24',
     mastLight: '#ffffff',
   },
+  /** The Hangar Yard: the hangars' walls, roofs and doors, the neon over the doors, the fence, the gates and their signs. */
+  yard: {
+    hangars: ['#c9d3df', '#b9c8c4', '#d8cbd9', '#c4cbd8'],
+    roof: '#8d97a6',
+    doors: '#5b6474',
+    neon: '#ff2e88',
+    fence: '#9aa3b0',
+    gate: '#5e6878',
+    sign: '#d3263a',
+  },
   /** What lies on the beaches and grows in the shallows. */
   beachLife: {
     shells: ['#f6ead8', '#f3c9b8', '#ecd2a8', '#fff4ea', '#e8b4a0', '#d9c2a5'],
@@ -189,6 +200,7 @@ export const PALETTE = {
     plaza: '#e0c9d2',
     field: '#b4b26e',
     quay: '#a9a2b0',
+    concrete: '#b3b0b6',
     rocks: '#9b8f86',
     beach: '#f2d9a0',
     pier: '#9b7653',

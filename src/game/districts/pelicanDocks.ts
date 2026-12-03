@@ -3,10 +3,11 @@ import type { DistrictDefinition } from '../district';
 /**
  * Pelican Docks: the City's harbour, south of Ocean Strip across a Field of grass and waste ground with roads through
  * it. Long low warehouses, yards of stacked containers, and along the quay the cranes and piers over the sea, and a
- * big container ship moored alongside, being unloaded.
+ * big container ship moored alongside, being unloaded. Along its southern edge the Hangar Yard closes it off:
+ * a row of big hangars on concrete behind a metal fence, its gates shut where the driveways come to them.
  *
  * Tiles: . road, - sidewalk, f Field, q quay, = promenade, s beach, ~ shallow water, W deep water, P pier,
- * w warehouse, c and k containers two and three high, y crane.
+ * w warehouse, c and k containers two and three high, y crane; e concrete, a hangar, g a shut gate in the fence.
  */
 export const pelicanDocks: DistrictDefinition = {
   name: 'Pelican Docks',
@@ -62,8 +63,16 @@ export const pelicanDocks: DistrictDefinition = {
     '..----------..qqqqqqqqqq..qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '..........................qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '..........................qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
-    '--------------------------qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
-    '--------------------------qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '------------..----------..qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '------------..----------..qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'eeeeeeeeeeeeggeeeeeeeeeeggeeeeWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'aaaaaaaaaeaaaaaaaaaeaaaaaaaaaeWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'aaaaaaaaaeaaaaaaaaaeaaaaaaaaaeWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'aaaaaaaaaeaaaaaaaaaeaaaaaaaaaeWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'aaaaaaaaaeaaaaaaaaaeaaaaaaaaaeWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'aaaaaaaaaeaaaaaaaaaeaaaaaaaaaeWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'aaaaaaaaaeaaaaaaaaaeaaaaaaaaaeWWWWWWWWWWWWWWWWWWWWWWWWWW',
   ],
   // Alongside the quay between two piers, a fender's width off it, under four of the cranes; bow to the north.
   ships: [{ name: 'container-ship', at: { col: 32.05, row: 32 }, length: 128, beam: 24, bow: 'north' }],

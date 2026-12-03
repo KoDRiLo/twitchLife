@@ -29,6 +29,7 @@ const SURFACE_BY_CODE = {
   o: 'plaza',
   f: 'field',
   q: 'quay',
+  e: 'concrete',
   r: 'rocks',
   s: 'beach',
   P: 'pier',
@@ -51,7 +52,7 @@ export type SurfaceKind = (typeof SURFACE_BY_CODE)[keyof typeof SURFACE_BY_CODE]
 /** What the Bridge is made of: its roadway and sidewalks, the embankment under its ramps, and its railings. */
 export type BridgeKind = 'bridge-road' | 'bridge-sidewalk' | 'embankment' | 'railing';
 /** What stands solid on a tile, filling it: a building of some kind, or a stack of containers. */
-export type BlockKind = 'building' | 'mall' | 'warehouse' | 'containers' | 'house';
+export type BlockKind = 'building' | 'mall' | 'warehouse' | 'containers' | 'house' | 'hangar';
 export type SolidKind =
   | SurfaceKind
   | BridgeKind
@@ -59,6 +60,8 @@ export type SolidKind =
   | 'crane'
   | 'fountain'
   | 'fence'
+  | 'metal-fence'
+  | 'gate'
   | 'pier-railing'
   | 'lighthouse'
   | 'rope-bridge'
@@ -68,7 +71,7 @@ export type SolidKind =
   | 'ship-cargo'
   | 'edge';
 /** What a single tile of the grid is: the Mall's, warehouses', containers' and houses' tiles are 'building' too. */
-export type TileKind = SurfaceKind | 'building' | 'crane' | 'fountain' | 'bridge-road' | 'bridge-sidewalk';
+export type TileKind = SurfaceKind | 'building' | 'crane' | 'fountain' | 'gate' | 'bridge-road' | 'bridge-sidewalk';
 
 export type LandmarkKind =
   | 'player-start'
@@ -264,6 +267,10 @@ const PIER_INTO_SAND = { run: 2.5, under: 0.12 };
 const FOUNTAIN_RIM = 0.6;
 /** The harbour's warehouses, and one container of a stack (m). */
 const WAREHOUSE_HEIGHT = 7;
+/** A hangar in the Hangar Yard, to the top of its roof (m). */
+export const HANGAR_HEIGHT = 16;
+/** The Hangar Yard's metal fence and its gates (m): too high to climb or jump. */
+export const YARD_FENCE = { height: 3.2, thickness: 0.2 };
 export const CONTAINER_HEIGHT = 2.6;
 /** A crane (m): how tall its legs stand, how thick they are, and how far in from its tile's corners. */
 export const CRANE = { height: 26, leg: 0.8, inset: 0.4 };
@@ -281,6 +288,7 @@ export const SURFACE_TOP: Record<SurfaceKind, number> = {
   plaza: 0.15,
   field: 0,
   quay: 0.15,
+  concrete: 0,
   rocks: 0.15,
   pier: 0.3,
   // The foot of the shelf of sand under the shallows, which slopes up from it to the beach (see shelfSolids).
@@ -299,6 +307,8 @@ type Tile =
   | { building: number; block: BlockKind }
   | { fountain: true }
   | { crane: true }
+  /** A gate in the Hangar Yard's fence, shut, on the concrete (see yardFences). */
+  | { gate: true }
   | BridgeTile;
 
 /** The tiles of solid blocks other than the numbered and lettered buildings, and how tall they are. */
@@ -309,6 +319,7 @@ const BLOCKS_BY_CODE: Record<string, { building: number; block: BlockKind }> = {
   k: { building: 3 * CONTAINER_HEIGHT, block: 'containers' },
   h: { building: HOUSE_STOREY, block: 'house' },
   n: { building: 2 * HOUSE_STOREY, block: 'house' },
+  a: { building: HANGAR_HEIGHT, block: 'hangar' },
 };
 
 function parseTile(code: string): Tile | undefined {
@@ -322,6 +333,7 @@ function parseTile(code: string): Tile | undefined {
   if (code in BLOCKS_BY_CODE) return BLOCKS_BY_CODE[code]!;
   if (code === '*') return { fountain: true };
   if (code === 'y') return { crane: true };
+  if (code === 'g') return { gate: true };
   return undefined;
 }
 
@@ -334,7 +346,9 @@ const tileKind = (tile: Tile): TileKind =>
         ? 'fountain'
         : 'crane' in tile
           ? 'crane'
-          : `bridge-${tile.bridge}`;
+          : 'gate' in tile
+            ? 'gate'
+            : `bridge-${tile.bridge}`;
 
 /** What a tile lays down, merged with its neighbours along a row: a ground slab, what stands on it, water over it. */
 interface Ground {
@@ -356,6 +370,8 @@ function groundOf(tile: Tile): Ground | undefined {
   }
   // A crane stands on the quay, on legs at its corners (see craneLegs).
   if ('crane' in tile) return { kind: 'quay', top: SURFACE_TOP.quay, water: false };
+  // A gate stands on the concrete, along the yard's edge (see yardFences).
+  if ('gate' in tile) return { kind: 'concrete', top: SURFACE_TOP.concrete, water: false };
   // The river runs on under the Bridge's deck; its ramps stand on their own embankment (see bridgeSolids).
   return tile.deck ? { kind: 'deep-water', top: SURFACE_TOP['deep-water'], water: true } : undefined;
 }
@@ -518,6 +534,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
   solids.push(...pierSolids(tiles, { toX, toZ }));
   solids.push(...bridgeSolids(tiles, { toX, toZ }, fail));
   solids.push(...beachFences(tiles, { toX, toZ }));
+  solids.push(...yardFences(tiles, { toX, toZ }));
   solids.push(...craneLegs(tiles, { toX, toZ }));
 
   const hills: Hill[] = (definition.hills ?? []).map(({ name, at, height, top, foot, lighthouse }) => ({
@@ -793,6 +810,46 @@ function pierSolids(
       if (isBeach(row[c - 1])) into({ x: x0, y: top, z: mz }, { x: -1, y: 0, z: 0 }, z1 - z0);
       if (isBeach(row[c + 1])) into({ x: x1, y: top, z: mz }, { x: 1, y: 0, z: 0 }, z1 - z0);
       return solids;
+    }),
+  );
+}
+
+/**
+ * The Hangar Yard's fence: along every edge where the yard (its concrete, hangars and gates) meets anything else in
+ * the District, just inside the yard; where a gate's tile is, a shut gate in its place.
+ */
+function yardFences(
+  tiles: Tile[][],
+  { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
+): Solid[] {
+  const inYard = (tile: Tile | undefined) =>
+    tile !== undefined &&
+    ('gate' in tile || ('surface' in tile && tile.surface === 'concrete') || ('block' in tile && tile.block === 'hangar'));
+  const { height, thickness } = YARD_FENCE;
+  const bottom = SURFACE_TOP.concrete;
+  return tiles.flatMap((tileRow, row) =>
+    tileRow.flatMap((tile, col): Solid[] => {
+      if (!inYard(tile)) return [];
+      return ([[-1, 0], [1, 0], [0, -1], [0, 1]] as const).flatMap(([dr, dc]): Solid[] => {
+        const beside = tiles[row + dr]?.[col + dc];
+        if (beside === undefined || inYard(beside)) return [];
+        // A north or south edge runs along x; an east or west edge along z.
+        const alongX = dr !== 0;
+        const [from, to] = alongX ? [toX(col), toX(col + 1)] : [toZ(row), toZ(row + 1)];
+        const edge = alongX ? (dr < 0 ? toZ(row) : toZ(row + 1)) : dc < 0 ? toX(col) : toX(col + 1);
+        const across = edge - (Math.sign(dr + dc) * thickness) / 2;
+        const middle = (from + to) / 2;
+        const half = { along: (to - from) / 2, across: thickness / 2, up: height / 2 };
+        return [
+          {
+            kind: 'gate' in tile ? 'gate' : 'metal-fence',
+            box: {
+              center: alongX ? { x: middle, y: bottom + half.up, z: across } : { x: across, y: bottom + half.up, z: middle },
+              halfExtents: alongX ? { x: half.along, y: half.up, z: half.across } : { x: half.across, y: half.up, z: half.along },
+            },
+          },
+        ];
+      });
     }),
   );
 }
