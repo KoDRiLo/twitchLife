@@ -7,6 +7,8 @@ import { PALM_MATERIAL, palmGeometry } from './palms';
 
 const DASH_LENGTH = 2;
 const DASH_SPACING = 4;
+/** Parking bays on a parking lot: painted lines either side of each parked Vehicle, and across its back. */
+const BAY = { width: 4.2, length: 6.4, line: 0.14 };
 const LAMP_HEIGHT = FIXTURE_SHAPES['street-lamp'].height;
 
 interface Placement {
@@ -35,7 +37,10 @@ function fixtureMatrix(fixture: Fixture) {
   );
 }
 
-/** The District's Fixtures (each kind of palm, street lamps) and road markings, each drawn as one instanced mesh. */
+/**
+ * The District's Fixtures (each kind of palm, street lamps), road markings and the parking bays painted round the
+ * Vehicles parked on a parking lot, each drawn as one instanced mesh.
+ */
 export function createStreetDressing(district: DistrictLayout): THREE.Group {
   const { grid } = district;
   const kindAt = (row: number, col: number): TileKind | undefined => grid.kinds[row]?.[col];
@@ -43,6 +48,21 @@ export function createStreetDressing(district: DistrictLayout): THREE.Group {
     district.fixtures.filter((fixture) => fixture.kind === kind).map(fixtureMatrix);
   const lamps = placed('street-lamp');
   const dashes: THREE.Matrix4[] = [];
+  const bayLines: THREE.Matrix4[] = [];
+  const bayEnds: THREE.Matrix4[] = [];
+  const tileAt = ({ x, z }: { x: number; z: number }) =>
+    kindAt(Math.floor((z + district.depth / 2) / grid.tileSize), Math.floor((x + district.width / 2) / grid.tileSize));
+  for (const { kind, position, heading = 0 } of district.landmarks) {
+    if (kind !== 'vehicle-parking' || tileAt(position) !== 'parking-lot') continue;
+    // In the bay's own frame the Vehicle faces -z; its sides are at ±x and its back at +z.
+    const bay = new THREE.Matrix4().compose(
+      new THREE.Vector3(position.x, 0.012, position.z),
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), heading),
+      new THREE.Vector3(1, 1, 1),
+    );
+    for (const side of [-1, 1]) bayLines.push(bay.clone().multiply(new THREE.Matrix4().makeTranslation((side * BAY.width) / 2, 0, 0)));
+    bayEnds.push(bay.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, BAY.length / 2)));
+  }
 
   grid.kinds.forEach((row, r) =>
     row.forEach((kind, c) => {
@@ -75,6 +95,16 @@ export function createStreetDressing(district: DistrictLayout): THREE.Group {
       new THREE.PlaneGeometry(0.18, DASH_LENGTH).rotateX(-Math.PI / 2),
       new THREE.MeshStandardMaterial({ color: PALETTE.roadMarking, roughness: 0.6 }),
       dashes,
+    ),
+    instanced(
+      new THREE.PlaneGeometry(BAY.line, BAY.length).rotateX(-Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: PALETTE.parkingLine, roughness: 0.6 }),
+      bayLines,
+    ),
+    instanced(
+      new THREE.PlaneGeometry(BAY.width + BAY.line, BAY.line).rotateX(-Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: PALETTE.parkingLine, roughness: 0.6 }),
+      bayEnds,
     ),
   );
   return dressing;

@@ -25,3 +25,16 @@ export function addTo<K, V>(map: Map<K, V[]>, key: K, item: V) {
   if (list) list.push(item);
   else map.set(key, [item]);
 }
+
+/** A repeating sRGB texture drawn on a canvas `width` × `height` pixels. */
+export function canvasTexture(width: number, height: number, paint: (context: CanvasRenderingContext2D) => void) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  paint(canvas.getContext('2d')!);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}

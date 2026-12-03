@@ -19,6 +19,7 @@ import type { FrameView } from './loop';
 import { createSky, SUN_DIRECTION } from './scenery/sky';
 import { createOcean } from './scenery/ocean';
 import { createBuildings } from './scenery/buildings';
+import { createMall } from './scenery/mall';
 import { createStreetDressing } from './scenery/streetDressing';
 import { PALETTE } from './scenery/palette';
 import { addTo, boxGeometry } from './scenery/helpers';
@@ -56,7 +57,7 @@ function createGround(district: DistrictLayout) {
   const ground = new THREE.Group();
   const slabsByKind = new Map<SurfaceKind, THREE.BufferGeometry[]>();
   for (const { kind, box } of district.solids) {
-    if (kind !== 'edge' && kind !== 'building') addTo(slabsByKind, kind, boxGeometry(box));
+    if (kind !== 'edge' && kind !== 'building' && kind !== 'mall') addTo(slabsByKind, kind, boxGeometry(box));
   }
   for (const [kind, slabs] of slabsByKind) {
     ground.add(
@@ -102,7 +103,9 @@ export function createRenderer(
   const ground = createGround(district);
   const buildings = createBuildings(district);
   const ocean = createOcean(district.waterLevel);
+  const mall = createMall(district);
   scene.add(ground, buildings.group, ocean.object, createStreetDressing(district));
+  if (mall) scene.add(mall.group);
 
   // The Player: an animated character with its origin at the feet, facing -Z.
   const player = new THREE.Group();
@@ -125,6 +128,7 @@ export function createRenderer(
   const thirdPerson = new ThirdPersonCamera(new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 1000), [
     ...ground.children,
     ...buildings.obstacles,
+    ...(mall?.obstacles ?? []),
   ]);
 
   // 4x MSAA on the scene pass keeps edges clean without a separate antialiasing pass.

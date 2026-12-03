@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildDistrict, playerStart, vehicleParkings, type DistrictDefinition } from './district';
+import { buildDistrict, MALL_HEIGHT, playerStart, SURFACE_TOP, vehicleParkings, type DistrictDefinition } from './district';
 import { oceanStrip } from './districts/oceanStrip';
 import { createGame, NO_INPUT } from './game';
 import { hold } from './testing';
+import { VEHICLE_KINDS } from './vehicleTypes';
 
 /** A small valid District: road with sidewalks, one building, beach and sea on the east. */
 const tiny: DistrictDefinition = {
@@ -186,5 +187,42 @@ describe('District', () => {
     hold(game, { ...NO_INPUT, move: { x: 0, z: 1 }, run: true }, 3);
 
     expect(game.snapshot().player.position.x).toBeGreaterThan(-layout.width / 2);
+  });
+
+  it('an M tile is part of the Mall, MALL_HEIGHT tall, and an L tile is parking lot at road level', () => {
+    const layout = buildDistrict(withRows(['-----ssW', '-MM--ssW', '-MM--ssW', '..LL...W', '-----ssW']));
+    const malls = layout.solids.filter(({ kind }) => kind === 'mall');
+    expect(malls.length).toBeGreaterThan(0);
+    for (const { box } of malls) expect(box.center.y + box.halfExtents.y).toBe(MALL_HEIGHT);
+    expect(layout.solids.some(({ kind }) => kind === 'building')).toBe(false);
+    expect(layout.grid.kinds[1]![1]).toBe('building'); // nothing stands or grows on it
+    expect(layout.grid.kinds[3]![2]).toBe('parking-lot');
+    expect(SURFACE_TOP['parking-lot']).toBe(SURFACE_TOP.road);
+  });
+
+  it('Ocean Strip has a Mall, with every kind of Vehicle parked on the parking lot in front of it', () => {
+    const layout = buildDistrict(oceanStrip);
+    expect(layout.landmarks.map(({ name }) => name)).toEqual(expect.arrayContaining(['mall', 'mall-parking']));
+    expect(layout.solids.some(({ kind }) => kind === 'mall')).toBe(true);
+
+    const tileKindAt = ({ x, z }: { x: number; z: number }) =>
+      layout.grid.kinds[Math.floor((z + layout.depth / 2) / layout.grid.tileSize)]![
+        Math.floor((x + layout.width / 2) / layout.grid.tileSize)
+      ];
+    const onTheLot = vehicleParkings(layout).filter(({ position }) => tileKindAt(position) === 'parking-lot');
+    expect(new Set(onTheLot.map(({ vehicle }) => vehicle))).toEqual(new Set(VEHICLE_KINDS));
+  });
+
+  it('every Vehicle in Ocean Strip stays parked where it stands: none overlaps another or a Fixture', async () => {
+    const layout = buildDistrict(oceanStrip);
+    const game = await createGame(layout);
+    hold(game, NO_INPUT, 1.5);
+
+    const parkings = new Map(vehicleParkings(layout).map((parking) => [parking.name, parking]));
+    for (const vehicle of game.snapshot().vehicles) {
+      const parking = parkings.get(vehicle.id)!;
+      expect(vehicle.flipped, vehicle.id).toBe(false);
+      expect(Math.hypot(vehicle.position.x - parking.position.x, vehicle.position.z - parking.position.z), vehicle.id).toBeLessThan(0.3);
+    }
   });
 });

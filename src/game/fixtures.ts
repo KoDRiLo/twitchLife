@@ -46,8 +46,8 @@ const PALMS_ON: Partial<Record<TileKind, [PalmKind, number][]>> = {
     ['fan-palm', 1],
   ],
   park: [
-    ['date-palm', 0.45],
-    ['fan-palm', 0.7],
+    ['date-palm', 0.6],
+    ['fan-palm', 0.8],
     ['coconut-palm', 1],
   ],
 };
@@ -97,7 +97,7 @@ export function placeFixtures(layout: Omit<DistrictLayout, 'fixtures'>): Fixture
 
       if (kind !== 'building') {
         const palmChance =
-          kind === 'promenade' ? 1 : kind === 'park' ? 0.35 : kind === 'beach' && kindAt(r, c - 1) === 'promenade' ? 0.4 : 0;
+          kind === 'promenade' ? 1 : kind === 'park' ? 0.5 : kind === 'beach' && kindAt(r, c - 1) === 'promenade' ? 0.4 : 0;
         if (random() < palmChance) {
           const foot = { x: x + jitter(), y: SURFACE_TOP[kind], z: z + jitter() };
           const palmKind = pickPalm(PALMS_ON[kind] ?? PALMS_ON.promenade!, random());

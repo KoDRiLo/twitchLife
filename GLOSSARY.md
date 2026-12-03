@@ -12,6 +12,10 @@ _Avoid_: Map, island, level
 A self-contained part of the City (blocks, streets, beach, waterfront) that can be added independently; the demo ships exactly one, Ocean Strip.
 _Avoid_: Zone, area, chunk
 
+**Mall**:
+Coral Bay Mall, the big shopping centre at the west end of Ocean Strip: one solid block of glass and concrete with its entrance on the south side, facing its parking lot, where one of every kind of Vehicle stands in a painted bay.
+_Avoid_: Shopping centre, plaza (for the building)
+
 **Landmark**:
 A named, stable point in a District (e.g. "the pier", "beach hotel") that future missions and respawns refer to by name.
 _Avoid_: Waypoint, marker, POI
@@ -49,7 +53,7 @@ The short moments between On foot and In vehicle while the Player gets into or o
 _Avoid_: Getting in, getting out
 
 **Vehicle**:
-A drivable car parked in the City that the Player can enter, drive and exit.
+A drivable car, van, truck, tractor or kart parked in the City that the Player can enter, drive and exit; each is of one kind, with its own size and handling, and Respawns on its own parking Landmark.
 _Avoid_: Car (when meaning the gameplay concept), transport
 
 **Enter / Exit**:

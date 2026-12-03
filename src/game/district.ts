@@ -4,10 +4,11 @@ import { VEHICLE_KINDS, type VehicleKind } from './vehicleTypes';
 
 /**
  * Tile codes of a District's tile grid, one character per tile.
- * Digits are buildings: the digit times BUILDING_STOREY_HEIGHT is the building's height.
+ * Digits are buildings: the digit times BUILDING_STOREY_HEIGHT is the building's height. M is part of the Mall.
  */
 const SURFACE_BY_CODE = {
   '.': 'road',
+  L: 'parking-lot',
   '-': 'sidewalk',
   p: 'park',
   '=': 'promenade',
@@ -18,8 +19,8 @@ const SURFACE_BY_CODE = {
 } as const;
 
 export type SurfaceKind = (typeof SURFACE_BY_CODE)[keyof typeof SURFACE_BY_CODE];
-export type SolidKind = SurfaceKind | 'building' | 'edge';
-/** What a single tile of the grid is. */
+export type SolidKind = SurfaceKind | 'building' | 'mall' | 'edge';
+/** What a single tile of the grid is: the Mall's tiles are 'building' too, solid and with nothing on them. */
 export type TileKind = SurfaceKind | 'building';
 
 export type LandmarkKind =
@@ -113,6 +114,8 @@ export class DistrictError extends Error {
 }
 
 const BUILDING_STOREY_HEIGHT = 4;
+/** How tall the Mall is (m), all over. */
+export const MALL_HEIGHT = 14;
 const WATER_LEVEL = -0.1;
 const GROUND_BOTTOM = -4;
 const EDGE_WALL_HEIGHT = 40;
@@ -121,6 +124,7 @@ const EDGE_WALL_THICKNESS = 1;
 /** Height of the walkable top of each surface. Neighbouring walkable surfaces differ by less than a curb step. */
 export const SURFACE_TOP: Record<SurfaceKind, number> = {
   road: 0,
+  'parking-lot': 0,
   beach: 0,
   sidewalk: 0.15,
   park: 0.15,
@@ -130,18 +134,19 @@ export const SURFACE_TOP: Record<SurfaceKind, number> = {
   'deep-water': -3,
 };
 
-type Tile = { surface: SurfaceKind } | { building: number };
+type Tile = { surface: SurfaceKind } | { building: number; mall: boolean };
 
 function parseTile(code: string): Tile | undefined {
   if (code in SURFACE_BY_CODE) return { surface: SURFACE_BY_CODE[code as keyof typeof SURFACE_BY_CODE] };
-  if (/^[1-9]$/.test(code)) return { building: Number(code) * BUILDING_STOREY_HEIGHT };
+  if (/^[1-9]$/.test(code)) return { building: Number(code) * BUILDING_STOREY_HEIGHT, mall: false };
+  if (code === 'M') return { building: MALL_HEIGHT, mall: true };
   return undefined;
 }
 
 function sameTile(a: Tile, b: Tile) {
   return 'surface' in a
     ? 'surface' in b && a.surface === b.surface
-    : 'building' in b && a.building === b.building;
+    : 'building' in b && a.building === b.building && a.mall === b.mall;
 }
 
 const isWater = (tile: Tile) =>
@@ -192,7 +197,7 @@ export function buildDistrict(definition: DistrictDefinition): DistrictLayout {
 
       if ('building' in current) {
         solids.push({ kind: 'sidewalk', box: slab(GROUND_BOTTOM, 0) });
-        solids.push({ kind: 'building', box: slab(0, current.building) });
+        solids.push({ kind: current.mall ? 'mall' : 'building', box: slab(0, current.building) });
       } else {
         solids.push({ kind: current.surface, box: slab(GROUND_BOTTOM, SURFACE_TOP[current.surface]) });
         if (isWater(current)) water.push(slab(SURFACE_TOP[current.surface], WATER_LEVEL));
