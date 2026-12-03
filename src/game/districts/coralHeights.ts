@@ -69,7 +69,8 @@ export const coralHeights: DistrictDefinition = {
     '-----------------------://:sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
   ],
   hills: [{ name: 'lighthouse-island', at: { col: 38.08, row: 32.5 }, height: 6, top: 12, foot: 16, lighthouse: true }],
-  ropeBridges: [{ name: 'rope-bridge', from: { col: 30.25, row: 32.5 }, to: { col: 36.33, row: 32.5 }, height: 6 }],
+  // From a platform just off the rocks to the very edge of the island's top, so its sagging deck nowhere dips into it.
+  ropeBridges: [{ name: 'rope-bridge', from: { col: 30.25, row: 32.5 }, to: { col: 36.06, row: 32.5 }, height: 6 }],
   landmarks: [
     { name: 'heights-beach', kind: 'shore', at: { col: 28.5, row: 12.5 } },
     { name: 'river-north-bank', kind: 'shore', at: { col: 21.5, row: 41.5 } },

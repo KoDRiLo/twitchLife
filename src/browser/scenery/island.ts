@@ -3,7 +3,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { WorldLayout } from '../../game/district';
 import { slabBetween, type Vec3 } from '../../game/geometry';
 import { hillMesh, LIGHTHOUSE, ROPE_BRIDGE, ropeBridgeShape, type Hill, type RopeBridge } from '../../game/island';
-import { glowMaterial, projectUVs, type SolidScenery } from './helpers';
+import { glowMaterial, projectUVs, tinted, type SolidScenery } from './helpers';
+import { pick, seededRandom } from '../../game/random';
 import { PALETTE } from './palette';
 import { WOOD_METRES, woodTexture } from './wood';
 
@@ -27,10 +28,12 @@ const DOOR = { width: 1.1, height: 2.1 };
  */
 const BEAM = { length: 70, radius: 5, opacity: 0.2, speed: 0.55, fadeSteps: 12 };
 /**
- * The rope bridge's look (m): its deck, one piece of wood bent along the curve in pieces this long, the ropes'
- * thickness, the net's strands, the posts at its ends and how far over the nets they stand, the stairs' treads.
+ * The rope bridge's look (m): the bars of its deck (how far apart, how deep, how thick) and how much their shades
+ * differ, the ropes' thickness, the net's strands, the posts at its ends and how far over the nets they stand, the
+ * stairs' treads.
  */
-const DECK = { piece: 0.5, thickness: 0.07 };
+const BAR = { pitch: 0.3, depth: 0.22, thickness: 0.09 };
+const BAR_SHADES = ['#ffffff', '#f2e4d4', '#e6d2bc', '#fff1e0', '#d9c4ac'];
 const ROPE = { radius: 0.035, strand: 0.012, strandPitch: 0.3 };
 const POST = { size: 0.22, over: 0.45, bottom: -3.6 };
 const TREAD = { rise: 0.24, thickness: 0.07 };
@@ -184,9 +187,13 @@ function createLighthouse(hill: Hill): SolidScenery & { beams: THREE.Object3D } 
   return { group, obstacles: [tower, bands], beams };
 }
 
-/** Each rope bridge: a wooden deck along a curve between ropes and nets, posts at its ends, its platform and stairs. */
+/**
+ * Each rope bridge: a deck of separate wooden bars along a curve between ropes and nets, posts at its ends, its
+ * platform and stairs.
+ */
 function ropeBridges(bridges: RopeBridge[]): THREE.Group {
   const boards: THREE.BufferGeometry[] = [];
+  const shade = seededRandom(1984);
   const posts: THREE.BufferGeometry[] = [];
   const ropes: THREE.BufferGeometry[] = [];
   const strands: THREE.BufferGeometry[] = [];
@@ -218,9 +225,13 @@ function ropeBridges(bridges: RopeBridge[]): THREE.Group {
     const beside = width / 2;
     const half = platform / 2;
 
-    // One deck of solid wood along the curve, end to end.
-    const pieces = Math.ceil(span / DECK.piece);
-    for (let i = 0; i < pieces; i++) boards.push(slab(plank(i / pieces), plank((i + 1) / pieces), width, DECK.thickness));
+    // Bars across the curve, a hand's width apart, each a solid piece of wood in its own shade.
+    const count = Math.floor(span / BAR.pitch);
+    for (let i = 0; i < count; i++) {
+      const s = (i + 0.5) / count;
+      const ds = BAR.depth / span / 2;
+      boards.push(tinted(slab(plank(s - ds), plank(s + ds), width, BAR.thickness), pick(shade, BAR_SHADES)));
+    }
     // Ropes along the top of the nets and at the deck's edges, the nets between them.
     for (const side of [-1, 1]) {
       const curve = (lift: number) => Array.from({ length: 17 }, (_, i) => {
@@ -238,7 +249,7 @@ function ropeBridges(bridges: RopeBridge[]): THREE.Group {
     }
 
     // The platform on four tall posts, netted round but where the stairs and the bridge leave it.
-    boards.push(slab(at(-half, 0, height), at(half, 0, height), platform, ROPE_BRIDGE.platformThickness));
+    boards.push(tinted(slab(at(-half, 0, height), at(half, 0, height), platform, ROPE_BRIDGE.platformThickness), BAR_SHADES[0]!));
     for (const along of [-half, half]) {
       for (const side of [-1, 1]) post(at(along, side * (half - POST.size / 2), 0), POST.bottom, height + net + POST.over);
     }
@@ -256,11 +267,11 @@ function ropeBridges(bridges: RopeBridge[]): THREE.Group {
     for (let i = 0; i < steps; i++) {
       const y = ground + (rise * (i + 1)) / steps;
       const a = stairsFoot + (run * i) / steps;
-      boards.push(slab(at(a, 0, y), at(a + run / steps, 0, y), platform - 0.3, TREAD.thickness));
+      boards.push(tinted(slab(at(a, 0, y), at(a + run / steps, 0, y), platform - 0.3, TREAD.thickness), pick(shade, BAR_SHADES)));
     }
     for (const side of [-1, 1]) {
       const edge = side * (half - 0.1);
-      boards.push(slab(at(stairsFoot, edge, ground), at(stairsTop, edge, height), 0.12, 0.35));
+      boards.push(tinted(slab(at(stairsFoot, edge, ground), at(stairsTop, edge, height), 0.12, 0.35), BAR_SHADES[2]!));
       rope([at(stairsFoot, edge, ground + net), at(stairsTop, edge, height + net)]);
       post(at(stairsFoot, edge, 0), ground, ground + net + POST.over);
     }
@@ -268,9 +279,13 @@ function ropeBridges(bridges: RopeBridge[]): THREE.Group {
 
   const deck = mergeGeometries(boards);
   projectUVs(deck, WOOD_METRES);
+  // The grain along the bars, across the bridge.
+  const grain = woodTexture();
+  grain.center.set(0.5, 0.5);
+  grain.rotation = Math.PI / 2;
   const group = new THREE.Group();
   group.add(
-    new THREE.Mesh(deck, new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.85 })),
+    new THREE.Mesh(deck, new THREE.MeshStandardMaterial({ map: grain, vertexColors: true, roughness: 0.85 })),
     new THREE.Mesh(mergeGeometries(posts), new THREE.MeshStandardMaterial({ color: PALETTE.wood.post, roughness: 0.9 })),
     new THREE.Mesh(mergeGeometries(ropes), new THREE.MeshStandardMaterial({ color: PALETTE.rope.rope, roughness: 1 })),
     new THREE.Mesh(mergeGeometries(strands), new THREE.MeshStandardMaterial({ color: PALETTE.rope.net, roughness: 1 })),

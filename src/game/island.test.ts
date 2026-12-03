@@ -69,6 +69,18 @@ describe('The lighthouse island', () => {
     expect(fromLighthouse).toBeLessThan(LIGHTHOUSE.radius + 1);
   }, 20_000);
 
+  it("the rope bridge reaches the island's top at its edge: nowhere does its deck sink into the hill", () => {
+    const { plank } = ropeBridgeShape(bridge!);
+    let deepest = 0;
+    for (let i = 0; i <= 400; i++) {
+      for (const side of [-ROPE_BRIDGE.width / 2, 0, ROPE_BRIDGE.width / 2]) {
+        const point = plank(i / 400, side);
+        deepest = Math.max(deepest, (hillHeight(hill, point) ?? -Infinity) - point.y);
+      }
+    }
+    expect(deepest).toBeLessThan(0.02);
+  });
+
   it("the rope bridge's nets keep the Player from stepping off its sides", async () => {
     const game = await byTheStairs();
     hold(game, NO_INPUT, 1);
