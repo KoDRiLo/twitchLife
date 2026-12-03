@@ -1,8 +1,8 @@
-import type { DistrictLayout } from '../game/district';
+import type { CityLayout } from '../game/district';
 import type { GameSnapshot } from '../game/game';
 import { minimapRadius, toMinimap } from './plan';
 import {
-  drawDistrictPlan,
+  drawCityPlan,
   drawPlayerArrow,
   outlinedText,
   pixelRatio,
@@ -25,9 +25,9 @@ export interface Minimap {
   show(visible: boolean): void;
 }
 
-/** The Minimap: the District's plan in a round canvas, the Player in the middle and ahead always up. */
-export function createMinimap(canvas: HTMLCanvasElement, district: DistrictLayout): Minimap {
-  const plan = drawDistrictPlan(district);
+/** The Minimap: the City's plan in a round canvas, the Player in the middle and ahead always up. */
+export function createMinimap(canvas: HTMLCanvasElement, city: CityLayout): Minimap {
+  const plan = drawCityPlan(city);
   const context = canvas.getContext('2d')!;
   let radius: number | undefined;
   let lastFrame: number | undefined;
@@ -63,7 +63,7 @@ export function createMinimap(canvas: HTMLCanvasElement, district: DistrictLayou
       context.fillStyle = PALETTE.plan.backing;
       context.fill();
       // The plan turned so the look points up: turning by the look's yaw brings what lies ahead to the top.
-      const centre = planPixel(district, position);
+      const centre = planPixel(city, position);
       context.translate(half, half);
       context.rotate(look.yaw);
       context.scale(scale, scale);

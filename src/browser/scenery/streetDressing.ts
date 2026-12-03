@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { tileCentre, type DistrictLayout, type TileKind } from '../../game/district';
+import { tileCentre, tileKindAt, type CityLayout, type TileKind } from '../../game/district';
 import { FIXTURE_SHAPES, PALM_KINDS, fixtureRotation, type Fixture } from '../../game/fixtures';
 import { PALETTE } from './palette';
 import { glowMaterial } from './helpers';
@@ -38,22 +38,18 @@ function fixtureMatrix(fixture: Fixture) {
 }
 
 /**
- * The District's Fixtures (each kind of palm, street lamps), road markings and the parking bays painted round the
+ * The City's Fixtures (each kind of palm, street lamps), road markings and the parking bays painted round the
  * Vehicles parked on a parking lot, each drawn as one instanced mesh.
  */
-export function createStreetDressing(district: DistrictLayout): THREE.Group {
-  const { grid } = district;
-  const kindAt = (row: number, col: number): TileKind | undefined => grid.kinds[row]?.[col];
+export function createStreetDressing(city: CityLayout): THREE.Group {
   const placed = (kind: Fixture['kind']) =>
-    district.fixtures.filter((fixture) => fixture.kind === kind).map(fixtureMatrix);
+    city.fixtures.filter((fixture) => fixture.kind === kind).map(fixtureMatrix);
   const lamps = placed('street-lamp');
   const dashes: THREE.Matrix4[] = [];
   const bayLines: THREE.Matrix4[] = [];
   const bayEnds: THREE.Matrix4[] = [];
-  const tileAt = ({ x, z }: { x: number; z: number }) =>
-    kindAt(Math.floor((z + district.depth / 2) / grid.tileSize), Math.floor((x + district.width / 2) / grid.tileSize));
-  for (const { kind, position, heading = 0 } of district.landmarks) {
-    if (kind !== 'vehicle-parking' || tileAt(position) !== 'parking-lot') continue;
+  for (const { kind, position, heading = 0 } of city.landmarks) {
+    if (kind !== 'vehicle-parking' || tileKindAt(city, position) !== 'parking-lot') continue;
     // In the bay's own frame the Vehicle faces -z; its sides are at ±x and its back at +z.
     const bay = new THREE.Matrix4().compose(
       new THREE.Vector3(position.x, 0.012, position.z),
@@ -64,27 +60,31 @@ export function createStreetDressing(district: DistrictLayout): THREE.Group {
     bayEnds.push(bay.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, BAY.length / 2)));
   }
 
-  grid.kinds.forEach((row, r) =>
-    row.forEach((kind, c) => {
-      const { x, z } = tileCentre(district, r, c);
-      const half = grid.tileSize / 2;
-      // Dashed centre lines of two-tile-wide roads; intersections stay unmarked.
-      if (kind === 'road') {
-        const isRoad = (dr: number, dc: number) => kindAt(r + dr, c + dc) === 'road';
-        const dashLine = (alongX: boolean) => {
-          for (let d = -half + DASH_SPACING / 2; d < half; d += DASH_SPACING) {
-            dashes.push(
-              alongX
-                ? matrixFor({ x: x + d, y: 0.01, z: z + half, yaw: Math.PI / 2 })
-                : matrixFor({ x: x + half, y: 0.01, z: z + d }),
-            );
-          }
-        };
-        if (isRoad(1, 0) && !isRoad(-1, 0) && !isRoad(2, 0)) dashLine(true);
-        if (isRoad(0, 1) && !isRoad(0, -1) && !isRoad(0, 2)) dashLine(false);
-      }
-    }),
-  );
+  for (const district of city.districts) {
+    const { grid } = district;
+    const kindAt = (row: number, col: number): TileKind | undefined => grid.kinds[row]?.[col];
+    grid.kinds.forEach((row, r) =>
+      row.forEach((kind, c) => {
+        const { x, z } = tileCentre(district, r, c);
+        const half = grid.tileSize / 2;
+        // Dashed centre lines of two-tile-wide roads; intersections stay unmarked.
+        if (kind === 'road') {
+          const isRoad = (dr: number, dc: number) => kindAt(r + dr, c + dc) === 'road';
+          const dashLine = (alongX: boolean) => {
+            for (let d = -half + DASH_SPACING / 2; d < half; d += DASH_SPACING) {
+              dashes.push(
+                alongX
+                  ? matrixFor({ x: x + d, y: 0.01, z: z + half, yaw: Math.PI / 2 })
+                  : matrixFor({ x: x + half, y: 0.01, z: z + d }),
+              );
+            }
+          };
+          if (isRoad(1, 0) && !isRoad(-1, 0) && !isRoad(2, 0)) dashLine(true);
+          if (isRoad(0, 1) && !isRoad(0, -1) && !isRoad(0, 2)) dashLine(false);
+        }
+      }),
+    );
+  }
 
   const dressing = new THREE.Group();
   dressing.add(

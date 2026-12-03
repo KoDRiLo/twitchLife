@@ -1,4 +1,4 @@
-import type { DistrictLayout } from '../game/district';
+import type { WorldLayout } from '../game/district';
 import { type GameEvent, type GameSnapshot, type PropKind, type Vec3 } from '../game/game';
 import { distance } from '../game/geometry';
 import { distanceToWater } from '../game/water';
@@ -222,7 +222,7 @@ export interface GameAudio {
 /**
  * Starts with the first click or key press (browsers only allow sound after one).
  */
-export function createAudio(district: DistrictLayout): GameAudio {
+export function createAudio(district: WorldLayout): GameAudio {
   let settings = loadSoundSettings();
   let paused = true;
   let latest: GameSnapshot | undefined;

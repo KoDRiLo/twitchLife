@@ -76,6 +76,7 @@ export function flatLayout(options: {
       })),
     ],
     fixtures: options.fixtures ?? [],
+    centre: { x: 0, z: 0 },
     grid: { tileSize: size, columns: 1, rows: 1, kinds: [['road']] },
   };
 }

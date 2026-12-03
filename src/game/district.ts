@@ -1,10 +1,11 @@
-import type { Box, Vec3 } from './geometry';
+import type { Box, Quat, Vec3 } from './geometry';
 import { placeFixtures, type Fixture } from './fixtures';
 import { VEHICLE_KINDS, type VehicleKind } from './vehicleTypes';
 
 /**
  * Tile codes of a District's tile grid, one character per tile.
- * Digits are buildings: the digit times BUILDING_STOREY_HEIGHT is the building's height. M is part of the Mall.
+ * Digits are buildings: the digit times BUILDING_STOREY_HEIGHT is the building's height; letters A to K are towers of
+ * 10 to 20 storeys. M is part of the Mall, * part of a fountain; the Bridge's codes are in BRIDGE_BY_CODE.
  */
 const SURFACE_BY_CODE = {
   '.': 'road',
@@ -12,16 +13,30 @@ const SURFACE_BY_CODE = {
   '-': 'sidewalk',
   p: 'park',
   '=': 'promenade',
+  o: 'plaza',
   s: 'beach',
   P: 'pier',
   '~': 'shallow-water',
   W: 'deep-water',
 } as const;
 
+/**
+ * The Bridge's tiles: over the water its deck (# roadway, | sidewalk, with the railing on its outer side), and on the
+ * banks the ramps up to it (/ roadway, : sidewalk), which rise towards the deck in their column.
+ */
+const BRIDGE_BY_CODE = {
+  '#': { bridge: 'road', deck: true },
+  '|': { bridge: 'sidewalk', deck: true },
+  '/': { bridge: 'road', deck: false },
+  ':': { bridge: 'sidewalk', deck: false },
+} as const;
+
 export type SurfaceKind = (typeof SURFACE_BY_CODE)[keyof typeof SURFACE_BY_CODE];
-export type SolidKind = SurfaceKind | 'building' | 'mall' | 'edge';
+/** What the Bridge is made of: its roadway and sidewalks, the embankment under its ramps, and its railings. */
+export type BridgeKind = 'bridge-road' | 'bridge-sidewalk' | 'embankment' | 'railing';
+export type SolidKind = SurfaceKind | BridgeKind | 'building' | 'mall' | 'fountain' | 'edge';
 /** What a single tile of the grid is: the Mall's tiles are 'building' too, solid and with nothing on them. */
-export type TileKind = SurfaceKind | 'building';
+export type TileKind = SurfaceKind | 'building' | 'fountain' | 'bridge-road' | 'bridge-sidewalk';
 
 export type LandmarkKind =
   | 'player-start'
@@ -35,8 +50,9 @@ export type LandmarkKind =
 /** What a Breakable Prop is. */
 export type PropKind = 'crate' | 'hydrant' | 'lamp-post';
 
-/** Landmarks every District needs, and the ones it may have only one of. */
-const REQUIRED_LANDMARKS: LandmarkKind[] = ['player-start', 'vehicle-parking', 'shore'];
+/** Landmarks every District needs; and the ones the City (or a District alone) needs, and may have only one of. */
+const DISTRICT_LANDMARKS: LandmarkKind[] = ['shore'];
+const CITY_LANDMARKS: LandmarkKind[] = ['player-start', 'vehicle-parking'];
 const SINGLE_LANDMARKS: LandmarkKind[] = ['player-start'];
 
 /** Which way a parked Vehicle faces, and its heading (rad; 0 faces north, -Z, and positive turns left). */
@@ -84,16 +100,20 @@ export interface Landmark {
 export interface Solid {
   kind: SolidKind;
   box: Box;
+  /** How the box is turned about its centre: only the Bridge's ramps and their railings are. */
+  rotation?: Quat;
 }
 
-/** A District ready for the simulation and the renderer, centred on the origin. */
-export interface DistrictLayout {
+/** Where on the ground, in metres. */
+export interface GroundPoint {
+  x: number;
+  z: number;
+}
+
+/** Everything the simulation needs, in world coordinates: the whole City, or one District on its own (in tests). */
+export interface WorldLayout {
   name: string;
-  /** Extent along X, in metres; the District spans -width/2..width/2. */
-  width: number;
-  /** Extent along Z, in metres; the District spans -depth/2..depth/2. */
-  depth: number;
-  /** Everything solid: ground, curbs, buildings and the invisible walls at the District's edge. */
+  /** Everything solid: ground, curbs, buildings and the invisible walls at the outer edge. */
   solids: Solid[];
   /** Bodies of water, as boxes from the seabed up to the water surface. */
   water: Box[];
@@ -101,6 +121,16 @@ export interface DistrictLayout {
   landmarks: Landmark[];
   /** Palms and street lamps: solid, they stand in the way. */
   fixtures: Fixture[];
+}
+
+/** A District ready for the simulation and the renderer, in world coordinates. */
+export interface DistrictLayout extends WorldLayout {
+  /** Extent along X, in metres; the District spans centre.x ± width/2. */
+  width: number;
+  /** Extent along Z, in metres; the District spans centre.z ± depth/2. */
+  depth: number;
+  /** Where its middle is: at the origin for a District built on its own, at its place in the City otherwise. */
+  centre: GroundPoint;
   /** What each tile is, row by row (north first); see tileCentre() for where a tile lies. */
   grid: {
     tileSize: number;
@@ -110,6 +140,20 @@ export interface DistrictLayout {
   };
 }
 
+/** Hand-authored, data-only description of the City: its Districts, each with where its middle is (m). */
+export interface CityDefinition {
+  name: string;
+  districts: { district: DistrictDefinition; centre: GroundPoint }[];
+}
+
+/** The City ready for the simulation and the renderer: all its Districts in one world (ADR 0003). */
+export interface CityLayout extends WorldLayout {
+  /** Each District, in world coordinates, with its tile grid. */
+  districts: DistrictLayout[];
+  /** The box round all the Districts (m): x from west to east, z from north to south. */
+  bounds: { west: number; east: number; north: number; south: number };
+}
+
 export class DistrictError extends Error {
   constructor(district: string, problem: string) {
     super(`District "${district}": ${problem}`);
@@ -117,13 +161,33 @@ export class DistrictError extends Error {
   }
 }
 
+export class CityError extends Error {
+  constructor(city: string, problem: string) {
+    super(`City "${city}": ${problem}`);
+    this.name = 'CityError';
+  }
+}
+
 const BUILDING_STOREY_HEIGHT = 4;
+/** How many storeys the towers A to K have. */
+const TOWER_STOREYS = { first: 10, code: 'A' } as const;
 /** How tall the Mall is (m), all over. */
 export const MALL_HEIGHT = 14;
 const WATER_LEVEL = -0.1;
 const GROUND_BOTTOM = -4;
 const EDGE_WALL_HEIGHT = 40;
 const EDGE_WALL_THICKNESS = 1;
+
+/** The top of the Bridge's roadway (m): about 4 m over the water. */
+export const BRIDGE_DECK_TOP = 4;
+const BRIDGE_DECK_THICKNESS = 1;
+/** How thick the ramps are, across their slope (m): enough to hide the embankment's steps under them. */
+const RAMP_THICKNESS = 1.2;
+/** The railings: over the sidewalk (m), low enough for the Player to jump, solid enough to hold a Vehicle. */
+export const RAILING_HEIGHT = 0.9;
+const RAILING_THICKNESS = 0.4;
+/** How high the fountain's basin rim stands over the plaza (m). */
+const FOUNTAIN_RIM = 0.6;
 
 /** Height of the walkable top of each surface. Neighbouring walkable surfaces differ by less than a curb step. */
 export const SURFACE_TOP: Record<SurfaceKind, number> = {
@@ -133,31 +197,154 @@ export const SURFACE_TOP: Record<SurfaceKind, number> = {
   sidewalk: 0.15,
   park: 0.15,
   promenade: 0.15,
+  plaza: 0.15,
   pier: 0.3,
   'shallow-water': -0.3,
   'deep-water': -3,
 };
 
-type Tile = { surface: SurfaceKind } | { building: number; mall: boolean };
+/** Whether a tile is plain ground: not a building, the fountain or the Bridge. */
+export const isSurface = (kind: TileKind): kind is SurfaceKind => kind in SURFACE_TOP;
+
+type BridgeTile = (typeof BRIDGE_BY_CODE)[keyof typeof BRIDGE_BY_CODE];
+type Tile = { surface: SurfaceKind } | { building: number; mall: boolean } | { fountain: true } | BridgeTile;
 
 function parseTile(code: string): Tile | undefined {
   if (code in SURFACE_BY_CODE) return { surface: SURFACE_BY_CODE[code as keyof typeof SURFACE_BY_CODE] };
+  if (code in BRIDGE_BY_CODE) return BRIDGE_BY_CODE[code as keyof typeof BRIDGE_BY_CODE];
   if (/^[1-9]$/.test(code)) return { building: Number(code) * BUILDING_STOREY_HEIGHT, mall: false };
+  if (/^[A-K]$/.test(code)) {
+    const storeys = TOWER_STOREYS.first + code.charCodeAt(0) - TOWER_STOREYS.code.charCodeAt(0);
+    return { building: storeys * BUILDING_STOREY_HEIGHT, mall: false };
+  }
   if (code === 'M') return { building: MALL_HEIGHT, mall: true };
+  if (code === '*') return { fountain: true };
   return undefined;
 }
 
-function sameTile(a: Tile, b: Tile) {
-  return 'surface' in a
-    ? 'surface' in b && a.surface === b.surface
-    : 'building' in b && a.building === b.building && a.mall === b.mall;
+const tileKind = (tile: Tile): TileKind =>
+  'surface' in tile
+    ? tile.surface
+    : 'building' in tile
+      ? 'building'
+      : 'fountain' in tile
+        ? 'fountain'
+        : `bridge-${tile.bridge}`;
+
+/** What a tile lays down, merged with its neighbours along a row: a ground slab, what stands on it, water over it. */
+interface Ground {
+  kind: SurfaceKind;
+  top: number;
+  on?: { kind: SolidKind; top: number };
+  water: boolean;
 }
+
+function groundOf(tile: Tile): Ground | undefined {
+  if ('surface' in tile) return { kind: tile.surface, top: SURFACE_TOP[tile.surface], water: isWater(tile) };
+  if ('building' in tile) {
+    return { kind: 'sidewalk', top: 0, on: { kind: tile.mall ? 'mall' : 'building', top: tile.building }, water: false };
+  }
+  if ('fountain' in tile) {
+    const top = SURFACE_TOP.plaza;
+    return { kind: 'plaza', top, on: { kind: 'fountain', top: top + FOUNTAIN_RIM }, water: false };
+  }
+  // The river runs on under the Bridge's deck; its ramps stand on their own embankment (see bridgeSolids).
+  return tile.deck ? { kind: 'deep-water', top: SURFACE_TOP['deep-water'], water: true } : undefined;
+}
+
+const sameGround = (a: Ground | undefined, b: Ground | undefined) =>
+  a === undefined || b === undefined
+    ? a === b
+    : a.kind === b.kind && a.top === b.top && a.on?.kind === b.on?.kind && a.on?.top === b.on?.top;
 
 const isWater = (tile: Tile) =>
   'surface' in tile && (tile.surface === 'shallow-water' || tile.surface === 'deep-water');
 
-/** Validates a District definition and builds its layout; throws DistrictError on invalid data. */
+/**
+ * Validates a District definition and builds its layout on its own, centred on the origin and walled in all round;
+ * throws DistrictError on invalid data.
+ */
 export function buildDistrict(definition: DistrictDefinition): DistrictLayout {
+  const district = layDistrict(definition, { x: 0, z: 0 });
+  checkCityLandmarks([district], (problem, landmark) => {
+    throw new DistrictError(definition.name, landmark ? `Landmark "${landmark}": ${problem}` : problem);
+  });
+  district.solids.push(...outerWalls([district]));
+  return district;
+}
+
+/**
+ * Validates a City definition and builds all its Districts into one world, walled in only along its outer edge;
+ * throws DistrictError (naming the District and Landmark) or CityError on invalid data.
+ */
+export function buildCity(definition: CityDefinition): CityLayout {
+  const districts = definition.districts.map(({ district, centre }) => layDistrict(district, centre));
+  const cityFail = (problem: string): never => {
+    throw new CityError(definition.name, problem);
+  };
+
+  const rectangles = districts.map(rectangleOf);
+  rectangles.forEach((a, i) =>
+    rectangles.slice(i + 1).forEach((b, j) => {
+      const overlap = (lo1: number, hi1: number, lo2: number, hi2: number) => Math.min(hi1, hi2) - Math.max(lo1, lo2) > EPSILON;
+      if (overlap(a.west, a.east, b.west, b.east) && overlap(a.north, a.south, b.north, b.south)) {
+        cityFail(`Districts "${districts[i]!.name}" and "${districts[i + 1 + j]!.name}" overlap`);
+      }
+    }),
+  );
+
+  const usedIn = new Map<string, string>();
+  for (const district of districts) {
+    for (const { name } of district.landmarks) {
+      const other = usedIn.get(name);
+      if (other !== undefined) {
+        throw new DistrictError(district.name, `Landmark name "${name}" is already used in District "${other}"`);
+      }
+      usedIn.set(name, district.name);
+    }
+  }
+  checkCityLandmarks(districts, (problem, landmark, district) => {
+    if (landmark === undefined || district === undefined) return cityFail(problem);
+    throw new DistrictError(district, `Landmark "${landmark}": the City ${problem.replace('has more than one', 'has only one')}`);
+  });
+
+  return {
+    name: definition.name,
+    districts,
+    solids: [...districts.flatMap(({ solids }) => solids), ...outerWalls(districts)],
+    water: districts.flatMap(({ water }) => water),
+    waterLevel: WATER_LEVEL,
+    landmarks: districts.flatMap(({ landmarks }) => landmarks),
+    fixtures: districts.flatMap(({ fixtures }) => fixtures),
+    bounds: {
+      west: Math.min(...rectangles.map(({ west }) => west)),
+      east: Math.max(...rectangles.map(({ east }) => east)),
+      north: Math.min(...rectangles.map(({ north }) => north)),
+      south: Math.max(...rectangles.map(({ south }) => south)),
+    },
+  };
+}
+
+/**
+ * The Landmarks a whole City needs, across `districts`: one player-start and a parked Vehicle somewhere. `fail` gets
+ * the Landmark and its District when one is one too many.
+ */
+function checkCityLandmarks(
+  districts: DistrictLayout[],
+  fail: (problem: string, landmark?: string, district?: string) => never,
+) {
+  const all = districts.flatMap((district) => district.landmarks.map((landmark) => ({ landmark, district })));
+  for (const kind of CITY_LANDMARKS) {
+    if (!all.some(({ landmark }) => landmark.kind === kind)) fail(`needs a "${kind}" Landmark`);
+  }
+  for (const kind of SINGLE_LANDMARKS) {
+    const extra = all.filter(({ landmark }) => landmark.kind === kind)[1];
+    if (extra) fail(`has more than one "${kind}" Landmark`, extra.landmark.name, extra.district.name);
+  }
+}
+
+/** Lays a District out with its middle at `centre`: its tiles, solids, water and Landmarks; no walls round it. */
+function layDistrict(definition: DistrictDefinition, centre: GroundPoint): DistrictLayout {
   const fail = (problem: string): never => {
     throw new DistrictError(definition.name, problem);
   };
@@ -176,8 +363,8 @@ export function buildDistrict(definition: DistrictDefinition): DistrictLayout {
 
   const width = columns * tileSize;
   const depth = rows.length * tileSize;
-  const toX = (col: number) => col * tileSize - width / 2;
-  const toZ = (row: number) => row * tileSize - depth / 2;
+  const toX = (col: number) => col * tileSize - width / 2 + centre.x;
+  const toZ = (row: number) => row * tileSize - depth / 2 + centre.z;
 
   const solids: Solid[] = [];
   const water: Box[] = [];
@@ -186,9 +373,13 @@ export function buildDistrict(definition: DistrictDefinition): DistrictLayout {
   tiles.forEach((row, rowIndex) => {
     let start = 0;
     for (let col = 1; col <= row.length; col++) {
-      const current = row[start]!;
+      const current = groundOf(row[start]!);
       const next = row[col];
-      if (next && sameTile(next, current)) continue;
+      if (next && sameGround(groundOf(next), current)) continue;
+      if (!current) {
+        start = col;
+        continue;
+      }
 
       const x0 = toX(start);
       const x1 = toX(col);
@@ -199,18 +390,14 @@ export function buildDistrict(definition: DistrictDefinition): DistrictLayout {
         halfExtents: { x: (x1 - x0) / 2, y: (top - bottom) / 2, z: (z1 - z0) / 2 },
       });
 
-      if ('building' in current) {
-        solids.push({ kind: 'sidewalk', box: slab(GROUND_BOTTOM, 0) });
-        solids.push({ kind: current.mall ? 'mall' : 'building', box: slab(0, current.building) });
-      } else {
-        solids.push({ kind: current.surface, box: slab(GROUND_BOTTOM, SURFACE_TOP[current.surface]) });
-        if (isWater(current)) water.push(slab(SURFACE_TOP[current.surface], WATER_LEVEL));
-      }
+      solids.push({ kind: current.kind, box: slab(GROUND_BOTTOM, current.top) });
+      if (current.on) solids.push({ kind: current.on.kind, box: slab(current.top, current.on.top) });
+      if (current.water) water.push(slab(current.top, WATER_LEVEL));
       start = col;
     }
   });
 
-  solids.push(...edgeWalls(width, depth));
+  solids.push(...bridgeSolids(tiles, { toX, toZ }, fail));
 
   const landmarks = buildLandmarks(definition.landmarks, fail, (at) => {
     const tile = tiles[Math.floor(at.row)]?.[Math.floor(at.col)];
@@ -229,6 +416,7 @@ export function buildDistrict(definition: DistrictDefinition): DistrictLayout {
     name: definition.name,
     width,
     depth,
+    centre,
     solids,
     water,
     waterLevel: WATER_LEVEL,
@@ -237,26 +425,154 @@ export function buildDistrict(definition: DistrictDefinition): DistrictLayout {
       tileSize,
       columns,
       rows: rows.length,
-      kinds: tiles.map((row) => row.map((tile) => ('building' in tile ? 'building' : tile.surface))),
+      kinds: tiles.map((row) => row.map(tileKind)),
     },
   };
   return { ...layout, fixtures: placeFixtures(layout) };
 }
 
-/** Invisible walls around the District, so nothing leaves it. */
-function edgeWalls(width: number, depth: number): Solid[] {
+/**
+ * The Bridge, column by column: each run of its deck a slab at BRIDGE_DECK_TOP over the water, each run of a ramp a
+ * slab sloping up from its bank to the deck, on an embankment of steps that it hides; and a railing along the outer
+ * side of every sidewalk run.
+ */
+function bridgeSolids(
+  tiles: Tile[][],
+  { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
+  fail: (problem: string) => never,
+): Solid[] {
+  const solids: Solid[] = [];
+  const bridgeAt = (row: number, col: number) => {
+    const tile = tiles[row]?.[col];
+    return tile && 'bridge' in tile ? tile : undefined;
+  };
+
+  for (let col = 0; col < (tiles[0]?.length ?? 0); col++) {
+    for (let start = 0; start < tiles.length; ) {
+      const tile = bridgeAt(start, col);
+      if (!tile) {
+        start++;
+        continue;
+      }
+      let end = start + 1;
+      while (bridgeAt(end, col) === tile) end++;
+
+      const kerb = tile.bridge === 'sidewalk' ? SURFACE_TOP.sidewalk : 0;
+      const deck = BRIDGE_DECK_TOP + kerb;
+      const [x0, x1, z0, z1] = [toX(col), toX(col + 1), toZ(start), toZ(end)];
+      let north = deck;
+      let south = deck;
+      if (!tile.deck) {
+        const deckNorth = bridgeAt(start - 1, col)?.deck === true;
+        const deckSouth = bridgeAt(end, col)?.deck === true;
+        if (deckNorth === deckSouth) fail(`the ramp at row ${start}, column ${col} must lead up to the Bridge's deck at one end`);
+        [north, south] = deckNorth ? [deck, kerb] : [kerb, deck];
+      }
+      // The slope from north to south, and the slab's own up and along axes once turned to it.
+      const tilt = -Math.atan2(south - north, z1 - z0);
+      const rotation: Quat = { x: Math.sin(tilt / 2), y: 0, z: 0, w: Math.cos(tilt / 2) };
+      const up = { y: Math.cos(tilt), z: Math.sin(tilt) };
+      const length = Math.hypot(z1 - z0, south - north);
+      const middle = { y: (north + south) / 2, z: (z0 + z1) / 2 };
+      /** A slab `width` wide along the run at x, `height` thick, its top `lift` above the run's surface. */
+      const along = (kind: SolidKind, x: number, width: number, height: number, lift: number): Solid => ({
+        kind,
+        box: {
+          center: { x, y: middle.y + (lift - height / 2) * up.y, z: middle.z + (lift - height / 2) * up.z },
+          halfExtents: { x: width / 2, y: height / 2, z: length / 2 },
+        },
+        ...(tile.deck ? {} : { rotation }),
+      });
+
+      solids.push(along(`bridge-${tile.bridge}`, (x0 + x1) / 2, x1 - x0, tile.deck ? BRIDGE_DECK_THICKNESS : RAMP_THICKNESS, 0));
+      if (!tile.deck) {
+        // Steps under the ramp, each just below the slope at the tile's lower edge.
+        for (let row = start; row < end; row++) {
+          const height = (z: number) => north + ((south - north) * (z - z0)) / (z1 - z0);
+          const top = Math.min(height(toZ(row)), height(toZ(row + 1))) - 0.05;
+          solids.push({
+            kind: 'embankment',
+            box: {
+              center: { x: (x0 + x1) / 2, y: (GROUND_BOTTOM + top) / 2, z: (toZ(row) + toZ(row + 1)) / 2 },
+              halfExtents: { x: (x1 - x0) / 2, y: (top - GROUND_BOTTOM) / 2, z: (toZ(row + 1) - toZ(row)) / 2 },
+            },
+          });
+        }
+      }
+      if (tile.bridge === 'sidewalk') {
+        for (const side of [-1, 1] as const) {
+          if (bridgeAt(start, col + side)) continue;
+          const x = side < 0 ? x0 + RAILING_THICKNESS / 2 : x1 - RAILING_THICKNESS / 2;
+          solids.push(along('railing', x, RAILING_THICKNESS, RAILING_HEIGHT, RAILING_HEIGHT));
+        }
+      }
+      start = end;
+    }
+  }
+  return solids;
+}
+
+/** How close two edges must be (m) to count as the same line. */
+const EPSILON = 1e-6;
+
+type Rectangle = { west: number; east: number; north: number; south: number };
+const rectangleOf = ({ centre, width, depth }: DistrictLayout): Rectangle => ({
+  west: centre.x - width / 2,
+  east: centre.x + width / 2,
+  north: centre.z - depth / 2,
+  south: centre.z + depth / 2,
+});
+
+/** The parts of [from, to] that no interval in `cuts` covers. */
+function uncovered(from: number, to: number, cuts: [number, number][]): [number, number][] {
+  let pieces: [number, number][] = [[from, to]];
+  for (const [lo, hi] of cuts) {
+    pieces = pieces.flatMap(([a, b]): [number, number][] =>
+      hi <= a || lo >= b ? [[a, b]] : ([[a, Math.max(a, lo)], [Math.min(b, hi), b]] as [number, number][]),
+    );
+    pieces = pieces.filter(([a, b]) => b - a > EPSILON);
+  }
+  return pieces;
+}
+
+/**
+ * Invisible walls along the outer edge of `districts` together, so nothing leaves the City: along every stretch of a
+ * District's side that no neighbouring District touches. The walls run a wall's thickness past each end, to close the
+ * corners.
+ */
+function outerWalls(districts: DistrictLayout[]): Solid[] {
+  const rectangles = districts.map(rectangleOf);
   const y = EDGE_WALL_HEIGHT / 2 + GROUND_BOTTOM;
-  const half = EDGE_WALL_THICKNESS / 2;
-  const wall = (center: Vec3, halfX: number, halfZ: number): Solid => ({
-    kind: 'edge',
-    box: { center, halfExtents: { x: halfX, y: EDGE_WALL_HEIGHT / 2, z: halfZ } },
-  });
-  return [
-    wall({ x: -width / 2 - half, y, z: 0 }, half, depth / 2 + EDGE_WALL_THICKNESS),
-    wall({ x: width / 2 + half, y, z: 0 }, half, depth / 2 + EDGE_WALL_THICKNESS),
-    wall({ x: 0, y, z: -depth / 2 - half }, width / 2 + EDGE_WALL_THICKNESS, half),
-    wall({ x: 0, y, z: depth / 2 + half }, width / 2 + EDGE_WALL_THICKNESS, half),
-  ];
+  const thickness = EDGE_WALL_THICKNESS;
+  const walls: Solid[] = [];
+  const wall = (x0: number, x1: number, z0: number, z1: number) =>
+    walls.push({
+      kind: 'edge',
+      box: {
+        center: { x: (x0 + x1) / 2, y, z: (z0 + z1) / 2 },
+        halfExtents: { x: (x1 - x0) / 2, y: EDGE_WALL_HEIGHT / 2, z: (z1 - z0) / 2 },
+      },
+    });
+  const touching = (line: number, side: (r: Rectangle) => number, span: (r: Rectangle) => [number, number]) =>
+    rectangles.filter((r) => Math.abs(side(r) - line) < EPSILON).map(span);
+
+  for (const r of rectangles) {
+    const alongX = (r2: Rectangle): [number, number] => [r2.west, r2.east];
+    const alongZ = (r2: Rectangle): [number, number] => [r2.north, r2.south];
+    for (const [a, b] of uncovered(r.west, r.east, touching(r.north, (o) => o.south, alongX))) {
+      wall(a - thickness, b + thickness, r.north - thickness, r.north);
+    }
+    for (const [a, b] of uncovered(r.west, r.east, touching(r.south, (o) => o.north, alongX))) {
+      wall(a - thickness, b + thickness, r.south, r.south + thickness);
+    }
+    for (const [a, b] of uncovered(r.north, r.south, touching(r.west, (o) => o.east, alongZ))) {
+      wall(r.west - thickness, r.west, a - thickness, b + thickness);
+    }
+    for (const [a, b] of uncovered(r.north, r.south, touching(r.east, (o) => o.west, alongZ))) {
+      wall(r.east, r.east + thickness, a - thickness, b + thickness);
+    }
+  }
+  return walls;
 }
 
 /** Checks the Landmarks against each other and the tiles they stand on. */
@@ -273,6 +589,8 @@ function buildLandmarks(
     const tile = tileAt(landmark.at);
     if (!tile) return fail(`Landmark "${landmark.name}" is outside the District`);
     if ('building' in tile) return fail(`Landmark "${landmark.name}" is inside a building`);
+    if ('fountain' in tile) return fail(`Landmark "${landmark.name}" is in the fountain`);
+    if ('bridge' in tile) return fail(`Landmark "${landmark.name}" is on the Bridge`);
     if (isWater(tile)) return fail(`Landmark "${landmark.name}" is in the water`);
     if ((landmark.kind === 'breakable-prop') !== (landmark.prop !== undefined)) {
       return fail(`Landmark "${landmark.name}": only breakable-prop Landmarks say which prop stands there, and they must`);
@@ -292,36 +610,49 @@ function buildLandmarks(
     return { landmark, tile };
   });
 
-  for (const kind of REQUIRED_LANDMARKS) {
+  for (const kind of DISTRICT_LANDMARKS) {
     if (!definitions.some((landmark) => landmark.kind === kind)) fail(`needs a "${kind}" Landmark`);
-  }
-  for (const kind of SINGLE_LANDMARKS) {
-    if (definitions.filter((landmark) => landmark.kind === kind).length > 1) {
-      fail(`has more than one "${kind}" Landmark`);
-    }
   }
   return placed;
 }
 
+type GridPlacement = Pick<DistrictLayout, 'grid' | 'width' | 'depth' | 'centre'>;
+
 /** World position (on the ground plane) of the centre of the tile at (row, col). */
-export function tileCentre(layout: Pick<DistrictLayout, 'grid' | 'width' | 'depth'>, row: number, col: number) {
+export function tileCentre(layout: GridPlacement, row: number, col: number): GroundPoint {
   return {
-    x: (col + 0.5) * layout.grid.tileSize - layout.width / 2,
-    z: (row + 0.5) * layout.grid.tileSize - layout.depth / 2,
+    x: (col + 0.5) * layout.grid.tileSize - layout.width / 2 + layout.centre.x,
+    z: (row + 0.5) * layout.grid.tileSize - layout.depth / 2 + layout.centre.z,
   };
 }
 
-function onlyLandmark(layout: DistrictLayout, kind: LandmarkKind): Landmark {
+/** The tile (row, col) of `layout` that `point` is on; it may lie outside the grid. */
+export const tileAt = (layout: GridPlacement, { x, z }: GroundPoint) => ({
+  row: Math.floor((z - layout.centre.z + layout.depth / 2) / layout.grid.tileSize),
+  col: Math.floor((x - layout.centre.x + layout.width / 2) / layout.grid.tileSize),
+});
+
+/** What the City's ground is at `point`: the kind of the tile of whichever District it is in. */
+export function tileKindAt(city: Pick<CityLayout, 'districts'>, point: GroundPoint): TileKind | undefined {
+  for (const district of city.districts) {
+    const { row, col } = tileAt(district, point);
+    const kind = district.grid.kinds[row]?.[col];
+    if (kind) return kind;
+  }
+  return undefined;
+}
+
+function onlyLandmark(layout: WorldLayout, kind: LandmarkKind): Landmark {
   const landmark = layout.landmarks.find((candidate) => candidate.kind === kind);
   if (!landmark) throw new DistrictError(layout.name, `needs a "${kind}" Landmark`);
   return landmark;
 }
 
 /** The Landmark the Player starts on. */
-export const playerStart = (layout: DistrictLayout) => onlyLandmark(layout, 'player-start');
+export const playerStart = (layout: WorldLayout) => onlyLandmark(layout, 'player-start');
 
 /** The Landmarks Vehicles are parked on, each with what is parked there and its heading. */
-export const vehicleParkings = (layout: DistrictLayout) =>
+export const vehicleParkings = (layout: WorldLayout) =>
   layout.landmarks
     .filter((landmark) => landmark.kind === 'vehicle-parking')
     .map((landmark) => ({ ...landmark, vehicle: landmark.vehicle!, heading: landmark.heading ?? 0 }));

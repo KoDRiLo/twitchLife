@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Solid } from '../../game/district';
 
 /** Unlit material bright enough to bloom: neon tubes, lamp globes, the sun. */
 export function glowMaterial(color: string, intensity: number, options: { fog?: boolean } = {}) {
@@ -7,6 +8,13 @@ export function glowMaterial(color: string, intensity: number, options: { fog?: 
     toneMapped: false,
     fog: options.fog ?? true,
   });
+}
+
+/** A box geometry occupying a solid's box, turned with it (the Bridge's ramps are). */
+export function solidGeometry({ box: { center, halfExtents }, rotation }: Solid) {
+  const geometry = new THREE.BoxGeometry(halfExtents.x * 2, halfExtents.y * 2, halfExtents.z * 2);
+  if (rotation) geometry.applyQuaternion(new THREE.Quaternion(rotation.x, rotation.y, rotation.z, rotation.w));
+  return geometry.translate(center.x, center.y, center.z);
 }
 
 /** A box geometry occupying an axis-aligned box. */

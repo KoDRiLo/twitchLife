@@ -1,11 +1,11 @@
-import type { DistrictLayout, Landmark } from './district';
+import type { Landmark, WorldLayout } from './district';
 import { groundDistance, type Vec3 } from './geometry';
 
 /** How far below the water surface the feet must be before the Player is out of their depth, in metres. */
 const OUT_OF_DEPTH = 0.8;
 
 /** True when `feet` stand in water deeper than the Player can wade in. */
-export function isOutOfDepth(district: DistrictLayout, feet: Vec3): boolean {
+export function isOutOfDepth(district: WorldLayout, feet: Vec3): boolean {
   if (feet.y > district.waterLevel - OUT_OF_DEPTH) return false;
   return district.water.some(
     ({ center, halfExtents }) =>
@@ -14,7 +14,7 @@ export function isOutOfDepth(district: DistrictLayout, feet: Vec3): boolean {
 }
 
 /** The shore Landmark closest to `point` (on the ground plane); the first listed wins ties. */
-export function nearestShore(district: DistrictLayout, point: Vec3): Landmark {
+export function nearestShore(district: WorldLayout, point: Vec3): Landmark {
   let best: Landmark | undefined;
   let bestDistance = Infinity;
   for (const landmark of district.landmarks) {
@@ -30,7 +30,7 @@ export function nearestShore(district: DistrictLayout, point: Vec3): Landmark {
 }
 
 /** Ground distance from `point` to the nearest water (0 inside it). */
-export function distanceToWater(district: DistrictLayout, point: Vec3): number {
+export function distanceToWater(district: WorldLayout, point: Vec3): number {
   let nearest = Infinity;
   for (const { center, halfExtents } of district.water) {
     const dx = Math.max(0, Math.abs(point.x - center.x) - halfExtents.x);

@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { angleBetween, lerpAngle } from './angles';
-import { playerStart, vehicleParkings, type DistrictLayout } from './district';
+import { playerStart, vehicleParkings, type WorldLayout } from './district';
 import { scaled, type Vec3 } from './geometry';
 import { canFight, GRAVITY, NO_INPUT, STEP_SECONDS, type GameEvent, type GameSnapshot, type InputFrame, type Look } from './model';
 import { clamp } from './numbers';
@@ -62,16 +62,19 @@ const driverControls = (input: InputFrame): DriverControls => ({
   handbrake: input.handbrake,
 });
 
-/** Starts a simulation of a built District; the Player starts on its player-start Landmark. */
-export async function createGame(district: DistrictLayout): Promise<Game> {
+/** Starts a simulation of a built City (or one District on its own); the Player starts on its player-start Landmark. */
+export async function createGame(district: WorldLayout): Promise<Game> {
   await initRapier();
 
   const world = new RAPIER.World({ x: 0, y: GRAVITY, z: 0 });
   world.timestep = STEP_SECONDS;
-  for (const { box: { center, halfExtents } } of district.solids) {
-    world.createCollider(
-      RAPIER.ColliderDesc.cuboid(halfExtents.x, halfExtents.y, halfExtents.z).setTranslation(center.x, center.y, center.z),
+  for (const { box: { center, halfExtents }, rotation } of district.solids) {
+    const solid = RAPIER.ColliderDesc.cuboid(halfExtents.x, halfExtents.y, halfExtents.z).setTranslation(
+      center.x,
+      center.y,
+      center.z,
     );
+    world.createCollider(rotation ? solid.setRotation(rotation) : solid);
   }
 
   addFixtures(world, district);

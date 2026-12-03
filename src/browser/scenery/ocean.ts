@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import type { GroundPoint } from '../../game/district';
 import { PALETTE } from './palette';
 
-const OCEAN_SIZE = 800;
-const OCEAN_SEGMENTS = 160;
+const OCEAN_SIZE = 1400;
+const OCEAN_SEGMENTS = 240;
 /**
  * Largest wave height above the still water level. Roads and the beach sit just 0.1 m above the water,
  * so crests must stay lower than that or the sea would show through them.
@@ -16,9 +17,9 @@ export interface Ocean {
 
 /**
  * One big animated sea plane at water level, out to the horizon; land simply stands above it.
- * It surrounds the District on every side, so the edges of Ocean Strip look out to sea rather than into a void.
+ * Centred on the City, it surrounds it on every side, so its edges look out to sea rather than into a void.
  */
-export function createOcean(waterLevel: number): Ocean {
+export function createOcean(waterLevel: number, centre: GroundPoint): Ocean {
   const uniforms = { uTime: { value: 0 } };
   const material = new THREE.MeshStandardMaterial({
     color: PALETTE.sea,
@@ -60,7 +61,7 @@ export function createOcean(waterLevel: number): Ocean {
 
   const ocean = new THREE.Mesh(new THREE.PlaneGeometry(OCEAN_SIZE, OCEAN_SIZE, OCEAN_SEGMENTS, OCEAN_SEGMENTS), material);
   ocean.rotation.x = -Math.PI / 2;
-  ocean.position.y = waterLevel;
+  ocean.position.set(centre.x, waterLevel, centre.z);
 
   return {
     object: ocean,

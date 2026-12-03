@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { DistrictLayout } from '../../game/district';
+import type { WorldLayout } from '../../game/district';
 import { pick, seededRandom } from '../../game/random';
 import { canvasTexture, glowMaterial } from './helpers';
 import { PALETTE } from './palette';
@@ -47,7 +47,7 @@ interface SideLook {
  * walls and glowing shop windows, the entrance atrium on its south side under a canopy and a neon rooftop sign.
  * Everything stays inside its solid box but the band, the pylons and the canopy, which stand out a little.
  */
-export function createMall(district: DistrictLayout): Mall | undefined {
+export function createMall(district: WorldLayout): Mall | undefined {
   const boxes = district.solids.filter(({ kind }) => kind === 'mall').map(({ box }) => box);
   if (boxes.length === 0) return undefined;
   const west = Math.min(...boxes.map(({ center, halfExtents }) => center.x - halfExtents.x));

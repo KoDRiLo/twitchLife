@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import type { DistrictLayout, PropKind } from './district';
+import type { PropKind, WorldLayout } from './district';
 import type { Vec3 } from './geometry';
 import { clamp } from './numbers';
 import {
@@ -91,7 +91,7 @@ const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 };
  * Everything on the District's Landmarks that can be hit and broken: Target Dummies (knocked down) and Breakable Props
  * (destroyed). A broken target Respawns on its spot after a while, once nothing stands there.
  */
-export function createTargets(world: RAPIER.World, district: DistrictLayout) {
+export function createTargets(world: RAPIER.World, district: WorldLayout) {
   const targets: Target[] = district.landmarks.flatMap(({ name, kind, position, prop }): Target[] => {
     if (kind !== 'target-dummy' && kind !== 'breakable-prop') return [];
     const type: TargetType = kind === 'target-dummy' ? kind : prop!;

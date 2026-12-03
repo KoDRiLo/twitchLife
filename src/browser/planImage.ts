@@ -1,50 +1,63 @@
-import type { DistrictLayout, Landmark, TileKind } from '../game/district';
+import { tileCentre, type CityLayout, type GroundPoint, type Landmark, type TileKind, type WorldLayout } from '../game/district';
 import type { GameSnapshot } from '../game/game';
-import type { GroundPoint } from './plan';
 import { PALETTE } from './scenery/palette';
 
-/** How finely the District's plan is drawn, in canvas pixels per metre. */
+/** How finely the City's plan is drawn, in canvas pixels per metre. */
 export const PLAN_PIXELS_PER_METRE = 2;
 
-const TILE_COLOURS: Record<TileKind, string> = { ...PALETTE.surfaces, building: PALETTE.plan.building };
+const TILE_COLOURS: Record<TileKind, string> = {
+  ...PALETTE.surfaces,
+  building: PALETTE.plan.building,
+  fountain: PALETTE.fountain.water,
+  'bridge-road': PALETTE.bridge.road,
+  'bridge-sidewalk': PALETTE.bridge.sidewalk,
+};
 
 /** Canvas pixels per CSS pixel for the plans: sharp on dense screens, but no more than twice the work. */
 export const pixelRatio = () => Math.min(window.devicePixelRatio, 2);
 
-/** The District seen from above, north up: each tile in its colour, the Mall in its own. Drawn once. */
-export function drawDistrictPlan(district: DistrictLayout): HTMLCanvasElement {
-  const { grid } = district;
-  const tile = grid.tileSize * PLAN_PIXELS_PER_METRE;
+/**
+ * The City seen from above, north up: each District's tiles in their colours, the Mall in its own; outside the
+ * Districts the image is clear. Drawn once.
+ */
+export function drawCityPlan(city: CityLayout): HTMLCanvasElement {
+  const { bounds } = city;
   const canvas = document.createElement('canvas');
-  canvas.width = Math.ceil(district.width * PLAN_PIXELS_PER_METRE);
-  canvas.height = Math.ceil(district.depth * PLAN_PIXELS_PER_METRE);
+  canvas.width = Math.ceil((bounds.east - bounds.west) * PLAN_PIXELS_PER_METRE);
+  canvas.height = Math.ceil((bounds.south - bounds.north) * PLAN_PIXELS_PER_METRE);
   const context = canvas.getContext('2d')!;
-  grid.kinds.forEach((row, r) =>
-    row.forEach((kind, c) => {
-      context.fillStyle = TILE_COLOURS[kind];
-      // A hair wider than the tile, so neighbours meet without seams.
-      context.fillRect(c * tile, r * tile, tile + 0.5, tile + 0.5);
-    }),
-  );
+  for (const district of city.districts) {
+    const { grid } = district;
+    const tile = grid.tileSize * PLAN_PIXELS_PER_METRE;
+    grid.kinds.forEach((row, r) =>
+      row.forEach((kind, c) => {
+        const centre = tileCentre(district, r, c);
+        const corner = planPixel(city, { x: centre.x - grid.tileSize / 2, z: centre.z - grid.tileSize / 2 });
+        context.fillStyle = TILE_COLOURS[kind];
+        // A hair wider than the tile, so neighbours meet without seams.
+        context.fillRect(corner.x, corner.y, tile + 0.5, tile + 0.5);
+      }),
+    );
+  }
   context.fillStyle = PALETTE.plan.mall;
-  for (const { kind, box } of district.solids) {
+  for (const { kind, box } of city.solids) {
     if (kind !== 'mall') continue;
     const { center, halfExtents: half } = box;
-    const corner = planPixel(district, { x: center.x - half.x, z: center.z - half.z });
+    const corner = planPixel(city, { x: center.x - half.x, z: center.z - half.z });
     context.fillRect(corner.x, corner.y, half.x * 2 * PLAN_PIXELS_PER_METRE, half.z * 2 * PLAN_PIXELS_PER_METRE);
   }
   return canvas;
 }
 
-/** Where a point on the ground is on the District's plan image, in its pixels (y down the image, to the south). */
-export const planPixel = (district: DistrictLayout, point: GroundPoint) => ({
-  x: (point.x + district.width / 2) * PLAN_PIXELS_PER_METRE,
-  y: (point.z + district.depth / 2) * PLAN_PIXELS_PER_METRE,
+/** Where a point on the ground is on the City's plan image, in its pixels (y down the image, to the south). */
+export const planPixel = ({ bounds }: Pick<CityLayout, 'bounds'>, point: GroundPoint) => ({
+  x: (point.x - bounds.west) * PLAN_PIXELS_PER_METRE,
+  y: (point.z - bounds.north) * PLAN_PIXELS_PER_METRE,
 });
 
-/** The District's Landmarks that have a name to show on the Map Screen. */
-export const labelledPlaces = (district: DistrictLayout) =>
-  district.landmarks.filter((landmark): landmark is Landmark & { label: string } => landmark.label !== undefined);
+/** The Landmarks that have a name to show on the Map Screen. */
+export const labelledPlaces = (world: WorldLayout) =>
+  world.landmarks.filter((landmark): landmark is Landmark & { label: string } => landmark.label !== undefined);
 
 /** Where the Player is and which way they face (yaw): their Vehicle's, while sitting in one. */
 export function playerOnPlan({ player, vehicles }: GameSnapshot) {

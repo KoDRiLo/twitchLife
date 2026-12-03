@@ -1,10 +1,5 @@
+import type { GroundPoint } from '../game/district';
 import type { PlayerMode } from '../game/game';
-
-/** Where on the ground, in metres. */
-export interface GroundPoint {
-  x: number;
-  z: number;
-}
 
 /** What the Minimap shows: the ground within `radius` metres of `centre`, turned so that `yaw`'s view points up. */
 export interface MinimapView {

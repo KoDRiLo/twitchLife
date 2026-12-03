@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BRIDGE_DECK_TOP,
   buildDistrict,
   MALL_HEIGHT,
   playerStart,
@@ -176,6 +177,42 @@ describe('District', () => {
     expect(() =>
       buildDistrict(withLandmarks([...tiny.landmarks, { name: 'start-2', kind: 'player-start', at: { col: 0.5, row: 4.5 } }])),
     ).toThrow(/has more than one "player-start" Landmark/);
+  });
+
+  it('A to K are towers of 10 to 20 storeys, and * is a fountain standing on the plaza', () => {
+    const layout = buildDistrict(withRows(['-----ssW', '-AK--ssW', '-oo*-ssW', '.......W', '-----ssW']));
+    const heights = layout.solids.filter(({ kind }) => kind === 'building').map(({ box }) => box.halfExtents.y * 2);
+    expect(heights).toEqual([40, 80]);
+    expect(layout.grid.kinds[2]).toEqual(['sidewalk', 'plaza', 'plaza', 'fountain', 'sidewalk', 'beach', 'beach', 'deep-water']);
+    const [basin] = layout.solids.filter(({ kind }) => kind === 'fountain');
+    expect(basin!.box.center.y - basin!.box.halfExtents.y).toBeCloseTo(SURFACE_TOP.plaza);
+  });
+
+  it("the Bridge's deck stands about 4 m over the river, and ramps lead up to it", () => {
+    const layout = buildDistrict({
+      ...tiny,
+      rows: ['--..----', '-p//-ssW', 'WW##WWWW', '-p//-ssW', '........'],
+      landmarks: [
+        { name: 'start', kind: 'player-start', at: { col: 0.5, row: 4.5 } },
+        { name: 'parking', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 5.5, row: 4.5 } },
+        { name: 'shore', kind: 'shore', at: { col: 5.5, row: 1.5 } },
+      ],
+    });
+    const top = ({ box }: { box: { center: { y: number }; halfExtents: { y: number } } }) => box.center.y + box.halfExtents.y;
+    const deck = layout.solids.filter(({ kind, rotation }) => kind === 'bridge-road' && !rotation);
+    expect(deck.map(top)).toEqual([BRIDGE_DECK_TOP, BRIDGE_DECK_TOP]);
+    expect(BRIDGE_DECK_TOP - layout.waterLevel).toBeCloseTo(4, 0);
+    expect(layout.solids.filter(({ kind, rotation }) => kind === 'bridge-road' && rotation)).toHaveLength(4);
+    expect(layout.grid.kinds[2]![2]).toBe('bridge-road');
+  });
+
+  it('rejects a ramp that leads to no deck, and a Landmark on the Bridge', () => {
+    expect(() => buildDistrict(withRows(['-----ssW', '-55--ssW', '-55--ssW', '..//...W', '-----ssW']))).toThrow(
+      /the ramp at row 3, column 2 must lead up to the Bridge's deck/,
+    );
+    const onBridge = { name: 'odd', kind: 'place' as const, at: { col: 4.5, row: 2.5 } };
+    const bridged = ['-----ssW', '-55-/ssW', 'WWWW#WWW', '..../..W', '-----ssW'];
+    expect(() => buildDistrict({ ...tiny, rows: bridged, landmarks: [...tiny.landmarks, onBridge] })).toThrow(/Landmark "odd" is on the Bridge/);
   });
 
   it('rejects a non-positive tile size and an empty tile grid', () => {

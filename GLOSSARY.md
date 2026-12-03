@@ -9,8 +9,12 @@ Coral Bay, the whole fictional coastal city the game takes place in; an original
 _Avoid_: Map, island, level (the pictures of it on screen are the Minimap and the Map Screen)
 
 **District**:
-A self-contained part of the City (blocks, streets, beach, waterfront) that can be added independently; the demo ships exactly one, Ocean Strip.
+A self-contained part of the City (blocks, streets, beach, waterfront) that can be added independently; the City has two so far: Ocean Strip on the beach, and Coral Heights north of it across the river.
 _Avoid_: Zone, area, chunk
+
+**Coral Heights**:
+The City's business heart, north of Ocean Strip across the river: blocks of glowing towers round a central plaza with a fountain, joined to Ocean Strip by the Bridge.
+_Avoid_: Downtown, CBD
 
 **Bridge**:
 A road over water, with sidewalks and solid railings, that joins one District to the next; it belongs to the District on whose tiles it stands.

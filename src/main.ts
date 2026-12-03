@@ -1,6 +1,6 @@
 import { createGame, type GameEvent } from './game/game';
-import { buildDistrict } from './game/district';
-import { oceanStrip } from './game/districts/oceanStrip';
+import { buildCity } from './game/district';
+import { coralBay } from './game/coralBay';
 import { startLoop } from './browser/loop';
 import { createRenderer } from './browser/renderer';
 import { createKeyboardMouseInput } from './browser/input';
@@ -25,12 +25,12 @@ async function main() {
   const status = element('#status');
 
   const loadingFill = element('#loading-fill');
-  const district = buildDistrict(oceanStrip);
+  const city = buildCity(coralBay);
   const [game, assets] = await Promise.all([
-    createGame(district),
+    createGame(city),
     loadAssets((fraction) => (loadingFill.style.width = `${Math.round(fraction * 100)}%`)),
   ]);
-  const renderer = createRenderer(canvas, district, game.snapshot(), assets);
+  const renderer = createRenderer(canvas, city, game.snapshot(), assets);
   const input = createKeyboardMouseInput(canvas);
   const hud = createHud({
     health: element('#hud-health'),
@@ -39,9 +39,9 @@ async function main() {
     ammo: element('#hud-ammo'),
     crosshair: element('#crosshair'),
   });
-  const minimap = createMinimap(element<HTMLCanvasElement>('#minimap'), district);
+  const minimap = createMinimap(element<HTMLCanvasElement>('#minimap'), city);
   const fade = createFade(element('#fade'));
-  const audio = createAudio(district);
+  const audio = createAudio(city);
   connectSoundSettings(audio, {
     panel: element('#sound-settings'),
     volume: element<HTMLInputElement>('#volume'),
@@ -91,12 +91,12 @@ async function main() {
     onResume: startPlay,
   });
 
-  element('#map-title').textContent = district.name;
+  element('#map-title').textContent = city.name;
   connectMapScreen({
     canvas,
     screen: element('#map-screen'),
     plan: element<HTMLCanvasElement>('#map-plan'),
-    district,
+    city,
     snapshot: () => game.snapshot(),
     onOpen: () => {
       loop.pause();

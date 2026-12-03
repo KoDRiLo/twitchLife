@@ -1,9 +1,8 @@
-import type { DistrictLayout } from '../game/district';
+import type { CityLayout, GroundPoint } from '../game/district';
 import type { GameSnapshot } from '../game/game';
 import { MAP_KEYS } from './input';
-import type { GroundPoint } from './plan';
 import {
-  drawDistrictPlan,
+  drawCityPlan,
   drawPlayerArrow,
   labelledPlaces,
   outlinedText,
@@ -13,28 +12,28 @@ import {
 } from './planImage';
 import { PALETTE } from './scenery/palette';
 
-/** The share of the screen the District's plan may fill. */
+/** The share of the screen the City's plan may fill. */
 const FILL = 0.86;
 
 /**
- * The Map Screen: M (while playing) shows the whole District's plan, north up, with the Player and the named places,
+ * The Map Screen: M (while playing) shows the whole City's plan, north up, with the Player and the named places,
  * and pauses the game until M again. Losing the pointer (Esc) closes it and leaves the pause screen to take over.
  */
 export function connectMapScreen(options: {
   canvas: HTMLCanvasElement;
   screen: HTMLElement;
   plan: HTMLCanvasElement;
-  district: DistrictLayout;
+  city: CityLayout;
   snapshot(): GameSnapshot;
   onOpen(): void;
   /** `resume`: whether play goes on (M), or stays paused for the pause screen (the pointer was lost). */
   onClose(resume: boolean): void;
 }) {
-  const { canvas, screen, plan: target, district, snapshot, onOpen, onClose } = options;
-  const plan = drawDistrictPlan(district);
-  const places = labelledPlaces(district);
+  const { canvas, screen, plan: target, city, snapshot, onOpen, onClose } = options;
+  const plan = drawCityPlan(city);
+  const places = labelledPlaces(city);
   const isOpen = () => !screen.hidden;
-  const redraw = () => draw(target, plan, district, places, snapshot());
+  const redraw = () => draw(target, plan, city, places, snapshot());
 
   const close = (resume: boolean) => {
     if (!isOpen()) return;
@@ -63,7 +62,7 @@ export function connectMapScreen(options: {
 function draw(
   target: HTMLCanvasElement,
   plan: HTMLCanvasElement,
-  district: DistrictLayout,
+  city: CityLayout,
   places: ReturnType<typeof labelledPlaces>,
   snapshot: GameSnapshot,
 ) {
@@ -75,7 +74,7 @@ function draw(
   const left = (target.width - plan.width * scale) / 2;
   const top = (target.height - plan.height * scale) / 2;
   const onScreen = (point: GroundPoint) => {
-    const pixel = planPixel(district, point);
+    const pixel = planPixel(city, point);
     return { x: left + pixel.x * scale, y: top + pixel.y * scale };
   };
 

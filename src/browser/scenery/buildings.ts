@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { DistrictLayout } from '../../game/district';
+import type { WorldLayout } from '../../game/district';
 import type { Box } from '../../game/geometry';
 import { PALETTE } from './palette';
 import { pick, seededRandom } from '../../game/random';
@@ -61,7 +61,7 @@ export interface Buildings {
 }
 
 /** The District's buildings with lit windows, neon signs and neon roof trims, merged into a handful of draw calls. */
-export function createBuildings(district: DistrictLayout): Buildings {
+export function createBuildings(district: WorldLayout): Buildings {
   const random = seededRandom(1983);
   const textures = windowTextures();
   const facades: THREE.BufferGeometry[] = [];

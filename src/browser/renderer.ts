@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { isSeated, VEHICLE_TYPES, type GameEvent, type GameSnapshot, type Look } from '../game/game';
-import type { DistrictLayout, SurfaceKind } from '../game/district';
+import type { CityLayout, SolidKind, WorldLayout } from '../game/district';
 import { lerpAngle } from '../game/angles';
 import { ON_FOOT_FRAMING, ThirdPersonCamera, type Framing } from './camera';
 import { createVehicleModel } from './vehicleModel';
@@ -21,8 +21,9 @@ import { createOcean } from './scenery/ocean';
 import { createBuildings } from './scenery/buildings';
 import { createMall } from './scenery/mall';
 import { createStreetDressing } from './scenery/streetDressing';
+import { createBridgeAndFountains } from './scenery/bridgeAndFountain';
 import { PALETTE } from './scenery/palette';
-import { addTo, boxGeometry } from './scenery/helpers';
+import { addTo, solidGeometry } from './scenery/helpers';
 
 /** Below this camera distance the Player turns see-through instead of filling the screen. */
 const SEE_THROUGH_DISTANCE = 1.2;
@@ -52,19 +53,25 @@ export interface Renderer {
   handle(events: GameEvent[]): void;
 }
 
-/** Ground surfaces (roads, sidewalks, beach, seabed…), one merged mesh per kind of surface. */
-function createGround(district: DistrictLayout) {
+/** The colour of each kind of ground: the surfaces, and the Bridge's roadway, sidewalks and embankment. */
+const GROUND_COLOURS: Partial<Record<SolidKind, string>> = {
+  ...PALETTE.surfaces,
+  'bridge-road': PALETTE.bridge.road,
+  'bridge-sidewalk': PALETTE.bridge.sidewalk,
+  embankment: PALETTE.bridge.embankment,
+};
+
+/** Ground surfaces (roads, sidewalks, beach, seabed, the Bridge…), one merged mesh per kind of ground. */
+function createGround(world: WorldLayout) {
   const ground = new THREE.Group();
-  const slabsByKind = new Map<SurfaceKind, THREE.BufferGeometry[]>();
-  for (const { kind, box } of district.solids) {
-    if (kind !== 'edge' && kind !== 'building' && kind !== 'mall') addTo(slabsByKind, kind, boxGeometry(box));
+  const slabsByColour = new Map<string, THREE.BufferGeometry[]>();
+  for (const solid of world.solids) {
+    const colour = GROUND_COLOURS[solid.kind];
+    if (colour) addTo(slabsByColour, colour, solidGeometry(solid));
   }
-  for (const [kind, slabs] of slabsByKind) {
+  for (const [colour, slabs] of slabsByColour) {
     ground.add(
-      new THREE.Mesh(
-        mergeGeometries(slabs),
-        new THREE.MeshStandardMaterial({ color: PALETTE.surfaces[kind], flatShading: true, roughness: 0.9 }),
-      ),
+      new THREE.Mesh(mergeGeometries(slabs), new THREE.MeshStandardMaterial({ color: colour, flatShading: true, roughness: 0.9 })),
     );
   }
   return ground;
@@ -72,7 +79,7 @@ function createGround(district: DistrictLayout) {
 
 export function createRenderer(
   canvas: HTMLCanvasElement,
-  district: DistrictLayout,
+  city: CityLayout,
   initial: GameSnapshot,
   assets: Assets,
 ): Renderer {
@@ -100,11 +107,12 @@ export function createRenderer(
   sunLight.position.copy(SUN_DIRECTION).multiplyScalar(100).setY(45);
   scene.add(sunLight);
 
-  const ground = createGround(district);
-  const buildings = createBuildings(district);
-  const ocean = createOcean(district.waterLevel);
-  const mall = createMall(district);
-  scene.add(ground, buildings.group, ocean.object, createStreetDressing(district));
+  const ground = createGround(city);
+  const buildings = createBuildings(city);
+  const { bounds } = city;
+  const ocean = createOcean(city.waterLevel, { x: (bounds.west + bounds.east) / 2, z: (bounds.north + bounds.south) / 2 });
+  const mall = createMall(city);
+  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city));
   if (mall) scene.add(mall.group);
 
   // The Player: an animated character with its origin at the feet, facing -Z.

@@ -99,12 +99,23 @@ export const PALETTE = {
   lampPole: '#2d2440',
   lampGlobe: '#ffd9f0',
   roadMarking: '#f4e9c8',
+  /** The Bridge: its roadway and sidewalks, the concrete embankment under its ramps, its railings and their neon. */
+  bridge: {
+    road: '#3d3550',
+    sidewalk: '#b9a7b8',
+    embankment: '#a3929c',
+    railing: '#e6e1ee',
+    railingNeon: '#22e5ff',
+  },
+  /** The fountain on Coral Heights' plaza: its pale stone basin, the water, and the lit jets. */
+  fountain: { basin: '#eadde6', water: '#3fb6c8', jet: '#bff6ff' },
   surfaces: {
     road: '#3d3550',
     'parking-lot': '#4a4160',
     sidewalk: '#b9a7b8',
     park: '#5fbf7a',
     promenade: '#c99a6b',
+    plaza: '#e0c9d2',
     beach: '#f2d9a0',
     pier: '#9b7653',
     'shallow-water': '#d9c58f',

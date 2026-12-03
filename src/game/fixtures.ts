@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { SURFACE_TOP, tileCentre, type DistrictLayout, type TileKind } from './district';
+import { isSurface, SURFACE_TOP, tileCentre, type DistrictLayout, type TileKind, type WorldLayout } from './district';
 import { rotate, type Quat, type Vec3 } from './geometry';
 import { seededRandom } from './random';
 
@@ -95,7 +95,7 @@ export function placeFixtures(layout: Omit<DistrictLayout, 'fixtures'>): Fixture
       const half = grid.tileSize / 2;
       const jitter = () => (random() - 0.5) * half;
 
-      if (kind !== 'building') {
+      if (isSurface(kind)) {
         const palmChance =
           kind === 'promenade' ? 1 : kind === 'park' ? 0.5 : kind === 'beach' && kindAt(r, c - 1) === 'promenade' ? 0.4 : 0;
         if (random() < palmChance) {
@@ -139,7 +139,7 @@ export function fixtureRotation({ yaw, tilt }: Fixture): Quat {
 }
 
 /** Makes each of the District's Fixtures solid: a fixed cylinder along its trunk or pole, leaning with it. */
-export function addFixtures(world: RAPIER.World, district: DistrictLayout) {
+export function addFixtures(world: RAPIER.World, district: WorldLayout) {
   for (const fixture of district.fixtures) {
     const { radius, height } = FIXTURE_SHAPES[fixture.kind];
     const halfHeight = (height * fixture.scale) / 2;
