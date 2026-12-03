@@ -6,7 +6,7 @@ An original open-world crime sandbox set in a fictional 1980s neon coastal city,
 
 **City**:
 Coral Bay, the whole fictional coastal city the game takes place in; an original place, not a copy of any existing game's map.
-_Avoid_: Map, island, level
+_Avoid_: Map, island, level (the pictures of it on screen are the Minimap and the Map Screen)
 
 **District**:
 A self-contained part of the City (blocks, streets, beach, waterfront) that can be added independently; the demo ships exactly one, Ocean Strip.
@@ -23,6 +23,14 @@ _Avoid_: Waypoint, marker, POI
 **Fixture**:
 A palm or street lamp standing in a District: solid, so the Player and the Vehicle cannot pass through it, but nothing breaks, moves or knocks it down. Not a Breakable Prop (a lamp post on a Landmark is one).
 _Avoid_: Obstacle, decoration, scenery (for the solid ones)
+
+**Minimap**:
+A small plan of the District around the Player, in a corner of the screen, turning with the view so that ahead is always up.
+_Avoid_: Radar, map
+
+**Map Screen**:
+The whole District's plan shown over the game, with its named places.
+_Avoid_: Map, world map, city map
 
 **Respawn**:
 Putting the Player, a Vehicle, a Target Dummy or a Breakable Prop back at its home Landmark or spot after it is lost (drowned, sunk, knocked down, destroyed, flipped).
