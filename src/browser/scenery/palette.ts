@@ -77,16 +77,22 @@ export const PALETTE = {
     downlight: '#fff0d8',
   },
   parkingLine: '#f4e9c8',
-  /** The Minimap and the Map Screen: buildings, the Mall, the frame's neon, the Player's arrow and the place names. */
+  /**
+   * The Minimap and the Map Screen: buildings, the Mall, the frame's neon, the Player's arrow and the place names; the
+   * Minimap's see-through backing (the sea).
+   */
   plan: {
     building: '#7a6890',
     mall: '#ff7ab8',
     frame: '#ff2e88',
     glow: '#22e5ff',
     player: '#ffe14d',
-    playerEdge: '#1a0f2e',
+    /** The dark edge round the Player's arrow, the N and the place names, so they read over any tile. */
+    outline: '#1a0f2e',
     north: '#ffffff',
     label: '#ffffff',
+    backing: 'rgb(30 79 110 / 0.55)',
+    planOpacity: 0.8,
   },
   lampPole: '#2d2440',
   lampGlobe: '#ffd9f0',

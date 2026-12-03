@@ -19,7 +19,12 @@ const BINDINGS = {
   reload: ['KeyR'],
   fists: ['Digit1'],
   pistol: ['Digit2'],
+  /** Opens and closes the Map Screen, which listens for it itself: it must work while the game is paused. */
+  map: ['KeyM'],
 } as const satisfies Record<string, readonly string[]>;
+
+/** The keys that open and close the Map Screen (KeyboardEvent.code). */
+export const MAP_KEYS: readonly string[] = BINDINGS.map;
 
 type Action = keyof typeof BINDINGS;
 

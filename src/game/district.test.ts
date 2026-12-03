@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buildDistrict, MALL_HEIGHT, playerStart, SURFACE_TOP, vehicleParkings, type DistrictDefinition } from './district';
+import {
+  buildDistrict,
+  MALL_HEIGHT,
+  playerStart,
+  SURFACE_TOP,
+  vehicleParkings,
+  type DistrictDefinition,
+} from './district';
 import { oceanStrip } from './districts/oceanStrip';
 import { createGame, NO_INPUT } from './game';
 import { hold } from './testing';
@@ -222,7 +229,8 @@ describe('District', () => {
     for (const vehicle of game.snapshot().vehicles) {
       const parking = parkings.get(vehicle.id)!;
       expect(vehicle.flipped, vehicle.id).toBe(false);
-      expect(Math.hypot(vehicle.position.x - parking.position.x, vehicle.position.z - parking.position.z), vehicle.id).toBeLessThan(0.3);
+      const moved = Math.hypot(vehicle.position.x - parking.position.x, vehicle.position.z - parking.position.z);
+      expect(moved, vehicle.id).toBeLessThan(0.3);
     }
   });
 
@@ -247,7 +255,7 @@ describe('District', () => {
     ).toThrow(/Landmark "shore": only place Landmarks carry a label/);
   });
 
-  it("Ocean Strip labels its places for the Map Screen", () => {
+  it('Ocean Strip labels its places for the Map Screen', () => {
     const labels = Object.fromEntries(
       buildDistrict(oceanStrip)
         .landmarks.filter(({ kind }) => kind === 'place')

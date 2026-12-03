@@ -1,10 +1,18 @@
 import type { DistrictLayout } from '../game/district';
 import type { GameSnapshot } from '../game/game';
-import { drawDistrictPlan, drawPlayerArrow, planPixel, playerOnPlan } from './planImage';
+import { MAP_KEYS } from './input';
+import type { GroundPoint } from './plan';
+import {
+  drawDistrictPlan,
+  drawPlayerArrow,
+  labelledPlaces,
+  outlinedText,
+  pixelRatio,
+  planPixel,
+  playerOnPlan,
+} from './planImage';
 import { PALETTE } from './scenery/palette';
 
-/** The key that opens and closes the Map Screen (KeyboardEvent.code). */
-const MAP_KEY = 'KeyM';
 /** The share of the screen the District's plan may fill. */
 const FILL = 0.86;
 
@@ -24,31 +32,31 @@ export function connectMapScreen(options: {
 }) {
   const { canvas, screen, plan: target, district, snapshot, onOpen, onClose } = options;
   const plan = drawDistrictPlan(district);
-  const places = district.landmarks.filter(({ label }) => label !== undefined);
-  const open = () => !screen.hidden;
+  const places = labelledPlaces(district);
+  const isOpen = () => !screen.hidden;
+  const redraw = () => draw(target, plan, district, places, snapshot());
 
   const close = (resume: boolean) => {
-    if (!open()) return;
+    if (!isOpen()) return;
     screen.hidden = true;
     onClose(resume);
   };
 
   window.addEventListener('keydown', (event) => {
-    if (event.code !== MAP_KEY || event.repeat || document.pointerLockElement !== canvas) return;
-    event.preventDefault();
-    if (open()) {
+    if (!MAP_KEYS.includes(event.code) || event.repeat || document.pointerLockElement !== canvas) return;
+    if (isOpen()) {
       close(true);
       return;
     }
     screen.hidden = false;
-    draw(target, plan, district, places, snapshot());
+    redraw();
     onOpen();
   });
   document.addEventListener('pointerlockchange', () => {
     if (document.pointerLockElement !== canvas) close(false);
   });
   window.addEventListener('resize', () => {
-    if (open()) draw(target, plan, district, places, snapshot());
+    if (isOpen()) redraw();
   });
 }
 
@@ -56,19 +64,19 @@ function draw(
   target: HTMLCanvasElement,
   plan: HTMLCanvasElement,
   district: DistrictLayout,
-  places: DistrictLayout['landmarks'],
+  places: ReturnType<typeof labelledPlaces>,
   snapshot: GameSnapshot,
 ) {
-  const ratio = Math.min(window.devicePixelRatio, 2);
+  const ratio = pixelRatio();
   target.width = Math.round(target.clientWidth * ratio);
   target.height = Math.round(target.clientHeight * ratio);
   const context = target.getContext('2d')!;
   const scale = Math.min((target.width * FILL) / plan.width, (target.height * FILL) / plan.height);
   const left = (target.width - plan.width * scale) / 2;
   const top = (target.height - plan.height * scale) / 2;
-  const onScreen = (point: { x: number; z: number }) => {
+  const onScreen = (point: GroundPoint) => {
     const pixel = planPixel(district, point);
-    return { x: left + pixel.x * scale, y: top + pixel.z * scale };
+    return { x: left + pixel.x * scale, y: top + pixel.y * scale };
   };
 
   context.clearRect(0, 0, target.width, target.height);
@@ -81,29 +89,21 @@ function draw(
   context.restore();
   context.drawImage(plan, left, top, plan.width * scale, plan.height * scale);
 
-  // The named places: a dot and the label above it.
+  // The named places: a dot and the name above it.
   context.font = `800 ${Math.round(15 * ratio)}px system-ui, sans-serif`;
   context.textAlign = 'center';
   context.textBaseline = 'bottom';
-  context.lineJoin = 'round';
   for (const { position, label } of places) {
     const { x, y } = onScreen(position);
     context.fillStyle = PALETTE.plan.glow;
     context.beginPath();
     context.arc(x, y, 4 * ratio, 0, Math.PI * 2);
     context.fill();
-    context.lineWidth = 4 * ratio;
-    context.strokeStyle = PALETTE.plan.playerEdge;
-    context.strokeText(label!, x, y - 7 * ratio);
-    context.fillStyle = PALETTE.plan.label;
-    context.fillText(label!, x, y - 7 * ratio);
+    outlinedText(context, label, x, y - 7 * ratio, PALETTE.plan.label, 4 * ratio);
   }
 
+  // North is up, so the arrow turns by the facing alone (positive yaw turns left: anticlockwise on screen).
   const { position, facing } = playerOnPlan(snapshot);
-  const { x, y } = onScreen(position);
-  context.save();
-  context.translate(x, y);
-  context.rotate(-facing);
-  drawPlayerArrow(context, 22 * ratio);
-  context.restore();
+  const player = onScreen(position);
+  drawPlayerArrow(context, player.x, player.y, -facing, 22 * ratio);
 }

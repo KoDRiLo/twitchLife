@@ -55,15 +55,12 @@ async function main() {
     window.__audio = audio;
   }
 
-  let lastFrame = performance.now();
   const loop = startLoop(game, {
     readInput: () => debug?.nextQueuedInput() ?? input.read(),
     render: (view) => {
-      const now = performance.now();
       renderer.render(view);
       hud.update(view.current);
-      minimap.update(view.current, view.current.look, (now - lastFrame) / 1000);
-      lastFrame = now;
+      minimap.update(view.current);
       audio.update(view.current);
     },
     onEvents: (events: GameEvent[]) => {
@@ -75,20 +72,23 @@ async function main() {
   });
   debug?.attach(loop);
 
+  /** What stops and starts with play, whichever screen (pause or the Map Screen) stopped it. */
+  const stopPlay = () => {
+    input.reset();
+    audio.pause();
+    minimap.show(false);
+  };
+  const startPlay = () => {
+    audio.resume();
+    minimap.show(true);
+  };
   connectScreens({
     canvas,
     overlay: element('#overlay'),
     title: element('#overlay-title'),
     loop,
-    onPause: () => {
-      input.reset();
-      audio.pause();
-      minimap.show(false);
-    },
-    onResume: () => {
-      audio.resume();
-      minimap.show(true);
-    },
+    onPause: stopPlay,
+    onResume: startPlay,
   });
 
   element('#map-title').textContent = district.name;
@@ -100,16 +100,13 @@ async function main() {
     snapshot: () => game.snapshot(),
     onOpen: () => {
       loop.pause();
-      input.reset();
-      audio.pause();
-      minimap.show(false);
+      stopPlay();
     },
     onClose: (resume) => {
       input.reset();
       if (!resume) return;
       loop.resume();
-      audio.resume();
-      minimap.show(true);
+      startPlay();
     },
   });
 
