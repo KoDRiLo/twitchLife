@@ -53,6 +53,8 @@ export interface PlayerBody {
   readonly facing: number;
   readonly onGround: boolean;
   readonly locomotion: Locomotion;
+  /** The furthest point from `from` towards `to` that is not inside a wall, keeping `margin` metres clear of it. */
+  clearPoint(from: Vec3, to: Vec3, margin: number): Vec3;
   /** Where the Player could stand at `point`: on the ground below it, with room for the body, touching nothing but `ignoring`. */
   standingSpotAt(point: Vec3, ignoring: RAPIER.RigidBody): Vec3 | undefined;
 }
@@ -159,6 +161,17 @@ export function createPlayerBody(world: RAPIER.World, start: Vec3): PlayerBody {
     get locomotion() {
       return locomotion;
     },
+    clearPoint(from, to, margin) {
+      const offset = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+      const length = Math.hypot(offset.x, offset.y, offset.z);
+      if (length === 0) return to;
+      const direction = { x: offset.x / length, y: offset.y / length, z: offset.z / length };
+      const hit = world.castRay(new RAPIER.Ray(from, direction), length + margin, true, undefined, undefined, collider);
+      if (!hit) return to;
+      const reach = Math.max(0, hit.timeOfImpact - margin);
+      return { x: from.x + direction.x * reach, y: from.y + direction.y * reach, z: from.z + direction.z * reach };
+    },
+
     standingSpotAt(point, ignoring) {
       const ground = world.castRay(
         new RAPIER.Ray({ x: point.x, y: point.y + 1, z: point.z }, { x: 0, y: -1, z: 0 }),

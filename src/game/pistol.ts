@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import type { Vec3 } from './geometry';
+import { along, cross, unit, type Vec3 } from './geometry';
 import { STEP_SECONDS, type GameEvent, type PistolSnapshot } from './model';
 import type { TargetDummies } from './targetDummies';
 
@@ -12,20 +12,10 @@ const DAMAGE = 34;
 /** Largest angle (radians) a shot from the hip strays from where the Player looks. */
 const HIP_SPREAD = 0.06;
 
-const unit = (v: Vec3): Vec3 => {
-  const length = Math.hypot(v.x, v.y, v.z);
-  return { x: v.x / length, y: v.y / length, z: v.z / length };
-};
-
 /** Two directions at right angles to `forward`, to spread shots around it. */
 function across(forward: Vec3): [Vec3, Vec3] {
   const side = unit({ x: -forward.z, y: 0, z: forward.x });
-  const up = {
-    x: side.y * forward.z - side.z * forward.y,
-    y: side.z * forward.x - side.x * forward.z,
-    z: side.x * forward.y - side.y * forward.x,
-  };
-  return [side, up];
+  return [side, cross(side, forward)];
 }
 
 /**
@@ -45,9 +35,13 @@ export function createPistol(world: RAPIER.World, dummies: TargetDummies, random
   };
 
   return {
-    /** Pulls the trigger: fires from `from` along `forward` (unit), unless reloading, empty or too soon after a shot. */
+    /**
+     * Pulls the trigger: fires from `from` along `forward` (unit), unless reloading or too soon after a shot; on an
+     * empty magazine (its Reload cancelled by a Weapon switch) it starts the Reload instead.
+     */
     fire(from: Vec3, forward: Vec3, aimed: boolean, tick: number, emit: (event: GameEvent) => void) {
-      if (reloadLeft !== null || magazine === 0 || cooldown > 0) return;
+      if (magazine === 0) return startReload(tick, emit);
+      if (reloadLeft !== null || cooldown > 0) return;
       let direction = forward;
       if (!aimed) {
         const [side, up] = across(forward);
@@ -61,14 +55,7 @@ export function createPistol(world: RAPIER.World, dummies: TargetDummies, random
       }
 
       const hit = world.castRayAndGetNormal(new RAPIER.Ray(from, direction), RANGE, true);
-      const impact = hit && {
-        point: {
-          x: from.x + direction.x * hit.timeOfImpact,
-          y: from.y + direction.y * hit.timeOfImpact,
-          z: from.z + direction.z * hit.timeOfImpact,
-        },
-        normal: { ...hit.normal },
-      };
+      const impact = hit && { point: along(from, direction, hit.timeOfImpact), normal: { ...hit.normal } };
       const target = hit ? dummies.at(hit.collider) : undefined;
       emit({ type: 'shot', tick, from, direction, ...(impact && { impact }), ...(target && { target }) });
       if (target && impact) {

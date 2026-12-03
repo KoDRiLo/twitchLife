@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GameEvent, Vec3 } from '../game/game';
 import { PALETTE } from './scenery/palette';
 import { glowMaterial } from './scenery/helpers';
+import { toVector } from './vectors';
 
 const MAX_PARTICLES_PER_COLOUR = 120;
 /** Particles fall a little, slower than real gravity. */
@@ -60,7 +61,7 @@ export function createEffects() {
         const velocity = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5 + style.upward, Math.random() - 0.5)
           .normalize()
           .multiplyScalar(style.speed * (0.5 + Math.random() * 0.5));
-        particles.push({ position: new THREE.Vector3(at.x, at.y, at.z), velocity, age: 0, lifetime: style.lifetime });
+        particles.push({ position: toVector(at), velocity, age: 0, lifetime: style.lifetime });
       }
     }
   };

@@ -13,14 +13,15 @@ function interactHint({ player }: GameSnapshot): string {
   return '';
 }
 
-/** Heads-up display; only reads snapshots. */
-/** "magazine / ∞" for the Pistol, with the Reload's progress; nothing for Fists. */
+/** "magazine / ∞" for the Pistol, with the Reload's progress while reloading; nothing for Fists. */
 function ammoText({ player }: GameSnapshot): string {
   if (player.weapon !== 'pistol') return '';
   const { magazine, reloading } = player.pistol;
-  return reloading === null ? `${magazine} / ∞` : `перезарядка ${Math.round(reloading * 100)}%`;
+  const ammo = `${magazine} / ∞`;
+  return reloading === null ? ammo : `${ammo}  ⟳ ${Math.round(reloading * 100)}%`;
 }
 
+/** Heads-up display; only reads snapshots. */
 export function createHud(elements: {
   health: HTMLElement;
   hint: HTMLElement;

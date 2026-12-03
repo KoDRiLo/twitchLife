@@ -4,7 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { aimViewpoint, isSeated, PLAYER_SHAPE, type CombatSnapshot, type GameEvent, type GameSnapshot, type Look } from '../game/game';
+import { isSeated, PLAYER_SHAPE, type CombatSnapshot, type GameEvent, type GameSnapshot, type Look } from '../game/game';
 import type { DistrictLayout, SurfaceKind } from '../game/district';
 import { lerpAngle } from '../game/angles';
 import { ON_FOOT_FRAMING, ThirdPersonCamera, type Framing } from './camera';
@@ -32,9 +32,9 @@ const FIELD_OF_VIEW = 60;
 const AIM_FIELD_OF_VIEW = 42;
 /** How fast the camera moves into and out of the aiming view (1/s). */
 const AIM_BLEND_RATE = 10;
-/** Where the gun sits in the right hand, relative to the Player's feet: lowered, and raised to the eye when aiming. */
-const GUN_LOWERED = new THREE.Vector3(PLAYER_SHAPE.radius + 0.08, 1.0, -0.15);
-const GUN_RAISED = new THREE.Vector3(0.3, 1.45, -0.55);
+/** Where the Pistol sits in the right hand, relative to the Player's feet: lowered, and raised to the eye when aiming. */
+const PISTOL_LOWERED = new THREE.Vector3(PLAYER_SHAPE.radius + 0.08, 1.0, -0.15);
+const PISTOL_RAISED = new THREE.Vector3(0.3, 1.45, -0.55);
 
 /** In a Vehicle the camera sits further back, behind it. */
 const VEHICLE_FRAMING: Framing = { pivotHeight: 1.3, distance: 7.5 };
@@ -129,11 +129,11 @@ export function createRenderer(
   });
   scene.add(player);
 
-  const gun = new THREE.Mesh(
+  const pistolModel = new THREE.Mesh(
     new THREE.BoxGeometry(0.08, 0.16, 0.3),
-    new THREE.MeshStandardMaterial({ color: PALETTE.pistol.gun, metalness: 0.7, roughness: 0.3 }),
+    new THREE.MeshStandardMaterial({ color: PALETTE.pistol.body, metalness: 0.7, roughness: 0.3 }),
   );
-  player.add(gun);
+  player.add(pistolModel);
   const muzzle = new THREE.Vector3();
 
   const dummies = createDummyModels(initial.dummies);
@@ -182,7 +182,7 @@ export function createRenderer(
     handle(events) {
       dummies.handle(events);
       effects.handle(events);
-      shots.handle(events, gun.getWorldPosition(muzzle));
+      shots.handle(events, pistolModel.getWorldPosition(muzzle));
     },
 
     render({ previous, current, alpha }) {
@@ -205,8 +205,8 @@ export function createRenderer(
       shots.update(seconds);
 
       const aiming = current.player.aiming;
-      gun.visible = current.player.weapon === 'pistol';
-      gun.position.copy(aiming ? GUN_RAISED : GUN_LOWERED);
+      pistolModel.visible = current.player.weapon === 'pistol';
+      pistolModel.position.copy(aiming ? PISTOL_RAISED : PISTOL_LOWERED);
       aimBlend += ((aiming ? 1 : 0) - aimBlend) * Math.min(1, AIM_BLEND_RATE * seconds);
 
       look.yaw = lerpAngle(previous.look.yaw, current.look.yaw, alpha);
@@ -221,7 +221,7 @@ export function createRenderer(
       else {
         // Between the usual orbit and the aiming view, whose centre is exactly the line shots fly along.
         onFootPivot.copy(player.position).y += ON_FOOT_FRAMING.pivotHeight;
-        aimPivot.copy(aimViewpoint(player.position, look));
+        aimPivot.lerpVectors(from.copy(previous.player.aimFrom), to.copy(current.player.aimFrom), alpha);
         cameraDistance = thirdPerson.update(onFootPivot.lerp(aimPivot, aimBlend), look, {
           pivotHeight: 0,
           distance: ON_FOOT_FRAMING.distance + (AIM_DISTANCE - ON_FOOT_FRAMING.distance) * aimBlend,

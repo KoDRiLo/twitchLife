@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { GameEvent } from '../game/game';
+import { along } from '../game/geometry';
+import { toVector } from './vectors';
 import { PALETTE } from './scenery/palette';
 import { glowMaterial } from './scenery/helpers';
 
@@ -38,7 +40,7 @@ export function createShotEffects() {
   return {
     object,
 
-    /** Reacts to shots; `muzzle` is where the gun is now. */
+    /** Reacts to shots; `muzzle` is where the Pistol's muzzle is now. */
     handle(events: GameEvent[], muzzle: THREE.Vector3) {
       for (const event of events) {
         if (event.type !== 'shot') continue;
@@ -46,11 +48,7 @@ export function createShotEffects() {
         flashLight.position.copy(muzzle);
         flashLeft = FLASH_SECONDS;
 
-        const end = event.impact
-          ? new THREE.Vector3(event.impact.point.x, event.impact.point.y, event.impact.point.z)
-          : new THREE.Vector3(event.direction.x, event.direction.y, event.direction.z)
-              .multiplyScalar(TRACER_REACH)
-              .add(new THREE.Vector3(event.from.x, event.from.y, event.from.z));
+        const end = toVector(event.impact?.point ?? along(event.from, event.direction, TRACER_REACH));
         if (tracers.length >= MAX_TRACERS) object.remove(tracers.shift()!.line);
         const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([muzzle.clone(), end]), tracerMaterial);
         object.add(line);
@@ -60,7 +58,7 @@ export function createShotEffects() {
         if (event.impact && !event.target) {
           if (holes.length >= MAX_BULLET_HOLES) object.remove(holes.shift()!.mesh);
           const hole = new THREE.Mesh(holeGeometry, holeMaterial);
-          normal.set(event.impact.normal.x, event.impact.normal.y, event.impact.normal.z);
+          normal.copy(event.impact.normal);
           hole.position.copy(end).addScaledVector(normal, 0.005);
           hole.quaternion.setFromUnitVectors(forward, normal);
           object.add(hole);

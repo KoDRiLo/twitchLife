@@ -1,4 +1,4 @@
-import type { InputFrame } from '../game/game';
+import type { InputFrame, Weapon } from '../game/game';
 
 /** Radians of look rotation per pixel of mouse movement. */
 const MOUSE_SENSITIVITY = 0.0025;
@@ -22,6 +22,9 @@ const BINDINGS = {
 } as const satisfies Record<string, readonly string[]>;
 
 type Action = keyof typeof BINDINGS;
+
+/** The keys that pick a Weapon directly, by Weapon. */
+const WEAPON_KEYS = ['fists', 'pistol'] as const satisfies readonly (Action & Weapon)[];
 
 const ACTION_BY_CODE = new Map<string, Action>(
   Object.entries(BINDINGS).flatMap(([action, codes]) =>
@@ -103,8 +106,8 @@ export function createKeyboardMouseInput(canvas: HTMLCanvasElement): KeyboardMou
         attack: active('attack'),
         aim: active('aim'),
         reload: active('reload'),
-        selectWeapon: tapped.has('fists') ? 'fists' : tapped.has('pistol') ? 'pistol' : null,
-        cycleWeapon: Math.sign(wheel),
+        selectWeapon: WEAPON_KEYS.find((weapon) => tapped.has(weapon)) ?? null,
+        cycleWeapon: wheel > 0 ? 1 : wheel < 0 ? -1 : 0,
         look: { yaw: -mouseX * MOUSE_SENSITIVITY, pitch: -mouseY * MOUSE_SENSITIVITY },
       };
       tapped.clear();

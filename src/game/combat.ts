@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { createFists } from './fists';
-import type { Vec3 } from './geometry';
+import { along, type Vec3 } from './geometry';
 import { WEAPONS, type GameEvent, type InputFrame, type Look, type PlayerSnapshot, type Weapon } from './model';
 import { createPistol } from './pistol';
 import type { PlayerBody } from './player';
@@ -11,16 +11,10 @@ import type { TargetDummies } from './targetDummies';
  * The point the Player aims from: over their right shoulder. Shots start here and fly along the look direction; the
  * renderer puts the aiming camera on the same line, so the crosshair in the middle of the screen is where shots go.
  */
-export const SHOULDER = { right: 0.5, height: 1.6 } as const;
+const SHOULDER = { right: 0.5, height: 1.6 } as const;
 
-/** Where shots start for a Player standing at `feet` and looking along `look`. */
-export function aimViewpoint(feet: Vec3, look: Look): Vec3 {
-  return {
-    x: feet.x + Math.cos(look.yaw) * SHOULDER.right,
-    y: feet.y + SHOULDER.height,
-    z: feet.z - Math.sin(look.yaw) * SHOULDER.right,
-  };
-}
+/** Gap kept between the aim point and a wall at the shoulder. */
+const WALL_MARGIN = 0.05;
 /** While punching the Player still moves, at this fraction of walking speed. */
 const PUNCHING_PACE = 0.4;
 /** While aiming the Player walks (never runs), at this fraction of walking speed. */
@@ -46,6 +40,13 @@ export function createCombat(world: RAPIER.World, player: PlayerBody, dummies: T
   let attackHeld = false;
   let reloadHeld = false;
   let aiming = false;
+
+  /** Over the right shoulder, from the middle of the head; pulled in when a wall is at the shoulder. */
+  const aimFrom = (look: Look): Vec3 => {
+    const head = along(player.feet(), { x: 0, y: 1, z: 0 }, SHOULDER.height);
+    const right = { x: Math.cos(look.yaw), y: 0, z: -Math.sin(look.yaw) };
+    return player.clearPoint(head, along(head, right, SHOULDER.right), WALL_MARGIN);
+  };
 
   const switchTo = (next: Weapon) => {
     if (next === weapon) return;
@@ -74,7 +75,7 @@ export function createCombat(world: RAPIER.World, player: PlayerBody, dummies: T
       else if (weapon === 'fists' && attackPressed) fists.press(look.yaw);
       else if (weapon === 'pistol') {
         if (reloadPressed) pistol.reload(tick, emit);
-        if (attackPressed) pistol.fire(aimViewpoint(player.feet(), look), lookDirection(look), aiming, tick, emit);
+        if (attackPressed) pistol.fire(aimFrom(look), lookDirection(look), aiming, tick, emit);
       }
       fists.step(tick, look.yaw, emit);
       pistol.step(tick, emit);
@@ -87,10 +88,11 @@ export function createCombat(world: RAPIER.World, player: PlayerBody, dummies: T
       return { input: { ...input, run: false, move: { x: input.move.x * pace, z: input.move.z * pace } }, turn: false };
     },
 
-    snapshot: (): Pick<PlayerSnapshot, 'weapon' | 'combat' | 'aiming' | 'pistol'> => ({
+    snapshot: (look: Look): Pick<PlayerSnapshot, 'weapon' | 'combat' | 'aiming' | 'aimFrom' | 'pistol'> => ({
       weapon,
       combat: fists.snapshot(),
       aiming,
+      aimFrom: aimFrom(look),
       pistol: pistol.snapshot(),
     }),
   };

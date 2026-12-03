@@ -18,8 +18,8 @@ export const PALETTE = {
   /** Hit sparks and the puff of a missed punch. */
   hitSpark: ['#ffe14d', '#ff2e88', '#22e5ff'],
   missPuff: '#ffffff',
-  /** Pistol: the gun, its muzzle flash and tracer, and bullet marks. */
-  pistol: { gun: '#202028', flash: '#fff1a8', tracer: '#ffe14d', bulletHole: '#141018', ricochet: '#ffd27a' },
+  /** The Pistol's body, its muzzle flash and tracer, and bullet marks. */
+  pistol: { body: '#202028', flash: '#fff1a8', tracer: '#ffe14d', bulletHole: '#141018', ricochet: '#ffd27a' },
   /** The placeholder Vehicle. */
   car: { body: '#ff3d8b', cabin: '#1a1030', tyre: '#151515', rim: '#d8d8e0', headlight: '#fff4c8', taillight: '#ff2030' },
   neon: ['#ff2e88', '#22e5ff', '#ffe14d', '#b55cff', '#4dff9a'],

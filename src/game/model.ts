@@ -32,7 +32,7 @@ export interface InputFrame {
   /** A Weapon picked directly this step (keys 1/2), if any. */
   selectWeapon: Weapon | null;
   /** Steps through the Weapons this step (mouse wheel): +1 next, -1 previous, 0 none. */
-  cycleWeapon: number;
+  cycleWeapon: -1 | 0 | 1;
   /** Change of look direction for this step. */
   look: Look;
 }
@@ -109,6 +109,8 @@ export interface PlayerSnapshot {
   combat: CombatSnapshot;
   /** Aiming the Pistol over the shoulder. */
   aiming: boolean;
+  /** Where shots start: over the right shoulder (pulled in when a wall is there); the aiming camera looks from behind it. */
+  aimFrom: Vec3;
   pistol: PistolSnapshot;
 }
 

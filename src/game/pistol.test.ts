@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aimViewpoint, createGame, NO_INPUT, type Game, type GameEvent, type InputFrame } from './game';
+import { createGame, NO_INPUT, type Game, type GameEvent, type InputFrame } from './game';
 import type { Box, Vec3 } from './geometry';
 import { flatLayout, hold } from './testing';
 
@@ -33,7 +33,7 @@ async function range(options: { dummies?: Vec3[]; solids?: Box[]; parking?: Vec3
 function aimAt(game: Game, point: Vec3) {
   for (let i = 0; i < 3; i++) {
     const { player, look } = game.snapshot();
-    const from = aimViewpoint(player.position, look);
+    const from = player.aimFrom;
     const dx = point.x - from.x;
     const dz = point.z - from.z;
     const yaw = Math.atan2(-dx, -dz);
@@ -155,6 +155,30 @@ describe('Pistol', () => {
 
     expect(game.snapshot().player.pistol).toMatchObject({ magazine: 10, reloading: null });
     expect(game.drainEvents().map((event) => event.type)).toEqual(['reload-started']);
+  });
+
+  it('an empty magazine whose Reload was cancelled reloads when the trigger is pulled', async () => {
+    const game = await range();
+    for (let i = 0; i < 12; i++) shoot(game, aim);
+    step(game, { selectWeapon: 'fists' });
+    step(game, { selectWeapon: 'pistol' });
+    expect(game.snapshot().player.pistol).toMatchObject({ magazine: 0, reloading: null });
+
+    shoot(game, aim);
+    hold(game, NO_INPUT, 1.6);
+    shoot(game, aim);
+
+    expect(ofType(game.drainEvents(), 'shot').length).toBe(13);
+  });
+
+  it('standing with a wall at the right shoulder, the shot still flies', async () => {
+    const wall: Box = { center: { x: 0.65, y: 1.5, z: 0 }, halfExtents: { x: 0.2, y: 1.5, z: 3 } };
+    const game = await range({ dummies: [AHEAD], solids: [wall] });
+
+    aimAt(game, chest(AHEAD));
+    shoot(game, aim);
+
+    expect(ofType(game.drainEvents(), 'shot')).toMatchObject([{ target: 'dummy-1' }]);
   });
 
   it('R with a full magazine does nothing', async () => {

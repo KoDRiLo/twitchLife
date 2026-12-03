@@ -33,3 +33,22 @@ export function rotate(q: Quat, v: Vec3): Vec3 {
 
 /** Distance between two points on the ground plane (ignoring height). */
 export const groundDistance = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** `v` scaled to length 1. */
+export function unit(v: Vec3): Vec3 {
+  const length = Math.hypot(v.x, v.y, v.z);
+  return { x: v.x / length, y: v.y / length, z: v.z / length };
+}
+
+export const cross = (a: Vec3, b: Vec3): Vec3 => ({
+  x: a.y * b.z - a.z * b.y,
+  y: a.z * b.x - a.x * b.z,
+  z: a.x * b.y - a.y * b.x,
+});
+
+/** The point `distance` from `from` along `direction`. */
+export const along = (from: Vec3, direction: Vec3, distance: number): Vec3 => ({
+  x: from.x + direction.x * distance,
+  y: from.y + direction.y * distance,
+  z: from.z + direction.z * distance,
+});

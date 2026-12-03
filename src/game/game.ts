@@ -16,7 +16,6 @@ export * from './model';
 export { PLAYER_SHAPE } from './player';
 export { VEHICLE_SHAPE } from './vehicle';
 export { DUMMY_SHAPE } from './targetDummies';
-export { aimViewpoint, SHOULDER } from './combat';
 export type { Vec3 } from './geometry';
 
 const PLAYER_MAX_HEALTH = 100;
@@ -182,7 +181,7 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
           mode: seat.mode,
           canEnterVehicle: seat.canEnter(standing()),
           health,
-          ...combat.snapshot(),
+          ...combat.snapshot(look),
         },
         vehicle: {
           position: vehicle.position(),
