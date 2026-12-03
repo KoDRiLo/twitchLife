@@ -1,36 +1,45 @@
+import type * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-/** The models the game draws, loaded before it starts (see CREDITS.md for where they come from). */
-export interface Assets {
-  /** The Player: a rigged character with all its animations. */
-  player: GLTF;
-  /** The Vehicle's body and wheels. */
-  car: GLTF;
-}
-
+/** The models the game draws, loaded before it starts (see CREDITS.md for where they come from), by where they are. */
 const MODELS = {
+  /** The Player: a rigged character with all its animations. */
   player: 'models/player.glb',
-  car: 'models/car/sedan-sports.glb',
+  /** The Vehicle's body and wheels. */
+  vehicle: 'models/car/sedan-sports.glb',
 } as const;
 
-/** Loads every model; `onProgress` gets 0..1 as bytes arrive. */
+export type Assets = Record<keyof typeof MODELS, GLTF>;
+
+/**
+ * Loads every model; `onProgress` gets 0..1, the average of how far each file has come (a file whose size the server
+ * does not tell counts as not started until it is done), so the bar never goes back.
+ */
 export async function loadAssets(onProgress: (fraction: number) => void): Promise<Assets> {
   const loader = new GLTFLoader();
   const base = import.meta.env.BASE_URL;
-  const received: Record<string, number> = {};
-  const total: Record<string, number> = {};
-  const report = () => {
-    const sum = (values: Record<string, number>) => Object.values(values).reduce((a, b) => a + b, 0);
-    const expected = sum(total);
-    onProgress(expected > 0 ? Math.min(1, sum(received) / expected) : 0);
+  const done: Record<string, number> = {};
+  const count = Object.keys(MODELS).length;
+  const report = (name: string, fraction: number) => {
+    done[name] = Math.max(done[name] ?? 0, Math.min(1, fraction));
+    onProgress(Object.values(done).reduce((a, b) => a + b, 0) / count);
   };
-  const load = (name: string, path: string) =>
-    loader.loadAsync(base + path, (event: ProgressEvent) => {
-      received[name] = event.loaded;
-      if (event.lengthComputable) total[name] = event.total;
-      report();
-    });
-  const [player, car] = await Promise.all([load('player', MODELS.player), load('car', MODELS.car)]);
+  const entries = await Promise.all(
+    Object.entries(MODELS).map(async ([name, path]) => {
+      const gltf = await loader.loadAsync(base + path, (event: ProgressEvent) => {
+        if (event.lengthComputable && event.total > 0) report(name, event.loaded / event.total);
+      });
+      report(name, 1);
+      return [name, gltf] as const;
+    }),
+  );
   onProgress(1);
-  return { player, car };
+  return Object.fromEntries(entries) as Assets;
+}
+
+/** The part of a loaded model called `name`; `model` names the model in the error when it has none. */
+export function childNamed(root: THREE.Object3D, name: string, model: string): THREE.Object3D {
+  const found = root.getObjectByName(name);
+  if (!found) throw new Error(`${model} has no "${name}"`);
+  return found;
 }

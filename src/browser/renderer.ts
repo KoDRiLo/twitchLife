@@ -33,6 +33,11 @@ const AIM_FIELD_OF_VIEW = 42;
 /** How fast the camera moves into and out of the aiming view (1/s). */
 const AIM_BLEND_RATE = 10;
 
+/** The Pistol's size (m), how far its barrel reaches past the grip, and where the grip sits in the right hand. */
+const PISTOL_SIZE = { x: 0.05, y: 0.12, z: 0.22 };
+const PISTOL_BARREL_AHEAD = 0.06;
+const PISTOL_IN_HAND = new THREE.Vector3(0, 0.08, 0.03);
+
 /** In a Vehicle the camera sits further back, behind it. */
 const VEHICLE_FRAMING: Framing = { pivotHeight: 1.3, distance: 7.5 };
 
@@ -104,12 +109,12 @@ export function createRenderer(
   player.add(character.object);
   scene.add(player);
 
-  // The Pistol, held in the right hand.
+  // The Pistol, held in the right hand: a block, its barrel along the hand's Z axis, gripped across the palm.
   const pistolModel = new THREE.Mesh(
-    new THREE.BoxGeometry(0.05, 0.12, 0.22).translate(0, 0, 0.06),
+    new THREE.BoxGeometry(PISTOL_SIZE.x, PISTOL_SIZE.y, PISTOL_SIZE.z).translate(0, 0, PISTOL_BARREL_AHEAD),
     new THREE.MeshStandardMaterial({ color: PALETTE.pistol.body, metalness: 0.7, roughness: 0.3 }),
   );
-  pistolModel.position.set(0, 0.08, 0.03);
+  pistolModel.position.copy(PISTOL_IN_HAND);
   character.rightHand.add(pistolModel);
   const muzzle = new THREE.Vector3();
 
@@ -119,7 +124,7 @@ export function createRenderer(
   const shots = createShotEffects();
   scene.add(dummies.object, props.object, effects.object, shots.object);
 
-  const vehicle = createVehicleModel(assets.car);
+  const vehicle = createVehicleModel(assets.vehicle);
   scene.add(vehicle.object);
 
   const thirdPerson = new ThirdPersonCamera(new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 1000), [
@@ -208,7 +213,7 @@ export function createRenderer(
         thirdPerson.camera.updateProjectionMatrix();
       }
       const opacity = cameraDistance < SEE_THROUGH_DISTANCE ? 0.25 : 1;
-      for (const material of character.materials) material.opacity = opacity;
+      character.setOpacity(opacity);
 
       // The sky follows the camera so its horizon never comes closer.
       sky.position.copy(thirdPerson.camera.position);

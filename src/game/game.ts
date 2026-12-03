@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { angleBetween, lerpAngle } from './angles';
 import { playerStart, vehicleParking, type DistrictLayout } from './district';
 import { scaled, type Vec3 } from './geometry';
-import { GRAVITY, NO_INPUT, STEP_SECONDS, type GameEvent, type GameSnapshot, type InputFrame, type Look } from './model';
+import { canFight, GRAVITY, NO_INPUT, STEP_SECONDS, type GameEvent, type GameSnapshot, type InputFrame, type Look } from './model';
 import { clamp } from './numbers';
 import { createPlayerBody } from './player';
 import { createVehicleBody, type DriverControls } from './vehicle';
@@ -13,7 +13,7 @@ import { createVehicleRespawn } from './vehicleRespawn';
 import { isOutOfDepth, nearestShore } from './water';
 
 export * from './model';
-export { PLAYER_SHAPE } from './player';
+export { PLAYER_SHAPE, RUN_SPEED, WALK_SPEED } from './player';
 export { VEHICLE_SHAPE, TOP_SPEED as VEHICLE_TOP_SPEED } from './vehicle';
 export { DUMMY_SHAPE, PROP_SHAPES, type PropShape } from './targets';
 export type { PropKind } from './district';
@@ -158,7 +158,7 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
       if (seat.seated() && !wasSeated) secondsSinceLook = LOOK_RECENTRE_DELAY;
 
       // Fighting is for the Player on foot only: not while Drowning, Entering or in the Vehicle.
-      combat.step(input, seat.mode === 'on-foot' && !drowning, look, tick + 1, emit);
+      combat.step(input, canFight(seat.mode, drowning ? 'drowning' : player.locomotion), look, tick + 1, emit);
 
       // Driven into deep water: the Player is thrown out into the sea (and Drowns, then Respawns on the shore).
       if (seat.occupied() && vehicleSunk()) {

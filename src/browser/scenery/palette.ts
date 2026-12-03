@@ -13,9 +13,9 @@ export const PALETTE = {
   skyLight: '#ffc2e0',
   groundLight: '#3a2050',
   sea: '#167a8c',
-  /** Target Dummies: a sandbag body on a post, with a neon target. */
   /** The Player's character: its body and the joints between its parts. */
   player: { body: '#25d9e6', joints: '#ff3d8b' },
+  /** Target Dummies: a sandbag body on a post, with a neon target. */
   dummy: { body: '#d9b98a', post: '#3a2a3a', target: '#ff2e88' },
   /** Breakable Props. */
   prop: { crate: '#b07a45', crateBand: '#5a3a24', hydrant: '#ff3d6e', hydrantCap: '#ffd27a', lampGlass: '#ffe9b0' },

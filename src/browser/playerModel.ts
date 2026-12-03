@@ -1,15 +1,22 @@
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import type { GameEvent, PlayerSnapshot } from '../game/game';
+import { canFight, RUN_SPEED, WALK_SPEED, type GameEvent, type PlayerSnapshot } from '../game/game';
+import { childNamed } from './assets';
 import { PALETTE } from './scenery/palette';
 
 /** How long animations take to blend into each other (s); quick moves (punches, a Reload) blend in at once. */
 const BLEND_SECONDS = 0.18;
 const QUICK_BLEND_SECONDS = 0.05;
-/** Ground speed (m/s) each moving animation was made for, so feet keep up with the Player without sliding. */
-const JOG_SPEED = 3.5;
-const SPRINT_SPEED = 7;
+/**
+ * Ground speed (m/s) the jog and sprint animations cover (measured from their root motion): they play slower to
+ * match the Player's walking and running speeds, so the feet do not slide.
+ */
+const JOG_ANIMATION_SPEED = 5.36;
+const SPRINT_ANIMATION_SPEED = 8.25;
+/** How much faster the reach for the door plays, to fit into Entering, and the landing and standing-up moves. */
+const REACH_PACE = 3;
+const FLOURISH_PACE = 2;
 /** How long the landing and the getting-up-from-the-seat moves play, at most (s). */
 const LANDING_SECONDS = 0.35;
 const STAND_UP_SECONDS = 0.4;
@@ -116,13 +123,24 @@ export function createPlayerModel(gltf: GLTF) {
       materials.push(material);
     }
   });
-  const bone = (name: string) => {
-    const found = figure.getObjectByName(name);
-    if (!found) throw new Error(`The Player model has no "${name}" bone`);
-    return found;
+  const chest = childNamed(figure, 'spine_03', 'The Player model');
+  const rightHand = childNamed(figure, 'hand_r', 'The Player model');
+
+  /**
+   * Aiming up or down: the chest leans with the look, about the character's own side-to-side axis (the aiming pose
+   * twists the chest, so its own axes point elsewhere).
+   */
+  const leanAxis = new THREE.Vector3();
+  const towardsChest = new THREE.Quaternion();
+  const leaning = new THREE.Quaternion();
+  const lean = (angle: number) => {
+    const parent = chest.parent!;
+    parent.updateWorldMatrix(true, false);
+    // The figure's side axis, seen from the chest's parent bone.
+    parent.getWorldQuaternion(towardsChest).invert().multiply(figure.getWorldQuaternion(leaning));
+    leanAxis.set(1, 0, 0).applyQuaternion(towardsChest);
+    chest.quaternion.premultiply(leaning.setFromAxisAngle(leanAxis, angle));
   };
-  const chest = bone('spine_03');
-  const rightHand = bone('hand_r');
 
   const clips = new Map(gltf.animations.map((clip) => [clip.name, clip]));
   const mixer = new THREE.AnimationMixer(figure);
@@ -131,18 +149,28 @@ export function createPlayerModel(gltf: GLTF) {
 
   /** A short one-off move in progress (landing, standing up from the seat) and how long it still plays. */
   let flourish: { name: string; secondsLeft: number } | undefined;
-  /** The Pistol's recoil is playing (s left). */
+  /** The Pistol's recoil is playing (s left), and a new shot has just been fired. */
   let shooting = 0;
+  let newShot = false;
   let wasSeated = false;
+
+  /** What the upper body does on its own (punching, the Pistol), following the game's progress where it reports one. */
+  const upperBodyMove = ({ combat, weapon, pistol, aiming }: PlayerSnapshot) => {
+    if (combat.state === 'punching') return { name: PUNCHES[combat.comboStep - 1] ?? PUNCHES[0], progress: combat.progress };
+    if (weapon !== 'pistol') return undefined;
+    if (pistol.reloading !== null) return { name: PISTOL.reload, progress: pistol.reloading };
+    if (shooting > 0) return { name: PISTOL.shoot, once: true };
+    return { name: aiming ? PISTOL.aim : PISTOL.hold };
+  };
 
   /** The whole-body move for the Player's state. */
   const wholeBody = (player: PlayerSnapshot): { name: string; speed?: number; once?: boolean } => {
     if (player.movement === 'drowning') return { name: MOVES.drowning };
-    if (player.mode === 'entering') return { name: MOVES.entering, once: true, speed: 3 };
-    if (flourish) return { name: flourish.name, once: true, speed: 2 };
+    if (player.mode === 'entering') return { name: MOVES.entering, once: true, speed: REACH_PACE };
+    if (flourish) return { name: flourish.name, once: true, speed: FLOURISH_PACE };
     if (!player.onGround) return { name: MOVES.airborne };
-    if (player.movement === 'run') return { name: MOVES.run, speed: SPRINT_SPEED / 7 };
-    if (player.movement === 'walk') return { name: MOVES.walk, speed: JOG_SPEED / 3.5 };
+    if (player.movement === 'run') return { name: MOVES.run, speed: RUN_SPEED / SPRINT_ANIMATION_SPEED };
+    if (player.movement === 'walk') return { name: MOVES.walk, speed: WALK_SPEED / JOG_ANIMATION_SPEED };
     return { name: MOVES.idle };
   };
 
@@ -150,13 +178,19 @@ export function createPlayerModel(gltf: GLTF) {
     object,
     /** The right hand, for holding the Pistol. */
     rightHand,
-    materials,
+    /** Fades the character, e.g. when the camera comes so close it would fill the screen. */
+    setOpacity(opacity: number) {
+      for (const material of materials) material.opacity = opacity;
+    },
 
     handle(events: GameEvent[]) {
       for (const event of events) {
         if (event.type === 'player-landed') flourish = { name: MOVES.landing, secondsLeft: LANDING_SECONDS };
         if (event.type === 'vehicle-exited') flourish = { name: MOVES.standingUp, secondsLeft: STAND_UP_SECONDS };
-        if (event.type === 'shot') shooting = clips.get(PISTOL.shoot)!.duration;
+        if (event.type === 'shot') {
+          shooting = clips.get(PISTOL.shoot)?.duration ?? 0;
+          newShot = true;
+        }
       }
     },
 
@@ -178,25 +212,21 @@ export function createPlayerModel(gltf: GLTF) {
       const move = wholeBody(player);
       legs.play(move.name, move);
 
-      const { combat, pistol, weapon, aiming } = player;
-      const fighting = player.mode === 'on-foot' && player.movement !== 'drowning';
-      if (fighting && combat.state === 'punching') {
-        torso.seek(PUNCHES[combat.comboStep - 1] ?? PUNCHES[0], combat.progress);
-      } else if (fighting && weapon === 'pistol' && pistol.reloading !== null) {
-        torso.seek(PISTOL.reload, pistol.reloading);
-      } else if (fighting && weapon === 'pistol' && shooting > 0) {
-        torso.play(PISTOL.shoot, { once: true, restart: torso.playing !== PISTOL.shoot });
-      } else if (fighting && weapon === 'pistol') {
-        torso.play(aiming ? PISTOL.aim : PISTOL.hold);
-      } else if (torso.playing !== move.name) {
-        // Back to moving with the whole body: the upper body joins the legs in step.
+      const upper = canFight(player.mode, player.movement) ? upperBodyMove(player) : undefined;
+      if (!upper) {
+        // Moving with the whole body: the upper body joins the legs, in step.
+        const joining = torso.playing !== move.name;
         torso.play(move.name, move);
-        torso.setTime(legs.time());
+        if (joining) torso.setTime(legs.time());
+      } else if (upper.progress !== undefined) {
+        torso.seek(upper.name, upper.progress);
+      } else {
+        torso.play(upper.name, { once: upper.once, restart: upper.once && newShot });
       }
+      newShot = false;
 
       mixer.update(seconds);
-      // Aiming up or down: the chest leans with the look.
-      if (aiming) chest.rotateX(-pitch * AIM_LEAN);
+      if (player.aiming) lean(-pitch * AIM_LEAN);
     },
   };
 }

@@ -16,8 +16,8 @@ const STAND_SEARCH_DEPTH = 3;
 /** How far down the Player sticks to the ground when walking off small drops, in metres. */
 const SNAP_TO_GROUND_DISTANCE = 0.3;
 
-const WALK_SPEED = 3.5;
-const RUN_SPEED = 7;
+export const WALK_SPEED = 3.5;
+export const RUN_SPEED = 7;
 /** How quickly horizontal velocity approaches the wanted velocity (1/s). */
 const GROUND_RESPONSE = 12;
 /** How fast the Player's body turns towards the movement direction (rad/s). */

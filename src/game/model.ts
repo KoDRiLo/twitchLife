@@ -61,6 +61,9 @@ export type PlayerMode = 'on-foot' | 'entering' | 'in-vehicle' | 'exiting';
 /** In the Vehicle's seat: In vehicle, or Exiting (still sitting while the Vehicle stops). */
 export const isSeated = (mode: PlayerMode) => mode === 'in-vehicle' || mode === 'exiting';
 
+/** The Player may fight: on foot, and not Drowning (so not while Entering, In vehicle or Exiting). */
+export const canFight = (mode: PlayerMode, movement: Movement) => mode === 'on-foot' && movement !== 'drowning';
+
 /** What the Player fights with, in the order the mouse wheel steps through them. */
 export const WEAPONS = ['fists', 'pistol'] as const;
 export type Weapon = (typeof WEAPONS)[number];
