@@ -11,12 +11,19 @@ import io, json, os, struct, sys
 from PIL import Image
 
 TEXTURE_SIZE = 1024
+# The pack's roughness map is left out; the body takes this roughness instead (materials that set one keep theirs).
+BODY_ROUGHNESS = 0.7
 KEEP_ATTRIBUTES = {'POSITION', 'NORMAL', 'TEXCOORD_0', 'JOINTS_0', 'WEIGHTS_0'}
+# The animations the game plays: keep in step with the clip names in src/browser/playerModel.ts.
 CLIPS = {
     'Idle_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Jump_Loop', 'Jump_Land', 'Swim_Idle_Loop', 'Interact',
     'Sitting_Exit', 'Punch_Jab', 'Punch_Cross', 'Push_Loop', 'Pistol_Idle_Loop', 'Pistol_Aim_Neutral',
     'Pistol_Shoot', 'Pistol_Reload',
 }
+# glTF and GLB numbers.
+ARRAY_BUFFER, ELEMENT_ARRAY_BUFFER = 34962, 34963
+LINEAR, LINEAR_MIPMAP_LINEAR = 9729, 9987
+GLB_MAGIC, JSON_CHUNK, BIN_CHUNK = 0x46546C67, 0x4E4F534A, 0x004E4942
 COMPONENTS = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
 SIZES = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}
 
@@ -28,9 +35,9 @@ class Source:
         self.dir = os.path.dirname(path)
         if path.endswith('.glb'):
             data = open(path, 'rb').read()
-            n = struct.unpack_from('<I', data, 12)[0]
-            self.doc = json.loads(data[20:20 + n])
-            self.bin = data[20 + n + 8:]
+            json_length = struct.unpack_from('<I', data, 12)[0]
+            self.doc = json.loads(data[20:20 + json_length])
+            self.bin = data[20 + json_length + 8:]
         else:
             self.doc = json.load(open(path))
             self.bin = open(os.path.join(self.dir, self.doc['buffers'][0]['uri']), 'rb').read()
@@ -53,9 +60,26 @@ class Output:
                     'accessors': []}
         self.bin = bytearray()
 
-    def blob(self, data, target=None):
+    def pad(self):
         while len(self.bin) % 4:
             self.bin.append(0)
+
+    def skeleton_from(self, source):
+        """Every node of `source` but its meshes (added separately, if at all); returns where each node went."""
+        nodes = source.doc['nodes']
+        new_index = {}
+        for old, node in enumerate(nodes):
+            if 'mesh' not in node:
+                new_index[old] = len(self.doc['nodes'])
+                self.doc['nodes'].append(dict(node))
+        for node in self.doc['nodes']:
+            if 'children' in node:
+                node['children'] = [new_index[child] for child in node['children'] if child in new_index]
+        self.doc['scenes'][0]['nodes'] = [new_index[root] for root in source.doc['scenes'][0]['nodes'] if root in new_index]
+        return new_index
+
+    def blob(self, data, target=None):
+        self.pad()
         view = {'buffer': 0, 'byteOffset': len(self.bin), 'byteLength': len(data)}
         if target:
             view['target'] = target
@@ -71,27 +95,24 @@ class Output:
         return len(self.doc['accessors']) - 1
 
     def write(self, path):
-        while len(self.bin) % 4:
-            self.bin.append(0)
+        self.pad()
         self.doc['buffers'][0]['byteLength'] = len(self.bin)
         text = json.dumps(self.doc, separators=(',', ':')).encode()
         text += b' ' * (-len(text) % 4)
         with open(path, 'wb') as f:
-            f.write(struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(text) + 8 + len(self.bin)))
-            f.write(struct.pack('<II', len(text), 0x4E4F534A) + text)
-            f.write(struct.pack('<II', len(self.bin), 0x004E4942) + bytes(self.bin))
+            f.write(struct.pack('<III', GLB_MAGIC, 2, 12 + 8 + len(text) + 8 + len(self.bin)))
+            f.write(struct.pack('<II', len(text), JSON_CHUNK) + text)
+            f.write(struct.pack('<II', len(self.bin), BIN_CHUNK) + bytes(self.bin))
 
 
 def character(body_path, extra_paths, out_path):
     body = Source(body_path)
     out = Output()
-    # The skeleton (and every other node) as the body has it, meshes added below.
-    for node in body.doc['nodes']:
-        out.doc['nodes'].append({k: v for k, v in node.items() if k not in ('mesh', 'skin')})
-    out.doc['scenes'][0]['nodes'] = list(body.doc['scenes'][0]['nodes'])
-    joint_index = {body.doc['nodes'][j]['name']: j for j in body.doc['skins'][0]['joints']}
-    armature = body.doc['scenes'][0]['nodes'][0]
-    out.doc.update(meshes=[], skins=[], materials=[], textures=[], images=[], samplers=[{'magFilter': 9729, 'minFilter': 9987}])
+    # The skeleton as the body has it; the meshes are added below.
+    out.skeleton_from(body)
+    joint_index = {node['name']: index for index, node in enumerate(out.doc['nodes'])}
+    armature = out.doc['scenes'][0]['nodes'][0]
+    out.doc.update(meshes=[], skins=[], materials=[], textures=[], images=[], samplers=[{'magFilter': LINEAR, 'minFilter': LINEAR_MIPMAP_LINEAR}])
     materials, images = {}, {}
 
     def image(source, index, normal):
@@ -112,18 +133,22 @@ def character(body_path, extra_paths, out_path):
         return images[key]
 
     def material(source, index):
-        m = source.doc['materials'][index]
-        if m['name'] not in materials:
-            pbr = m['pbrMetallicRoughness']
+        original = source.doc['materials'][index]
+        name = original['name']
+        if name not in materials:
+            assert original.get('alphaMode', 'OPAQUE') == 'OPAQUE'  # colour textures lose their alpha as JPEG
+            pbr = original['pbrMetallicRoughness']
             texture = lambda ref, normal=False: image(source, source.doc['textures'][ref['index']]['source'], normal)
             out.doc['materials'].append({
-                'name': m['name'],
-                'normalTexture': {'index': texture(m['normalTexture'], True)},
+                'name': name,
+                'doubleSided': original.get('doubleSided', False),  # hair is made of single-sided cards
+                'normalTexture': {'index': texture(original['normalTexture'], True)},
                 'pbrMetallicRoughness': {'baseColorTexture': {'index': texture(pbr['baseColorTexture'])},
-                                         'metallicFactor': 0, 'roughnessFactor': pbr.get('roughnessFactor', 0.7)},
+                                         'metallicFactor': 0,
+                                         'roughnessFactor': pbr.get('roughnessFactor', BODY_ROUGHNESS)},
             })
-            materials[m['name']] = len(out.doc['materials']) - 1
-        return materials[m['name']]
+            materials[name] = len(out.doc['materials']) - 1
+        return materials[name]
 
     for source in [body] + [Source(p) for p in extra_paths]:
         names = [n['name'] for n in source.doc['nodes']]
@@ -137,11 +162,12 @@ def character(body_path, extra_paths, out_path):
                 continue
             mesh = source.doc['meshes'][node['mesh']]
             primitives = []
-            for p in mesh['primitives']:
+            for primitive in mesh['primitives']:
                 primitives.append({
-                    'attributes': {k: out.accessor(source, v, 34962) for k, v in p['attributes'].items() if k in KEEP_ATTRIBUTES},
-                    'indices': out.accessor(source, p['indices'], 34963),
-                    'material': material(source, p['material']),
+                    'attributes': {name: out.accessor(source, index, ARRAY_BUFFER)
+                                   for name, index in primitive['attributes'].items() if name in KEEP_ATTRIBUTES},
+                    'indices': out.accessor(source, primitive['indices'], ELEMENT_ARRAY_BUFFER),
+                    'material': material(source, primitive['material']),
                 })
             out.doc['meshes'].append({'name': node['name'], 'primitives': primitives})
             out.doc['nodes'].append({'name': node['name'], 'mesh': len(out.doc['meshes']) - 1, 'skin': len(out.doc['skins']) - 1})
@@ -152,9 +178,7 @@ def character(body_path, extra_paths, out_path):
 def animations(ual_path, out_path):
     ual = Source(ual_path)
     out = Output()
-    for node in ual.doc['nodes']:
-        out.doc['nodes'].append({k: v for k, v in node.items() if k not in ('mesh', 'skin')})
-    out.doc['scenes'][0]['nodes'] = list(ual.doc['scenes'][0]['nodes'])
+    new_index = out.skeleton_from(ual)
     names = [n.get('name') for n in ual.doc['nodes']]
     out.doc['animations'] = []
     found = set()
@@ -163,16 +187,17 @@ def animations(ual_path, out_path):
             continue
         found.add(anim['name'])
         samplers, channels, copied = [], [], {}
-        for ch in anim['channels']:
-            path, node = ch['target']['path'], names[ch['target']['node']]
+        for channel in anim['channels']:
+            path, node = channel['target']['path'], names[channel['target']['node']]
             if not (path == 'rotation' or (path == 'translation' and node == 'pelvis')):
                 continue
-            s = anim['samplers'][ch['sampler']]
+            sampler = anim['samplers'][channel['sampler']]
             for key in ('input', 'output'):
-                if s[key] not in copied:
-                    copied[s[key]] = out.accessor(ual, s[key])
-            samplers.append({'input': copied[s['input']], 'output': copied[s['output']], 'interpolation': s.get('interpolation', 'LINEAR')})
-            channels.append({'sampler': len(samplers) - 1, 'target': ch['target']})
+                if sampler[key] not in copied:
+                    copied[sampler[key]] = out.accessor(ual, sampler[key])
+            samplers.append({'input': copied[sampler['input']], 'output': copied[sampler['output']],
+                             'interpolation': sampler.get('interpolation', 'LINEAR')})
+            channels.append({'sampler': len(samplers) - 1, 'target': {'node': new_index[channel['target']['node']], 'path': path}})
         out.doc['animations'].append({'name': anim['name'], 'samplers': samplers, 'channels': channels})
     assert found == CLIPS, CLIPS - found
     out.write(out_path)

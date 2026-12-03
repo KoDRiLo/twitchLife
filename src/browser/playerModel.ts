@@ -17,6 +17,8 @@ const QUICK_BLEND_SECONDS = 0.05;
  */
 const JOG_ANIMATION_SPEED = 5.36;
 const SPRINT_ANIMATION_SPEED = 8.25;
+/** The bone that carries the body's movement (the others only turn). */
+const PELVIS = 'pelvis';
 /** How much faster the reach for the door plays, to fit into Entering, and the landing and standing-up moves. */
 const REACH_PACE = 3;
 const FLOURISH_PACE = 2;
@@ -33,6 +35,7 @@ const AIM_LEAN = 0.8;
 const UPPER_BODY = /^(spine_0[23]|neck|Head|clavicle|upperarm|lowerarm|hand|index|middle|pinky|ring|thumb)/;
 
 /** Whole-body animations by what the Player is doing. */
+// The clip names below must be among those tools/build_player_assets.py keeps.
 const MOVES = {
   idle: 'Idle_Loop',
   walk: 'Jog_Fwd_Loop',
@@ -109,17 +112,19 @@ function createLayer(mixer: THREE.AnimationMixer, clips: Map<string, THREE.Anima
  * to the character's own hip height (bones otherwise only turn, keeping the character's proportions).
  */
 function fittedClips(moves: GLTF, figure: THREE.Object3D) {
-  const hips = childNamed(figure, 'pelvis', 'The Player model').position.length();
-  const madeFor = childNamed(moves.scene, 'pelvis', 'The Player moves').position.length();
-  return new Map(
+  const hips = childNamed(figure, PELVIS, 'The Player model').position.length();
+  const scale = hips / childNamed(moves.scene, PELVIS, 'The Player moves').position.length();
+  const clips = new Map(
     moves.animations.map((original) => {
       const clip = original.clone();
       for (const track of clip.tracks) {
-        if (track.name === 'pelvis.position') track.values = track.values.map((value) => (value * hips) / madeFor);
+        if (track.name === `${PELVIS}.position`) track.values = track.values.map((value) => value * scale);
       }
       return [clip.name, clip];
     }),
   );
+  /** Longer legs take longer strides: the ground a step covers grows with the hips. */
+  return { clips, stride: scale };
 }
 
 /**
@@ -173,7 +178,7 @@ export function createPlayerModel(character: GLTF, moves: GLTF) {
     chest.quaternion.premultiply(leaning.setFromAxisAngle(leanAxis, angle));
   };
 
-  const clips = fittedClips(moves, figure);
+  const { clips, stride } = fittedClips(moves, figure);
   const mixer = new THREE.AnimationMixer(figure);
   const legs = createLayer(mixer, clips, 'lower');
   const torso = createLayer(mixer, clips, 'upper');
@@ -200,8 +205,8 @@ export function createPlayerModel(character: GLTF, moves: GLTF) {
     if (player.mode === 'entering') return { name: MOVES.entering, once: true, speed: REACH_PACE };
     if (flourish) return { name: flourish.name, once: true, speed: FLOURISH_PACE };
     if (!player.onGround) return { name: MOVES.airborne };
-    if (player.movement === 'run') return { name: MOVES.run, speed: RUN_SPEED / SPRINT_ANIMATION_SPEED };
-    if (player.movement === 'walk') return { name: MOVES.walk, speed: WALK_SPEED / JOG_ANIMATION_SPEED };
+    if (player.movement === 'run') return { name: MOVES.run, speed: RUN_SPEED / (SPRINT_ANIMATION_SPEED * stride) };
+    if (player.movement === 'walk') return { name: MOVES.walk, speed: WALK_SPEED / (JOG_ANIMATION_SPEED * stride) };
     return { name: MOVES.idle };
   };
 
