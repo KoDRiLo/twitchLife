@@ -26,6 +26,10 @@
         font: 600 14px/1 ui-monospace, monospace; padding: 4px 8px; border-radius: 6px;
         background: rgb(255 255 255 / 0.12); border: 1px solid rgb(255 255 255 / 0.3);
       }
+      #sound-settings { display: flex; gap: 20px; justify-content: center; align-items: center; cursor: default;
+        padding: 8px 14px; border-radius: 10px; background: rgb(255 255 255 / 0.08); }
+      #sound-settings label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+      #volume { accent-color: #ff3d8b; width: 160px; }
       #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
       #hud { position: fixed; top: 16px; right: 20px; pointer-events: none; }
       #hud-hint { position: fixed; left: 50%; bottom: 12%; transform: translateX(-50%); padding: 6px 14px;
@@ -62,6 +66,10 @@
         <span><kbd>1</kbd> <kbd>2</kbd> <kbd>Колесо</kbd></span><span>кулаки / пістолет</span>
         <span><kbd>Миша</kbd></span><span>огляд</span>
         <span><kbd>Esc</kbd></span><span>пауза</span>
+      </div>
+      <div id="sound-settings">
+        <label>🔊 Гучність <input id="volume" type="range" min="0" max="100" step="1" /></label>
+        <label><input id="mute" type="checkbox" /> Без звуку</label>
       </div>
     </div>
     <div id="status">Завантаження…</div>

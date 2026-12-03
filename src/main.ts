@@ -7,6 +7,8 @@ import { createKeyboardMouseInput } from './browser/input';
 import { connectScreens } from './browser/screens';
 import { createHud } from './browser/hud';
 import { createFade } from './browser/fade';
+import { createAudio } from './browser/audio';
+import { connectSoundSettings } from './browser/soundSettings';
 import type { DebugBridge } from './browser/debug';
 
 function element<T extends HTMLElement>(selector: string): T {
@@ -31,11 +33,18 @@ async function main() {
     crosshair: element('#crosshair'),
   });
   const fade = createFade(element('#fade'));
+  const audio = createAudio(district);
+  connectSoundSettings(audio, {
+    panel: element('#sound-settings'),
+    volume: element<HTMLInputElement>('#volume'),
+    mute: element<HTMLInputElement>('#mute'),
+  });
 
   let debug: DebugBridge | undefined;
   if (import.meta.env.DEV) {
     const { installDebugHandle } = await import('./browser/debug');
     debug = installDebugHandle(game);
+    Object.assign(window, { __audio: audio });
   }
 
   const loop = startLoop(game, {
@@ -43,10 +52,12 @@ async function main() {
     render: (view) => {
       renderer.render(view);
       hud.update(view.current);
+      audio.update(view.current);
     },
     onEvents: (events: GameEvent[]) => {
       fade.handle(events);
       renderer.handle(events);
+      audio.handle(events);
       debug?.record(events);
     },
   });
@@ -57,7 +68,11 @@ async function main() {
     overlay: element('#overlay'),
     title: element('#overlay-title'),
     loop,
-    onPause: () => input.reset(),
+    onPause: () => {
+      input.reset();
+      audio.pause();
+    },
+    onResume: () => audio.resume(),
   });
 
   status.remove();

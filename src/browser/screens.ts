@@ -10,8 +10,9 @@ export function connectScreens(options: {
   title: HTMLElement;
   loop: Loop;
   onPause(): void;
+  onResume(): void;
 }) {
-  const { canvas, overlay, title, loop, onPause } = options;
+  const { canvas, overlay, title, loop, onPause, onResume } = options;
 
   const showOverlay = (text: string) => {
     title.textContent = text;
@@ -29,6 +30,7 @@ export function connectScreens(options: {
     if (document.pointerLockElement === canvas) {
       overlay.hidden = true;
       loop.resume();
+      onResume();
     } else {
       loop.pause();
       onPause();

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildDistrict, type DistrictDefinition } from './district';
 import { createGame, NO_INPUT, type Game } from './game';
+import { distanceToWater } from './water';
 import { hold } from './testing';
 
 /** Sidewalk, beach, a strip of shallow water, then deep sea to the east. */
@@ -80,5 +81,12 @@ describe('Water', () => {
 
     expect(game.snapshot().player.position.y).toBeLessThan(0);
     expect(game.drainEvents().map((event) => event.type)).not.toContain('respawn');
+  });
+
+  it('tells how far a point is from the water, along the ground (for the sound of the waves)', () => {
+    const district = buildDistrict(seaside); // the water starts 4 m east of the District's centre line
+    expect(distanceToWater(district, { x: 0, y: 0, z: 0 })).toBeCloseTo(4);
+    expect(distanceToWater(district, { x: -16, y: 0, z: 4 })).toBeCloseTo(20);
+    expect(distanceToWater(district, { x: 6, y: -1, z: 0 })).toBe(0);
   });
 });

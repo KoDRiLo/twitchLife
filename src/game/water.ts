@@ -28,3 +28,14 @@ export function nearestShore(district: DistrictLayout, point: Vec3): Landmark {
   if (!best) throw new Error(`District "${district.name}" has no shore Landmark`);
   return best;
 }
+
+/** Ground distance from `point` to the nearest water (0 inside it). */
+export function distanceToWater(district: DistrictLayout, point: Vec3): number {
+  let nearest = Infinity;
+  for (const { center, halfExtents } of district.water) {
+    const dx = Math.max(0, Math.abs(point.x - center.x) - halfExtents.x);
+    const dz = Math.max(0, Math.abs(point.z - center.z) - halfExtents.z);
+    nearest = Math.min(nearest, Math.hypot(dx, dz));
+  }
+  return nearest;
+}
