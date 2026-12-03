@@ -63,6 +63,8 @@ export interface LandmarkDefinition {
   /** What is parked there: required on vehicle-parking Landmarks, and only there; with which way it faces (north). */
   vehicle?: VehicleKind;
   facing?: Facing;
+  /** What the Map Screen calls it: only on place Landmarks. */
+  label?: string;
 }
 
 export interface Landmark {
@@ -75,6 +77,8 @@ export interface Landmark {
   /** What is parked there and its heading (rad; 0 faces -Z, positive turns left), on vehicle-parking Landmarks. */
   vehicle?: VehicleKind;
   heading?: number;
+  /** What the Map Screen calls it, on place Landmarks. */
+  label?: string;
 }
 
 export interface Solid {
@@ -218,6 +222,7 @@ export function buildDistrict(definition: DistrictDefinition): DistrictLayout {
     position: { x: toX(landmark.at.col), y: SURFACE_TOP[tile.surface], z: toZ(landmark.at.row) },
     ...(landmark.prop && { prop: landmark.prop }),
     ...(landmark.vehicle && { vehicle: landmark.vehicle, heading: HEADINGS[landmark.facing ?? 'north'] }),
+    ...(landmark.label !== undefined && { label: landmark.label }),
   });
 
   const layout = {
@@ -277,6 +282,9 @@ function buildLandmarks(
     }
     if (landmark.vehicle && !VEHICLE_KINDS.includes(landmark.vehicle)) {
       return fail(`Landmark "${landmark.name}": unknown Vehicle "${landmark.vehicle}"`);
+    }
+    if (landmark.label !== undefined && landmark.kind !== 'place') {
+      return fail(`Landmark "${landmark.name}": only place Landmarks carry a label`);
     }
     if (landmark.facing && landmark.kind !== 'vehicle-parking') {
       return fail(`Landmark "${landmark.name}": only a parked Vehicle faces a way`);

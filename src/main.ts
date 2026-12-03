@@ -6,6 +6,8 @@ import { createRenderer } from './browser/renderer';
 import { createKeyboardMouseInput } from './browser/input';
 import { connectScreens } from './browser/screens';
 import { createHud } from './browser/hud';
+import { createMinimap } from './browser/minimap';
+import { connectMapScreen } from './browser/mapScreen';
 import { createFade } from './browser/fade';
 import { createAudio } from './browser/audio';
 import { loadAssets } from './browser/assets';
@@ -37,6 +39,7 @@ async function main() {
     ammo: element('#hud-ammo'),
     crosshair: element('#crosshair'),
   });
+  const minimap = createMinimap(element<HTMLCanvasElement>('#minimap'), district);
   const fade = createFade(element('#fade'));
   const audio = createAudio(district);
   connectSoundSettings(audio, {
@@ -52,11 +55,15 @@ async function main() {
     window.__audio = audio;
   }
 
+  let lastFrame = performance.now();
   const loop = startLoop(game, {
     readInput: () => debug?.nextQueuedInput() ?? input.read(),
     render: (view) => {
+      const now = performance.now();
       renderer.render(view);
       hud.update(view.current);
+      minimap.update(view.current, view.current.look, (now - lastFrame) / 1000);
+      lastFrame = now;
       audio.update(view.current);
     },
     onEvents: (events: GameEvent[]) => {
@@ -76,8 +83,34 @@ async function main() {
     onPause: () => {
       input.reset();
       audio.pause();
+      minimap.show(false);
     },
-    onResume: () => audio.resume(),
+    onResume: () => {
+      audio.resume();
+      minimap.show(true);
+    },
+  });
+
+  element('#map-title').textContent = district.name;
+  connectMapScreen({
+    canvas,
+    screen: element('#map-screen'),
+    plan: element<HTMLCanvasElement>('#map-plan'),
+    district,
+    snapshot: () => game.snapshot(),
+    onOpen: () => {
+      loop.pause();
+      input.reset();
+      audio.pause();
+      minimap.show(false);
+    },
+    onClose: (resume) => {
+      input.reset();
+      if (!resume) return;
+      loop.resume();
+      audio.resume();
+      minimap.show(true);
+    },
   });
 
   status.remove();

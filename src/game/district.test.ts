@@ -225,4 +225,40 @@ describe('District', () => {
       expect(Math.hypot(vehicle.position.x - parking.position.x, vehicle.position.z - parking.position.z), vehicle.id).toBeLessThan(0.3);
     }
   });
+
+  it('a place Landmark may carry a label to show on the Map Screen; no other Landmark may', () => {
+    const labelled = buildDistrict(
+      withLandmarks([
+        ...tiny.landmarks,
+        { name: 'corner', kind: 'place', label: 'Ріг вулиці', at: { col: 0.5, row: 0.5 } },
+        { name: 'plain', kind: 'place', at: { col: 1.5, row: 0.5 } },
+      ]),
+    );
+    const label = (name: string) => labelled.landmarks.find((landmark) => landmark.name === name)?.label;
+    expect(label('corner')).toBe('Ріг вулиці');
+    expect(label('plain')).toBeUndefined();
+
+    expect(() =>
+      buildDistrict(
+        withLandmarks(
+          tiny.landmarks.map((landmark) => (landmark.kind === 'shore' ? { ...landmark, label: 'Берег' } : landmark)),
+        ),
+      ),
+    ).toThrow(/Landmark "shore": only place Landmarks carry a label/);
+  });
+
+  it("Ocean Strip labels its places for the Map Screen", () => {
+    const labels = Object.fromEntries(
+      buildDistrict(oceanStrip)
+        .landmarks.filter(({ kind }) => kind === 'place')
+        .map(({ name, label }) => [name, label]),
+    );
+    expect(labels).toEqual({
+      pier: 'Пірс',
+      'beach-hotel': 'Пляжний готель',
+      park: 'Парк',
+      mall: 'Coral Bay Mall',
+      'mall-parking': 'Стоянка ТЦ',
+    });
+  });
 });

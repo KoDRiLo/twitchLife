@@ -77,6 +77,17 @@ export const PALETTE = {
     downlight: '#fff0d8',
   },
   parkingLine: '#f4e9c8',
+  /** The Minimap and the Map Screen: buildings, the Mall, the frame's neon, the Player's arrow and the place names. */
+  plan: {
+    building: '#7a6890',
+    mall: '#ff7ab8',
+    frame: '#ff2e88',
+    glow: '#22e5ff',
+    player: '#ffe14d',
+    playerEdge: '#1a0f2e',
+    north: '#ffffff',
+    label: '#ffffff',
+  },
   lampPole: '#2d2440',
   lampGlobe: '#ffd9f0',
   roadMarking: '#f4e9c8',
