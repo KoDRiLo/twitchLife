@@ -17,7 +17,7 @@ A named, stable point in a District (e.g. "the pier", "beach hotel") that future
 _Avoid_: Waypoint, marker, POI
 
 **Respawn**:
-Putting the Player, a Vehicle, a Target Dummy or a Breakable Prop back at its home Landmark or spot after it is lost (drowned, destroyed, flipped).
+Putting the Player, a Vehicle, a Target Dummy or a Breakable Prop back at its home Landmark or spot after it is lost (drowned, sunk, knocked down, destroyed, flipped).
 _Avoid_: Reset, reload
 
 ## Player

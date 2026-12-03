@@ -68,7 +68,9 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
   const player = createPlayerBody(world, playerStart(district).position);
   const parking = vehicleParking(district);
   const vehicle = createVehicleBody(world, parking.position);
-  const vehicleRespawn = createVehicleRespawn(vehicle, parking, (point) => isOutOfDepth(district, point));
+  /** The Vehicle lies in water too deep to drive out of. */
+  const vehicleSunk = () => isOutOfDepth(district, vehicle.position());
+  const vehicleRespawn = createVehicleRespawn(vehicle, parking, vehicleSunk);
   const look: Look = { yaw: 0, pitch: 0 };
   const health = PLAYER_MAX_HEALTH;
   let tick = 0;
@@ -82,6 +84,7 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
     player,
     vehicle,
     canStandAt: (feet) => !isOutOfDepth(district, feet),
+    usable: () => !vehicleSunk(),
     emit,
   });
   const standing = () => !drowning && player.onGround;
@@ -151,9 +154,12 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
       fists.step(tick + 1, look.yaw, emit);
 
       // Driven into deep water: the Player is thrown out into the sea (and Drowns, then Respawns on the shore).
-      if (seat.mode !== 'on-foot' && vehicleRespawn.sunk()) seat.bail(tick + 1);
+      if (seat.occupied() && vehicleSunk()) {
+        seat.forceExit(tick + 1);
+        vehicleRespawn.driverLeftInWater();
+      }
       if (!seat.seated()) stepOnFoot(input);
-      vehicleRespawn.step(tick + 1, { inVehicle: seat.mode !== 'on-foot', feet: player.feet() }, emit);
+      vehicleRespawn.step(tick + 1, { inVehicle: seat.occupied(), feet: player.feet() }, emit);
       dummies.step(
         tick + 1,
         {
@@ -196,7 +202,7 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
           speed: vehicle.speed(),
           steering: vehicle.steering,
           wheelSpin: vehicle.wheelSpin(),
-          occupied: seat.mode !== 'on-foot',
+          occupied: seat.occupied(),
           flipped: vehicle.flipped(),
         },
         dummies: dummies.snapshot(),

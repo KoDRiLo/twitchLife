@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { DistrictLayout } from './district';
-import type { Vec3 } from './geometry';
+import { groundDistance, type Vec3 } from './geometry';
 import { STEP_SECONDS, type DummySnapshot, type GameEvent, type LandmarkName } from './model';
 
 const DUMMY_RADIUS = 0.3;
@@ -55,7 +55,7 @@ export function createTargetDummies(world: RAPIER.World, district: DistrictLayou
   const spotTaken = ({ spot }: Dummy, blockers: SpotBlockers) => {
     const reach = DUMMY_SHAPE.radius + SPOT_CLEARANCE;
     const player = blockers.player;
-    const playerThere = player && Math.hypot(player.feet.x - spot.x, player.feet.z - spot.z) < reach + player.radius;
+    const playerThere = player && groundDistance(player.feet, spot) < reach + player.radius;
     return playerThere || blockers.vehicleDistanceTo(spot) < reach;
   };
 

@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import type { Vec3 } from './geometry';
+import { groundDistance, type Vec3 } from './geometry';
 import { STEP_SECONDS, type CombatSnapshot, type ComboStep, type GameEvent, type LandmarkName } from './model';
 import { PLAYER_SHAPE, type PlayerBody } from './player';
 import type { TargetDummies } from './targetDummies';
@@ -69,7 +69,7 @@ export function createFists(world: RAPIER.World, player: PlayerBody, dummies: Ta
     world.intersectionsWithShape(centre, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Ball(STRIKE_RADIUS), (collider) => {
       const id = dummies.at(collider);
       const at = collider.translation();
-      if (id) candidates.push({ id, collider, distance: Math.hypot(at.x - feet.x, at.z - feet.z) });
+      if (id) candidates.push({ id, collider, distance: groundDistance(at, feet) });
       return true;
     });
     candidates.sort((a, b) => a.distance - b.distance);

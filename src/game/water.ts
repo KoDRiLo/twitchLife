@@ -1,5 +1,5 @@
 import type { DistrictLayout, Landmark } from './district';
-import type { Vec3 } from './geometry';
+import { groundDistance, type Vec3 } from './geometry';
 
 /** How far below the water surface the feet must be before the Player is out of their depth, in metres. */
 const OUT_OF_DEPTH = 0.8;
@@ -19,7 +19,7 @@ export function nearestShore(district: DistrictLayout, point: Vec3): Landmark {
   let bestDistance = Infinity;
   for (const landmark of district.landmarks) {
     if (landmark.kind !== 'shore') continue;
-    const distance = Math.hypot(landmark.position.x - point.x, landmark.position.z - point.z);
+    const distance = groundDistance(landmark.position, point);
     if (distance < bestDistance) {
       best = landmark;
       bestDistance = distance;

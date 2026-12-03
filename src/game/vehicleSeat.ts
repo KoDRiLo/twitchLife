@@ -15,6 +15,9 @@ const SEAT: Vec3 = { x: -0.4, y: -VEHICLE_SHAPE.halfHeight, z: 0.1 };
 const DOOR_GAP = PLAYER_SHAPE.radius + 0.3;
 const DOORS: Vec3[] = [-1, 1].map((side) => ({ x: side * (VEHICLE_SHAPE.halfWidth + DOOR_GAP), y: 0, z: -0.2 }));
 
+/** On top of the Vehicle, relative to the chassis centre. */
+const ROOF: Vec3 = { x: 0, y: VEHICLE_SHAPE.halfHeight * 2.5, z: 0 };
+
 type Seat =
   | { mode: 'on-foot' }
   | { mode: 'entering'; secondsLeft: number }
@@ -30,9 +33,11 @@ export function createVehicleSeat(options: {
   vehicle: VehicleBody;
   /** False where the Player must not be put down (out of their depth in water). */
   canStandAt: (feet: Vec3) => boolean;
+  /** False while the Vehicle cannot be driven (sunk). */
+  usable: () => boolean;
   emit: (event: GameEvent) => void;
 }) {
-  const { player, vehicle, canStandAt, emit } = options;
+  const { player, vehicle, canStandAt, usable, emit } = options;
   let seat: Seat = { mode: 'on-foot' };
 
   /** Where the Player can step out: beside the driver's door, else the passenger's, else nowhere. */
@@ -43,7 +48,7 @@ export function createVehicleSeat(options: {
 
   /** On foot, standing, and close enough to the Vehicle. */
   const canEnter = (standing: boolean) =>
-    seat.mode === 'on-foot' && standing && vehicle.distanceTo(player.feet()) <= ENTER_REACH;
+    seat.mode === 'on-foot' && standing && usable() && vehicle.distanceTo(player.feet()) <= ENTER_REACH;
 
   return {
     get mode(): PlayerMode {
@@ -85,16 +90,25 @@ export function createVehicleSeat(options: {
       }
     },
 
-    /** Throws the Player out of the Vehicle at once, beside the driver's door wherever that is (e.g. in the sea). */
-    bail(tick: number) {
+    /**
+     * An Exit at once, e.g. as the Vehicle sinks: beside a door with room for the Player (water or not), else on the
+     * roof.
+     */
+    forceExit(tick: number) {
       if (seat.mode === 'on-foot') return;
       const wasSeated = isSeated(seat.mode);
       seat = { mode: 'on-foot' };
       player.setSolid(true);
       if (!wasSeated) return; // still Entering: the Player is outside anyway
-      player.teleport(vehicle.toWorld(DOORS[0]!));
+      const beside = DOORS.map(vehicle.toWorld)
+        .map((door) => player.standingSpotAt(door, vehicle.chassis))
+        .find((feet) => feet !== undefined);
+      player.teleport(beside ?? vehicle.toWorld(ROOF));
       emit({ type: 'vehicle-exited', tick });
     },
+
+    /** The Player is in the Vehicle or getting in or out. */
+    occupied: () => seat.mode !== 'on-foot',
 
     seated: () => isSeated(seat.mode),
     seatPosition: () => vehicle.toWorld(SEAT),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDistrict, type DistrictDefinition } from './district';
+import { buildDistrict, tileCentre, type DistrictDefinition } from './district';
 import { createGame, NO_INPUT, type Game, type GameEvent } from './game';
 import { rotate, type Vec3 } from './geometry';
 import { flatLayout, hold } from './testing';
@@ -108,5 +108,48 @@ describe('Driving into deep water', () => {
     hold(game, NO_INPUT, 1);
 
     expect(respawns(game.drainEvents())).toEqual(['vehicle@parking']);
+  });
+});
+
+/** The harbour with a thin wall standing in the sea; the Vehicle is parked on its edge, so it topples into deep water. */
+async function toppledIntoTheSea(playerColumn: number) {
+  const layout = buildDistrict({ ...harbour({ col: 9.5, row: 4.5 }), landmarks: [
+    { name: 'start', kind: 'player-start', at: { col: playerColumn, row: 2.5 } },
+    { name: 'parking', kind: 'vehicle-parking', at: { col: 0.5, row: 2.5 } },
+    { name: 'quay', kind: 'shore', at: { col: 9.5, row: 4.5 } },
+  ] });
+  const sea = tileCentre(layout, 1, 0);
+  layout.solids.push({
+    kind: 'building',
+    box: { center: { x: sea.x, y: -0.5, z: sea.z }, halfExtents: { x: 0.1, y: 2.5, z: 2 } },
+  });
+  const parking = layout.landmarks.find((landmark) => landmark.kind === 'vehicle-parking')!;
+  parking.position = { x: sea.x + 0.8, y: 2, z: sea.z };
+  const game = await createGame(layout);
+  hold(game, NO_INPUT, 2);
+  expect(game.snapshot().vehicle.position.y).toBeLessThan(-1); // it went in
+  return game;
+}
+
+describe('A Vehicle sunk with nobody in it', () => {
+  it('Respawns once the Player is far away', async () => {
+    const game = await toppledIntoTheSea(9.5);
+
+    let events: GameEvent[] = [];
+    for (let step = 0; step < 4 * 60 && respawns(events).length === 0; step++) {
+      game.step(NO_INPUT);
+      events = [...events, ...game.drainEvents()];
+    }
+
+    expect(respawns(events)).toEqual(['vehicle@parking']);
+  });
+
+  it('stays in the sea while the Player is near', async () => {
+    const game = await toppledIntoTheSea(2.5);
+
+    hold(game, NO_INPUT, 5);
+
+    expect(respawns(game.drainEvents())).toEqual([]);
+    expect(game.snapshot().vehicle.position.y).toBeLessThan(-1);
   });
 });

@@ -1,12 +1,11 @@
 import type { Landmark } from './district';
-import type { Vec3 } from './geometry';
+import { groundDistance, type Vec3 } from './geometry';
 import { STEP_SECONDS, type GameEvent } from './model';
-import type { VehicleBody } from './vehicle';
-import { VEHICLE_SHAPE } from './vehicle';
+import { VEHICLE_SHAPE, type VehicleBody } from './vehicle';
 
 /** How long the Vehicle must be lost (flipped or sunk, and left alone) before its Respawn, in seconds. */
 const LOST_SECONDS = 2;
-/** A flipped Vehicle Respawns only once the Player is at least this far away, so it never vanishes before their eyes. */
+/** A lost Vehicle Respawns only once the Player is at least this far away (m), so it never vanishes before their eyes. */
 const OUT_OF_SIGHT = 40;
 /** The parking spot counts as taken while the Player is this close to it, in metres. */
 const SPOT_CLEARANCE = VEHICLE_SHAPE.halfLength + 0.7;
@@ -19,28 +18,30 @@ export interface PlayerWhereabouts {
 }
 
 /**
- * Brings a lost Vehicle back to its parking Landmark: one flipped where the Player cannot see it, or one sunk in deep
- * water; it waits while the Player is on the parking spot.
+ * Brings a lost Vehicle back to its parking Landmark: one flipped or sunk where the Player cannot see it, or one the
+ * Player drove into deep water; it waits while the Player is on the parking spot.
  */
-export function createVehicleRespawn(vehicle: VehicleBody, parking: Landmark, sunk: (point: Vec3) => boolean) {
+export function createVehicleRespawn(vehicle: VehicleBody, parking: Landmark, sunk: () => boolean) {
   let lostFor = 0;
+  /** The Player was in the Vehicle when it sank: it comes back regardless of distance. */
+  let drivenIntoWater = false;
 
   return {
-    /** True when the Vehicle lies in water too deep to drive out of. */
-    sunk: () => sunk(vehicle.position()),
+    /** The Player was thrown out of the Vehicle as it sank. */
+    driverLeftInWater() {
+      drivenIntoWater = true;
+    },
 
     step(tick: number, player: PlayerWhereabouts, emit: (event: GameEvent) => void) {
-      const at = vehicle.position();
-      const awayFromPlayer = Math.hypot(at.x - player.feet.x, at.z - player.feet.z) >= OUT_OF_SIGHT;
-      const lost = !player.inVehicle && (sunk(at) || (vehicle.flipped() && awayFromPlayer));
+      const outOfSight = groundDistance(vehicle.position(), player.feet) >= OUT_OF_SIGHT;
+      const lost = !player.inVehicle && (sunk() || vehicle.flipped()) && (outOfSight || drivenIntoWater);
       lostFor = lost ? lostFor + STEP_SECONDS : 0;
       if (lostFor < LOST_SECONDS) return;
 
-      const spot = parking.position;
-      const spotTaken = Math.hypot(player.feet.x - spot.x, player.feet.z - spot.z) < SPOT_CLEARANCE;
-      if (spotTaken) return;
-      vehicle.park(spot);
+      if (groundDistance(player.feet, parking.position) < SPOT_CLEARANCE) return; // the spot is taken
+      vehicle.park(parking.position);
       lostFor = 0;
+      drivenIntoWater = false;
       emit({ type: 'respawn', tick, subject: 'vehicle', landmark: parking.name });
     },
   };

@@ -30,3 +30,6 @@ export function rotate(q: Quat, v: Vec3): Vec3 {
     z: v.z + 2 * (q.w * cz + q.x * cy - q.y * cx),
   };
 }
+
+/** Distance between two points on the ground plane (ignoring height). */
+export const groundDistance = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.z - b.z);
