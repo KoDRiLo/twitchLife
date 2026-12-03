@@ -1,50 +1,35 @@
 import * as THREE from 'three';
 import { VEHICLE_SHAPE, type VehicleSnapshot } from '../game/game';
 import { lerpAngle } from '../game/angles';
-import { PALETTE } from './scenery/palette';
-import { glowMaterial } from './scenery/helpers';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 /** Where the wheels sit under a parked car: the suspension is most of the way to its rest length. */
 const WHEEL_CENTRE_HEIGHT = VEHICLE_SHAPE.wheelHubHeight - VEHICLE_SHAPE.suspensionRestLength * 0.8;
-const WHEEL_WIDTH = 0.28;
+/** The model is made at toy scale: this brings it to the Vehicle's size. */
+const MODEL_SCALE = 1.5;
+/** Height of the model's wheel centres above its base, at its own scale. */
+const MODEL_WHEEL_CENTRE = 0.3;
+const WHEELS = ['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right'] as const;
 
-/** Placeholder car: a low two-tone sports car with glowing lights, drawn from the simulation's Vehicle snapshots. */
-export function createVehicleModel() {
-  const { halfWidth: w, halfHeight: h, halfLength: l, wheelRadius } = VEHICLE_SHAPE;
+/** The Vehicle: a low-poly sports car (CC0, see CREDITS.md) drawn from the simulation's Vehicle snapshots. */
+export function createVehicleModel(gltf: GLTF) {
   const car = new THREE.Group();
-
-  const paint = new THREE.MeshStandardMaterial({ color: PALETTE.car.body, metalness: 0.4, roughness: 0.35 });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(w * 2, h * 1.3, l * 2), paint);
-  body.position.y = -h * 0.35;
-  const cabin = new THREE.Mesh(
-    new THREE.BoxGeometry(w * 1.7, h * 1.1, l * 0.95),
-    new THREE.MeshStandardMaterial({ color: PALETTE.car.cabin, metalness: 0.8, roughness: 0.1 }),
-  );
-  cabin.position.set(0, h * 0.85, l * 0.12);
-  car.add(body, cabin);
-
-  const lights = (color: string, z: number, intensity: number) => {
-    for (const side of [-1, 1]) {
-      const light = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.05), glowMaterial(color, intensity));
-      light.position.set(side * (w - 0.3), -h * 0.05, z);
-      car.add(light);
+  const body = gltf.scene.clone();
+  body.scale.setScalar(MODEL_SCALE);
+  body.rotation.y = Math.PI; // the model's nose points along +Z
+  body.position.y = WHEEL_CENTRE_HEIGHT - MODEL_WHEEL_CENTRE * MODEL_SCALE; // wheels where the simulation has them
+  body.traverse((node) => {
+    if (node instanceof THREE.Mesh && node.material instanceof THREE.MeshStandardMaterial && node.material.map) {
+      node.material.map.magFilter = THREE.NearestFilter; // crisp colour blocks
     }
-  };
-  lights(PALETTE.car.headlight, -l - 0.01, 3);
-  lights(PALETTE.car.taillight, l + 0.01, 2.5);
+  });
+  car.add(body);
 
-  const tyre = new THREE.CylinderGeometry(wheelRadius, wheelRadius, WHEEL_WIDTH, 16).rotateZ(Math.PI / 2);
-  const rim = new THREE.BoxGeometry(WHEEL_WIDTH + 0.02, wheelRadius * 1.1, 0.12);
-  const tyreMaterial = new THREE.MeshStandardMaterial({ color: PALETTE.car.tyre, roughness: 0.9, flatShading: true });
-  const rimMaterial = new THREE.MeshStandardMaterial({ color: PALETTE.car.rim, metalness: 0.9, roughness: 0.3 });
-  const wheels = VEHICLE_SHAPE.wheels.map((hub) => {
-    const steer = new THREE.Group(); // turns with the steering
-    steer.position.set(hub.x, WHEEL_CENTRE_HEIGHT, hub.z);
-    const spin = new THREE.Group(); // rolls
-    spin.add(new THREE.Mesh(tyre, tyreMaterial), new THREE.Mesh(rim, rimMaterial));
-    steer.add(spin);
-    car.add(steer);
-    return { steer, spin, front: hub.front };
+  const wheels = WHEELS.map((name) => {
+    const wheel = body.getObjectByName(name);
+    if (!wheel) throw new Error(`The car model has no "${name}"`);
+    wheel.rotation.order = 'YXZ'; // steer, then roll
+    return { wheel, front: name.includes('front') };
   });
 
   const fromPosition = new THREE.Vector3();
@@ -60,9 +45,9 @@ export function createVehicleModel() {
       car.quaternion.slerpQuaternions(from, to, alpha);
       const steering = previous.steering + (current.steering - previous.steering) * alpha;
       const spin = lerpAngle(previous.wheelSpin, current.wheelSpin, alpha);
-      for (const wheel of wheels) {
-        wheel.steer.rotation.y = wheel.front ? steering : 0;
-        wheel.spin.rotation.x = spin;
+      for (const { wheel, front } of wheels) {
+        wheel.rotation.y = front ? steering : 0;
+        wheel.rotation.x = -spin; // the model is turned around, so it rolls the other way about its own axis
       }
     },
   };

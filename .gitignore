@@ -1,3 +1,5 @@
 node_modules
 dist
 *.local
+# Downloaded asset archives (their contents go to public/models)
+*.zip

@@ -8,6 +8,7 @@ import { connectScreens } from './browser/screens';
 import { createHud } from './browser/hud';
 import { createFade } from './browser/fade';
 import { createAudio } from './browser/audio';
+import { loadAssets } from './browser/assets';
 import { connectSoundSettings } from './browser/soundSettings';
 import type { DebugBridge } from './browser/debug';
 
@@ -21,9 +22,13 @@ async function main() {
   const canvas = element<HTMLCanvasElement>('#game');
   const status = element('#status');
 
+  const loadingFill = element('#loading-fill');
   const district = buildDistrict(oceanStrip);
-  const game = await createGame(district);
-  const renderer = createRenderer(canvas, district, game.snapshot());
+  const [game, assets] = await Promise.all([
+    createGame(district),
+    loadAssets((fraction) => (loadingFill.style.width = `${Math.round(fraction * 100)}%`)),
+  ]);
+  const renderer = createRenderer(canvas, district, game.snapshot(), assets);
   const input = createKeyboardMouseInput(canvas);
   const hud = createHud({
     health: element('#hud-health'),

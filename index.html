@@ -8,6 +8,10 @@
       html, body { margin: 0; height: 100%; overflow: hidden; background: #1a0f2e; }
       body { font: 16px/1.4 system-ui, sans-serif; color: #ffe3f3; }
       #game { display: block; width: 100%; height: 100%; }
+      #loading-bar { width: 260px; height: 8px; margin: 12px auto 0; border-radius: 4px; overflow: hidden;
+        background: rgb(255 255 255 / 0.15); }
+      #loading-fill { width: 0; height: 100%; background: linear-gradient(90deg, #ff3d8b, #25d9e6);
+        box-shadow: 0 0 10px #ff3d8b; transition: width 0.15s; }
       #status {
         position: fixed; inset: 0; display: grid; place-items: center;
         font-weight: 600; font-size: 18px; pointer-events: none;
@@ -72,7 +76,12 @@
         <label><input id="mute" type="checkbox" /> Без звуку</label>
       </div>
     </div>
-    <div id="status">Завантаження…</div>
+    <div id="status">
+      <div>
+        <div>Завантаження…</div>
+        <div id="loading-bar"><div id="loading-fill"></div></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

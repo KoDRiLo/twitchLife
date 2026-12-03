@@ -14,6 +14,8 @@ export const PALETTE = {
   groundLight: '#3a2050',
   sea: '#167a8c',
   /** Target Dummies: a sandbag body on a post, with a neon target. */
+  /** The Player's character: its body and the joints between its parts. */
+  player: { body: '#25d9e6', joints: '#ff3d8b' },
   dummy: { body: '#d9b98a', post: '#3a2a3a', target: '#ff2e88' },
   /** Breakable Props. */
   prop: { crate: '#b07a45', crateBand: '#5a3a24', hydrant: '#ff3d6e', hydrantCap: '#ffd27a', lampGlass: '#ffe9b0' },
@@ -22,8 +24,6 @@ export const PALETTE = {
   missPuff: '#ffffff',
   /** The Pistol's body, its muzzle flash and tracer, and bullet marks. */
   pistol: { body: '#202028', flash: '#fff1a8', tracer: '#ffe14d', bulletHole: '#141018', ricochet: '#ffd27a' },
-  /** The placeholder Vehicle. */
-  car: { body: '#ff3d8b', cabin: '#1a1030', tyre: '#151515', rim: '#d8d8e0', headlight: '#fff4c8', taillight: '#ff2030' },
   neon: ['#ff2e88', '#22e5ff', '#ffe14d', '#b55cff', '#4dff9a'],
   buildings: ['#f6c6d9', '#a8e6e2', '#ffd59e', '#c9b6f2', '#f7a8a8', '#fbe3c4', '#bfe6c8'],
   roof: '#6b5a7e',
