@@ -14,7 +14,9 @@ The Player's two files are built from the packs by `tools/build_player_assets.py
 one skeleton, their textures shrunk to 1024 px (the roughness map left out), and only the 15 animations the game
 plays are kept, reduced to bone rotations and the pelvis' movement. The hair, beard and eyebrows are tinted in code. The car is unaltered.
 
-Target Dummies, Breakable Props, the Pistol, buildings, palms and the sea are shapes built in code.
+The Player's clothes (Hawaiian shirt, trousers, shoes), sunglasses and the Pistol are made in code
+(`src/browser/outfit.ts`, `src/browser/pistolModel.ts`), as are Target Dummies, Breakable Props, buildings, palms and
+the sea.
 
 ## Sound
 

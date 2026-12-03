@@ -4,9 +4,13 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { canFight, RUN_SPEED, WALK_SPEED, type GameEvent, type PlayerSnapshot } from '../game/game';
 import { childNamed } from './assets';
 import { PALETTE } from './scenery/palette';
+import { dress, faceWidthAt, putOnSunglasses } from './outfit';
+import { createPistolModel } from './pistolModel';
 
 /** The material the hair, beard and eyebrows share. */
 const HAIR_MATERIAL = 'MI_Hair_1';
+/** Parts of the character model, by name. */
+const PARTS = { body: 'SuperHero_Male', eyes: 'Eyes', head: 'Head', chest: 'spine_03', rightHand: 'hand_r', fingers: 'middle_01_r' };
 
 /** How long animations take to blend into each other (s); quick moves (punches, a Reload) blend in at once. */
 const BLEND_SECONDS = 0.18;
@@ -128,6 +132,34 @@ function fittedClips(moves: GLTF, figure: THREE.Object3D) {
 }
 
 /**
+ * Where a held thing sits in `hand` (the bone) so that, in the `aiming` pose, it is in the palm (halfway from the wrist
+ * to the `fingers`), pointing the way the figure faces (+Z) and upright. The figure is posed only for the measuring.
+ */
+function holdInAimingPose(figure: THREE.Object3D, hand: THREE.Object3D, fingers: THREE.Object3D, aiming: THREE.AnimationClip) {
+  const saved: [THREE.Object3D, THREE.Vector3, THREE.Quaternion][] = [];
+  figure.traverse((node) => saved.push([node, node.position.clone(), node.quaternion.clone()]));
+  const mixer = new THREE.AnimationMixer(figure);
+  mixer.clipAction(aiming).play();
+  mixer.update(0);
+  figure.updateMatrixWorld(true);
+
+  const toFigure = figure.matrixWorld.clone().invert();
+  const handInFigure = toFigure.clone().multiply(hand.matrixWorld);
+  const palm = new THREE.Vector3()
+    .setFromMatrixPosition(handInFigure)
+    .lerp(new THREE.Vector3().setFromMatrixPosition(toFigure.clone().multiply(fingers.matrixWorld)), 0.5);
+  const held = handInFigure.invert().multiply(new THREE.Matrix4().makeTranslation(palm));
+
+  mixer.stopAllAction();
+  mixer.uncacheRoot(figure);
+  for (const [node, position, quaternion] of saved) {
+    node.position.copy(position);
+    node.quaternion.copy(quaternion);
+  }
+  return held;
+}
+
+/**
  * The Player's character: a rigged figure whose animations follow the Player's state in the snapshot. Its origin is
  * at the feet, facing -Z like the Player.
  */
@@ -137,7 +169,6 @@ export function createPlayerModel(character: GLTF, moves: GLTF) {
   figure.rotation.y = Math.PI; // the model faces +Z
   object.add(figure);
 
-  const materials: THREE.Material[] = [];
   figure.traverse((node) => {
     if (node instanceof THREE.Mesh) {
       node.frustumCulled = false; // its bounds are the bind pose's; animated limbs reach outside them
@@ -148,11 +179,27 @@ export function createPlayerModel(character: GLTF, moves: GLTF) {
         material.side = THREE.FrontSide; // a closed body: faded, it would show its inside through its back
       }
       node.material = material;
-      materials.push(material);
     }
   });
-  const chest = childNamed(figure, 'spine_03', 'The Player model');
-  const rightHand = childNamed(figure, 'hand_r', 'The Player model');
+  const part = (name: string) => childNamed(figure, name, 'The Player model');
+  const body = part(PARTS.body) as THREE.SkinnedMesh;
+  const eyes = part(PARTS.eyes) as THREE.SkinnedMesh;
+  const head = part(PARTS.head) as THREE.Bone;
+  const chest = part(PARTS.chest);
+  const rightHand = part(PARTS.rightHand);
+
+  // Clothes and sunglasses, made in code on the character.
+  putOnSunglasses(eyes, head, faceWidthAt(body, eyes, head));
+  dress(body);
+
+  /** Every material with how see-through it is of its own (the lenses are), for fading the whole character. */
+  const materials: { material: THREE.Material; opacity: number; transparent: boolean }[] = [];
+  figure.traverse((node) => {
+    if (node instanceof THREE.Mesh) {
+      const material = node.material as THREE.Material;
+      materials.push({ material, opacity: material.opacity, transparent: material.transparent });
+    }
+  });
 
   /**
    * Aiming up or down: the chest leans with the look, about the character's own side-to-side axis (the aiming pose
@@ -179,6 +226,16 @@ export function createPlayerModel(character: GLTF, moves: GLTF) {
   };
 
   const { clips, stride } = fittedClips(moves, figure);
+
+  // The Pistol in the right hand, held so that in the aiming pose it points where the character faces.
+  const pistol = createPistolModel();
+  pistol.object.visible = false;
+  holdInAimingPose(figure, rightHand, part(PARTS.fingers), clips.get(PISTOL.aim)!).decompose(
+    pistol.object.position,
+    pistol.object.quaternion,
+    pistol.object.scale,
+  );
+  rightHand.add(pistol.object);
   const mixer = new THREE.AnimationMixer(figure);
   const legs = createLayer(mixer, clips, 'lower');
   const torso = createLayer(mixer, clips, 'upper');
@@ -212,16 +269,16 @@ export function createPlayerModel(character: GLTF, moves: GLTF) {
 
   return {
     object,
-    /** The right hand, for holding the Pistol. */
-    rightHand,
+    /** The Pistol in the right hand (shown while it is the Weapon), and the point shots leave it from. */
+    pistol,
     /** Fades the character, e.g. when the camera comes so close it would fill the screen. */
     setOpacity(opacity: number) {
-      // See-through only while faded: drawn as transparent, the hair and body would sort against each other.
-      const transparent = opacity < 1;
-      for (const material of materials) {
-        if (material.transparent !== transparent) material.needsUpdate = true;
-        material.transparent = transparent;
-        material.opacity = opacity;
+      for (const entry of materials) {
+        // See-through only while faded: drawn as transparent, the hair and body would sort against each other.
+        const transparent = entry.transparent || opacity < 1;
+        if (entry.material.transparent !== transparent) entry.material.needsUpdate = true;
+        entry.material.transparent = transparent;
+        entry.material.opacity = entry.opacity * opacity;
       }
     },
 

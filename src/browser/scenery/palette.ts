@@ -15,6 +15,15 @@ export const PALETTE = {
   sea: '#167a8c',
   /** The Player's hair, beard and eyebrows. */
   player: { hair: '#3a2418' },
+  /** The Player's clothes: a Hawaiian shirt's print, trousers, shoes, and the sunglasses (lenses fade top to bottom). */
+  outfit: {
+    shirt: { base: '#ff6f5e', leaves: ['#0f8f7a', '#17b38f'], flowers: ['#fff4e0', '#ffd23f', '#ff2e88'], centre: '#ffe14d' },
+    trousers: '#8fd0f2',
+    shoes: '#6b3d22',
+    glassesFrame: '#e6e6ee',
+    lensTop: '#ff4fb4',
+    lensBottom: '#8a4dff',
+  },
   /** Target Dummies: a sandbag body on a post, with a neon target. */
   dummy: { body: '#d9b98a', post: '#3a2a3a', target: '#ff2e88' },
   /** Breakable Props. */
@@ -23,7 +32,7 @@ export const PALETTE = {
   hitSpark: ['#ffe14d', '#ff2e88', '#22e5ff'],
   missPuff: '#ffffff',
   /** The Pistol's body, its muzzle flash and tracer, and bullet marks. */
-  pistol: { body: '#202028', flash: '#fff1a8', tracer: '#ffe14d', bulletHole: '#141018', ricochet: '#ffd27a' },
+  pistol: { body: '#2a2a30', frame: '#17171b', bore: '#050506', flash: '#fff1a8', tracer: '#ffe14d', bulletHole: '#141018', ricochet: '#ffd27a' },
   neon: ['#ff2e88', '#22e5ff', '#ffe14d', '#b55cff', '#4dff9a'],
   buildings: ['#f6c6d9', '#a8e6e2', '#ffd59e', '#c9b6f2', '#f7a8a8', '#fbe3c4', '#bfe6c8'],
   roof: '#6b5a7e',

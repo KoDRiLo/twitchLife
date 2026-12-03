@@ -33,11 +33,6 @@ const AIM_FIELD_OF_VIEW = 42;
 /** How fast the camera moves into and out of the aiming view (1/s). */
 const AIM_BLEND_RATE = 10;
 
-/** The Pistol's size (m), how far its barrel reaches past the grip, and where the grip sits in the right hand. */
-const PISTOL_SIZE = { x: 0.05, y: 0.12, z: 0.22 };
-const PISTOL_BARREL_AHEAD = 0.06;
-const PISTOL_IN_HAND = new THREE.Vector3(0, 0.08, 0.03);
-
 /** In a Vehicle the camera sits further back, behind it. */
 const VEHICLE_FRAMING: Framing = { pivotHeight: 1.3, distance: 7.5 };
 
@@ -109,13 +104,7 @@ export function createRenderer(
   player.add(character.object);
   scene.add(player);
 
-  // The Pistol, held in the right hand: a block, its barrel along the hand's Z axis, gripped across the palm.
-  const pistolModel = new THREE.Mesh(
-    new THREE.BoxGeometry(PISTOL_SIZE.x, PISTOL_SIZE.y, PISTOL_SIZE.z).translate(0, 0, PISTOL_BARREL_AHEAD),
-    new THREE.MeshStandardMaterial({ color: PALETTE.pistol.body, metalness: 0.7, roughness: 0.3 }),
-  );
-  pistolModel.position.copy(PISTOL_IN_HAND);
-  character.rightHand.add(pistolModel);
+
   const muzzle = new THREE.Vector3();
 
   const dummies = createDummyModels(initial.dummies);
@@ -167,7 +156,7 @@ export function createRenderer(
       dummies.handle(events);
       props.handle(events);
       effects.handle(events);
-      shots.handle(events, pistolModel.getWorldPosition(muzzle));
+      shots.handle(events, character.pistol.muzzle.getWorldPosition(muzzle));
     },
 
     render({ previous, current, alpha }) {
@@ -185,7 +174,7 @@ export function createRenderer(
       shots.update(seconds);
 
       const aiming = current.player.aiming;
-      pistolModel.visible = current.player.weapon === 'pistol';
+      character.pistol.object.visible = current.player.weapon === 'pistol';
       aimBlend += ((aiming ? 1 : 0) - aimBlend) * Math.min(1, AIM_BLEND_RATE * seconds);
 
       look.yaw = lerpAngle(previous.look.yaw, current.look.yaw, alpha);
