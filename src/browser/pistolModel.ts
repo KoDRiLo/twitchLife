@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { PALETTE } from './scenery/palette';
 
 /**
- * The Pistol as drawn: a compact polymer-frame pistol built from boxes, no markings. Its origin is the middle of the
- * grip (where the hand holds it), the barrel points along +Z and the sights up (+Y). Sizes in metres.
+ * The Pistol as drawn: a compact polymer-frame pistol built from boxes, no markings. Its origin is under the slide at
+ * the height where the hand closes round the grip; the barrel points along +Z and the sights up (+Y). Sizes in metres.
  */
 const SLIDE = { width: 0.026, height: 0.03, length: 0.186, rear: -0.05 };
 /** Top of the grip: the frame (and the slide on it) sits above it. */
@@ -97,5 +97,8 @@ export function createPistolModel() {
   muzzle.position.set(0, slideY - BORE.below, slideFront);
   pistol.add(muzzle);
 
-  return { object: pistol, muzzle };
+  /** Where the hand closes round the grip: the middle of the raked grip at the origin's height. */
+  const held = new THREE.Vector3(0, 0, -GRIP_TOP * Math.tan(GRIP.rake));
+
+  return { object: pistol, muzzle, grip: held };
 }

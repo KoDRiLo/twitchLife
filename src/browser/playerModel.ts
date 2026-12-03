@@ -12,7 +12,7 @@ import { createPistolModel } from './pistolModel';
 /** The material the hair, beard and eyebrows share. */
 const HAIR_MATERIAL = 'MI_Hair_1';
 /** Parts of the character model, by name. */
-const PARTS = { body: 'SuperHero_Male', eyes: 'Eyes', head: 'Head', chest: 'spine_03', rightHand: 'hand_r', fingers: 'middle_01_r' };
+const PARTS = { body: 'SuperHero_Male', eyes: 'Eyes', head: 'Head', chest: 'spine_03', rightHand: 'hand_r', fingers: ['middle_01_r', 'middle_03_r', 'middle_04_leaf_r'] } as const;
 
 /** How long animations take to blend into each other (s); quick moves (punches, a Reload) blend in at once. */
 const BLEND_SECONDS = 0.18;
@@ -133,11 +133,32 @@ function fittedClips(moves: GLTF, figure: THREE.Object3D) {
   return { clips, stride: scale };
 }
 
+/** The centre of the circle through three points. */
+function circleCentre(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) {
+  const ab = b.clone().sub(a);
+  const ac = c.clone().sub(a);
+  const normal = ab.clone().cross(ac);
+  return normal
+    .clone()
+    .cross(ab)
+    .multiplyScalar(ac.lengthSq())
+    .add(ac.clone().cross(normal).multiplyScalar(ab.lengthSq()))
+    .divideScalar(2 * normal.lengthSq())
+    .add(a);
+}
+
 /**
- * Where a held thing sits in `hand` (the bone) so that, in the `aiming` pose, it is in the palm (halfway from the wrist
- * to the `fingers`), pointing the way the figure faces (+Z) and upright. The figure is posed only for the measuring.
+ * Where a held thing sits in `hand` (the bone) so that, in the `aiming` pose, its `grip` point is inside the fist (the
+ * centre of the curl of the `finger` that wraps round it, given as its knuckle, last joint and tip), pointing the way
+ * the figure faces (+Z) and upright. The figure is posed only for the measuring.
  */
-function holdInAimingPose(figure: THREE.Object3D, hand: THREE.Object3D, fingers: THREE.Object3D, aiming: THREE.AnimationClip) {
+function holdInAimingPose(
+  figure: THREE.Object3D,
+  hand: THREE.Object3D,
+  finger: THREE.Object3D[],
+  grip: THREE.Vector3,
+  aiming: THREE.AnimationClip,
+) {
   const saved: [THREE.Object3D, THREE.Vector3, THREE.Quaternion][] = [];
   figure.traverse((node) => saved.push([node, node.position.clone(), node.quaternion.clone()]));
   const mixer = new THREE.AnimationMixer(figure);
@@ -147,10 +168,11 @@ function holdInAimingPose(figure: THREE.Object3D, hand: THREE.Object3D, fingers:
 
   const toFigure = figure.matrixWorld.clone().invert();
   const handInFigure = toFigure.clone().multiply(hand.matrixWorld);
-  const palm = new THREE.Vector3()
-    .setFromMatrixPosition(handInFigure)
-    .lerp(new THREE.Vector3().setFromMatrixPosition(toFigure.clone().multiply(fingers.matrixWorld)), 0.5);
-  const held = handInFigure.invert().multiply(new THREE.Matrix4().makeTranslation(palm));
+  const [knuckle, joint, tip] = finger.map((bone) =>
+    new THREE.Vector3().setFromMatrixPosition(toFigure.clone().multiply(bone.matrixWorld)),
+  );
+  const fist = circleCentre(knuckle!, joint!, tip!).sub(grip);
+  const held = handInFigure.invert().multiply(new THREE.Matrix4().makeTranslation(fist));
 
   mixer.stopAllAction();
   mixer.uncacheRoot(figure);
@@ -225,7 +247,7 @@ export function createPlayerModel(character: GLTF, moves: GLTF) {
   // The Pistol in the right hand, held so that in the aiming pose it points where the character faces.
   const pistol = createPistolModel();
   pistol.object.visible = false;
-  holdInAimingPose(figure, rightHand, part(PARTS.fingers), clips.get(PISTOL.aim)!).decompose(
+  holdInAimingPose(figure, rightHand, PARTS.fingers.map(part), pistol.grip, clips.get(PISTOL.aim)!).decompose(
     pistol.object.position,
     pistol.object.quaternion,
     pistol.object.scale,
