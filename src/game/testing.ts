@@ -1,4 +1,4 @@
-import type { DistrictLayout, PropKind, SolidKind } from './district';
+import type { CityDefinition, DistrictDefinition, DistrictLayout, LandmarkDefinition, PropKind, SolidKind } from './district';
 import type { Box, Vec3 } from './geometry';
 import type { Fixture } from './fixtures';
 import type { VehicleKind } from './vehicleTypes';
@@ -78,5 +78,27 @@ export function flatLayout(options: {
     fixtures: options.fixtures ?? [],
     centre: { x: 0, z: 0 },
     grid: { tileSize: size, columns: 1, rows: 1, kinds: [['road']] },
+  };
+}
+
+/**
+ * `city` with the Player starting at `at` (tile units) in `district` instead, and `extra` Landmarks added there (a
+ * Vehicle parked beside them, say).
+ */
+export function startingIn(
+  city: CityDefinition,
+  district: DistrictDefinition,
+  at: LandmarkDefinition['at'],
+  extra: LandmarkDefinition[] = [],
+): CityDefinition {
+  const start: LandmarkDefinition = { name: 'start', kind: 'player-start', at };
+  return {
+    ...city,
+    districts: city.districts.map((placed) => {
+      const landmarks = placed.district.landmarks.filter(({ kind }) => kind !== 'player-start');
+      return placed.district === district
+        ? { ...placed, district: { ...district, landmarks: [start, ...landmarks, ...extra] } }
+        : { ...placed, district: { ...placed.district, landmarks } };
+    }),
   };
 }

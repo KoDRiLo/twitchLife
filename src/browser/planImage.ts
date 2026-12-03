@@ -1,4 +1,4 @@
-import { tileCentre, type CityLayout, type GroundPoint, type Landmark, type TileKind, type WorldLayout } from '../game/district';
+import { tileCentre, type CityLayout, type GroundPoint, type Landmark, type SolidKind, type TileKind, type WorldLayout } from '../game/district';
 import type { GameSnapshot } from '../game/game';
 import { PALETTE } from './scenery/palette';
 
@@ -9,15 +9,25 @@ const TILE_COLOURS: Record<TileKind, string> = {
   ...PALETTE.surfaces,
   building: PALETTE.plan.building,
   fountain: PALETTE.fountain.water,
+  crane: PALETTE.surfaces.quay,
   'bridge-road': PALETTE.bridge.road,
   'bridge-sidewalk': PALETTE.bridge.sidewalk,
+};
+
+/** Solids drawn over their tiles in a colour of their own. */
+const SOLID_COLOURS: Partial<Record<SolidKind, string>> = {
+  mall: PALETTE.plan.mall,
+  warehouse: PALETTE.plan.warehouse,
+  containers: PALETTE.plan.containers,
+  crane: PALETTE.port.crane,
 };
 
 /** Canvas pixels per CSS pixel for the plans: sharp on dense screens, but no more than twice the work. */
 export const pixelRatio = () => Math.min(window.devicePixelRatio, 2);
 
 /**
- * The City seen from above, north up: each District's tiles in their colours, the Mall in its own; outside the
+ * The City seen from above, north up: each District's tiles in their colours, the Mall and the harbour's warehouses,
+ * containers and cranes in their own; outside the
  * Districts the image is clear. Drawn once.
  */
 export function drawCityPlan(city: CityLayout): HTMLCanvasElement {
@@ -39,9 +49,10 @@ export function drawCityPlan(city: CityLayout): HTMLCanvasElement {
       }),
     );
   }
-  context.fillStyle = PALETTE.plan.mall;
   for (const { kind, box } of city.solids) {
-    if (kind !== 'mall') continue;
+    const colour = SOLID_COLOURS[kind];
+    if (!colour) continue;
+    context.fillStyle = colour;
     const { center, halfExtents: half } = box;
     const corner = planPixel(city, { x: center.x - half.x, z: center.z - half.z });
     context.fillRect(corner.x, corner.y, half.x * 2 * PLAN_PIXELS_PER_METRE, half.z * 2 * PLAN_PIXELS_PER_METRE);

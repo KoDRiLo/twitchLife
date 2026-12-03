@@ -5,7 +5,9 @@ import { VEHICLE_KINDS, type VehicleKind } from './vehicleTypes';
 /**
  * Tile codes of a District's tile grid, one character per tile.
  * Digits are buildings: the digit times BUILDING_STOREY_HEIGHT is the building's height; letters A to K are towers of
- * 10 to 20 storeys. M is part of the Mall, * part of a fountain; the Bridge's codes are in BRIDGE_BY_CODE.
+ * 10 to 20 storeys. M is part of the Mall, * part of a fountain; the Bridge's codes are in BRIDGE_BY_CODE. In the
+ * harbour: w a warehouse, c and k stacks of containers two and three high, y a crane; h and n are houses of one and two
+ * storeys.
  */
 const SURFACE_BY_CODE = {
   '.': 'road',
@@ -14,6 +16,8 @@ const SURFACE_BY_CODE = {
   p: 'park',
   '=': 'promenade',
   o: 'plaza',
+  f: 'field',
+  q: 'quay',
   s: 'beach',
   P: 'pier',
   '~': 'shallow-water',
@@ -34,9 +38,11 @@ const BRIDGE_BY_CODE = {
 export type SurfaceKind = (typeof SURFACE_BY_CODE)[keyof typeof SURFACE_BY_CODE];
 /** What the Bridge is made of: its roadway and sidewalks, the embankment under its ramps, and its railings. */
 export type BridgeKind = 'bridge-road' | 'bridge-sidewalk' | 'embankment' | 'railing';
-export type SolidKind = SurfaceKind | BridgeKind | 'building' | 'mall' | 'fountain' | 'fence' | 'edge';
-/** What a single tile of the grid is: the Mall's tiles are 'building' too, solid and with nothing on them. */
-export type TileKind = SurfaceKind | 'building' | 'fountain' | 'bridge-road' | 'bridge-sidewalk';
+/** What stands solid on a tile, filling it: a building of some kind, or a stack of containers. */
+export type BlockKind = 'building' | 'mall' | 'warehouse' | 'containers' | 'house';
+export type SolidKind = SurfaceKind | BridgeKind | BlockKind | 'crane' | 'fountain' | 'fence' | 'edge';
+/** What a single tile of the grid is: the Mall's, warehouses', containers' and houses' tiles are 'building' too. */
+export type TileKind = SurfaceKind | 'building' | 'crane' | 'fountain' | 'bridge-road' | 'bridge-sidewalk';
 
 export type LandmarkKind =
   | 'player-start'
@@ -207,6 +213,11 @@ const RAILING_THICKNESS = 0.4;
 const BEACH_FENCE = { height: 0.7, thickness: 0.12, opening: 2.4 };
 /** How high the fountain's basin rim stands over the plaza (m). */
 const FOUNTAIN_RIM = 0.6;
+/** The harbour (m): warehouses, a container's height, houses' storeys, and the cranes' legs at their tile's corners. */
+const WAREHOUSE_HEIGHT = 7;
+const CONTAINER_HEIGHT = 2.6;
+const HOUSE_STOREY = 3.5;
+export const CRANE = { height: 26, leg: 0.8, inset: 0.4 };
 
 /** Height of the walkable top of each surface. Neighbouring walkable surfaces differ by less than a curb step. */
 export const SURFACE_TOP: Record<SurfaceKind, number> = {
@@ -217,6 +228,8 @@ export const SURFACE_TOP: Record<SurfaceKind, number> = {
   park: 0.15,
   promenade: 0.15,
   plaza: 0.15,
+  field: 0,
+  quay: 0.15,
   pier: 0.3,
   'shallow-water': -0.3,
   'deep-water': -3,
@@ -226,18 +239,34 @@ export const SURFACE_TOP: Record<SurfaceKind, number> = {
 export const isSurface = (kind: TileKind): kind is SurfaceKind => kind in SURFACE_TOP;
 
 type BridgeTile = (typeof BRIDGE_BY_CODE)[keyof typeof BRIDGE_BY_CODE];
-type Tile = { surface: SurfaceKind } | { building: number; mall: boolean } | { fountain: true } | BridgeTile;
+type Tile =
+  | { surface: SurfaceKind }
+  | { building: number; block: BlockKind }
+  | { fountain: true }
+  | { crane: true }
+  | BridgeTile;
+
+/** The tiles of solid blocks other than the numbered and lettered buildings, and how tall they are. */
+const BLOCKS_BY_CODE: Record<string, { building: number; block: BlockKind }> = {
+  M: { building: MALL_HEIGHT, block: 'mall' },
+  w: { building: WAREHOUSE_HEIGHT, block: 'warehouse' },
+  c: { building: 2 * CONTAINER_HEIGHT, block: 'containers' },
+  k: { building: 3 * CONTAINER_HEIGHT, block: 'containers' },
+  h: { building: HOUSE_STOREY, block: 'house' },
+  n: { building: 2 * HOUSE_STOREY, block: 'house' },
+};
 
 function parseTile(code: string): Tile | undefined {
   if (code in SURFACE_BY_CODE) return { surface: SURFACE_BY_CODE[code as keyof typeof SURFACE_BY_CODE] };
   if (code in BRIDGE_BY_CODE) return BRIDGE_BY_CODE[code as keyof typeof BRIDGE_BY_CODE];
-  if (/^[1-9]$/.test(code)) return { building: Number(code) * BUILDING_STOREY_HEIGHT, mall: false };
+  if (/^[1-9]$/.test(code)) return { building: Number(code) * BUILDING_STOREY_HEIGHT, block: 'building' };
   if (/^[A-K]$/.test(code)) {
     const storeys = TOWERS.firstStoreys + code.charCodeAt(0) - TOWERS.firstCode.charCodeAt(0);
-    return { building: storeys * BUILDING_STOREY_HEIGHT, mall: false };
+    return { building: storeys * BUILDING_STOREY_HEIGHT, block: 'building' };
   }
-  if (code === 'M') return { building: MALL_HEIGHT, mall: true };
+  if (code in BLOCKS_BY_CODE) return BLOCKS_BY_CODE[code]!;
   if (code === '*') return { fountain: true };
+  if (code === 'y') return { crane: true };
   return undefined;
 }
 
@@ -248,7 +277,9 @@ const tileKind = (tile: Tile): TileKind =>
       ? 'building'
       : 'fountain' in tile
         ? 'fountain'
-        : `bridge-${tile.bridge}`;
+        : 'crane' in tile
+          ? 'crane'
+          : `bridge-${tile.bridge}`;
 
 /** What a tile lays down, merged with its neighbours along a row: a ground slab, what stands on it, water over it. */
 interface Ground {
@@ -261,12 +292,14 @@ interface Ground {
 function groundOf(tile: Tile): Ground | undefined {
   if ('surface' in tile) return { kind: tile.surface, top: SURFACE_TOP[tile.surface], water: isWater(tile) };
   if ('building' in tile) {
-    return { kind: 'sidewalk', top: 0, on: { kind: tile.mall ? 'mall' : 'building', top: tile.building }, water: false };
+    return { kind: 'sidewalk', top: 0, on: { kind: tile.block, top: tile.building }, water: false };
   }
   if ('fountain' in tile) {
     const top = SURFACE_TOP.plaza;
     return { kind: 'plaza', top, on: { kind: 'fountain', top: top + FOUNTAIN_RIM }, water: false };
   }
+  // A crane stands on the quay, on legs at its corners (see craneLegs).
+  if ('crane' in tile) return { kind: 'quay', top: SURFACE_TOP.quay, water: false };
   // The river runs on under the Bridge's deck; its ramps stand on their own embankment (see bridgeSolids).
   return tile.deck ? { kind: 'deep-water', top: SURFACE_TOP['deep-water'], water: true } : undefined;
 }
@@ -422,6 +455,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
 
   solids.push(...bridgeSolids(tiles, { toX, toZ }, fail));
   solids.push(...beachFences(tiles, { toX, toZ }));
+  solids.push(...craneLegs(tiles, { toX, toZ }));
 
   const landmarks = buildLandmarks(definition.landmarks, fail, (at) => {
     const tile = tiles[Math.floor(at.row)]?.[Math.floor(at.col)];
@@ -534,6 +568,28 @@ function bridgeSolids(
     }
   }
   return solids;
+}
+
+/** Each crane's four legs, square posts standing on the quay just inside its tile's corners. */
+function craneLegs(
+  tiles: Tile[][],
+  { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
+): Solid[] {
+  const { height, leg, inset } = CRANE;
+  const bottom = SURFACE_TOP.quay;
+  return tiles.flatMap((tileRow, row) =>
+    tileRow.flatMap((tile, col): Solid[] => {
+      if (!('crane' in tile)) return [];
+      const xs = [toX(col) + inset + leg / 2, toX(col + 1) - inset - leg / 2];
+      const zs = [toZ(row) + inset + leg / 2, toZ(row + 1) - inset - leg / 2];
+      return xs.flatMap((x) =>
+        zs.map((z) => ({
+          kind: 'crane' as const,
+          box: { center: { x, y: bottom + height / 2, z }, halfExtents: { x: leg / 2, y: height / 2, z: leg / 2 } },
+        })),
+      );
+    }),
+  );
 }
 
 /**
@@ -660,6 +716,7 @@ function buildLandmarks(
     if (!tile) return fail(`Landmark "${landmark.name}" is outside the District`);
     if ('building' in tile) return fail(`Landmark "${landmark.name}" is inside a building`);
     if ('fountain' in tile) return fail(`Landmark "${landmark.name}" is in the fountain`);
+    if ('crane' in tile) return fail(`Landmark "${landmark.name}" is under a crane`);
     if ('bridge' in tile) return fail(`Landmark "${landmark.name}" is on the Bridge`);
     if (isWater(tile)) return fail(`Landmark "${landmark.name}" is in the water`);
     if ((landmark.kind === 'breakable-prop') !== (landmark.prop !== undefined)) {

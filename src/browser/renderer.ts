@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { isSeated, VEHICLE_TYPES, type GameEvent, type GameSnapshot, type Look } from '../game/game';
-import { boundsCentre, type CityLayout, type SolidKind, type WorldLayout } from '../game/district';
+import { type CityLayout, type SolidKind, type WorldLayout } from '../game/district';
 import { lerpAngle } from '../game/angles';
 import { ON_FOOT_FRAMING, ThirdPersonCamera, type Framing } from './camera';
 import { createVehicleModel } from './vehicleModel';
@@ -23,6 +23,7 @@ import { createMall } from './scenery/mall';
 import { createStreetDressing } from './scenery/streetDressing';
 import { createBridgeAndFountains } from './scenery/bridgeAndFountain';
 import { createBeachFences } from './scenery/beachFence';
+import { createPort } from './scenery/port';
 import { PAVING_METRES, pavingTexture } from './scenery/paving';
 import { PALETTE } from './scenery/palette';
 import { addTo, projectUVs, solidGeometry } from './scenery/helpers';
@@ -121,9 +122,10 @@ export function createRenderer(
 
   const ground = createGround(city);
   const buildings = createBuildings(city);
-  const ocean = createOcean(city.waterLevel, boundsCentre(city.bounds));
+  const ocean = createOcean(city.waterLevel, city.bounds);
+  const port = createPort(city);
   const mall = createMall(city);
-  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createBeachFences(city));
+  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createBeachFences(city), port.group);
   if (mall) scene.add(mall.group);
 
   // The Player: an animated character with its origin at the feet, facing -Z.
@@ -148,6 +150,7 @@ export function createRenderer(
     ...ground.children,
     ...buildings.obstacles,
     ...(mall?.obstacles ?? []),
+    ...port.obstacles,
   ]);
 
   // 4x MSAA on the scene pass keeps edges clean without a separate antialiasing pass.

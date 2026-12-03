@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { coralBay } from './coralBay';
-import { BRIDGE_DECK_TOP, buildCity, type CityDefinition, type LandmarkDefinition } from './district';
+import { BRIDGE_DECK_TOP, buildCity, type LandmarkDefinition } from './district';
 import { oceanStrip } from './districts/oceanStrip';
 import { createGame, NO_INPUT, type Game, type InputFrame } from './game';
-import { hold } from './testing';
+import { hold, startingIn } from './testing';
 
 /**
  * Where the Bridge is in the City (m): its roadway runs north from Ocean Strip's road along the promenade
@@ -13,19 +13,8 @@ import { hold } from './testing';
  */
 const BRIDGE = { west: 75, east: 99, deck: { south: -102, north: -126 }, northEnd: -150, southEnd: -78 };
 
-/** Coral Bay, with the Player starting at `at` in Ocean Strip (tile units) instead. */
-function startingAt(at: LandmarkDefinition['at']): CityDefinition {
-  const landmarks = oceanStrip.landmarks.map((landmark) => (landmark.kind === 'player-start' ? { ...landmark, at } : landmark));
-  return {
-    ...coralBay,
-    districts: coralBay.districts.map((placed) =>
-      placed.district === oceanStrip ? { ...placed, district: { ...oceanStrip, landmarks } } : placed,
-    ),
-  };
-}
-
 async function gameStartingAt(at: LandmarkDefinition['at']) {
-  const game = await createGame(buildCity(startingAt(at)));
+  const game = await createGame(buildCity(startingIn(coralBay, oceanStrip, at)));
   hold(game, NO_INPUT, 1);
   return game;
 }

@@ -46,6 +46,11 @@ const PALMS_ON: Partial<Record<TileKind, [PalmKind, number][]>> = {
     ['coconut-palm', 0.85],
     ['fan-palm', 1],
   ],
+  field: [
+    ['date-palm', 0.4],
+    ['fan-palm', 0.7],
+    ['coconut-palm', 1],
+  ],
   park: [
     ['date-palm', 0.6],
     ['fan-palm', 0.8],
@@ -75,7 +80,7 @@ const NEIGHBOURS = [
 
 /**
  * Where a District's Fixtures stand, from its tiles: a row of palms on the sand along the promenade (the promenade
- * itself stays clear), a few more over the beach and dotted around parks; street lamps on every other sidewalk tile that faces a road. None stand near a Landmark where
+ * itself stays clear), a few more over the beach, dotted around parks and here and there on a Field; street lamps on every other sidewalk tile that faces a road. None stand near a Landmark where
  * something stands or appears.
  */
 export function placeFixtures(layout: Omit<DistrictLayout, 'fixtures'>): Fixture[] {
@@ -98,7 +103,7 @@ export function placeFixtures(layout: Omit<DistrictLayout, 'fixtures'>): Fixture
 
       if (isSurface(kind)) {
         const seafront = kind === 'beach' && kindAt(r, c - 1) === 'promenade';
-        const palmChance = seafront ? 0.9 : kind === 'park' ? 0.5 : kind === 'beach' ? 0.15 : 0;
+        const palmChance = seafront ? 0.9 : kind === 'park' ? 0.5 : kind === 'beach' ? 0.15 : kind === 'field' ? 0.06 : 0;
         if (random() < palmChance) {
           const foot = { x: x + jitter(), y: SURFACE_TOP[kind], z: z + jitter() };
           const palmKind = pickPalm(seafront ? SEAFRONT_PALMS : PALMS_ON[kind]!, random());

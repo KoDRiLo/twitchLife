@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import type { GroundPoint } from '../../game/district';
+import { boundsCentre, type Bounds } from '../../game/district';
 import { PALETTE } from './palette';
 
-const OCEAN_SIZE = 1400;
-const OCEAN_SEGMENTS = 240;
+/** How far the sea reaches past the City on every side (m), and how finely it is cut for its waves (m). */
+const OCEAN_MARGIN = 700;
+const OCEAN_SEGMENT = 6;
 /**
  * Largest wave height above the still water level. Roads and the beach sit just 0.1 m above the water,
  * so crests must stay lower than that or the sea would show through them.
@@ -19,7 +20,7 @@ export interface Ocean {
  * One big animated sea plane at water level, out to the horizon; land simply stands above it.
  * Centred on the City, it surrounds it on every side, so its edges look out to sea rather than into a void.
  */
-export function createOcean(waterLevel: number, centre: GroundPoint): Ocean {
+export function createOcean(waterLevel: number, bounds: Bounds): Ocean {
   const uniforms = { uTime: { value: 0 } };
   const material = new THREE.MeshStandardMaterial({
     color: PALETTE.sea,
@@ -59,7 +60,10 @@ export function createOcean(waterLevel: number, centre: GroundPoint): Ocean {
       .replace('#include <begin_vertex>', /* glsl */ `vec3 transformed = vec3(position.xy, wave.x);`);
   };
 
-  const ocean = new THREE.Mesh(new THREE.PlaneGeometry(OCEAN_SIZE, OCEAN_SIZE, OCEAN_SEGMENTS, OCEAN_SEGMENTS), material);
+  const size = Math.max(bounds.east - bounds.west, bounds.south - bounds.north) + 2 * OCEAN_MARGIN;
+  const segments = Math.ceil(size / OCEAN_SEGMENT);
+  const ocean = new THREE.Mesh(new THREE.PlaneGeometry(size, size, segments, segments), material);
+  const centre = boundsCentre(bounds);
   ocean.rotation.x = -Math.PI / 2;
   ocean.position.set(centre.x, waterLevel, centre.z);
 

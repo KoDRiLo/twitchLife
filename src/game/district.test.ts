@@ -188,6 +188,33 @@ describe('District', () => {
     expect(basin!.box.center.y - basin!.box.halfExtents.y).toBeCloseTo(SURFACE_TOP.plaza);
   });
 
+  it('f is a Field at road level, q a concrete quay; w, c and k are a warehouse and stacks of containers', () => {
+    const layout = buildDistrict(withRows(['-----ssW', '-wck-ssW', 'fffqqssW', '.......W', '-----ssW']));
+    expect(layout.grid.kinds[2]!.slice(0, 5)).toEqual(['field', 'field', 'field', 'quay', 'quay']);
+    expect(SURFACE_TOP.field).toBe(SURFACE_TOP.road);
+    const heightOf = (kind: string) =>
+      layout.solids.filter((solid) => solid.kind === kind).map(({ box }) => box.halfExtents.y * 2);
+    expect(heightOf('warehouse')).toEqual([7]);
+    const [two, three] = heightOf('containers');
+    expect(two).toBeCloseTo(5.2);
+    expect(three).toBeCloseTo(7.8);
+  });
+
+  it('y is a harbour crane: four solid legs at the corners of its tile, room to drive between them', () => {
+    const layout = buildDistrict(withRows(['-----ssW', '-55--ssW', '-55qyssW', '.......W', '-----ssW']));
+    expect(layout.grid.kinds[2]![4]).toBe('crane');
+    const legs = layout.solids.filter(({ kind }) => kind === 'crane');
+    expect(legs).toHaveLength(4);
+    const xs = legs.map(({ box }) => box.center.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(tiny.tileSize * 0.6);
+  });
+
+  it('h and n are houses of one and two storeys, with a yard of park between them', () => {
+    const layout = buildDistrict(withRows(['-----ssW', '-hpn-ssW', '-55--ssW', '.......W', '-----ssW']));
+    const houses = layout.solids.filter(({ kind }) => kind === 'house').map(({ box }) => box.halfExtents.y * 2);
+    expect(houses).toEqual([3.5, 7]);
+  });
+
   it("the Bridge's deck stands about 4 m over the river, and ramps lead up to it", () => {
     const layout = buildDistrict({
       ...tiny,

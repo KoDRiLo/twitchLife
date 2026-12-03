@@ -84,6 +84,8 @@ export const PALETTE = {
   plan: {
     building: '#7a6890',
     mall: '#ff7ab8',
+    warehouse: '#8fb8c9',
+    containers: '#ff9f6b',
     frame: '#ff2e88',
     glow: '#22e5ff',
     player: '#ffe14d',
@@ -111,6 +113,19 @@ export const PALETTE = {
   paving: { joint: '#8f7f92', stones: ['#d6c6d3', '#cbb9c8', '#e0d2dc', '#c4b1c2', '#d9cbd0'] },
   /** The low wooden fence between the promenade and the beach: weathered planks and darker posts. */
   beachFence: { rail: '#b8875a', post: '#86603f' },
+  /**
+   * The harbour: warehouses' corrugated walls and roofs, containers in their colours, the cranes' steel, dark parts
+   * and warning lights.
+   */
+  port: {
+    warehouses: ['#9fd3d0', '#f4b6c2', '#c9b6f2', '#ffd59e', '#b8e0b0'],
+    warehouseRoof: '#6b5a7e',
+    warehouseNeon: '#22e5ff',
+    containers: ['#ff5c8a', '#22b8c9', '#ffb347', '#8a5cff', '#3fcf8e', '#ff7a45', '#f2f2f2'],
+    crane: '#ffb03b',
+    craneDark: '#4a3a5a',
+    craneLight: '#ff2e88',
+  },
   /** The fountain on Coral Heights' plaza: its pale stone basin, the water, and the lit jets. */
   fountain: { basin: '#eadde6', water: '#3fb6c8', jet: '#bff6ff' },
   surfaces: {
@@ -120,6 +135,8 @@ export const PALETTE = {
     park: '#5fbf7a',
     promenade: '#c99a6b',
     plaza: '#e0c9d2',
+    field: '#b4b26e',
+    quay: '#a9a2b0',
     beach: '#f2d9a0',
     pier: '#9b7653',
     'shallow-water': '#d9c58f',
