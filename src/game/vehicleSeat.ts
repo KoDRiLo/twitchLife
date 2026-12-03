@@ -85,6 +85,17 @@ export function createVehicleSeat(options: {
       }
     },
 
+    /** Throws the Player out of the Vehicle at once, beside the driver's door wherever that is (e.g. in the sea). */
+    bail(tick: number) {
+      if (seat.mode === 'on-foot') return;
+      const wasSeated = isSeated(seat.mode);
+      seat = { mode: 'on-foot' };
+      player.setSolid(true);
+      if (!wasSeated) return; // still Entering: the Player is outside anyway
+      player.teleport(vehicle.toWorld(DOORS[0]!));
+      emit({ type: 'vehicle-exited', tick });
+    },
+
     seated: () => isSeated(seat.mode),
     seatPosition: () => vehicle.toWorld(SEAT),
   };

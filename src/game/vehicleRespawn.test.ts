@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import { buildDistrict, type DistrictDefinition } from './district';
+import { createGame, NO_INPUT, type Game, type GameEvent } from './game';
+import { rotate, type Vec3 } from './geometry';
+import { flatLayout, hold } from './testing';
+
+const upright = (game: Game) => rotate(game.snapshot().vehicle.rotation, { x: 0, y: 1, z: 0 }).y > 0.9;
+const respawns = (events: GameEvent[]) =>
+  events.flatMap((event) => (event.type === 'respawn' ? [`${event.subject}@${event.landmark}`] : []));
+
+/**
+ * The Vehicle is parked on the edge of a thin 2 m wall, so it tips off and lands on its side.
+ * The Player starts at `start`.
+ */
+async function tippedOver(start: Vec3) {
+  const wall = { center: { x: 50, y: 1, z: 0 }, halfExtents: { x: 0.1, y: 1, z: 3 } };
+  const game = await createGame(flatLayout({ size: 140, start, parking: { x: 50.8, y: 2, z: 0 }, solids: [wall] }));
+  hold(game, NO_INPUT, 1);
+  return game;
+}
+
+describe('Vehicle Respawn', () => {
+  it('a Vehicle on its side, far from the Player, Respawns upright on its parking Landmark', async () => {
+    const game = await tippedOver({ x: 0, y: 0, z: 0 });
+    expect(game.snapshot().vehicle.flipped).toBe(true);
+
+    // At the moment of its Respawn (on this test's knife-edge parking spot it would soon tip over again).
+    let events: GameEvent[] = [];
+    for (let step = 0; step < 6 * 60 && respawns(events).length === 0; step++) {
+      game.step(NO_INPUT);
+      events = [...events, ...game.drainEvents()];
+    }
+
+    const { vehicle } = game.snapshot();
+    expect(respawns(events)).toEqual(['vehicle@parking']);
+    expect(vehicle.flipped).toBe(false);
+    expect(upright(game)).toBe(true);
+    expect(vehicle.position.x).toBeCloseTo(50.8, 0);
+    expect(vehicle.position.y).toBeGreaterThan(2);
+  });
+
+  it('a Vehicle on its side near the Player stays where it is', async () => {
+    const game = await tippedOver({ x: 44, y: 0, z: 0 });
+
+    hold(game, NO_INPUT, 6);
+
+    expect(game.snapshot().vehicle.flipped).toBe(true);
+    expect(respawns(game.drainEvents())).toEqual([]);
+  });
+});
+
+/** A road strip with the sea to the north; the Vehicle is parked facing the sea. */
+function harbour(shore: { col: number; row: number }): DistrictDefinition {
+  return {
+    name: 'Harbour',
+    tileSize: 6,
+    rows: ['WWWWWWWWWW', 'WWWWWWWWWW', '..........', '..........', '..........'],
+    landmarks: [
+      { name: 'start', kind: 'player-start', at: { col: 2, row: 3.5 } },
+      { name: 'parking', kind: 'vehicle-parking', at: { col: 1.5, row: 3.5 } },
+      { name: 'quay', kind: 'shore', at: shore },
+    ],
+  };
+}
+
+async function driveIntoTheSea(shore: { col: number; row: number }) {
+  const game = await createGame(buildDistrict(harbour(shore)));
+  hold(game, NO_INPUT, 1);
+  game.step({ ...NO_INPUT, interact: true });
+  hold(game, NO_INPUT, 1);
+  expect(game.snapshot().player.mode).toBe('in-vehicle');
+  game.drainEvents();
+  hold(game, { ...NO_INPUT, move: { x: 0, z: 1 } }, 3);
+  return game;
+}
+
+describe('Driving into deep water', () => {
+  it('the Player Respawns on the shore On foot, the Vehicle on its parking Landmark', async () => {
+    const layout = buildDistrict(harbour({ col: 8.5, row: 4.5 }));
+    const parking = layout.landmarks.find((landmark) => landmark.name === 'parking')!.position;
+    const game = await driveIntoTheSea({ col: 8.5, row: 4.5 });
+
+    hold(game, NO_INPUT, 4);
+
+    const { player, vehicle } = game.snapshot();
+    expect(player.mode).toBe('on-foot');
+    expect(player.movement).not.toBe('drowning');
+    expect(player.position.x).toBeCloseTo(layout.landmarks.find((l) => l.name === 'quay')!.position.x, 0);
+    expect(vehicle.occupied).toBe(false);
+    expect(vehicle.position.x).toBeCloseTo(parking.x, 0);
+    expect(vehicle.position.z).toBeCloseTo(parking.z, 0);
+    expect(upright(game)).toBe(true);
+    const events = game.drainEvents();
+    expect(events.map((event) => event.type)).toContain('player-drowning');
+    expect(respawns(events)).toEqual(['player@quay', 'vehicle@parking']);
+  });
+
+  it('the Vehicle waits while the Player stands on its parking spot', async () => {
+    // The quay is right beside the parking spot, so the Player comes back onto it.
+    const game = await driveIntoTheSea({ col: 1.8, row: 3.5 });
+
+    hold(game, NO_INPUT, 4);
+    expect(respawns(game.drainEvents())).toEqual(['player@quay']);
+    expect(game.snapshot().vehicle.position.y).toBeLessThan(0); // still in the sea
+
+    game.step({ ...NO_INPUT, look: { yaw: -Math.PI / 2, pitch: 0 } }); // face east, away from the spot
+    hold(game, { ...NO_INPUT, move: { x: 0, z: 1 }, run: true }, 1.5);
+    hold(game, NO_INPUT, 1);
+
+    expect(respawns(game.drainEvents())).toEqual(['vehicle@parking']);
+  });
+});

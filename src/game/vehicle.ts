@@ -29,6 +29,9 @@ const SUSPENSION_RELAXATION = 5.5;
 const MAX_SUSPENSION_FORCE = 20000;
 const FRICTION_SLIP = 10.5;
 
+/** Tilted further than this (the up axis's height, 1 = level), the Vehicle counts as flipped: on its side or roof. */
+const FLIPPED_UP = 0.5;
+
 /** Rear-wheel drive force at a standstill, per wheel (N); it fades out towards TOP_SPEED. */
 const ENGINE_FORCE = 4500;
 const REVERSE_FORCE = 1800;
@@ -80,6 +83,10 @@ export interface VehicleBody {
   readonly steering: number;
   /** How far the wheels have rolled, as an angle in radians. */
   wheelSpin(): number;
+  /** On its side or roof. */
+  flipped(): boolean;
+  /** Puts the Vehicle back on the ground at `at`, upright, facing -Z, at rest. */
+  park(at: Vec3): void;
 }
 
 /** A Rapier raycast vehicle with arcade tuning, parked on the ground at `at` facing -Z. */
@@ -198,5 +205,13 @@ export function createVehicleBody(world: RAPIER.World, at: Vec3): VehicleBody {
       return steering;
     },
     wheelSpin: () => controller.wheelRotation(rear[0]!) ?? 0,
+    flipped: () => rotate(rotation(), { x: 0, y: 1, z: 0 }).y < FLIPPED_UP,
+    park(spot) {
+      chassis.setTranslation({ x: spot.x, y: spot.y + rideHeight, z: spot.z }, true);
+      chassis.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+      chassis.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      steering = 0;
+    },
   };
 }

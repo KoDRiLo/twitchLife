@@ -9,6 +9,7 @@ import { createVehicleBody, type DriverControls } from './vehicle';
 import { createVehicleSeat } from './vehicleSeat';
 import { createTargetDummies } from './targetDummies';
 import { createFists } from './fists';
+import { createVehicleRespawn } from './vehicleRespawn';
 import { isOutOfDepth, nearestShore } from './water';
 
 export * from './model';
@@ -65,7 +66,9 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
   }
 
   const player = createPlayerBody(world, playerStart(district).position);
-  const vehicle = createVehicleBody(world, vehicleParking(district).position);
+  const parking = vehicleParking(district);
+  const vehicle = createVehicleBody(world, parking.position);
+  const vehicleRespawn = createVehicleRespawn(vehicle, parking, (point) => isOutOfDepth(district, point));
   const look: Look = { yaw: 0, pitch: 0 };
   const health = PLAYER_MAX_HEALTH;
   let tick = 0;
@@ -147,7 +150,10 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
       else if (attackPressed) fists.press(look.yaw);
       fists.step(tick + 1, look.yaw, emit);
 
+      // Driven into deep water: the Player is thrown out into the sea (and Drowns, then Respawns on the shore).
+      if (seat.mode !== 'on-foot' && vehicleRespawn.sunk()) seat.bail(tick + 1);
       if (!seat.seated()) stepOnFoot(input);
+      vehicleRespawn.step(tick + 1, { inVehicle: seat.mode !== 'on-foot', feet: player.feet() }, emit);
       dummies.step(
         tick + 1,
         {
@@ -191,6 +197,7 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
           steering: vehicle.steering,
           wheelSpin: vehicle.wheelSpin(),
           occupied: seat.mode !== 'on-foot',
+          flipped: vehicle.flipped(),
         },
         dummies: dummies.snapshot(),
         look: { ...look },

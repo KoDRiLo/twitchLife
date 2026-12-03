@@ -103,6 +103,8 @@ export interface VehicleSnapshot {
   wheelSpin: number;
   /** The Player is in it (Entering and Exiting included). */
   occupied: boolean;
+  /** On its side or roof. */
+  flipped: boolean;
 }
 
 export interface GameSnapshot {
@@ -137,6 +139,6 @@ export type GameEvent =
     }
   | { type: 'dummy-knocked-down'; tick: number; dummy: LandmarkName };
 
-/** What can Respawn; Vehicles and Breakable Props join later. */
-export type RespawnSubject = 'player' | 'target-dummy';
+/** What can Respawn; Breakable Props join later. */
+export type RespawnSubject = 'player' | 'vehicle' | 'target-dummy';
 export type LandmarkName = string;
