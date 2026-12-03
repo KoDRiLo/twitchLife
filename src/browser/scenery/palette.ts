@@ -90,6 +90,8 @@ export const PALETTE = {
     /** The dark edge round the Player's arrow, the N and the place names, so they read over any tile. */
     outline: '#1a0f2e',
     north: '#ffffff',
+    /** The round badge the N sits in on the Minimap's frame. */
+    badge: '#2a1648',
     label: '#ffffff',
     backing: 'rgb(30 79 110 / 0.55)',
     planOpacity: 0.8,
