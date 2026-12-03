@@ -380,3 +380,45 @@ export function createAudio(district: DistrictLayout): GameAudio {
     },
   };
 }
+
+/** The sounds the soundboard can play one by one: each effect (with its variants), the engine and the sea. */
+export type SoundboardEffect =
+  | Exclude<keyof typeof EFFECTS, 'punchHit' | 'destroyed'>
+  | 'punchHit'
+  | 'punchHitHeavy'
+  | `destroyed:${PropKind}`;
+
+/**
+ * Every sound on its own, made exactly as in the game, for listening to them one by one (the dev-only sound page).
+ * Starts its audio on the first call, which must come from a click.
+ */
+export function createSoundboard() {
+  let started: { context: AudioContext; out: GainNode; voice: Synth; engine: ReturnType<typeof createEngine>; waves: ReturnType<typeof createWaves> } | undefined;
+  const start = () => {
+    if (!started) {
+      const context = new AudioContext();
+      const out = context.createGain();
+      out.connect(context.destination);
+      const noise = whiteNoise(context);
+      started = { context, out, voice: synth(context, noise), engine: createEngine(context, out), waves: createWaves(context, noise, out) };
+    }
+    return started;
+  };
+  return {
+    play(effect: SoundboardEffect) {
+      const { context, out, voice } = start();
+      const at = context.currentTime + 0.02;
+      if (effect === 'punchHit' || effect === 'punchHitHeavy') return EFFECTS.punchHit(voice, out, at, effect === 'punchHitHeavy');
+      if (effect.startsWith('destroyed:')) return EFFECTS.destroyed(voice, out, at, effect.slice('destroyed:'.length) as PropKind);
+      EFFECTS[effect as Exclude<SoundboardEffect, 'punchHit' | 'punchHitHeavy' | `destroyed:${PropKind}`>](voice, out, at);
+    },
+    /** The engine running at `speed` (m/s), or off (null). */
+    engine(speed: number | null) {
+      start().engine(speed !== null, speed ?? 0, 0);
+    },
+    /** The sea as heard from its edge, or silent. */
+    waves(on: boolean) {
+      start().waves(on ? 0 : WAVES_REACH);
+    },
+  };
+}

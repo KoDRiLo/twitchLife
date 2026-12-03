@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Coral Bay — звуки</title>
+    <style>
+      body { margin: 24px; font: 16px/1.4 system-ui, sans-serif; background: #1a0f2e; color: #ffe3f3; }
+      h1 { margin: 0 0 6px; color: #fff; text-shadow: 0 0 10px #ff3d8b; }
+      p { max-width: 760px; color: #d9c3e6; }
+      table { border-collapse: collapse; margin-top: 16px; }
+      td, th { padding: 6px 14px; text-align: left; border-bottom: 1px solid rgb(255 255 255 / 0.1); }
+      th { color: #25d9e6; font-weight: 700; }
+      button { font: inherit; padding: 4px 12px; border-radius: 6px; border: 1px solid #ff3d8b; background: rgb(255 61 139 / 0.15);
+        color: #fff; cursor: pointer; margin-right: 6px; }
+      button:hover { background: rgb(255 61 139 / 0.35); }
+      a { color: #ffe14d; }
+    </style>
+  </head>
+  <body>
+    <h1>Звуки гри</h1>
+    <p>
+      Кнопки ▶ грають згенеровані звуки рівно так, як у грі (на повній гучності, без загасання з відстанню).
+      Посилання «CC0 на Freesound» відкривають пошук записів під ліцензією CC0: їх можна прослухати прямо там, без входу.
+      Сторінка є лише на dev-сервері й у збірку гри не потрапляє.
+    </p>
+    <table>
+      <thead><tr><th>Звук</th><th>Згенерований</th><th>Записи для порівняння</th></tr></thead>
+      <tbody id="sounds"></tbody>
+    </table>
+    <script type="module" src="/src/soundboard.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,81 @@
+/** The dev-only sound page (sounds.html): plays each of the game's synthesised sounds next to CC0 recordings to compare. */
+import { createSoundboard, type SoundboardEffect } from './browser/audio';
+
+const board = createSoundboard();
+
+type Row = { label: string; search: string } & (
+  | { effects: { label: string; effect: SoundboardEffect }[] }
+  | { engine: true }
+  | { waves: true }
+);
+
+const ROWS: Row[] = [
+  { label: 'Постріл з пістолета', search: 'pistol shot', effects: [{ label: '▶', effect: 'shot' }] },
+  { label: 'Рикошет', search: 'bullet ricochet', effects: [{ label: '▶', effect: 'ricochet' }] },
+  { label: 'Клацання (порожній магазин)', search: 'gun dry fire click', effects: [{ label: '▶', effect: 'click' }] },
+  { label: 'Перезарядка: початок', search: 'pistol magazine reload', effects: [{ label: '▶', effect: 'reloadStarted' }] },
+  { label: 'Перезарядка: кінець (затвор)', search: 'pistol slide rack', effects: [{ label: '▶', effect: 'reloadFinished' }] },
+  { label: 'Замах кулаком (повз)', search: 'punch whoosh swing', effects: [{ label: '▶', effect: 'whoosh' }] },
+  {
+    label: 'Удар кулаком',
+    search: 'punch hit',
+    effects: [
+      { label: '▶ звичайний', effect: 'punchHit' },
+      { label: '▶ фінальний у комбо', effect: 'punchHitHeavy' },
+    ],
+  },
+  { label: 'Куля влучає в ціль', search: 'bullet impact', effects: [{ label: '▶', effect: 'bulletHit' }] },
+  { label: 'Манекен падає', search: 'body fall thud', effects: [{ label: '▶', effect: 'knockedDown' }] },
+  {
+    label: 'Руйнування предмета',
+    search: 'wood crate break',
+    effects: [
+      { label: '▶ ящик', effect: 'destroyed:crate' },
+      { label: '▶ гідрант', effect: 'destroyed:hydrant' },
+      { label: '▶ ліхтар', effect: 'destroyed:lamp-post' },
+    ],
+  },
+  { label: 'Двері машини', search: 'car door close', effects: [{ label: '▶', effect: 'door' }] },
+  { label: 'Сплеск (падіння у воду)', search: 'water splash', effects: [{ label: '▶', effect: 'splash' }] },
+  { label: 'Двигун', search: 'car engine loop', engine: true },
+  { label: 'Море', search: 'ocean waves', waves: true },
+];
+
+const freesound = (search: string) =>
+  `https://freesound.org/search/?q=${encodeURIComponent(search)}&f=${encodeURIComponent('license:"Creative Commons 0"')}`;
+
+const button = (label: string, onClick: () => void) => {
+  const element = document.createElement('button');
+  element.textContent = label;
+  element.addEventListener('click', onClick);
+  return element;
+};
+
+const table = document.querySelector('#sounds')!;
+for (const row of ROWS) {
+  const tr = document.createElement('tr');
+  const name = document.createElement('td');
+  name.textContent = row.label;
+  const play = document.createElement('td');
+  if ('effects' in row) {
+    for (const { label, effect } of row.effects) play.append(button(label, () => board.play(effect)));
+  } else if ('engine' in row) {
+    play.append(
+      button('▶ на місці', () => board.engine(0)),
+      button('▶ 15 м/с', () => board.engine(15)),
+      button('▶ максимум', () => board.engine(32)),
+      button('■ стоп', () => board.engine(null)),
+    );
+  } else {
+    play.append(button('▶', () => board.waves(true)), button('■ стоп', () => board.waves(false)));
+  }
+  const link = document.createElement('td');
+  const a = document.createElement('a');
+  a.href = freesound(row.search);
+  a.target = '_blank';
+  a.rel = 'noopener';
+  a.textContent = `CC0 на Freesound: «${row.search}»`;
+  link.append(a);
+  tr.append(name, play, link);
+  table.append(tr);
+}
