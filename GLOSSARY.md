@@ -30,6 +30,10 @@ _Avoid_: Hero, protagonist, avatar, man
 The two mutually exclusive states of the Player; controls and camera depend on which one is active.
 _Avoid_: Walking mode, driving mode
 
+**Drowning**:
+The Player being out of their depth in water; controls stop and a Respawn on the nearest shore follows. Wading in shallow water is not Drowning.
+_Avoid_: Going under, in deep water, swimming
+
 **Health**:
 The Player's remaining hit points shown in the HUD; nothing in the demo reduces it.
 _Avoid_: HP, life

@@ -19,6 +19,12 @@ const seaside: DistrictDefinition = {
 const eastwards = { ...NO_INPUT, look: { yaw: -Math.PI / 2, pitch: 0 } }; // yaw -90° looks towards +X
 const walkEast = { ...NO_INPUT, move: { x: 0, z: 1 } };
 
+/** Walks east from the beach into deep water, then waits long enough for the Respawn. */
+function walkIntoDeepWaterAndWait(game: Game) {
+  hold(game, walkEast, 3);
+  hold(game, NO_INPUT, 2);
+}
+
 async function seasideGame(): Promise<Game> {
   const game = await createGame(buildDistrict(seaside));
   hold(game, NO_INPUT, 0.3);
@@ -32,13 +38,10 @@ describe('Water', () => {
     const layout = buildDistrict(seaside);
     const game = await seasideGame();
 
-    hold(game, walkEast, 3);
-    hold(game, NO_INPUT, 2);
+    walkIntoDeepWaterAndWait(game);
 
-    const events = game.drainEvents().map((event) => event.type);
-    expect(events).toContain('player-in-deep-water');
-    expect(events).toContain('player-respawned');
-    expect(events.indexOf('player-in-deep-water')).toBeLessThan(events.indexOf('player-respawned'));
+    // Exactly these, in this order: no stray landings on the seabed or on the shore.
+    expect(game.drainEvents().map((event) => event.type)).toEqual(['player-drowning', 'respawn']);
 
     const shore = layout.landmarks.find((landmark) => landmark.name === 'north-beach')!;
     const { position, onGround } = game.snapshot().player;
@@ -48,20 +51,19 @@ describe('Water', () => {
     expect(position.z).toBeCloseTo(shore.position.z, 1);
   });
 
-  it('names the shore Landmark in the Respawn event', async () => {
+  it('the Respawn event says what came back and on which Landmark', async () => {
     const game = await seasideGame();
 
-    hold(game, walkEast, 3);
-    hold(game, NO_INPUT, 2);
+    walkIntoDeepWaterAndWait(game);
 
-    const respawn = game.drainEvents().find((event) => event.type === 'player-respawned');
-    expect(respawn).toMatchObject({ type: 'player-respawned', landmark: 'north-beach' });
+    const respawn = game.drainEvents().find((event) => event.type === 'respawn');
+    expect(respawn).toMatchObject({ type: 'respawn', subject: 'player', landmark: 'north-beach' });
   });
 
-  it('ignores controls while the Player is going under', async () => {
+  it('ignores controls while the Player is drowning', async () => {
     const game = await seasideGame();
     hold(game, walkEast, 3);
-    const inWater = game.drainEvents().some((event) => event.type === 'player-in-deep-water');
+    const inWater = game.drainEvents().some((event) => event.type === 'player-drowning');
     expect(inWater).toBe(true);
 
     const before = game.snapshot().player.position;
@@ -77,6 +79,6 @@ describe('Water', () => {
     hold(game, NO_INPUT, 2);
 
     expect(game.snapshot().player.position.y).toBeLessThan(0);
-    expect(game.drainEvents().map((event) => event.type)).not.toContain('player-respawned');
+    expect(game.drainEvents().map((event) => event.type)).not.toContain('respawn');
   });
 });

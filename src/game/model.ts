@@ -1,4 +1,5 @@
 import type { Vec3 } from './geometry';
+import type { Locomotion } from './player';
 
 /** Fixed simulation step: every `step` advances the world by exactly this many seconds. */
 export const STEP_SECONDS = 1 / 60;
@@ -29,7 +30,8 @@ export const NO_INPUT: InputFrame = {
   look: { yaw: 0, pitch: 0 },
 };
 
-export type Movement = 'idle' | 'walk' | 'run' | 'airborne' | 'drowning';
+/** What the Player is doing: moving on foot, or Drowning (out of their depth, waiting for the Respawn). */
+export type Movement = Locomotion | 'drowning';
 
 export interface PlayerSnapshot {
   /** Position of the Player's feet. */
@@ -50,6 +52,11 @@ export interface GameSnapshot {
 
 export type GameEvent =
   | { type: 'player-landed'; tick: number }
-  /** The Player went into water too deep to stand in; a Respawn on the shore follows. */
-  | { type: 'player-in-deep-water'; tick: number }
-  | { type: 'player-respawned'; tick: number; landmark: string };
+  /** The Player went out of their depth in water: Drowning starts, a Respawn on the shore follows. */
+  | { type: 'player-drowning'; tick: number }
+  /** Something came back at a Landmark. */
+  | { type: 'respawn'; tick: number; subject: RespawnSubject; landmark: LandmarkName };
+
+/** What can Respawn; Vehicles, Target Dummies and Breakable Props join later. */
+export type RespawnSubject = 'player';
+export type LandmarkName = string;

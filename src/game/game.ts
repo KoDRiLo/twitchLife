@@ -5,6 +5,7 @@ import type { Vec3 } from './geometry';
 import { GRAVITY, NO_INPUT, STEP_SECONDS, type GameEvent, type GameSnapshot, type InputFrame, type Look } from './model';
 import { createPlayerBody } from './player';
 import { isOutOfDepth, nearestShore } from './water';
+import { clamp } from './numbers';
 
 export * from './model';
 export { PLAYER_SHAPE } from './player';
@@ -12,7 +13,7 @@ export { PLAYER_SHAPE } from './player';
 const PLAYER_MAX_HEALTH = 100;
 const PITCH_MIN = -1.0;
 const PITCH_MAX = 0.6;
-/** How long the Player goes under (screen fades) before the Respawn on the shore, in seconds. */
+/** How long Drowning lasts (the screen fades) before the Respawn on the shore, in seconds. */
 const DROWNING_SECONDS = 1.2;
 
 export interface Game {
@@ -28,8 +29,6 @@ function initRapier(): Promise<void> {
   rapierReady ??= RAPIER.init();
   return rapierReady;
 }
-
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 /** Starts a simulation of a built District; the Player starts on its player-start Landmark. */
 export async function createGame(district: DistrictLayout): Promise<Game> {
@@ -48,7 +47,7 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
   const health = PLAYER_MAX_HEALTH;
   let tick = 0;
   let events: GameEvent[] = [];
-  /** Set while the Player is going under in deep water: where they went in and how long is left. */
+  /** Set while the Player is Drowning: where they went out of their depth and how long is left. */
   let drowning: { at: Vec3; secondsLeft: number } | undefined;
 
   return {
@@ -62,16 +61,17 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
           const shore = nearestShore(district, drowning.at);
           player.teleport(shore.position);
           drowning = undefined;
-          events.push({ type: 'player-respawned', tick: tick + 1, landmark: shore.name });
+          events.push({ type: 'respawn', tick: tick + 1, subject: 'player', landmark: shore.name });
         }
       }
 
       const { landed } = player.step(drowning ? NO_INPUT : input, look.yaw);
-      if (landed) events.push({ type: 'player-landed', tick: tick + 1 });
+      // Sinking onto the seabed while Drowning is not a landing worth telling anyone about.
+      if (landed && !drowning) events.push({ type: 'player-landed', tick: tick + 1 });
 
       if (!drowning && isOutOfDepth(district, player.feet())) {
         drowning = { at: player.feet(), secondsLeft: DROWNING_SECONDS };
-        events.push({ type: 'player-in-deep-water', tick: tick + 1 });
+        events.push({ type: 'player-drowning', tick: tick + 1 });
       }
 
       world.step();

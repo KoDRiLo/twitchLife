@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { angleBetween } from './angles';
 import type { Vec3 } from './geometry';
 import { STEP_SECONDS, GRAVITY, type InputFrame } from './model';
+import { clamp } from './numbers';
 
 const PLAYER_RADIUS = 0.35;
 const PLAYER_HALF_HEIGHT = 0.55;
@@ -31,15 +32,13 @@ export const PLAYER_SHAPE = {
   feetToCentre: PLAYER_HALF_HEIGHT + PLAYER_RADIUS,
 } as const;
 
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-
 export type Locomotion = 'idle' | 'walk' | 'run' | 'airborne';
 
 /** The Player's body on foot: a Rapier kinematic character controller driven by InputFrames. */
 export interface PlayerBody {
   /** Moves the body for one step; `lookYaw` makes movement relative to the look direction. Returns true on landing. */
   step(input: Pick<InputFrame, 'move' | 'run' | 'jump'>, lookYaw: number): { landed: boolean };
-  /** Puts the body's feet at `feet`, standing still. */
+  /** Puts the body's feet at `feet`, standing still on the ground there. */
   teleport(feet: Vec3): void;
   feet(): Vec3;
   readonly facing: number;
@@ -121,8 +120,10 @@ export function createPlayerBody(world: RAPIER.World, start: Vec3): PlayerBody {
       const centre = { x: feet.x, y: feet.y + PLAYER_SHAPE.feetToCentre, z: feet.z };
       body.setTranslation(centre, true);
       body.setNextKinematicTranslation(centre);
+      // Move the collider now too, so this step's movement starts from the new place.
+      world.propagateModifiedBodyPositionsToColliders();
       velocity.x = velocity.y = velocity.z = 0;
-      onGround = false;
+      onGround = true;
     },
 
     feet() {
