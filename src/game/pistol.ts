@@ -9,9 +9,9 @@ const RELOAD_SECONDS = 1.5;
 const FIRE_INTERVAL = 0.15;
 const RANGE = 150;
 const DAMAGE = 34;
-/** Largest angle (radians) a shot from the hip strays from where the Player looks. */
 /** How hard (m/s) a bullet pushes what it breaks. */
 const BULLET_PUSH = 3;
+/** Largest angle (radians) a shot from the hip strays from where the Player looks. */
 const HIP_SPREAD = 0.06;
 
 /** Two directions at right angles to `forward`, to spread shots around it. */
