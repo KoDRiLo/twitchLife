@@ -38,8 +38,18 @@ export const PALETTE = {
   roof: '#6b5a7e',
   windowGlass: '#3b3550',
   windowLight: ['#ffd08a', '#ffb3d9'],
-  palmTrunk: '#8a5a3c',
-  palmLeaves: '#2f9e5b',
+  /** The four kinds of palm: trunk and its darker rings, fronds from their base to their tip, and fruit. */
+  palms: {
+    coconut: { trunk: '#9a7a62', ring: '#7a5c48', leaves: { base: '#2f8f52', tip: '#8fd05a' }, nut: '#6b4a2a' },
+    royal: { trunk: '#c9bdb6', ring: '#b3a59f', crownshaft: '#5fae4e', leaves: { base: '#23804f', tip: '#5cc070' } },
+    fan: {
+      trunk: '#7a5e4c',
+      ring: '#68503f',
+      dead: { base: '#8a6440', tip: '#c9a06a' },
+      leaves: { stalk: '#7f8f4a', base: '#4f9a66', tip: '#93cf8c' },
+    },
+    date: { trunk: '#a07448', ring: '#7f5a36', leaves: { base: '#3b8468', tip: '#8cc09a' }, fruit: '#f08a2c' },
+  },
   lampPole: '#2d2440',
   lampGlobe: '#ffd9f0',
   roadMarking: '#f4e9c8',

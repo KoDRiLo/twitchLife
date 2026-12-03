@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildDistrict } from './district';
-import { FIXTURE_SHAPES, type FixtureKind } from './fixtures';
+import { FIXTURE_SHAPES, PALM_KINDS, type FixtureKind } from './fixtures';
 import { oceanStrip } from './districts/oceanStrip';
 import { createGame, NO_INPUT, PLAYER_SHAPE, type InputFrame } from './game';
 import { groundDistance } from './geometry';
@@ -9,7 +9,7 @@ import { flatLayout, hold } from './testing';
 const forward: InputFrame = { ...NO_INPUT, move: { x: 0, z: 1 } };
 
 describe('Fixtures', () => {
-  it.each<FixtureKind>(['palm', 'street-lamp'])(
+  it.each<FixtureKind>([...PALM_KINDS, 'street-lamp'])(
     'the Player cannot walk through a %s: walking straight at it, they stop against it or go round it',
     async (kind) => {
       const foot = { x: 0, y: 0, z: -3 };
@@ -32,7 +32,7 @@ describe('Fixtures', () => {
     const game = await createGame(
       flatLayout({
         start: { x: 0, y: 0, z: 0 },
-        fixtures: [{ kind: 'palm', position: { x: 0, y: 0, z: -2.5 }, yaw: 0, tilt: 0.3, scale: 1 }],
+        fixtures: [{ kind: 'royal-palm', position: { x: 0, y: 0, z: -2.5 }, yaw: 0, tilt: 0.3, scale: 1 }],
       }),
     );
     hold(game, NO_INPUT, 0.5);
@@ -48,7 +48,7 @@ describe('Fixtures', () => {
       flatLayout({
         start: { x: 2.5, y: 0, z: 0 },
         parking,
-        fixtures: [{ kind: 'palm', position: { x: 0, y: 0, z: -12 }, yaw: 0, tilt: 0, scale: 1 }],
+        fixtures: [{ kind: 'coconut-palm', position: { x: 0, y: 0, z: -12 }, yaw: 0, tilt: 0, scale: 1 }],
       }),
     );
     hold(game, NO_INPUT, 1);
@@ -63,8 +63,10 @@ describe('Fixtures', () => {
 
   it('Ocean Strip has palms and street lamps, none standing where the Player, the Vehicle or a Target appears', () => {
     const layout = buildDistrict(oceanStrip);
-    const count = (kind: FixtureKind) => layout.fixtures.filter((fixture) => fixture.kind === kind).length;
-    expect(count('palm')).toBeGreaterThan(10);
+    const count = (kind: FixtureKind): number => layout.fixtures.filter((fixture) => fixture.kind === kind).length;
+    const palms = PALM_KINDS.map(count);
+    expect(palms.reduce((a, b) => a + b)).toBeGreaterThan(10);
+    for (const palmsOfAKind of palms) expect(palmsOfAKind).toBeGreaterThan(2); // every kind grows somewhere
     expect(count('street-lamp')).toBeGreaterThan(10);
 
     for (const { kind, position } of layout.landmarks) {

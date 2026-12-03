@@ -1,13 +1,12 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { tileCentre, type DistrictLayout, type TileKind } from '../../game/district';
-import { FIXTURE_SHAPES, fixtureRotation, type Fixture } from '../../game/fixtures';
+import { FIXTURE_SHAPES, PALM_KINDS, fixtureRotation, type Fixture } from '../../game/fixtures';
 import { PALETTE } from './palette';
 import { glowMaterial } from './helpers';
+import { PALM_MATERIAL, palmGeometry } from './palms';
 
 const DASH_LENGTH = 2;
 const DASH_SPACING = 4;
-const PALM_HEIGHT = FIXTURE_SHAPES.palm.height;
 const LAMP_HEIGHT = FIXTURE_SHAPES['street-lamp'].height;
 
 interface Placement {
@@ -36,13 +35,12 @@ function fixtureMatrix(fixture: Fixture) {
   );
 }
 
-/** The District's Fixtures (palms, street lamps) and road markings, each drawn as one instanced mesh. */
+/** The District's Fixtures (each kind of palm, street lamps) and road markings, each drawn as one instanced mesh. */
 export function createStreetDressing(district: DistrictLayout): THREE.Group {
   const { grid } = district;
   const kindAt = (row: number, col: number): TileKind | undefined => grid.kinds[row]?.[col];
   const placed = (kind: Fixture['kind']) =>
     district.fixtures.filter((fixture) => fixture.kind === kind).map(fixtureMatrix);
-  const palms = placed('palm');
   const lamps = placed('street-lamp');
   const dashes: THREE.Matrix4[] = [];
 
@@ -70,12 +68,7 @@ export function createStreetDressing(district: DistrictLayout): THREE.Group {
 
   const dressing = new THREE.Group();
   dressing.add(
-    instanced(palmTrunk(), new THREE.MeshStandardMaterial({ color: PALETTE.palmTrunk, flatShading: true }), palms),
-    instanced(
-      palmLeaves(),
-      new THREE.MeshStandardMaterial({ color: PALETTE.palmLeaves, flatShading: true, side: THREE.DoubleSide }),
-      palms,
-    ),
+    ...PALM_KINDS.map((kind) => instanced(palmGeometry(kind), PALM_MATERIAL, placed(kind))),
     instanced(lampPole(), new THREE.MeshStandardMaterial({ color: PALETTE.lampPole, roughness: 0.5 }), lamps),
     instanced(new THREE.SphereGeometry(0.28, 10, 8).translate(0, LAMP_HEIGHT + 0.1, 0), glowMaterial(PALETTE.lampGlobe, 2.2), lamps),
     instanced(
@@ -93,22 +86,6 @@ function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, mat
   mesh.instanceMatrix.needsUpdate = true;
   mesh.computeBoundingSphere();
   return mesh;
-}
-
-function palmTrunk() {
-  return new THREE.CylinderGeometry(0.14, 0.26, PALM_HEIGHT, 7).translate(0, PALM_HEIGHT / 2, 0);
-}
-
-function palmLeaves() {
-  const frondCount = 7;
-  const fronds = Array.from({ length: frondCount }, (_, index) =>
-    new THREE.BoxGeometry(3.2, 0.04, 0.7)
-      .translate(1.6, 0, 0)
-      .rotateZ(-0.45)
-      .rotateY((index / frondCount) * Math.PI * 2)
-      .translate(0, PALM_HEIGHT, 0),
-  );
-  return mergeGeometries(fronds);
 }
 
 function lampPole() {

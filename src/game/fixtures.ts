@@ -3,8 +3,12 @@ import { SURFACE_TOP, tileCentre, type DistrictLayout, type TileKind } from './d
 import { rotate, type Quat, type Vec3 } from './geometry';
 import { seededRandom } from './random';
 
+/** The kinds of palm: tall leaning coconut, straight royal, shaggy fan, and short thick date palm. */
+export const PALM_KINDS = ['coconut-palm', 'royal-palm', 'fan-palm', 'date-palm'] as const;
+export type PalmKind = (typeof PALM_KINDS)[number];
+
 /** What a Fixture is. */
-export type FixtureKind = 'palm' | 'street-lamp';
+export type FixtureKind = PalmKind | 'street-lamp';
 
 /** A Fixture standing in a District, as placed. */
 export interface Fixture {
@@ -20,9 +24,35 @@ export interface Fixture {
 
 /** The solid part of each kind of Fixture at scale 1: its trunk or pole, a cylinder from its foot up. */
 export const FIXTURE_SHAPES: Record<FixtureKind, { radius: number; height: number }> = {
-  palm: { radius: 0.22, height: 6.5 },
+  'coconut-palm': { radius: 0.2, height: 7.5 },
+  'royal-palm': { radius: 0.3, height: 9 },
+  'fan-palm': { radius: 0.26, height: 8.5 },
+  'date-palm': { radius: 0.45, height: 3.8 },
   'street-lamp': { radius: 0.1, height: 5 },
 };
+
+/** How far each kind of palm may lean either way (rad): coconut palms lean, the others grow nearly straight. */
+const LEAN: Record<PalmKind, number> = { 'coconut-palm': 0.22, 'royal-palm': 0.03, 'fan-palm': 0.05, 'date-palm': 0.08 };
+
+/** Which palms grow on which tiles, and how likely each is: the first that comes up wins. */
+const PALMS_ON: Partial<Record<TileKind, [PalmKind, number][]>> = {
+  promenade: [
+    ['coconut-palm', 0.35],
+    ['royal-palm', 0.75],
+    ['fan-palm', 1],
+  ],
+  beach: [
+    ['coconut-palm', 0.85],
+    ['fan-palm', 1],
+  ],
+  park: [
+    ['date-palm', 0.45],
+    ['fan-palm', 0.7],
+    ['coconut-palm', 1],
+  ],
+};
+
+const pickPalm = (palms: [PalmKind, number][], roll: number) => palms.find(([, chance]) => roll < chance)![0];
 
 /** The seed of the Fixtures' placement: the same District always gets the same palms. */
 const PLACEMENT_SEED = 305;
@@ -70,12 +100,13 @@ export function placeFixtures(layout: Omit<DistrictLayout, 'fixtures'>): Fixture
           kind === 'promenade' ? 1 : kind === 'park' ? 0.35 : kind === 'beach' && kindAt(r, c - 1) === 'promenade' ? 0.4 : 0;
         if (random() < palmChance) {
           const foot = { x: x + jitter(), y: SURFACE_TOP[kind], z: z + jitter() };
+          const palmKind = pickPalm(PALMS_ON[kind] ?? PALMS_ON.promenade!, random());
           const palm: Fixture = {
-            kind: 'palm',
+            kind: palmKind,
             position: foot,
             yaw: random() * Math.PI * 2,
-            tilt: (random() - 0.5) * 0.25,
-            scale: 0.85 + random() * 0.35,
+            tilt: (random() - 0.5) * 2 * LEAN[palmKind],
+            scale: 0.85 + random() * 0.3,
           };
           if (clear(foot.x, foot.z)) fixtures.push(palm);
         }
