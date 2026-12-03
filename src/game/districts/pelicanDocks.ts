@@ -2,7 +2,8 @@ import type { DistrictDefinition } from '../district';
 
 /**
  * Pelican Docks: the City's harbour, south of Ocean Strip across a Field of grass and waste ground with roads through
- * it. Long low warehouses, yards of stacked containers, and along the quay the cranes and piers over the sea.
+ * it. Long low warehouses, yards of stacked containers, and along the quay the cranes and piers over the sea, and a
+ * big container ship moored alongside, being unloaded.
  *
  * Tiles: . road, - sidewalk, f Field, q quay, = promenade, s beach, ~ shallow water, W deep water, P pier,
  * w warehouse, c and k containers two and three high, y crane.
@@ -43,7 +44,7 @@ export const pelicanDocks: DistrictDefinition = {
     '..........................qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '..----------..qqqqqqqqqq..qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '..-wwwwwwww-..qcckqcckqq..qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
-    '..-wwwwwwww-..qcckqkccqq..qqqqPPPPPWWWWWWWWWWWWWWWWWWWWW',
+    '..-wwwwwwww-..qcckqkccqq..qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '..----------..qqqqqqqqqq..qqqyWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '..----------..qkccqqkccq..qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '..-wwwwwwww-..qkccqqckkq..qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
@@ -64,10 +65,13 @@ export const pelicanDocks: DistrictDefinition = {
     '--------------------------qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '--------------------------qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
   ],
+  // Alongside the quay between two piers, a fender's width off it, under four of the cranes; bow to the north.
+  ships: [{ name: 'container-ship', at: { col: 32.05, row: 32 }, length: 128, beam: 24, bow: 'north' }],
   landmarks: [
     { name: 'docks-beach', kind: 'shore', at: { col: 28.5, row: 4.5 } },
     { name: 'quay-shore', kind: 'shore', at: { col: 27.5, row: 25.5 } },
-    { name: 'docks-pier', kind: 'place', label: 'Причал', at: { col: 32.5, row: 32.5 } },
+    { name: 'docks-pier', kind: 'place', label: 'Причал', at: { col: 32.5, row: 44.5 } },
+    { name: 'docks-ship', kind: 'place', label: 'Контейнеровоз', at: { col: 28.5, row: 31.5 } },
     { name: 'docks-warehouses', kind: 'place', label: 'Склади', at: { col: 6.5, row: 13.5 } },
     { name: 'docks-terminal', kind: 'place', label: 'Контейнерний термінал', at: { col: 18.5, row: 13.5 } },
     { name: 'docks-cranes', kind: 'place', label: 'Крани', at: { col: 27.5, row: 16.5 } },

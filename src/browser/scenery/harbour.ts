@@ -7,7 +7,7 @@ import { canvasTexture, glowMaterial, projectUVs, tinted, type SolidScenery } fr
 import { PALETTE } from './palette';
 
 /** One repeat of the corrugated-metal texture covers this many metres. */
-const CORRUGATION_METRES = 2;
+export const CORRUGATION_METRES = 2;
 /** A container (m): a twenty-footer, and the gaps left along and over it, between it and its neighbours. */
 const CONTAINER = { length: 6, width: 2.44, gapAlong: 0.12, gapOver: 0.04 };
 /** A warehouse's roof (m): its thickness, how far it overhangs, and the neon strip under its eaves on some. */
@@ -18,7 +18,7 @@ const WAREHOUSE_NEON = { tube: 0.15, belowEaves: 0.6, intensity: 2 };
  * how far apart they are); the cross-braces between the legs (their heights as shares of the legs'); the machine house
  * on top, the counterweight at the back of the boom and the driver's cabin under it; the warning lights.
  */
-const BOOM = { height: 24, out: 28, back: 9, depth: 1.4, girder: 0.5, apart: 1.6 };
+export const BOOM = { height: 24, out: 28, back: 9, depth: 1.4, girder: 0.5, apart: 1.6 };
 const BRACES = [0.35, 0.7];
 const MACHINE_HOUSE = { width: 4, height: 2.4 };
 const COUNTERWEIGHT = { width: 3, height: 2.5, fromBack: 1.5 };
@@ -108,6 +108,21 @@ function stack({ center, halfExtents: half }: Box, random: () => number): THREE.
 }
 
 /**
+ * Where each crane stands (the middle of its tile) and which way along x its boom reaches out over the water (±1).
+ */
+export function craneBooms(city: CityLayout): { x: number; z: number; out: 1 | -1 }[] {
+  return city.districts.flatMap((district) =>
+    district.grid.kinds.flatMap((row, r) =>
+      row.flatMap((kind, c) => {
+        if (kind !== 'crane') return [];
+        const out = row[c - 1] === 'deep-water' && row[c + 1] !== 'deep-water' ? -1 : 1;
+        return [{ ...tileCentre(district, r, c), out } as const];
+      }),
+    ),
+  );
+}
+
+/**
  * Each crane over its tile: its four legs (the game's solids), braced, carrying a boom that reaches out over the water
  * beside it, with a machine house, a counterweight, a cabin and warning lights.
  */
@@ -120,43 +135,34 @@ function cranes(city: CityLayout): SolidScenery {
   const lights: THREE.BufferGeometry[] = [];
   const bottom = SURFACE_TOP.quay;
   const { height, leg } = CRANE;
-  for (const district of city.districts) {
-    const { grid } = district;
-    grid.kinds.forEach((row, r) =>
-      row.forEach((kind, c) => {
-        if (kind !== 'crane') return;
-        const { x, z } = tileCentre(district, r, c);
-        // How far the legs stand from the tile's middle: the nearest leg's offset.
-        const span = Math.min(...legs.map(({ center }) => Math.max(Math.abs(center.x - x), Math.abs(center.z - z))));
-        // The boom reaches out over whichever side the water is on.
-        const out = row[c - 1] === 'deep-water' && row[c + 1] !== 'deep-water' ? -1 : 1;
-        for (const dx of [-span, span]) {
-          for (const share of BRACES) {
-            steel.push(new THREE.BoxGeometry(leg * 0.6, leg * 0.6, span * 2).translate(x + dx, bottom + height * share, z));
-          }
-        }
-        for (const dz of [-span, span]) {
-          steel.push(new THREE.BoxGeometry(span * 2, leg * 0.7, leg * 0.7).translate(x, bottom + height * BRACES[1]!, z + dz));
-        }
-        const boomMiddle = x + (out * (BOOM.out - BOOM.back)) / 2;
-        for (const dz of [-BOOM.apart / 2, BOOM.apart / 2]) {
-          steel.push(new THREE.BoxGeometry(BOOM.out + BOOM.back, BOOM.depth, BOOM.girder).translate(boomMiddle, bottom + BOOM.height, z + dz));
-        }
-        const boomUnderside = bottom + BOOM.height - BOOM.depth / 2;
-        dark.push(
-          new THREE.BoxGeometry(MACHINE_HOUSE.width, MACHINE_HOUSE.height, MACHINE_HOUSE.width).translate(x, bottom + height + MACHINE_HOUSE.height / 2, z),
-          new THREE.BoxGeometry(COUNTERWEIGHT.width, COUNTERWEIGHT.height, COUNTERWEIGHT.width).translate(
-            x - out * (BOOM.back - COUNTERWEIGHT.fromBack),
-            boomUnderside - COUNTERWEIGHT.height / 2,
-            z,
-          ),
-          new THREE.BoxGeometry(CABIN.width, CABIN.height, CABIN.width).translate(x + out * CABIN.out, boomUnderside - CABIN.height / 2, z),
-        );
-        lights.push(
-          new THREE.SphereGeometry(CRANE_LIGHT.radius, 8, 6).translate(x, bottom + height + MACHINE_HOUSE.height + CRANE_LIGHT.radius, z),
-          new THREE.SphereGeometry(CRANE_LIGHT.radius, 8, 6).translate(x + out * BOOM.out, bottom + BOOM.height + BOOM.depth / 2 + CRANE_LIGHT.radius, z),
-        );
-      }),
+  for (const { x, z, out } of craneBooms(city)) {
+    // How far the legs stand from the tile's middle: the nearest leg's offset.
+    const span = Math.min(...legs.map(({ center }) => Math.max(Math.abs(center.x - x), Math.abs(center.z - z))));
+    for (const dx of [-span, span]) {
+      for (const share of BRACES) {
+        steel.push(new THREE.BoxGeometry(leg * 0.6, leg * 0.6, span * 2).translate(x + dx, bottom + height * share, z));
+      }
+    }
+    for (const dz of [-span, span]) {
+      steel.push(new THREE.BoxGeometry(span * 2, leg * 0.7, leg * 0.7).translate(x, bottom + height * BRACES[1]!, z + dz));
+    }
+    const boomMiddle = x + (out * (BOOM.out - BOOM.back)) / 2;
+    for (const dz of [-BOOM.apart / 2, BOOM.apart / 2]) {
+      steel.push(new THREE.BoxGeometry(BOOM.out + BOOM.back, BOOM.depth, BOOM.girder).translate(boomMiddle, bottom + BOOM.height, z + dz));
+    }
+    const boomUnderside = bottom + BOOM.height - BOOM.depth / 2;
+    dark.push(
+      new THREE.BoxGeometry(MACHINE_HOUSE.width, MACHINE_HOUSE.height, MACHINE_HOUSE.width).translate(x, bottom + height + MACHINE_HOUSE.height / 2, z),
+      new THREE.BoxGeometry(COUNTERWEIGHT.width, COUNTERWEIGHT.height, COUNTERWEIGHT.width).translate(
+        x - out * (BOOM.back - COUNTERWEIGHT.fromBack),
+        boomUnderside - COUNTERWEIGHT.height / 2,
+        z,
+      ),
+      new THREE.BoxGeometry(CABIN.width, CABIN.height, CABIN.width).translate(x + out * CABIN.out, boomUnderside - CABIN.height / 2, z),
+    );
+    lights.push(
+      new THREE.SphereGeometry(CRANE_LIGHT.radius, 8, 6).translate(x, bottom + height + MACHINE_HOUSE.height + CRANE_LIGHT.radius, z),
+      new THREE.SphereGeometry(CRANE_LIGHT.radius, 8, 6).translate(x + out * BOOM.out, bottom + BOOM.height + BOOM.depth / 2 + CRANE_LIGHT.radius, z),
     );
   }
   const group = new THREE.Group();
@@ -171,7 +177,7 @@ function cranes(city: CityLayout): SolidScenery {
 }
 
 /** Corrugated metal: light and dark vertical ribs, tinted by each wall's or container's own colour. */
-function corrugatedTexture(): THREE.Texture {
+export function corrugatedTexture(): THREE.Texture {
   const pixels = 128;
   const ribs = 8;
   return canvasTexture(pixels, pixels, (context) => {

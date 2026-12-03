@@ -48,6 +48,7 @@ export function flatLayout(options: {
     waterLevel: -1,
     hills: [],
     ropeBridges: [],
+    ships: [],
     landmarks: [
       { name: 'start', kind: 'player-start', position: options.start ?? { x: 0, y: 0, z: 0 } },
       {

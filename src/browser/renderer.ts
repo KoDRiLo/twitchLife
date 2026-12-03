@@ -35,6 +35,7 @@ import { STONE_METRES, stoneTexture } from './scenery/stone';
 import { GRASS_METRES, grassTexture } from './scenery/grass';
 import { createBoulders } from './scenery/boulders';
 import { createBeachLife } from './scenery/beachLife';
+import { createContainerShips } from './scenery/containerShip';
 import { PALETTE } from './scenery/palette';
 import { addTo, projectUVs, solidGeometry } from './scenery/helpers';
 
@@ -161,8 +162,9 @@ export function createRenderer(
   const houses = createHouses(city);
   const island = createIsland(city);
   const boulders = createBoulders(city);
+  const ships = createContainerShips(city);
   const mall = createMall(city);
-  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, boulders.group, createBeachLife(city));
+  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, boulders.group, ships.group, createBeachLife(city));
   if (mall) scene.add(mall.group);
 
   // The Player: an animated character with its origin at the feet, facing -Z.
@@ -191,6 +193,7 @@ export function createRenderer(
     ...houses.obstacles,
     ...island.obstacles,
     ...boulders.obstacles,
+    ...ships.obstacles,
   ]);
 
   // 4x MSAA on the scene pass keeps edges clean without a separate antialiasing pass.
@@ -279,8 +282,10 @@ export function createRenderer(
 
       // The sky follows the camera so its horizon never comes closer.
       sky.position.copy(thirdPerson.camera.position);
-      ocean.update((performance.now() - startTime) / 1000);
-      island.update((performance.now() - startTime) / 1000);
+      const sinceStart = (performance.now() - startTime) / 1000;
+      ocean.update(sinceStart);
+      island.update(sinceStart);
+      ships.update(sinceStart);
       composer.render();
     },
   };

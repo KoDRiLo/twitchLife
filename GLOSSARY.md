@@ -17,8 +17,12 @@ The City's quiet homes, north of Coral Heights across a canal: low pastel houses
 _Avoid_: Suburb, residential zone
 
 **Pelican Docks**:
-The City's harbour, south of Ocean Strip across a Field: long warehouses, yards of stacked containers, and cranes and piers along the quay.
+The City's harbour, south of Ocean Strip across a Field: long warehouses, yards of stacked containers, and cranes and piers along the quay, with the Container Ship moored alongside it.
 _Avoid_: Port district, harbour zone
+
+**Container Ship**:
+A big ship moored alongside the quay in Pelican Docks, its deck stacked with containers, which the cranes beside it are always unloading onto the quay. It is solid, but nobody can board it.
+_Avoid_: Boat, vessel, freighter
 
 **Coral Heights**:
 The City's business heart, north of Ocean Strip across the river: blocks of glowing towers round a central plaza with a fountain, joined to Ocean Strip by the Bridge.

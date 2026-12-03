@@ -10,6 +10,7 @@ import {
   type RopeBridgeDefinition,
 } from './island';
 import { placeFixtures, type Fixture } from './fixtures';
+import { placeShip, shipSolids, type Ship, type ShipDefinition } from './ship';
 import { VEHICLE_KINDS, type VehicleKind } from './vehicleTypes';
 
 /**
@@ -62,6 +63,9 @@ export type SolidKind =
   | 'lighthouse'
   | 'rope-bridge'
   | 'rope-net'
+  | 'ship-hull'
+  | 'ship-bridge'
+  | 'ship-cargo'
   | 'edge';
 /** What a single tile of the grid is: the Mall's, warehouses', containers' and houses' tiles are 'building' too. */
 export type TileKind = SurfaceKind | 'building' | 'crane' | 'fountain' | 'bridge-road' | 'bridge-sidewalk';
@@ -99,6 +103,8 @@ export interface DistrictDefinition {
   hills?: HillDefinition[];
   /** Rope bridges, from a platform over its ground (or a pier) to a hill. */
   ropeBridges?: RopeBridgeDefinition[];
+  /** Ships moored in its deep water. */
+  ships?: ShipDefinition[];
 }
 
 export interface LandmarkDefinition {
@@ -157,6 +163,8 @@ export interface WorldLayout {
   hills: Hill[];
   /** Rope bridges (see ropeBridgeShape). */
   ropeBridges: RopeBridge[];
+  /** Ships moored in the water, solid (see shipSolids). */
+  ships: Ship[];
 }
 
 /** A District ready for the simulation and the renderer, in world coordinates. */
@@ -422,6 +430,7 @@ export function buildCity(definition: CityDefinition): CityLayout {
     fixtures: districts.flatMap(({ fixtures }) => fixtures),
     hills: districts.flatMap(({ hills }) => hills),
     ropeBridges: districts.flatMap(({ ropeBridges }) => ropeBridges),
+    ships: districts.flatMap(({ ships }) => ships),
     bounds: {
       west: Math.min(...rectangles.map(({ west }) => west)),
       east: Math.max(...rectangles.map(({ east }) => east)),
@@ -548,6 +557,26 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
   });
   solids.push(...ropeBridges.flatMap(ropeBridgeSolids));
 
+  const ships: Ship[] = (definition.ships ?? []).map((ship) => {
+    const placed = placeShip(ship, { x: toX(ship.at.col), z: toZ(ship.at.row) }, WATER_LEVEL);
+    // Every tile under it must be open deep water: not shallows, nor a pier, nor land.
+    const [west, east] = [placed.centre.x - ship.beam / 2, placed.centre.x + ship.beam / 2];
+    const [north, south] = [placed.centre.z - ship.length / 2, placed.centre.z + ship.length / 2];
+    /** From `from` to `to` in steps of under half a tile, both ends included. */
+    const across = (from: number, to: number) => {
+      const count = Math.ceil((to - from) / (tileSize / 2));
+      return Array.from({ length: count + 1 }, (_, i) => from + ((to - from) * i) / count);
+    };
+    for (const z of across(north, south)) {
+      for (const x of across(west, east)) {
+        const tile = tileUnder({ x, z });
+        if (!tile || !('surface' in tile) || tile.surface !== 'deep-water') fail(`the ship "${ship.name}" must lie in deep water`);
+      }
+    }
+    return placed;
+  });
+  solids.push(...ships.flatMap((ship) => shipSolids(ship, WATER_LEVEL)));
+
   const landmarks = buildLandmarks(definition.landmarks, fail, (at) => {
     const tile = tiles[Math.floor(at.row)]?.[Math.floor(at.col)];
     return at.row < 0 || at.col < 0 ? undefined : tile;
@@ -572,6 +601,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     landmarks: landmarks.map(({ landmark, top }) => placeLandmark(landmark, top)),
     hills,
     ropeBridges,
+    ships,
     grid: {
       tileSize,
       columns,

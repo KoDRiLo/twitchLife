@@ -23,6 +23,9 @@ const SOLID_COLOURS: Partial<Record<SolidKind, string>> = {
   crane: PALETTE.plan.crane,
   house: PALETTE.plan.house,
   lighthouse: PALETTE.lighthouse.red,
+  'ship-hull': PALETTE.ship.hull,
+  'ship-bridge': PALETTE.ship.bridge,
+  'ship-cargo': PALETTE.plan.containers,
 };
 /** How high over the water an island turns from sand to green on the plans (m). */
 const ISLAND_GREEN_FROM = 1;

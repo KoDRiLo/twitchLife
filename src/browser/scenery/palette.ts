@@ -135,6 +135,18 @@ export const PALETTE = {
   },
   /** Rock: the boulders' shades, and the island's cliffs. */
   rock: { shades: ['#8f857d', '#a0948a', '#7d746e', '#968a7a', '#b0a597'], cliff: '#8a7d72', cliffDark: '#756a62' },
+  /** The container ship: its hull, red below the waterline, the neon stripe at its deck, the white bridge and funnel. */
+  ship: {
+    hull: '#1f2e57',
+    bottom: '#b8323f',
+    stripe: '#22e5ff',
+    deck: '#56606b',
+    bridge: '#f1eee6',
+    windows: '#7fe6ff',
+    funnel: '#ff2e88',
+    funnelTop: '#1c1a24',
+    mastLight: '#ffffff',
+  },
   /** What lies on the beaches and grows in the shallows. */
   beachLife: {
     shells: ['#f6ead8', '#f3c9b8', '#ecd2a8', '#fff4ea', '#e8b4a0', '#d9c2a5'],
