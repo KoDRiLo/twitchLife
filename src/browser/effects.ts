@@ -3,38 +3,64 @@ import type { GameEvent, Vec3 } from '../game/game';
 import { PALETTE } from './scenery/palette';
 import { glowMaterial } from './scenery/helpers';
 
-const MAX_PARTICLES = 120;
-const GRAVITY = -9;
+const MAX_PARTICLES_PER_COLOUR = 120;
+/** Particles fall a little, slower than real gravity. */
+const FALL = -2.7;
+
+/** How a burst of particles looks and moves. */
+interface BurstStyle {
+  colours: readonly string[];
+  glow: number;
+  /** Particles per colour. */
+  count: number;
+  /** Fastest initial speed, m/s. */
+  speed: number;
+  lifetime: number;
+  /** How much the burst leans upwards (0 = all directions alike). */
+  upward: number;
+}
+
+const HIT_SPARKS: BurstStyle = { colours: PALETTE.hitSpark, glow: 3, count: 8, speed: 3.5, lifetime: 0.45, upward: 0.4 };
+const KNOCKBACK_SPARKS: BurstStyle = { ...HIT_SPARKS, count: 14, speed: 5 };
+const MISS_PUFF: BurstStyle = { colours: [PALETTE.missPuff], glow: 1, count: 6, speed: 1.2, lifetime: 0.3, upward: 0.2 };
 
 interface Particle {
+  position: THREE.Vector3;
   velocity: THREE.Vector3;
-  life: number;
+  age: number;
   lifetime: number;
 }
 
 /** Short-lived visual feedback: sparks where a hit lands, a puff of air where a punch misses. */
 export function createEffects() {
-  const geometry = new THREE.BoxGeometry(0.06, 0.06, 0.06);
-  const colours = [...PALETTE.hitSpark, PALETTE.missPuff];
-  const meshes = colours.map((colour) => {
-    const mesh = new THREE.InstancedMesh(geometry, glowMaterial(colour, colour === PALETTE.missPuff ? 1 : 3), MAX_PARTICLES);
-    mesh.count = 0;
-    mesh.frustumCulled = false;
-    return mesh;
-  });
   const object = new THREE.Group();
-  object.add(...meshes);
+  const geometry = new THREE.BoxGeometry(0.06, 0.06, 0.06);
+  /** One instanced mesh and its live particles per colour and glow. */
+  const batches = new Map<string, { mesh: THREE.InstancedMesh; particles: Particle[] }>();
+  const batch = (colour: string, glow: number) => {
+    const key = `${colour}/${glow}`;
+    let found = batches.get(key);
+    if (!found) {
+      const mesh = new THREE.InstancedMesh(geometry, glowMaterial(colour, glow), MAX_PARTICLES_PER_COLOUR);
+      mesh.count = 0;
+      mesh.frustumCulled = false;
+      object.add(mesh);
+      found = { mesh, particles: [] };
+      batches.set(key, found);
+    }
+    return found;
+  };
 
-  const live = meshes.map(() => [] as (Particle & { position: THREE.Vector3 })[]);
-
-  const burst = (at: Vec3, colourIndex: number, count: number, speed: number, lifetime: number, upward: number) => {
-    for (let i = 0; i < count; i++) {
-      const pool = live[colourIndex]!;
-      if (pool.length >= MAX_PARTICLES) pool.shift();
-      const direction = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5 + upward, Math.random() - 0.5)
-        .normalize()
-        .multiplyScalar(speed * (0.5 + Math.random() * 0.5));
-      pool.push({ position: new THREE.Vector3(at.x, at.y, at.z), velocity: direction, life: 0, lifetime });
+  const burst = (at: Vec3, style: BurstStyle) => {
+    for (const colour of style.colours) {
+      const { particles } = batch(colour, style.glow);
+      for (let i = 0; i < style.count; i++) {
+        if (particles.length >= MAX_PARTICLES_PER_COLOUR) particles.shift();
+        const velocity = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5 + style.upward, Math.random() - 0.5)
+          .normalize()
+          .multiplyScalar(style.speed * (0.5 + Math.random() * 0.5));
+        particles.push({ position: new THREE.Vector3(at.x, at.y, at.z), velocity, age: 0, lifetime: style.lifetime });
+      }
     }
   };
 
@@ -46,31 +72,26 @@ export function createEffects() {
 
     handle(events: GameEvent[]) {
       for (const event of events) {
-        if (event.type === 'target-hit') {
-          const sparks = event.knockback ? 14 : 8;
-          PALETTE.hitSpark.forEach((_, index) => burst(event.point, index, sparks, event.knockback ? 5 : 3.5, 0.45, 0.4));
-        }
-        if (event.type === 'punch' && !event.hit) burst(event.point, colours.length - 1, 6, 1.2, 0.3, 0.2);
+        if (event.type === 'target-hit') burst(event.point, event.knockback ? KNOCKBACK_SPARKS : HIT_SPARKS);
+        if (event.type === 'punch' && !event.hit) burst(event.point, MISS_PUFF);
       }
     },
 
     update(seconds: number) {
-      live.forEach((pool, index) => {
-        const mesh = meshes[index]!;
-        for (let i = pool.length - 1; i >= 0; i--) {
-          const particle = pool[i]!;
-          particle.life += seconds;
-          if (particle.life >= particle.lifetime) pool.splice(i, 1);
+      for (const { mesh, particles } of batches.values()) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          particles[i]!.age += seconds;
+          if (particles[i]!.age >= particles[i]!.lifetime) particles.splice(i, 1);
         }
-        pool.forEach((particle, i) => {
-          particle.velocity.y += GRAVITY * seconds * 0.3;
+        particles.forEach((particle, i) => {
+          particle.velocity.y += FALL * seconds;
           particle.position.addScaledVector(particle.velocity, seconds);
-          scale.setScalar(1 - particle.life / particle.lifetime);
+          scale.setScalar(1 - particle.age / particle.lifetime);
           mesh.setMatrixAt(i, matrix.compose(particle.position, rotation, scale));
         });
-        mesh.count = pool.length;
+        mesh.count = particles.length;
         mesh.instanceMatrix.needsUpdate = true;
-      });
+      }
     },
   };
 }

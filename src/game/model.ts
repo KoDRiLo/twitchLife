@@ -51,11 +51,15 @@ export const isSeated = (mode: PlayerMode) => mode === 'in-vehicle' || mode === 
 /** What the Player fights with. */
 export type Weapon = 'fists';
 
+/** Step of a Combo: 1–3, or 0 when no Combo is going. */
+export type ComboStep = 0 | 1 | 2 | 3;
+
 /** The combat layer, alongside movement: punching (with the Combo step) or nothing. */
 export interface CombatSnapshot {
   state: 'none' | 'punching';
-  /** Step of the current Combo, 1–3; 0 when no Combo is going. */
-  comboStep: number;
+  comboStep: ComboStep;
+  /** The fist(s) thrown in the current punch; none when not punching. */
+  hand: 'left' | 'right' | 'both' | 'none';
   /** How far through the current punch, 0..1. */
   progress: number;
 }
@@ -119,14 +123,15 @@ export type GameEvent =
   | { type: 'vehicle-entered'; tick: number }
   | { type: 'vehicle-exited'; tick: number }
   /** A Fists punch reached its striking moment at `point`; `hit` tells whether it landed on a target. */
-  | { type: 'punch'; tick: number; comboStep: number; hit: boolean; point: Vec3 }
-  /** A target took a hit at `point`, struck along `direction`. */
+  | { type: 'punch'; tick: number; comboStep: ComboStep; hit: boolean; point: Vec3 }
+  /** A target took a hit at `point` on its surface (facing `normal`), struck along `direction`. */
   | {
       type: 'target-hit';
       tick: number;
       target: LandmarkName;
       weapon: Weapon;
       point: Vec3;
+      normal: Vec3;
       direction: Vec3;
       knockback: boolean;
     }

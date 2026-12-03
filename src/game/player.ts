@@ -38,8 +38,11 @@ export type Locomotion = 'idle' | 'walk' | 'run' | 'airborne';
 
 /** The Player's body on foot: a Rapier kinematic character controller driven by InputFrames. */
 export interface PlayerBody {
-  /** Moves the body for one step; `lookYaw` makes movement relative to the look direction. Returns true on landing. */
-  step(input: Pick<InputFrame, 'move' | 'run' | 'jump'>, lookYaw: number): { landed: boolean };
+  /**
+   * Moves the body for one step; `lookYaw` makes movement relative to the look direction. With `turn` false the body
+   * keeps facing where it faces (e.g. while punching). Returns whether it landed.
+   */
+  step(input: Pick<InputFrame, 'move' | 'run' | 'jump'>, lookYaw: number, turn?: boolean): { landed: boolean };
   /** Turns the body to face `yaw` at once. */
   face(yaw: number): void;
   /** Turns the body's collider on or off (off while the Player sits in a Vehicle). */
@@ -88,9 +91,9 @@ export function createPlayerBody(world: RAPIER.World, start: Vec3): PlayerBody {
   };
 
   return {
-    step(input, lookYaw) {
+    step(input, lookYaw, turn = true) {
       const wanted = wantedVelocity(input, lookYaw);
-      if (wanted.moving) turnTowards(wanted.x, wanted.z);
+      if (wanted.moving && turn) turnTowards(wanted.x, wanted.z);
 
       const response = Math.min(1, GROUND_RESPONSE * STEP_SECONDS);
       velocity.x += (wanted.x - velocity.x) * response;

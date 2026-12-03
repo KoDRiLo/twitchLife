@@ -4,12 +4,11 @@ import { playerStart, vehicleParking, type DistrictLayout } from './district';
 import type { Vec3 } from './geometry';
 import { GRAVITY, NO_INPUT, STEP_SECONDS, type GameEvent, type GameSnapshot, type InputFrame, type Look } from './model';
 import { clamp } from './numbers';
-import { createPlayerBody } from './player';
+import { createPlayerBody, PLAYER_SHAPE } from './player';
 import { createVehicleBody, type DriverControls } from './vehicle';
 import { createVehicleSeat } from './vehicleSeat';
-import { createTargetDummies, DUMMY_CLEARANCE } from './targetDummies';
+import { createTargetDummies } from './targetDummies';
 import { createFists } from './fists';
-import { PLAYER_SHAPE } from './player';
 import { isOutOfDepth, nearestShore } from './water';
 
 export * from './model';
@@ -23,6 +22,8 @@ const PITCH_MIN = -1.0;
 const PITCH_MAX = 0.6;
 /** How long Drowning lasts (the screen fades) before the Respawn on the shore, in seconds. */
 const DROWNING_SECONDS = 1.2;
+/** While punching the Player still moves, at this fraction of walking speed. */
+const PUNCHING_PACE = 0.4;
 /** In a Vehicle the look swings back behind it once the mouse has been still this long (s)… */
 const LOOK_RECENTRE_DELAY = 1;
 /** …at this rate (1/s)… */
@@ -84,14 +85,6 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
   const dummies = createTargetDummies(world, district);
   const fists = createFists(world, player, dummies);
   let attackHeld = false;
-  /** Whether the Player or the Vehicle is on a Target Dummy's spot. */
-  const spotTaken = (spot: Vec3) => {
-    const feet = player.feet();
-    const playerThere =
-      !seat.seated() && Math.hypot(feet.x - spot.x, feet.z - spot.z) < DUMMY_CLEARANCE + PLAYER_SHAPE.radius;
-    return playerThere || vehicle.distanceTo(spot) < DUMMY_CLEARANCE;
-  };
-
   const updateLook = (input: InputFrame) => {
     look.yaw = angleBetween(0, look.yaw + input.look.yaw);
     look.pitch = clamp(look.pitch + input.look.pitch, PITCH_MIN, PITCH_MAX);
@@ -115,8 +108,12 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
       }
     }
 
-    const stand = drowning || seat.mode === 'entering' || fists.punching;
-    const { landed } = player.step(stand ? NO_INPUT : input, look.yaw);
+    const stand = drowning || seat.mode === 'entering';
+    const moving = fists.punching
+      ? { ...input, run: false, move: { x: input.move.x * PUNCHING_PACE, z: input.move.z * PUNCHING_PACE } }
+      : input;
+    // While punching the body keeps facing the punch.
+    const { landed } = player.step(stand ? NO_INPUT : moving, look.yaw, !fists.punching);
     // Sinking onto the seabed while Drowning is not a landing worth telling anyone about.
     if (landed && !drowning) emit({ type: 'player-landed', tick: tick + 1 });
 
@@ -151,7 +148,14 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
       fists.step(tick + 1, look.yaw, emit);
 
       if (!seat.seated()) stepOnFoot(input);
-      dummies.step(tick + 1, spotTaken, emit);
+      dummies.step(
+        tick + 1,
+        {
+          player: seat.seated() ? undefined : { feet: player.feet(), radius: PLAYER_SHAPE.radius },
+          vehicleDistanceTo: vehicle.distanceTo,
+        },
+        emit,
+      );
       vehicle.step(driving(input));
 
       world.step();

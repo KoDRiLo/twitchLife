@@ -109,7 +109,7 @@ export function createRenderer(
   const nose = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.15, 0.3), noseMaterial);
   nose.position.set(0, NOSE_HEIGHT, -PLAYER_SHAPE.radius);
   player.add(nose);
-  // Two fists; the Combo alternates right, left, then both for the finisher.
+  // Two fists, thrown as the snapshot's combat says.
   const fists = [-1, 1].map((side) => {
     const fist = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.2), noseMaterial);
     fist.position.set(side * (PLAYER_SHAPE.radius + 0.05), ARM_HEIGHT, -0.1);
@@ -169,8 +169,8 @@ export function createRenderer(
       const { combat } = current.player;
       const thrust = jab(combat);
       for (const { fist, side } of fists) {
-        const punching = combat.comboStep === 3 || (combat.comboStep % 2 === 1 ? side > 0 : side < 0);
-        fist.position.z = -0.1 - (punching ? thrust * ARM_REACH : 0);
+        const thrown = combat.hand === 'both' || combat.hand === (side > 0 ? 'right' : 'left');
+        fist.position.z = -0.1 - (thrown ? thrust * ARM_REACH : 0);
       }
 
       const now = performance.now();

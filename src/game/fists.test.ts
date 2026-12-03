@@ -93,6 +93,41 @@ describe('Fists', () => {
     }
   });
 
+  it('no hits through a wall', async () => {
+    const wall = { center: { x: 0, y: 1, z: -0.6 }, halfExtents: { x: 1, y: 1, z: 0.05 } };
+    const game = await createGame(flatLayout({ size: 60, dummies: [{ x: 0, y: 0, z: -1.15 }], solids: [wall] }));
+    hold(game, NO_INPUT, 0.5);
+    game.drainEvents();
+
+    punch(game);
+
+    expect(punches(game.drainEvents())).toMatchObject([{ hit: false }]);
+  });
+
+  it('a hit lands on the Dummy\'s surface, facing back at the Player', async () => {
+    const game = await arena({ dummies: [IN_FRONT] });
+
+    punch(game);
+
+    const [hit] = hits(game.drainEvents());
+    // The Dummy's front is 0.3 m short of its spot (its radius); the surface faces +Z, towards the Player.
+    expect(hit!.point.z).toBeCloseTo(IN_FRONT.z + 0.3, 1);
+    expect(hit!.normal.z).toBeGreaterThan(0.9);
+  });
+
+  it('the Player can keep moving while punching, slower', async () => {
+    const game = await arena();
+
+    game.step({ ...NO_INPUT, attack: true, move: { x: 0, z: 1 } });
+    hold(game, { ...NO_INPUT, move: { x: 0, z: 1 } }, 0.25);
+    const punching = -game.snapshot().player.position.z;
+    hold(game, { ...NO_INPUT, move: { x: 0, z: 1 } }, 0.25);
+    const walking = -game.snapshot().player.position.z - punching;
+
+    expect(punching).toBeGreaterThan(0.1);
+    expect(punching).toBeLessThan(walking);
+  });
+
   it('the Player punches where they look', async () => {
     const game = await arena({ dummies: [BEHIND] });
 
@@ -137,6 +172,29 @@ describe('Fists', () => {
     hold(game, { ...NO_INPUT, move: { x: 0, z: -1 } }, 1); // step off
     hold(game, NO_INPUT, 0.5);
     expect(game.snapshot().dummies[0]!.state).toBe('standing');
+  });
+
+  it('a Dummy does not Respawn while the Vehicle stands on its spot', async () => {
+    // The Vehicle is parked behind the Player, facing the Dummy's spot ahead.
+    const game = await arena({ dummies: [IN_FRONT], parking: { x: 0, y: 0, z: 5.5 } });
+    knockDown(game);
+    hold(game, { ...NO_INPUT, move: { x: 0, z: -1 } }, 0.6); // back up to the Vehicle
+    game.step({ ...NO_INPUT, interact: true });
+    hold(game, NO_INPUT, 1);
+    expect(game.snapshot().player.mode).toBe('in-vehicle');
+    // Drive slowly onto the spot, then stop there.
+    for (let step = 0; step < 600 && game.snapshot().vehicle.position.z > IN_FRONT.z; step++) {
+      game.step({ ...NO_INPUT, move: { x: 0, z: game.snapshot().vehicle.speed < 2 ? 1 : 0 } });
+    }
+    for (let step = 0; step < 300 && game.snapshot().vehicle.speed > 0.2; step++) {
+      game.step({ ...NO_INPUT, move: { x: 0, z: -1 } });
+    }
+    const { vehicle } = game.snapshot();
+    expect(Math.abs(vehicle.position.z - IN_FRONT.z)).toBeLessThan(1.5);
+
+    hold(game, NO_INPUT, 12);
+
+    expect(game.snapshot().dummies[0]!.state).toBe('down');
   });
 
   it('no punches In vehicle', async () => {

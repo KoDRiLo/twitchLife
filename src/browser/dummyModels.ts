@@ -25,7 +25,7 @@ interface DummyView {
 /** Target Dummies: sandbags on posts that flinch when hit, fall when knocked down and pop back up on Respawn. */
 export function createDummyModels(initial: DummySnapshot[]) {
   const group = new THREE.Group();
-  const height = 2 * (DUMMY_SHAPE.radius + DUMMY_SHAPE.halfHeight);
+  const { height } = DUMMY_SHAPE;
   const bodyGeometry = new THREE.CapsuleGeometry(DUMMY_SHAPE.radius, DUMMY_SHAPE.halfHeight * 1.2, 4, 10);
   const headGeometry = new THREE.SphereGeometry(DUMMY_SHAPE.radius * 0.7, 12, 8);
   const ringGeometry = new THREE.TorusGeometry(DUMMY_SHAPE.radius * 0.55, 0.04, 6, 20);

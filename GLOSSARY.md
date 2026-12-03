@@ -63,14 +63,14 @@ The unarmed Weapon; attacks are a short Combo of punches.
 _Avoid_: Melee weapon, hands
 
 **Combo**:
-A chain of 2–3 consecutive Fists attacks triggered by repeated presses.
+A chain of up to three consecutive Fists punches, kept going by pressing again during a punch or shortly after it; the last punch knocks back. A longer pause starts a new Combo.
 
 **Pistol**:
 The only firearm in the demo; aimed, with Reloads and unlimited reserve ammo.
 _Avoid_: Gun, handgun
 
 **Target Dummy**:
-A stationary training figure that reacts to and is knocked down by Fists and Pistol hits; the only "body" in the demo City.
+A stationary training figure that reacts to and is knocked down by Fists and Pistol hits; the only "body" in the demo City. Knocked down, it lies there until its Respawn, which waits while its spot is taken.
 _Avoid_: NPC, enemy, pedestrian, ped
 
 **Breakable Prop**:
