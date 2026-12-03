@@ -150,9 +150,23 @@ export interface CityDefinition {
 export interface CityLayout extends WorldLayout {
   /** Each District, in world coordinates, with its tile grid. */
   districts: DistrictLayout[];
-  /** The box round all the Districts (m): x from west to east, z from north to south. */
-  bounds: { west: number; east: number; north: number; south: number };
+  /** The box round all the Districts. */
+  bounds: Bounds;
 }
+
+/** A box on the ground (m): x from west to east, z from north to south. */
+export interface Bounds {
+  west: number;
+  east: number;
+  north: number;
+  south: number;
+}
+
+/** The middle of `bounds`. */
+export const boundsCentre = ({ west, east, north, south }: Bounds): GroundPoint => ({
+  x: (west + east) / 2,
+  z: (north + south) / 2,
+});
 
 export class DistrictError extends Error {
   constructor(district: string, problem: string) {
@@ -169,8 +183,8 @@ export class CityError extends Error {
 }
 
 const BUILDING_STOREY_HEIGHT = 4;
-/** How many storeys the towers A to K have. */
-const TOWER_STOREYS = { first: 10, code: 'A' } as const;
+/** The towers: code A has 10 storeys, and each letter after it one more, up to K with 20. */
+const TOWERS = { firstCode: 'A', firstStoreys: 10 } as const;
 /** How tall the Mall is (m), all over. */
 export const MALL_HEIGHT = 14;
 const WATER_LEVEL = -0.1;
@@ -219,7 +233,7 @@ function parseTile(code: string): Tile | undefined {
   if (code in BRIDGE_BY_CODE) return BRIDGE_BY_CODE[code as keyof typeof BRIDGE_BY_CODE];
   if (/^[1-9]$/.test(code)) return { building: Number(code) * BUILDING_STOREY_HEIGHT, mall: false };
   if (/^[A-K]$/.test(code)) {
-    const storeys = TOWER_STOREYS.first + code.charCodeAt(0) - TOWER_STOREYS.code.charCodeAt(0);
+    const storeys = TOWERS.firstStoreys + code.charCodeAt(0) - TOWERS.firstCode.charCodeAt(0);
     return { building: storeys * BUILDING_STOREY_HEIGHT, mall: false };
   }
   if (code === 'M') return { building: MALL_HEIGHT, mall: true };
@@ -271,9 +285,11 @@ const isWater = (tile: Tile) =>
  */
 export function buildDistrict(definition: DistrictDefinition): DistrictLayout {
   const district = layDistrict(definition, { x: 0, z: 0 });
-  checkCityLandmarks([district], (problem, landmark) => {
-    throw new DistrictError(definition.name, landmark ? `Landmark "${landmark}": ${problem}` : problem);
-  });
+  const problem = cityLandmarksProblem([district]);
+  if (problem?.missing) throw new DistrictError(definition.name, `needs a "${problem.missing}" Landmark`);
+  if (problem?.extra) {
+    throw new DistrictError(definition.name, `Landmark "${problem.landmark}": has more than one "${problem.extra}" Landmark`);
+  }
   district.solids.push(...outerWalls([district]));
   return district;
 }
@@ -308,10 +324,12 @@ export function buildCity(definition: CityDefinition): CityLayout {
       usedIn.set(name, district.name);
     }
   }
-  checkCityLandmarks(districts, (problem, landmark, district) => {
-    if (landmark === undefined || district === undefined) return cityFail(problem);
-    throw new DistrictError(district, `Landmark "${landmark}": the City ${problem.replace('has more than one', 'has only one')}`);
-  });
+  const problem = cityLandmarksProblem(districts);
+  if (problem?.missing) cityFail(`needs a "${problem.missing}" Landmark`);
+  if (problem?.extra) {
+    const { district, landmark, extra } = problem;
+    throw new DistrictError(district, `Landmark "${landmark}": the City may have only one "${extra}" Landmark`);
+  }
 
   return {
     name: definition.name,
@@ -330,22 +348,22 @@ export function buildCity(definition: CityDefinition): CityLayout {
   };
 }
 
-/**
- * The Landmarks a whole City needs, across `districts`: one player-start and a parked Vehicle somewhere. `fail` gets
- * the Landmark and its District when one is one too many.
- */
-function checkCityLandmarks(
-  districts: DistrictLayout[],
-  fail: (problem: string, landmark?: string, district?: string) => never,
-) {
+/** What is wrong with the Landmarks of a whole City: a kind it lacks, or one Landmark too many of a kind. */
+type CityLandmarksProblem =
+  | { missing: LandmarkKind; extra?: undefined }
+  | { extra: LandmarkKind; missing?: undefined; landmark: string; district: string };
+
+/** Checks the Landmarks a whole City needs, across `districts`: one player-start, and a parked Vehicle somewhere. */
+function cityLandmarksProblem(districts: DistrictLayout[]): CityLandmarksProblem | undefined {
   const all = districts.flatMap((district) => district.landmarks.map((landmark) => ({ landmark, district })));
   for (const kind of CITY_LANDMARKS) {
-    if (!all.some(({ landmark }) => landmark.kind === kind)) fail(`needs a "${kind}" Landmark`);
+    if (!all.some(({ landmark }) => landmark.kind === kind)) return { missing: kind };
   }
   for (const kind of SINGLE_LANDMARKS) {
     const extra = all.filter(({ landmark }) => landmark.kind === kind)[1];
-    if (extra) fail(`has more than one "${kind}" Landmark`, extra.landmark.name, extra.district.name);
+    if (extra) return { extra: kind, landmark: extra.landmark.name, district: extra.district.name };
   }
+  return undefined;
 }
 
 /** Lays a District out with its middle at `centre`: its tiles, solids, water and Landmarks; no walls round it. */
@@ -568,8 +586,7 @@ function beachFences(
 /** How close two edges must be (m) to count as the same line. */
 const EPSILON = 1e-6;
 
-type Rectangle = { west: number; east: number; north: number; south: number };
-const rectangleOf = ({ centre, width, depth }: DistrictLayout): Rectangle => ({
+const rectangleOf = ({ centre, width, depth }: DistrictLayout): Bounds => ({
   west: centre.x - width / 2,
   east: centre.x + width / 2,
   north: centre.z - depth / 2,
@@ -606,12 +623,12 @@ function outerWalls(districts: DistrictLayout[]): Solid[] {
         halfExtents: { x: (x1 - x0) / 2, y: EDGE_WALL_HEIGHT / 2, z: (z1 - z0) / 2 },
       },
     });
-  const touching = (line: number, side: (r: Rectangle) => number, span: (r: Rectangle) => [number, number]) =>
+  const touching = (line: number, side: (r: Bounds) => number, span: (r: Bounds) => [number, number]) =>
     rectangles.filter((r) => Math.abs(side(r) - line) < EPSILON).map(span);
 
   for (const r of rectangles) {
-    const alongX = (r2: Rectangle): [number, number] => [r2.west, r2.east];
-    const alongZ = (r2: Rectangle): [number, number] => [r2.north, r2.south];
+    const alongX = (r2: Bounds): [number, number] => [r2.west, r2.east];
+    const alongZ = (r2: Bounds): [number, number] => [r2.north, r2.south];
     for (const [a, b] of uncovered(r.west, r.east, touching(r.north, (o) => o.south, alongX))) {
       wall(a - thickness, b + thickness, r.north - thickness, r.north);
     }

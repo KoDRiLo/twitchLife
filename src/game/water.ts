@@ -5,19 +5,19 @@ import { groundDistance, type Vec3 } from './geometry';
 const OUT_OF_DEPTH = 0.8;
 
 /** True when `feet` stand in water deeper than the Player can wade in. */
-export function isOutOfDepth(district: WorldLayout, feet: Vec3): boolean {
-  if (feet.y > district.waterLevel - OUT_OF_DEPTH) return false;
-  return district.water.some(
+export function isOutOfDepth(layout: WorldLayout, feet: Vec3): boolean {
+  if (feet.y > layout.waterLevel - OUT_OF_DEPTH) return false;
+  return layout.water.some(
     ({ center, halfExtents }) =>
       Math.abs(feet.x - center.x) <= halfExtents.x && Math.abs(feet.z - center.z) <= halfExtents.z,
   );
 }
 
 /** The shore Landmark closest to `point` (on the ground plane); the first listed wins ties. */
-export function nearestShore(district: WorldLayout, point: Vec3): Landmark {
+export function nearestShore(layout: WorldLayout, point: Vec3): Landmark {
   let best: Landmark | undefined;
   let bestDistance = Infinity;
-  for (const landmark of district.landmarks) {
+  for (const landmark of layout.landmarks) {
     if (landmark.kind !== 'shore') continue;
     const distance = groundDistance(landmark.position, point);
     if (distance < bestDistance) {
@@ -25,14 +25,14 @@ export function nearestShore(district: WorldLayout, point: Vec3): Landmark {
       bestDistance = distance;
     }
   }
-  if (!best) throw new Error(`District "${district.name}" has no shore Landmark`);
+  if (!best) throw new Error(`"${layout.name}" has no shore Landmark`);
   return best;
 }
 
 /** Ground distance from `point` to the nearest water (0 inside it). */
-export function distanceToWater(district: WorldLayout, point: Vec3): number {
+export function distanceToWater(layout: WorldLayout, point: Vec3): number {
   let nearest = Infinity;
-  for (const { center, halfExtents } of district.water) {
+  for (const { center, halfExtents } of layout.water) {
     const dx = Math.max(0, Math.abs(point.x - center.x) - halfExtents.x);
     const dz = Math.max(0, Math.abs(point.z - center.z) - halfExtents.z);
     nearest = Math.min(nearest, Math.hypot(dx, dz));

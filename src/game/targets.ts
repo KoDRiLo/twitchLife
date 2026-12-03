@@ -88,11 +88,11 @@ interface Target {
 const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 };
 
 /**
- * Everything on the District's Landmarks that can be hit and broken: Target Dummies (knocked down) and Breakable Props
+ * Everything on the Landmarks that can be hit and broken: Target Dummies (knocked down) and Breakable Props
  * (destroyed). A broken target Respawns on its spot after a while, once nothing stands there.
  */
-export function createTargets(world: RAPIER.World, district: WorldLayout) {
-  const targets: Target[] = district.landmarks.flatMap(({ name, kind, position, prop }): Target[] => {
+export function createTargets(world: RAPIER.World, layout: WorldLayout) {
+  const targets: Target[] = layout.landmarks.flatMap(({ name, kind, position, prop }): Target[] => {
     if (kind !== 'target-dummy' && kind !== 'breakable-prop') return [];
     const type: TargetType = kind === 'target-dummy' ? kind : prop!;
     const { body, height, strength } = TARGET_TYPES[type];

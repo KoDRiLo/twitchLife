@@ -37,11 +37,11 @@ A palm or street lamp standing in a District: solid, so the Player and the Vehic
 _Avoid_: Obstacle, decoration, scenery (for the solid ones)
 
 **Minimap**:
-A small plan of the District around the Player, in a corner of the screen, turning with the view so that ahead is always up.
+A small plan of the City around the Player, in a corner of the screen, turning with the view so that ahead is always up.
 _Avoid_: Radar, map
 
 **Map Screen**:
-The whole District's plan shown over the game, with its named places.
+The whole City's plan shown over the game, with its named places.
 _Avoid_: Map, world map, city map
 
 **Respawn**:

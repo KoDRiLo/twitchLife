@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { isSeated, VEHICLE_TYPES, type GameEvent, type GameSnapshot, type Look } from '../game/game';
-import type { CityLayout, SolidKind, WorldLayout } from '../game/district';
+import { boundsCentre, type CityLayout, type SolidKind, type WorldLayout } from '../game/district';
 import { lerpAngle } from '../game/angles';
 import { ON_FOOT_FRAMING, ThirdPersonCamera, type Framing } from './camera';
 import { createVehicleModel } from './vehicleModel';
@@ -121,8 +121,7 @@ export function createRenderer(
 
   const ground = createGround(city);
   const buildings = createBuildings(city);
-  const { bounds } = city;
-  const ocean = createOcean(city.waterLevel, { x: (bounds.west + bounds.east) / 2, z: (bounds.north + bounds.south) / 2 });
+  const ocean = createOcean(city.waterLevel, boundsCentre(city.bounds));
   const mall = createMall(city);
   scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createBeachFences(city));
   if (mall) scene.add(mall.group);

@@ -222,7 +222,7 @@ export interface GameAudio {
 /**
  * Starts with the first click or key press (browsers only allow sound after one).
  */
-export function createAudio(district: WorldLayout): GameAudio {
+export function createAudio(layout: WorldLayout): GameAudio {
   let settings = loadSoundSettings();
   let paused = true;
   let latest: GameSnapshot | undefined;
@@ -350,7 +350,7 @@ export function createAudio(district: WorldLayout): GameAudio {
       const { player } = snapshot;
       const vehicle = snapshot.vehicles.find((candidate) => candidate.id === player.vehicle);
       started.engine(vehicle !== undefined, vehicle?.speed ?? 0, vehicle ? distance(vehicle.position, player.position) : 0);
-      started.waves(distanceToWater(district, player.position));
+      started.waves(distanceToWater(layout, player.position));
     },
 
     settings: () => ({ ...settings }),

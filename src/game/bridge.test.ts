@@ -54,6 +54,21 @@ const forward = { ...NO_INPUT, move: { x: 0, z: 1 } };
 const back = { ...NO_INPUT, move: { x: 0, z: -1 } };
 const running = { ...forward, run: true };
 
+describe('Coral Bay', () => {
+  it('holds the Player in along its outer edge, where Coral Heights does not reach and in the south', async () => {
+    // At Ocean Strip's north-west, north of the Mall: Coral Heights only begins at x = -63, so this edge is outer.
+    let game = await gameStartingAt({ col: 5.5, row: 0.5 });
+    look(game, 0);
+    hold(game, running, 2);
+    expect(where(game).z).toBeGreaterThan(BRIDGE.southEnd);
+
+    game = await gameStartingAt({ col: 5.5, row: 25.5 });
+    look(game, Math.PI);
+    hold(game, running, 2);
+    expect(where(game).z).toBeLessThan(78);
+  });
+});
+
 describe('Bridge', () => {
   it('the Player walks over the Bridge from Ocean Strip into Coral Heights, and back', async () => {
     const game = await gameStartingAt({ col: 38.5, row: 1.5 });
@@ -84,20 +99,24 @@ describe('Bridge', () => {
     expect(game.drainEvents().filter(({ type }) => type === 'respawn')).toEqual([]);
   });
 
-  it('a Vehicle steered into the railing stays on the Bridge', async () => {
+  it.each([
+    ['west', 1],
+    ['east', -1],
+  ] as const)('a Vehicle steered into the %s railing stays on the Bridge', async (side, steer) => {
     const game = await gameStartingAt({ col: 39.05, row: 10.5 });
     game.step({ ...NO_INPUT, interact: true });
     hold(game, NO_INPUT, 1);
 
     until(game, forward, (g) => where(g).z < BRIDGE.deck.south - 6, 20);
-    for (const steer of [-1, 1]) {
-      for (let tick = 0; tick < 90; tick++) {
-        game.step({ ...NO_INPUT, move: { x: steer, z: 1 } });
-        const { x } = where(game);
-        expect(x).toBeGreaterThan(BRIDGE.west);
-        expect(x).toBeLessThan(BRIDGE.east);
-      }
+    let closest = Infinity;
+    for (let tick = 0; tick < 180; tick++) {
+      game.step({ ...NO_INPUT, move: { x: -steer, z: 1 } }); // steer: positive turns left (west)
+      const { x } = where(game);
+      expect(x).toBeGreaterThan(BRIDGE.west);
+      expect(x).toBeLessThan(BRIDGE.east);
+      closest = Math.min(closest, side === 'west' ? x - BRIDGE.west : BRIDGE.east - x);
     }
+    expect(closest).toBeLessThan(3); // it did reach the railing
     expect(game.drainEvents().filter(({ type }) => type === 'respawn')).toEqual([]);
   });
 

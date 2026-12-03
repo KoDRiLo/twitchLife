@@ -60,15 +60,15 @@ export interface Buildings {
   obstacles: THREE.Object3D[];
 }
 
-/** The District's buildings with lit windows, neon signs and neon roof trims, merged into a handful of draw calls. */
-export function createBuildings(district: WorldLayout): Buildings {
+/** The City's buildings with lit windows, neon signs and neon roof trims, merged into a handful of draw calls. */
+export function createBuildings(layout: WorldLayout): Buildings {
   const random = seededRandom(1983);
   const textures = windowTextures();
   const facades: THREE.BufferGeometry[] = [];
   const roofs: THREE.BufferGeometry[] = [];
   const neonByColor = new Map<string, THREE.BufferGeometry[]>();
 
-  for (const { kind, box } of district.solids) {
+  for (const { kind, box } of layout.solids) {
     if (kind !== 'building') continue;
     const { facade, roof } = buildingGeometry(box, random);
     facades.push(facade);

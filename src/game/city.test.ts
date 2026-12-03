@@ -48,7 +48,7 @@ describe('City', () => {
   it('has one player-start in all the City, and Landmark names unique across it', () => {
     const second = { name: 'start-2', kind: 'player-start' as const, at: { col: 0.5, row: 2.5 } };
     expect(() => buildCity(northWith([...north.landmarks, second]))).toThrow(
-      /District "North": Landmark "start-2": the City has only one "player-start"/,
+      /District "North": Landmark "start-2": the City may have only one "player-start"/,
     );
     const twin = { name: 'south-shore', kind: 'shore' as const, at: { col: 5.5, row: 3.5 } };
     expect(() => buildCity(northWith([...north.landmarks, twin]))).toThrow(

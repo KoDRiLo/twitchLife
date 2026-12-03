@@ -10,7 +10,7 @@ export type PalmKind = (typeof PALM_KINDS)[number];
 /** What a Fixture is. */
 export type FixtureKind = PalmKind | 'street-lamp';
 
-/** A Fixture standing in a District, as placed. */
+/** A Fixture standing in the City, as placed. */
 export interface Fixture {
   kind: FixtureKind;
   /** The foot of its trunk or pole, on the surface. */
@@ -138,9 +138,9 @@ export function fixtureRotation({ yaw, tilt }: Fixture): Quat {
   };
 }
 
-/** Makes each of the District's Fixtures solid: a fixed cylinder along its trunk or pole, leaning with it. */
-export function addFixtures(world: RAPIER.World, district: WorldLayout) {
-  for (const fixture of district.fixtures) {
+/** Makes each Fixture solid: a fixed cylinder along its trunk or pole, leaning with it. */
+export function addFixtures(world: RAPIER.World, layout: WorldLayout) {
+  for (const fixture of layout.fixtures) {
     const { radius, height } = FIXTURE_SHAPES[fixture.kind];
     const halfHeight = (height * fixture.scale) / 2;
     const rotation = fixtureRotation(fixture);

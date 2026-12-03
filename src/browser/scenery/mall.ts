@@ -43,12 +43,12 @@ interface SideLook {
 }
 
 /**
- * The Mall, built over the District's 'mall' solids (one block): a concrete frame with corner pylons, glass curtain
+ * The Mall, built over the 'mall' solids (one block): a concrete frame with corner pylons, glass curtain
  * walls and glowing shop windows, the entrance atrium on its south side under a canopy and a neon rooftop sign.
  * Everything stays inside its solid box but the band, the pylons and the canopy, which stand out a little.
  */
-export function createMall(district: WorldLayout): Mall | undefined {
-  const boxes = district.solids.filter(({ kind }) => kind === 'mall').map(({ box }) => box);
+export function createMall(layout: WorldLayout): Mall | undefined {
+  const boxes = layout.solids.filter(({ kind }) => kind === 'mall').map(({ box }) => box);
   if (boxes.length === 0) return undefined;
   const west = Math.min(...boxes.map(({ center, halfExtents }) => center.x - halfExtents.x));
   const east = Math.max(...boxes.map(({ center, halfExtents }) => center.x + halfExtents.x));

@@ -63,12 +63,12 @@ const driverControls = (input: InputFrame): DriverControls => ({
 });
 
 /** Starts a simulation of a built City (or one District on its own); the Player starts on its player-start Landmark. */
-export async function createGame(district: WorldLayout): Promise<Game> {
+export async function createGame(layout: WorldLayout): Promise<Game> {
   await initRapier();
 
   const world = new RAPIER.World({ x: 0, y: GRAVITY, z: 0 });
   world.timestep = STEP_SECONDS;
-  for (const { box: { center, halfExtents }, rotation } of district.solids) {
+  for (const { box: { center, halfExtents }, rotation } of layout.solids) {
     const solid = RAPIER.ColliderDesc.cuboid(halfExtents.x, halfExtents.y, halfExtents.z).setTranslation(
       center.x,
       center.y,
@@ -77,14 +77,14 @@ export async function createGame(district: WorldLayout): Promise<Game> {
     world.createCollider(rotation ? solid.setRotation(rotation) : solid);
   }
 
-  addFixtures(world, district);
+  addFixtures(world, layout);
 
-  const player = createPlayerBody(world, playerStart(district).position);
+  const player = createPlayerBody(world, playerStart(layout).position);
   /** Every Vehicle, parked on its Landmark (its id), with its Respawn there. */
-  const vehicles = vehicleParkings(district).map((parking) => {
+  const vehicles = vehicleParkings(layout).map((parking) => {
     const body = createVehicleBody(world, VEHICLE_TYPES[parking.vehicle], parking.position, parking.heading);
     /** It lies in water too deep to drive out of. */
-    const sunk = () => isOutOfDepth(district, body.position());
+    const sunk = () => isOutOfDepth(layout, body.position());
     return { id: parking.name, body, sunk, usable: () => !sunk(), respawn: createVehicleRespawn(body, parking, sunk) };
   });
   const look: Look = { yaw: 0, pitch: 0 };
@@ -99,11 +99,11 @@ export async function createGame(district: WorldLayout): Promise<Game> {
   const seat = createVehicleSeat({
     player,
     vehicles: vehicles satisfies SeatVehicle[],
-    canStandAt: (feet) => !isOutOfDepth(district, feet),
+    canStandAt: (feet) => !isOutOfDepth(layout, feet),
     emit,
   });
   const standing = () => !drowning && player.onGround;
-  const targets = createTargets(world, district);
+  const targets = createTargets(world, layout);
   const combat = createCombat(world, player, targets);
   const updateLook = (input: InputFrame) => {
     look.yaw = angleBetween(0, look.yaw + input.look.yaw);
@@ -122,7 +122,7 @@ export async function createGame(district: WorldLayout): Promise<Game> {
     if (drowning) {
       drowning.secondsLeft -= STEP_SECONDS;
       if (drowning.secondsLeft <= 0) {
-        const shore = nearestShore(district, drowning.at);
+        const shore = nearestShore(layout, drowning.at);
         player.teleport(shore.position);
         drowning = undefined;
         emit({ type: 'respawn', tick: tick + 1, subject: 'player', landmark: shore.name });
@@ -135,7 +135,7 @@ export async function createGame(district: WorldLayout): Promise<Game> {
     // Sinking onto the seabed while Drowning is not a landing worth telling anyone about.
     if (landed && !drowning) emit({ type: 'player-landed', tick: tick + 1 });
 
-    if (!drowning && isOutOfDepth(district, player.feet())) {
+    if (!drowning && isOutOfDepth(layout, player.feet())) {
       drowning = { at: player.feet(), secondsLeft: DROWNING_SECONDS };
       seat.cancelEntering();
       emit({ type: 'player-drowning', tick: tick + 1 });
