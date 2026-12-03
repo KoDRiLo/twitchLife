@@ -9,17 +9,16 @@ import { PALETTE } from './scenery/palette';
 
 type Garment = 'shirt' | 'trousers' | 'shoes';
 
-/** How far each garment stands off the skin (m), so the body never shows through it. */
-const THICKNESS: Record<Garment, number> = { shirt: 0.024, trousers: 0.018, shoes: 0.009 };
 /** Where the short sleeves end: this far out from the body's middle along the arm (the arm reaches about 0.93). */
 const SLEEVE_END = 0.36;
 /** The shirt's hem (m): just over the top of the trousers, above the seat (a tight shell lower down reads as a bodysuit). */
 const HEM = 0.98;
 /** The trousers end and the shoes begin at this height (m): one level cut, not wherever the foot's skin starts. */
 const ANKLE = 0.13;
-/** The open collar: a V from this height down the front. */
+/** The open collar: a V from this height down the front; around the neck the shirt reaches no higher than COLLAR_TOP. */
 const NECKLINE = 1.36;
 const COLLAR_OPENING = 0.6;
+const COLLAR_TOP = 1.48;
 /** How big a stretch of shirt one repeat of its print covers (m). */
 const PRINT_SIZE = 0.32;
 
@@ -47,52 +46,39 @@ function garmentAt(bone: string, position: THREE.Vector3): Garment | undefined {
   return undefined;
 }
 
-/**
- * Pulls a corner of a garment's edge triangle that lies beyond the garment back to its edge, so the garment ends in a
- * level line (at the ankle, the sleeve's end, the shirt's hem) instead of wherever the mesh's triangles happen to end.
- */
-function hem(garment: Garment, point: THREE.Vector3) {
-  if (garment === 'trousers') point.y = Math.max(point.y, ANKLE);
-  if (garment === 'shoes') point.y = Math.min(point.y, ANKLE);
-  if (garment === 'shirt') {
-    if (Math.abs(point.x) > SLEEVE_END) point.x = Math.sign(point.x) * SLEEVE_END;
-    else if (point.y < HEM) point.y = HEM;
-  }
-}
-
 /** A Hawaiian print: hibiscus flowers and leaves on coral, drawn to tile seamlessly. */
 function hawaiianPrint() {
   const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
-  const g = canvas.getContext('2d')!;
+  const paint = canvas.getContext('2d')!;
   let seed = 7;
   const random = () => {
     seed = (seed * 16807) % 2147483647;
     return seed / 2147483647;
   };
   const { base, leaves, flowers, centre } = PALETTE.outfit.shirt;
-  g.fillStyle = base;
-  g.fillRect(0, 0, size, size);
+  paint.fillStyle = base;
+  paint.fillRect(0, 0, size, size);
   /** Draws `shape` at (x, y) and wherever it crosses an edge, on the other side too. */
   const tiled = (x: number, y: number, shape: () => void) => {
     for (const dx of [-size, 0, size]) {
       for (const dy of [-size, 0, size]) {
-        g.save();
-        g.translate(x + dx, y + dy);
+        paint.save();
+        paint.translate(x + dx, y + dy);
         shape();
-        g.restore();
+        paint.restore();
       }
     }
   };
   const ellipse = (rx: number, ry: number, offset: number, angle: number, colour: string) => {
-    g.save();
-    g.rotate(angle);
-    g.fillStyle = colour;
-    g.beginPath();
-    g.ellipse(offset, 0, rx, ry, 0, 0, Math.PI * 2);
-    g.fill();
-    g.restore();
+    paint.save();
+    paint.rotate(angle);
+    paint.fillStyle = colour;
+    paint.beginPath();
+    paint.ellipse(offset, 0, rx, ry, 0, 0, Math.PI * 2);
+    paint.fill();
+    paint.restore();
   };
   for (let i = 0; i < 14; i++) {
     const angle = random() * Math.PI * 2;
@@ -123,7 +109,7 @@ function hawaiianPrint() {
  * layout of its own), so it stays put on the body as it moves.
  */
 function shirtMaterial() {
-  const material = new THREE.MeshStandardMaterial({ map: hawaiianPrint(), roughness: 0.85, side: THREE.DoubleSide });
+  const material = new THREE.MeshStandardMaterial({ map: hawaiianPrint(), roughness: 0.85 });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.printScale = { value: 1 / PRINT_SIZE };
     shader.vertexShader = shader.vertexShader
@@ -145,10 +131,36 @@ function shirtMaterial() {
   return material;
 }
 
-const MATERIALS: Record<Garment, () => THREE.Material> = {
-  shirt: shirtMaterial,
-  trousers: () => new THREE.MeshStandardMaterial({ color: PALETTE.outfit.trousers, roughness: 0.9, side: THREE.DoubleSide }),
-  shoes: () => new THREE.MeshStandardMaterial({ color: PALETTE.outfit.shoes, roughness: 0.5, side: THREE.DoubleSide }),
+/**
+ * Garments show only their outside, like the body (faded, they would otherwise show their inside through their back).
+ * Each garment: how far it stands off the skin (m, so the body never shows through), what it is made of, and its
+ * `hem`: pulls a corner of an edge triangle that lies beyond the garment back to the garment's edge, so it ends in a
+ * level line (at the ankle, the sleeve's end, the shirt's hem) instead of wherever the mesh's triangles happen to end.
+ */
+const GARMENTS: Record<Garment, { thickness: number; material: () => THREE.Material; hem: (point: THREE.Vector3) => void }> = {
+  shirt: {
+    thickness: 0.024,
+    material: shirtMaterial,
+    hem(point) {
+      if (Math.abs(point.x) > SLEEVE_END) point.x = Math.sign(point.x) * SLEEVE_END;
+      else if (point.y < HEM) point.y = HEM;
+      else point.y = Math.min(point.y, COLLAR_TOP);
+    },
+  },
+  trousers: {
+    thickness: 0.018,
+    material: () => new THREE.MeshStandardMaterial({ color: PALETTE.outfit.trousers, roughness: 0.9 }),
+    hem(point) {
+      point.y = Math.max(point.y, ANKLE);
+    },
+  },
+  shoes: {
+    thickness: 0.009,
+    material: () => new THREE.MeshStandardMaterial({ color: PALETTE.outfit.shoes, roughness: 0.5 }),
+    hem(point) {
+      point.y = Math.min(point.y, ANKLE);
+    },
+  },
 };
 
 /** Each vertex's normal averaged over every copy of it (the mesh splits vertices at UV seams), so shells stay closed. */
@@ -168,7 +180,7 @@ function seamlessNormals(geometry: THREE.BufferGeometry) {
 
 /**
  * Dresses `body`: adds the shirt, trousers and shoes as skinned meshes beside it, and takes away the skin they cover
- * (so it cannot poke through). Returns the garments.
+ * (so it cannot poke through).
  */
 export function dress(body: THREE.SkinnedMesh) {
   const geometry = body.geometry.clone();
@@ -193,13 +205,14 @@ export function dress(body: THREE.SkinnedMesh) {
   }
 
   const normals = seamlessNormals(geometry);
-  const garments = (['shirt', 'trousers', 'shoes'] as const).map((garment) => {
+  for (const garment of Object.keys(GARMENTS) as Garment[]) {
+    const { thickness, material, hem } = GARMENTS[garment];
     const shell = new THREE.BufferGeometry();
     const offset = new Float32Array(position.count * 3);
     for (let i = 0; i < position.count; i++) {
       point.fromBufferAttribute(position, i);
-      if (vertexGarment[i] !== garment) hem(garment, point);
-      point.addScaledVector(normals[i]!, THICKNESS[garment]);
+      if (vertexGarment[i] !== garment) hem(point);
+      point.addScaledVector(normals[i]!, thickness);
       point.toArray(offset, i * 3);
     }
     shell.setAttribute('position', new THREE.BufferAttribute(offset, 3));
@@ -207,26 +220,30 @@ export function dress(body: THREE.SkinnedMesh) {
     shell.setAttribute('skinIndex', skinIndex);
     shell.setAttribute('skinWeight', skinWeight);
     shell.setIndex(triangles[garment]);
-    const mesh = new THREE.SkinnedMesh(shell, MATERIALS[garment]());
+    const mesh = new THREE.SkinnedMesh(shell, material());
     mesh.name = garment;
     mesh.frustumCulled = false;
     mesh.bind(body.skeleton, body.bindMatrix);
     body.parent!.add(mesh);
-    return mesh;
-  });
+  }
 
   geometry.setIndex(triangles.skin);
   body.geometry = geometry;
-  return garments;
 }
 
-/** The sunglasses' sizes (m): each lens, the bridge between them and how far in front of the eyes they sit. */
+/** The sunglasses' sizes (m): each lens, the gap between them, the frame around them and how far in front of the eyes they sit. */
 const LENS = { halfWidth: 0.026, halfHeight: 0.019, corner: 0.008, gap: 0.011 };
 const FRAME_RIM = 0.0025;
 const FRAME_DEPTH = 0.003;
 const IN_FRONT_OF_EYES = 0.024;
-const TEMPLE_LENGTH = 0.11;
-/** How far behind the eyes the temples (where the arms pass) reach. */
+/** The bar across the nose: how thick, how far it reaches into each rim, and its height up the lenses (of their half height). */
+const BRIDGE = { thickness: 0.003, overlap: 0.002, height: 0.45 };
+/**
+ * The arms: their cross-section, length back from the hinge, height up the lenses (of their half height), how far
+ * behind the rim the hinge is, and how far they stand off the side of the head.
+ */
+const ARM = { width: 0.003, height: 0.004, length: 0.11, up: 0.4, hingeBack: 0.004, clearance: 0.006 };
+/** How far behind the eyes the head's temples (where the arms pass) reach. */
 const TEMPLES_BEHIND_EYES = 0.05;
 /** How far each lens is turned to follow the face around. */
 const LENS_WRAP = 0.12;
@@ -261,12 +278,13 @@ function lensGeometry() {
 }
 
 /**
- * Puts tinted sunglasses on the head: in front of `eyes` (a mesh of both eyeballs), held by the `head` bone. `faceWidth`
- * is how far the side of the head is from its middle at the eyes, for the arms to clear it.
+ * Puts tinted sunglasses on the head: in front of `eyes` (a mesh of both eyeballs), held by the `head` bone, their arms
+ * clear of the side of the head (from `body`'s skin).
  */
-export function putOnSunglasses(eyes: THREE.SkinnedMesh, head: THREE.Bone, faceWidth: number) {
+export function putOnSunglasses(body: THREE.SkinnedMesh, eyes: THREE.SkinnedMesh, head: THREE.Bone) {
   eyes.geometry.computeBoundingBox();
   const eyeBox = eyes.geometry.boundingBox!;
+  const faceWidth = faceWidthAt(body, eyeBox, head);
   const centre = eyeBox.getCenter(new THREE.Vector3());
   const eyeRadius = (eyeBox.max.y - eyeBox.min.y) / 2;
   const eyeApart = eyeBox.max.x - eyeRadius;
@@ -299,18 +317,17 @@ export function putOnSunglasses(eyes: THREE.SkinnedMesh, head: THREE.Bone, faceW
     glasses.add(eye);
 
     // The arm, from the outer edge of the rim back past the ear, clear of the side of the head.
-    const hinge = new THREE.Vector3(side * (lensX + LENS.halfWidth + FRAME_RIM), LENS.halfHeight * 0.4, -0.004);
-    const ear = new THREE.Vector3(side * (faceWidth + 0.006), LENS.halfHeight * 0.4, -TEMPLE_LENGTH);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.004, hinge.distanceTo(ear)), frameMaterial);
+    const hinge = new THREE.Vector3(side * (lensX + LENS.halfWidth + FRAME_RIM), LENS.halfHeight * ARM.up, -ARM.hingeBack);
+    const ear = new THREE.Vector3(side * (faceWidth + ARM.clearance), LENS.halfHeight * ARM.up, -ARM.length);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(ARM.width, ARM.height, hinge.distanceTo(ear)), frameMaterial);
     arm.position.copy(hinge).lerp(ear, 0.5);
     arm.lookAt(ear); // the glasses are not placed yet: their own space is the world's
     glasses.add(arm);
   }
-  glasses.add(
-    new THREE.Mesh(new THREE.BoxGeometry(2 * lensX - 2 * (LENS.halfWidth + FRAME_RIM) + 0.004, 0.003, FRAME_DEPTH), frameMaterial).translateY(
-      LENS.halfHeight * 0.45,
-    ),
-  );
+  const bridgeLength = 2 * (lensX - LENS.halfWidth - FRAME_RIM + BRIDGE.overlap);
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(bridgeLength, BRIDGE.thickness, FRAME_DEPTH), frameMaterial);
+  bridge.position.y = LENS.halfHeight * BRIDGE.height;
+  glasses.add(bridge);
 
   // Built in the bind pose in front of the eyes; then held by the head bone, so they turn with it.
   glasses.position.set(0, centre.y, eyeBox.max.z + IN_FRONT_OF_EYES);
@@ -319,16 +336,13 @@ export function putOnSunglasses(eyes: THREE.SkinnedMesh, head: THREE.Bone, faceW
   const inHead = eyes.skeleton.boneInverses[headIndex]!.clone().multiply(eyes.bindMatrix).multiply(glasses.matrix);
   inHead.decompose(glasses.position, glasses.quaternion, glasses.scale);
   head.add(glasses);
-  return { object: glasses, lensMaterial };
 }
 
 /**
- * How far the side of the head is from its middle at the height of `eyes`, just behind them (at the temples, not as
- * far back as the ears), from the skin `head` moves.
+ * How far the side of the head is from its middle at the height of the eyes (in `eyeBox`), just behind them (at the
+ * temples, not as far back as the ears), from the skin `head` moves.
  */
-export function faceWidthAt(body: THREE.SkinnedMesh, eyes: THREE.SkinnedMesh, head: THREE.Bone) {
-  eyes.geometry.computeBoundingBox();
-  const { min, max } = eyes.geometry.boundingBox!;
+function faceWidthAt(body: THREE.SkinnedMesh, { min, max }: THREE.Box3, head: THREE.Bone) {
   const position = body.geometry.getAttribute('position');
   let width = max.x;
   for (let i = 0; i < position.count; i++) {

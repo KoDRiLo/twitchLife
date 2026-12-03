@@ -31,7 +31,7 @@ export const PALETTE = {
   /** Hit sparks and the puff of a missed punch. */
   hitSpark: ['#ffe14d', '#ff2e88', '#22e5ff'],
   missPuff: '#ffffff',
-  /** The Pistol's body, its muzzle flash and tracer, and bullet marks. */
+  /** The Pistol: its steel slide (body), polymer frame and dark bore; its muzzle flash and tracer; bullet marks. */
   pistol: { body: '#2a2a30', frame: '#17171b', bore: '#050506', flash: '#fff1a8', tracer: '#ffe14d', bulletHole: '#141018', ricochet: '#ffd27a' },
   neon: ['#ff2e88', '#22e5ff', '#ffe14d', '#b55cff', '#4dff9a'],
   buildings: ['#f6c6d9', '#a8e6e2', '#ffd59e', '#c9b6f2', '#f7a8a8', '#fbe3c4', '#bfe6c8'],

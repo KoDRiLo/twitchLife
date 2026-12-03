@@ -4,7 +4,7 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { canFight, RUN_SPEED, WALK_SPEED, type GameEvent, type PlayerSnapshot } from '../game/game';
 import { childNamed } from './assets';
 import { PALETTE } from './scenery/palette';
-import { dress, faceWidthAt, putOnSunglasses } from './outfit';
+import { dress, putOnSunglasses } from './outfit';
 import { createPistolModel } from './pistolModel';
 
 /** The material the hair, beard and eyebrows share. */
@@ -189,17 +189,9 @@ export function createPlayerModel(character: GLTF, moves: GLTF) {
   const rightHand = part(PARTS.rightHand);
 
   // Clothes and sunglasses, made in code on the character.
-  putOnSunglasses(eyes, head, faceWidthAt(body, eyes, head));
+  putOnSunglasses(body, eyes, head);
   dress(body);
 
-  /** Every material with how see-through it is of its own (the lenses are), for fading the whole character. */
-  const materials: { material: THREE.Material; opacity: number; transparent: boolean }[] = [];
-  figure.traverse((node) => {
-    if (node instanceof THREE.Mesh) {
-      const material = node.material as THREE.Material;
-      materials.push({ material, opacity: material.opacity, transparent: material.transparent });
-    }
-  });
 
   /**
    * Aiming up or down: the chest leans with the look, about the character's own side-to-side axis (the aiming pose
@@ -236,6 +228,18 @@ export function createPlayerModel(character: GLTF, moves: GLTF) {
     pistol.object.scale,
   );
   rightHand.add(pistol.object);
+
+  /**
+   * Every material (clothes, sunglasses and the Pistol included) with how see-through it is of its own (the lenses
+   * are), for fading the whole character.
+   */
+  const materials = new Map<THREE.Material, { opacity: number; transparent: boolean }>();
+  figure.traverse((node) => {
+    if (node instanceof THREE.Mesh) {
+      const material = node.material as THREE.Material;
+      materials.set(material, { opacity: material.opacity, transparent: material.transparent });
+    }
+  });
   const mixer = new THREE.AnimationMixer(figure);
   const legs = createLayer(mixer, clips, 'lower');
   const torso = createLayer(mixer, clips, 'upper');
@@ -273,12 +277,12 @@ export function createPlayerModel(character: GLTF, moves: GLTF) {
     pistol,
     /** Fades the character, e.g. when the camera comes so close it would fill the screen. */
     setOpacity(opacity: number) {
-      for (const entry of materials) {
+      for (const [material, own] of materials) {
         // See-through only while faded: drawn as transparent, the hair and body would sort against each other.
-        const transparent = entry.transparent || opacity < 1;
-        if (entry.material.transparent !== transparent) entry.material.needsUpdate = true;
-        entry.material.transparent = transparent;
-        entry.material.opacity = entry.opacity * opacity;
+        const transparent = own.transparent || opacity < 1;
+        if (material.transparent !== transparent) material.needsUpdate = true;
+        material.transparent = transparent;
+        material.opacity = own.opacity * opacity;
       }
     },
 

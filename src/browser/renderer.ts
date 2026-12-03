@@ -104,7 +104,6 @@ export function createRenderer(
   player.add(character.object);
   scene.add(player);
 
-
   const muzzle = new THREE.Vector3();
 
   const dummies = createDummyModels(initial.dummies);
