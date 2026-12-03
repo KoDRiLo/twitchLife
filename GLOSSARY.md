@@ -9,8 +9,12 @@ Coral Bay, the whole fictional coastal city the game takes place in; an original
 _Avoid_: Map, island, level (the pictures of it on screen are the Minimap and the Map Screen)
 
 **District**:
-A self-contained part of the City (blocks, streets, beach, waterfront) that can be added independently; the City has Ocean Strip on the beach, Coral Heights north of it across the river, and Pelican Docks south of it across a Field.
+A self-contained part of the City (blocks, streets, beach, waterfront) that can be added independently; the City has Ocean Strip on the beach, Coral Heights north of it across the river, Palm Grove north of that across a canal, and Pelican Docks south of Ocean Strip across a Field.
 _Avoid_: Zone, area, chunk
+
+**Palm Grove**:
+The City's quiet homes, north of Coral Heights across a canal: low pastel houses with yards of palms, and a little canal of its own with a short Bridge.
+_Avoid_: Suburb, residential zone
 
 **Pelican Docks**:
 The City's harbour, south of Ocean Strip across a Field: long warehouses, yards of stacked containers, and cranes and piers along the quay.
@@ -21,7 +25,7 @@ The City's business heart, north of Ocean Strip across the river: blocks of glow
 _Avoid_: Downtown, CBD
 
 **Bridge**:
-A road over water, with sidewalks and solid railings, that joins one District to the next; it belongs to the District on whose tiles it stands.
+A road over water, with sidewalks and solid railings: between two Districts, or over a canal inside one; it belongs to the District on whose tiles it stands.
 _Avoid_: Overpass, crossing
 
 **Field**:

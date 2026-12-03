@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { CRANE, tileCentre, type CityLayout } from '../../game/district';
 import type { Box } from '../../game/geometry';
 import { pick, seededRandom } from '../../game/random';
-import { canvasTexture, glowMaterial, projectUVs } from './helpers';
+import { canvasTexture, glowMaterial, projectUVs, tinted } from './helpers';
 import { PALETTE } from './palette';
 
 /** One repeat of the corrugated-metal texture covers this many metres. */
@@ -62,14 +62,6 @@ export function createPort(city: CityLayout): Port {
   }
   group.add(cranes(city));
   return { group, obstacles };
-}
-
-/** `geometry` with every vertex coloured `colour`, for a merged mesh of many tints. */
-function tinted(geometry: THREE.BufferGeometry, colour: string) {
-  const { r, g, b } = new THREE.Color(colour);
-  const count = geometry.getAttribute('position').count;
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: count }, () => [r, g, b]).flat(), 3));
-  return geometry;
 }
 
 /** Containers filling a stack's box: rows of them along its length, two side by side, piled to its height. */

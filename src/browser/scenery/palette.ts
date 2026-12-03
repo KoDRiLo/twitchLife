@@ -86,6 +86,7 @@ export const PALETTE = {
     mall: '#ff7ab8',
     warehouse: '#8fb8c9',
     containers: '#ff9f6b',
+    house: '#ffc6d9',
     frame: '#ff2e88',
     glow: '#22e5ff',
     player: '#ffe14d',
@@ -113,6 +114,13 @@ export const PALETTE = {
   paving: { joint: '#8f7f92', stones: ['#d6c6d3', '#cbb9c8', '#e0d2dc', '#c4b1c2', '#d9cbd0'] },
   /** The low wooden fence between the promenade and the beach: weathered planks and darker posts. */
   beachFence: { rail: '#b8875a', post: '#86603f' },
+  /** Palm Grove's houses: pastel walls, roofs, the shutters by their windows, and a lamp lit inside. */
+  houses: {
+    walls: ['#ffd1dc', '#bde0fe', '#caffbf', '#fdffb6', '#ffc6ff', '#a0e7e5', '#ffdab9'],
+    roofs: ['#d9705a', '#c56b8a', '#7a6d9a', '#3d8bbf', '#e0a458'],
+    shutter: '#7aa6c2',
+    light: '#ffcf87',
+  },
   /**
    * The harbour: warehouses' corrugated walls and roofs, containers in their colours, the cranes' steel, dark parts
    * and warning lights.

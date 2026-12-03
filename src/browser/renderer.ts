@@ -24,6 +24,7 @@ import { createStreetDressing } from './scenery/streetDressing';
 import { createBridgeAndFountains } from './scenery/bridgeAndFountain';
 import { createBeachFences } from './scenery/beachFence';
 import { createPort } from './scenery/port';
+import { createHouses } from './scenery/houses';
 import { PAVING_METRES, pavingTexture } from './scenery/paving';
 import { PALETTE } from './scenery/palette';
 import { addTo, projectUVs, solidGeometry } from './scenery/helpers';
@@ -124,8 +125,9 @@ export function createRenderer(
   const buildings = createBuildings(city);
   const ocean = createOcean(city.waterLevel, city.bounds);
   const port = createPort(city);
+  const houses = createHouses(city);
   const mall = createMall(city);
-  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createBeachFences(city), port.group);
+  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createBeachFences(city), port.group, houses.group);
   if (mall) scene.add(mall.group);
 
   // The Player: an animated character with its origin at the feet, facing -Z.
@@ -151,6 +153,7 @@ export function createRenderer(
     ...buildings.obstacles,
     ...(mall?.obstacles ?? []),
     ...port.obstacles,
+    ...houses.obstacles,
   ]);
 
   // 4x MSAA on the scene pass keeps edges clean without a separate antialiasing pass.

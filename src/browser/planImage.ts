@@ -20,15 +20,15 @@ const SOLID_COLOURS: Partial<Record<SolidKind, string>> = {
   warehouse: PALETTE.plan.warehouse,
   containers: PALETTE.plan.containers,
   crane: PALETTE.port.crane,
+  house: PALETTE.plan.house,
 };
 
 /** Canvas pixels per CSS pixel for the plans: sharp on dense screens, but no more than twice the work. */
 export const pixelRatio = () => Math.min(window.devicePixelRatio, 2);
 
 /**
- * The City seen from above, north up: each District's tiles in their colours, the Mall and the harbour's warehouses,
- * containers and cranes in their own; outside the
- * Districts the image is clear. Drawn once.
+ * The City seen from above, north up: each District's tiles in their colours, the Mall, the harbour's warehouses,
+ * containers and cranes, and Palm Grove's houses in their own; outside the Districts the image is clear. Drawn once.
  */
 export function drawCityPlan(city: CityLayout): HTMLCanvasElement {
   const { bounds } = city;

@@ -60,3 +60,11 @@ export function projectUVs(geometry: THREE.BufferGeometry, metres: number) {
     else uv.setXY(i, x / metres, y / metres);
   }
 }
+
+/** `geometry` with every vertex coloured `colour`, for a merged mesh of many tints. */
+export function tinted(geometry: THREE.BufferGeometry, colour: string) {
+  const { r, g, b } = new THREE.Color(colour);
+  const count = geometry.getAttribute('position').count;
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: count }, () => [r, g, b]).flat(), 3));
+  return geometry;
+}
