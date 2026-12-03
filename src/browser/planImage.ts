@@ -55,9 +55,11 @@ export function drawCityPlan(city: CityLayout): HTMLCanvasElement {
     );
   }
   for (const hill of city.hills) {
-    // The island where it rises out of the water: a ring of sand round its green.
+    // The island where it rises out of the water: a ring of sand (or of rock, under cliffs) round its green.
     const centre = planPixel(city, hill.centre);
-    for (const [height, colour] of [[city.waterLevel, PALETTE.island.sand], [ISLAND_GREEN_FROM, PALETTE.island.grass]] as const) {
+    const cliffs = (hill.height - hill.base) / (hill.foot - hill.top) > 1.5;
+    const edge = cliffs ? PALETTE.rock.cliff : PALETTE.island.sand;
+    for (const [height, colour] of [[city.waterLevel, edge], [ISLAND_GREEN_FROM, PALETTE.island.grass]] as const) {
       context.fillStyle = colour;
       context.beginPath();
       context.arc(centre.x, centre.y, hillRadiusAt(hill, height) * PLAN_PIXELS_PER_METRE, 0, Math.PI * 2);

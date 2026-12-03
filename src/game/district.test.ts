@@ -364,7 +364,6 @@ describe('District', () => {
     );
     expect(labels).toEqual({
       pier: 'Пірс',
-      lighthouse: 'Маяк',
       'beach-hotel': 'Пляжний готель',
       park: 'Парк',
       mall: 'Coral Bay Mall',

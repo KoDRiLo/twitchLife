@@ -2,8 +2,7 @@ import type { DistrictDefinition } from '../district';
 
 /**
  * Ocean Strip: the first District of Coral Bay. 4 × 4 city blocks between streets, a promenade,
- * the beach and the sea to the east, and a pier; out at sea an island, a hill with a lighthouse on top, which a rope
- * bridge reaches from the pier's end; to the west the Mall, and its parking lot south of it
+ * the beach and the sea to the east, and a pier; to the west the Mall, and its parking lot south of it
  * with one of every kind of Vehicle parked in two lines facing each other.
  *
  * Tiles: . road, - sidewalk, p park, = promenade, s beach, P pier, ~ shallow water, W deep water,
@@ -40,15 +39,11 @@ export const oceanStrip: DistrictDefinition = {
     '........................................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '........................................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
   ],
-  hills: [{ name: 'lighthouse-hill', at: { col: 60.5, row: 13.5 }, height: 10, top: 6, foot: 46, lighthouse: true }],
-  ropeBridges: [{ name: 'rope-bridge', from: { col: 49.8, row: 13.5 }, to: { col: 56.67, row: 13.5 }, height: 5 }],
   landmarks: [
     { name: 'start', kind: 'player-start', at: { col: 40.5, row: 12.5 } },
     { name: 'parking', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 38.5, row: 10.5 } },
     { name: 'beach', kind: 'shore', at: { col: 42.5, row: 12.5 } },
     { name: 'pier', kind: 'place', label: 'Пірс', at: { col: 46.5, row: 13.5 } },
-    { name: 'lighthouse', kind: 'place', label: 'Маяк', at: { col: 60.5, row: 14.3 } },
-    { name: 'island-shore', kind: 'shore', at: { col: 60.5, row: 8.33 } },
     { name: 'beach-hotel', kind: 'place', label: 'Пляжний готель', at: { col: 37.6, row: 9.5 } },
     { name: 'park', kind: 'place', label: 'Парк', at: { col: 36, row: 16 } },
     { name: 'dummy-1', kind: 'target-dummy', at: { col: 35, row: 15 } },

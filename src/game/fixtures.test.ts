@@ -16,7 +16,7 @@ const tileKind = (layout: DistrictLayout, point: { x: number; z: number }) => {
 const forward: InputFrame = { ...NO_INPUT, move: { x: 0, z: 1 } };
 
 describe('Fixtures', () => {
-  it.each<FixtureKind>([...PALM_KINDS, 'street-lamp'])(
+  it.each<FixtureKind>([...PALM_KINDS, 'street-lamp', 'boulder'])(
     'the Player cannot walk through a %s: walking straight at it, they stop against it or go round it',
     async (kind) => {
       const foot = { x: 0, y: 0, z: -3 };

@@ -7,8 +7,11 @@ import { glowMaterial, projectUVs, type SolidScenery } from './helpers';
 import { PALETTE } from './palette';
 import { PLANK_METRES, planksTexture } from './wood';
 
-/** The island's ground (m): up to this high it is wet sand, then dry sand; above it grass, with rock here and there. */
-const SHORE = { wet: -0.25, dry: 0.9, rocky: 0.08 };
+/**
+ * The island's ground (m): up to this high it is wet sand, then dry sand; above it grass, with rock here and there;
+ * and wherever it is steeper than this (the upward share of its slope's normal), bare rock: a cliff.
+ */
+const SHORE = { wet: -0.25, dry: 0.9, rocky: 0.08, cliff: 0.55 };
 /**
  * The lighthouse's look (m): red and white bands up its tapering tower, the gallery round its top, the lantern and
  * the roof over it, the door at its foot.
@@ -64,8 +67,8 @@ export function createIsland(world: WorldLayout): Island {
 }
 
 /**
- * A hill's surface, the same as its collider's, each triangle in one colour: wet sand at the water's edge, then sand,
- * then grass in two shades with rock showing through here and there.
+ * A hill's surface, the same as its collider's, each triangle in one colour: bare rock on its cliffs; elsewhere wet
+ * sand at the water's edge, then sand, then grass in two shades with rock showing through here and there.
  */
 function hillGround(hill: Hill): THREE.Mesh {
   const { vertices, indices } = hillMesh(hill);
@@ -83,16 +86,23 @@ function hillGround(hill: Hill): THREE.Mesh {
     );
     // A fixed scatter, so the same patches of rock and darker grass are always in the same places.
     const scatter = Math.abs(Math.sin(centre.x * 12.9898 + centre.z * 78.233) * 43758.5453) % 1;
+    // How steep the triangle is: its normal's upward share (1 flat, 0 a sheer wall).
+    const [a, b, c] = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(position, i + k));
+    const flatness = Math.abs(new THREE.Vector3().crossVectors(b!.clone().sub(a!), c!.clone().sub(a!)).normalize().y);
     colour.set(
-      centre.y < SHORE.wet
-        ? PALETTE.island.wetSand
-        : centre.y < SHORE.dry
-          ? PALETTE.island.sand
-          : scatter < SHORE.rocky
-            ? PALETTE.island.rock
-            : scatter < 0.55
-              ? PALETTE.island.grass
-              : PALETTE.island.grassDark,
+      flatness < SHORE.cliff
+        ? scatter < 0.5
+          ? PALETTE.rock.cliff
+          : PALETTE.rock.cliffDark
+        : centre.y < SHORE.wet
+          ? PALETTE.island.wetSand
+          : centre.y < SHORE.dry
+            ? PALETTE.island.sand
+            : scatter < SHORE.rocky
+              ? PALETTE.island.rock
+              : scatter < 0.55
+                ? PALETTE.island.grass
+                : PALETTE.island.grassDark,
     );
     for (let k = 0; k < 3; k++) colour.toArray(colours, (i + k) * 3);
   }

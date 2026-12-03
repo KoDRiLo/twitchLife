@@ -2,10 +2,12 @@ import type { DistrictDefinition } from '../district';
 
 /**
  * Coral Heights: the City's business heart, north of Ocean Strip. Blocks of towers between streets around a central
- * plaza with a fountain; the promenade, the beach and the sea go on along the east. Along its southern edge a river
- * runs into the sea, and the Bridge carries the road along the promenade over it from Ocean Strip.
+ * plaza with a fountain; the promenade, the beach and the sea go on along the east, the beach giving way to a rocky
+ * shore towards the river. Off the rocks the Lighthouse Island rises from the sea, its sides cliffs, and a Rope Bridge
+ * reaches its top from a platform on the rocks. Along its southern edge a river runs into the sea, and the Bridge
+ * carries the road along the promenade over it from Ocean Strip.
  *
- * Tiles: . road, - sidewalk, p park, o plaza, * fountain, = promenade, s beach, ~ shallow water, W deep water,
+ * Tiles: . road, - sidewalk, p park, o plaza, * fountain, = promenade, s beach, r rocks, ~ shallow water, W deep water,
  * A-K tower (10 to 20 storeys); the Bridge: # roadway and | sidewalk over the river, / roadway and : sidewalk of the
  * ramps up to it.
  */
@@ -37,26 +39,26 @@ export const coralHeights: DistrictDefinition = {
     '..-DC-..-poooooop-..-HF-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..-EB-..-ppoooopp-..-EG-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..----..----------..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..-AC-..-FH-..-JG-..-CE-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..-BD-..-GE-..-HI-..-DB-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..-BA-..-DE-..-FE-..-CB-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..-AC-..-CD-..-ED-..-DC-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..-CB-..-EC-..-GF-..-BA-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..-AB-..-DB-..-DE-..-CD-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '-----------------------://:sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    'ppppppppppppppppppppppp://:sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    'ppppppppppppppppppppppp://:sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '-----------------------://:sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '..........................=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..........................=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..----..----..----..----..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..-AC-..-FH-..-JG-..-CE-..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..-BD-..-GE-..-HI-..-DB-..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..----..----..----..----..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..........................=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..........................=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..----..----..----..----..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..-BA-..-DE-..-FE-..-CB-..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..-AC-..-CD-..-ED-..-DC-..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..-CB-..-EC-..-GF-..-BA-..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..-AB-..-DB-..-DE-..-CD-..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..----..----..----..----..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..........................=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..........................=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '-----------------------://:rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'ppppppppppppppppppppppp://:rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'ppppppppppppppppppppppp://:rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '-----------------------://:rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
     'WWWWWWWWWWWWWWWWWWWWWWW|##|WWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
     'WWWWWWWWWWWWWWWWWWWWWWW|##|WWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
     'WWWWWWWWWWWWWWWWWWWWWWW|##|WWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
@@ -66,6 +68,8 @@ export const coralHeights: DistrictDefinition = {
     'ppppppppppppppppppppppp://:sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '-----------------------://:sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
   ],
+  hills: [{ name: 'lighthouse-island', at: { col: 38.08, row: 32.5 }, height: 6, top: 12, foot: 16, lighthouse: true }],
+  ropeBridges: [{ name: 'rope-bridge', from: { col: 29.25, row: 32.5 }, to: { col: 36.33, row: 32.5 }, height: 6 }],
   landmarks: [
     { name: 'heights-beach', kind: 'shore', at: { col: 28.5, row: 12.5 } },
     { name: 'river-north-bank', kind: 'shore', at: { col: 21.5, row: 41.5 } },
@@ -74,6 +78,8 @@ export const coralHeights: DistrictDefinition = {
     { name: 'heights-riverside', kind: 'place', label: 'Набережна', at: { col: 11.5, row: 41.5 } },
     { name: 'heights-bridge', kind: 'place', label: 'Міст', at: { col: 22.5, row: 42.5 } },
     { name: 'heights-beach-place', kind: 'place', label: 'Пляж Хайтс', at: { col: 28.5, row: 20.5 } },
+    { name: 'lighthouse', kind: 'place', label: 'Маяк', at: { col: 38.08, row: 33.3 } },
+    { name: 'island-shore', kind: 'shore', at: { col: 37.5, row: 31.2 } },
     { name: 'heights-taxi-1', kind: 'vehicle-parking', vehicle: 'taxi', facing: 'east', at: { col: 4, row: 6.6 } },
     { name: 'heights-taxi-2', kind: 'vehicle-parking', vehicle: 'taxi', facing: 'west', at: { col: 21, row: 25.4 } },
     { name: 'heights-taxi-3', kind: 'vehicle-parking', vehicle: 'taxi', facing: 'south', at: { col: 18.4, row: 33 } },

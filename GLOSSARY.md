@@ -29,12 +29,16 @@ A road over water, with sidewalks and solid railings: between two Districts, or 
 _Avoid_: Overpass, crossing
 
 **Rope Bridge**:
-A footbridge of planks hung between rope nets, from a platform with stairs up from a pier to an island; it carries no road, so it is not a Bridge.
+A footbridge of planks hung between rope nets, from a platform with stairs up from the shore to an island; it carries no road, so it is not a Bridge.
 _Avoid_: Suspension bridge, footbridge
 
 **Lighthouse Island**:
-A small hill rising out of the sea off Ocean Strip, with a lighthouse on its top and palms on its slopes; the Rope Bridge reaches it from the pier.
+A small island rising out of the sea off the Rocky Shore of Coral Heights, north of the river: cliffs all round with boulders at their foot, a lighthouse on its top and palms around it; the Rope Bridge reaches it from the shore.
 _Avoid_: Islet, rock
+
+**Rocky Shore**:
+The stretch of the coast in Coral Heights, along the promenade south of its beach down to the river, where bare rocks strewn with boulders take the beach's place and the sea is deep right off them; nobody can wade in there.
+_Avoid_: Cliffs (those are the island's), breakwater
 
 **Field**:
 Open land without buildings (grass, waste ground, a few palms) with a road across it, joining one District to the next; like a Bridge, it belongs to one of the two Districts.
@@ -49,7 +53,7 @@ A named, stable point in a District (e.g. "the pier", "beach hotel") that future
 _Avoid_: Waypoint, marker, POI
 
 **Fixture**:
-A palm or street lamp standing in a District: solid, so the Player and the Vehicle cannot pass through it, but nothing breaks, moves or knocks it down. Not a Breakable Prop (a lamp post on a Landmark is one).
+A palm, street lamp or boulder standing in a District: solid, so the Player and the Vehicle cannot pass through it, but nothing breaks, moves or knocks it down. Not a Breakable Prop (a lamp post on a Landmark is one).
 _Avoid_: Obstacle, decoration, scenery (for the solid ones)
 
 **Minimap**:

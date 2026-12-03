@@ -133,6 +133,8 @@ export const PALETTE = {
     beam: '#fff6d0',
     door: '#3a2a2a',
   },
+  /** Rock: the boulders' shades, and the island's cliffs. */
+  rock: { shades: ['#8f857d', '#a0948a', '#7d746e', '#968a7a', '#b0a597'], cliff: '#8a7d72', cliffDark: '#756a62' },
   /** The rope bridge's ropes and nets. */
   rope: { rope: '#d9c08a', net: '#c9ae78' },
   /** The low wooden fence between the promenade and the beach: weathered planks and darker posts. */
@@ -168,6 +170,7 @@ export const PALETTE = {
     plaza: '#e0c9d2',
     field: '#b4b26e',
     quay: '#a9a2b0',
+    rocks: '#9b8f86',
     beach: '#f2d9a0',
     pier: '#9b7653',
     'shallow-water': '#d9c58f',

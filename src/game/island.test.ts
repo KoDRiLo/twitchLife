@@ -1,44 +1,57 @@
 import { describe, expect, it } from 'vitest';
 import { coralBay } from './coralBay';
 import { buildCity } from './district';
-import { oceanStrip as oceanStripDefinition } from './districts/oceanStrip';
+import { coralHeights as coralHeightsDefinition } from './districts/coralHeights';
 import { createGame, NO_INPUT } from './game';
 import { groundDistance } from './geometry';
 import { hillHeight, LIGHTHOUSE } from './island';
-import { EAST, hold, NORTH, SOUTH, startingIn, travel, walking, where } from './testing';
+import { EAST, hold, NORTH, SOUTH, startingIn, tilePoint, travel, walking, where } from './testing';
 
 const city = buildCity(coralBay);
+const coralHeights = city.districts.find(({ name }) => name === 'Coral Heights')!;
 const hill = city.hills.find(({ lighthouse }) => lighthouse)!;
-/** The Player starting `col` and `row` tiles into Ocean Strip. */
-const startingAt = (col: number, row: number) => createGame(buildCity(startingIn(coralBay, oceanStripDefinition, { col, row })));
-/** On the pier, west of the stairs up to the rope bridge. */
-const onThePier = () => startingAt(45.5, 13.5);
-/** The open water between the pier's end and the island, which the rope bridge spans. */
-const gap = { west: 156, east: 185 };
+const [bridge] = city.ropeBridges;
+/** The Player starting `col` and `row` tiles into Coral Heights. */
+const startingAt = (col: number, row: number) => createGame(buildCity(startingIn(coralBay, coralHeightsDefinition, { col, row })));
+/** On the promenade, just west of the stairs up to the rope bridge. */
+const byTheStairs = () => startingAt(26.3, 32.5);
+/** The open water between the rocky shore and the island's cliffs, which the rope bridge spans. */
+const shoreEdge = tilePoint(coralHeights, 30, 0).x;
+const gap = { west: shoreEdge + 2, east: hill.centre.x - hill.foot - 1 };
 
 describe('The lighthouse island', () => {
-  it('stands out at sea: a hill with the lighthouse on top, well away from the beach', () => {
-    const beach = city.districts[0]!;
-    expect(hill.centre.x - beach.centre.x).toBeGreaterThan(100);
-    expect(hill.height).toBeGreaterThan(6);
+  it('stands out at sea north of the river, off the rocky shore, its sides cliffs, the lighthouse on its top', () => {
+    const river = tilePoint(coralHeights, 0, 44).z;
+    expect(hill.centre.z).toBeLessThan(river);
+    expect(gap.east - gap.west).toBeGreaterThan(20);
+    // Cliffs: it rises from the seabed to its top far more steeply than anyone can climb.
+    expect((hill.height - hill.base) / (hill.foot - hill.top)).toBeGreaterThan(2);
     expect(city.landmarks.find(({ label }) => label === 'Маяк')).toBeDefined();
   });
 
-  it("palms grow on the island's slopes, out of the water, but not on the way from the rope bridge to the lighthouse", () => {
-    const palms = city.fixtures.filter(({ kind, position }) => kind !== 'street-lamp' && groundDistance(position, { ...hill.centre, y: 0 }) < hill.foot);
-    expect(palms.length).toBeGreaterThan(4);
-    const [bridge] = city.ropeBridges;
+  it("palms grow on the island's top, but not on the way from the rope bridge to the lighthouse", () => {
+    const palms = city.fixtures.filter(
+      ({ kind, position }) => kind.endsWith('palm') && groundDistance(position, { ...hill.centre, y: 0 }) < hill.foot,
+    );
+    expect(palms.length).toBeGreaterThan(3);
     for (const { position } of palms) {
       expect(position.y).toBeCloseTo(hillHeight(hill, position)!, 1);
-      expect(position.y).toBeGreaterThan(city.waterLevel + 1);
-      // The way up: from where the bridge reaches the hill to the lighthouse, along z.
+      expect(position.y).toBeCloseTo(hill.height, 0);
       const onTheWay = position.x > bridge!.to.x - 2 && position.x < hill.centre.x && Math.abs(position.z - hill.centre.z) < 3;
       expect(onTheWay).toBe(false);
     }
   });
 
-  it('from the pier the Player climbs the stairs, crosses the rope bridge and walks up the hill to the lighthouse', async () => {
-    const game = await onThePier();
+  it('boulders lie at the foot of its cliffs, out of the water', () => {
+    const boulders = city.fixtures.filter(({ kind, position }) => {
+      const r = groundDistance(position, { ...hill.centre, y: 0 });
+      return kind === 'boulder' && r > hill.top && r < hill.foot + 4;
+    });
+    expect(boulders.length).toBeGreaterThan(8);
+  });
+
+  it('from the promenade the Player climbs the stairs, crosses the rope bridge and walks to the lighthouse', async () => {
+    const game = await byTheStairs();
     hold(game, NO_INPUT, 1);
     let lowestOverWater = Infinity;
     let drowned = false;
@@ -49,7 +62,7 @@ describe('The lighthouse island', () => {
 
     expect(drowned).toBe(false);
     expect(lowestOverWater).toBeGreaterThan(3);
-    // On the hill's top, stopped by the lighthouse's wall.
+    // On the island's top, stopped by the lighthouse's wall.
     expect(where(game).y).toBeCloseTo(hill.height, 0);
     const fromLighthouse = groundDistance(where(game), { ...hill.centre, y: 0 });
     expect(fromLighthouse).toBeGreaterThan(LIGHTHOUSE.radius);
@@ -57,7 +70,7 @@ describe('The lighthouse island', () => {
   }, 20_000);
 
   it("the rope bridge's nets keep the Player from stepping off its sides", async () => {
-    const game = await onThePier();
+    const game = await byTheStairs();
     hold(game, NO_INPUT, 1);
     const middle = (gap.west + gap.east) / 2;
     travel(game, EAST, walking, ({ x }) => x > middle, 20);
@@ -69,16 +82,30 @@ describe('The lighthouse island', () => {
     }
   });
 
-  it("drowning off the island, the Player Respawns on the island's shore", async () => {
-    // On the hill's northern slope, then down into the sea.
-    const game = await startingAt(60.5, 9.5);
+  it("falling off its cliffs into the sea, the Player Respawns on the island's top", async () => {
+    const col = (hill.centre.x - tilePoint(coralHeights, 0, 0).x) / coralHeights.grid.tileSize;
+    const row = (hill.centre.z - 8 - tilePoint(coralHeights, 0, 0).z) / coralHeights.grid.tileSize;
+    const game = await startingAt(col, row);
     hold(game, NO_INPUT, 1);
-    expect(where(game).y).toBeGreaterThan(1);
+    expect(where(game).y).toBeCloseTo(hill.height, 0);
     travel(game, NORTH, walking, () => game.snapshot().player.movement === 'drowning', 15);
     expect(game.snapshot().player.movement).toBe('drowning');
     game.drainEvents();
     hold(game, NO_INPUT, 4);
     const respawn = game.drainEvents().find(({ type }) => type === 'respawn');
     expect(respawn).toMatchObject({ subject: 'player', landmark: 'island-shore' });
+  });
+});
+
+describe('The rocky shore', () => {
+  it('north of the river, by the island, the shore is rocks strewn with boulders, the sea deep right off them', () => {
+    const rows = coralHeights.grid.kinds.flatMap((kinds, row) => (kinds[28] === 'rocks' ? [row] : []));
+    expect(rows.length).toBeGreaterThan(10);
+    for (const row of rows) expect(coralHeights.grid.kinds[row]![30]).toBe('deep-water');
+    const onRocks = city.fixtures.filter(({ kind, position }) => {
+      const col = Math.floor((position.x - tilePoint(coralHeights, 0, 0).x) / coralHeights.grid.tileSize);
+      return kind === 'boulder' && col >= 27 && col <= 30 && position.z > tilePoint(coralHeights, 0, rows[0]!).z;
+    });
+    expect(onRocks.length).toBeGreaterThan(15);
   });
 });

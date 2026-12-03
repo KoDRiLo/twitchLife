@@ -31,6 +31,8 @@ import { createHouses } from './scenery/houses';
 import { PAVING_METRES, pavingTexture } from './scenery/paving';
 import { SAND_METRES, sandTexture } from './scenery/sand';
 import { PLANK_METRES, planksTexture } from './scenery/wood';
+import { STONE_METRES, stoneTexture } from './scenery/stone';
+import { createBoulders } from './scenery/boulders';
 import { PALETTE } from './scenery/palette';
 import { addTo, projectUVs, solidGeometry } from './scenery/helpers';
 
@@ -72,19 +74,22 @@ const GROUND_COLOURS: Partial<Record<SolidKind, string>> = {
 
 /**
  * Ground with a texture, each repeat covering so many metres, tinted by its colour (white keeps the texture's own):
- * paving stones on the sidewalks, sand on the beach and the shelf under the shallows, boards on the piers.
+ * paving stones on the sidewalks, sand on the beach and the shelf under the shallows, boards on the piers, bare stone
+ * on the rocky shores.
  */
-const TEXTURED_GROUND: Partial<Record<SolidKind, { texture: 'paving' | 'sand' | 'planks'; colour: string }>> = {
+const TEXTURED_GROUND: Partial<Record<SolidKind, { texture: 'paving' | 'sand' | 'planks' | 'stone'; colour: string }>> = {
   sidewalk: { texture: 'paving', colour: '#ffffff' },
   'bridge-sidewalk': { texture: 'paving', colour: '#ffffff' },
   beach: { texture: 'sand', colour: PALETTE.surfaces.beach },
   'shallow-water': { texture: 'sand', colour: PALETTE.surfaces['shallow-water'] },
   pier: { texture: 'planks', colour: '#ffffff' },
+  rocks: { texture: 'stone', colour: PALETTE.surfaces.rocks },
 };
 const TEXTURES = {
   paving: { make: pavingTexture, metres: PAVING_METRES },
   sand: { make: sandTexture, metres: SAND_METRES },
   planks: { make: planksTexture, metres: PLANK_METRES },
+  stone: { make: stoneTexture, metres: STONE_METRES },
 };
 
 /** Ground surfaces (roads, sidewalks, beach, seabed, the Bridge…), one merged mesh per kind of ground. */
@@ -150,8 +155,9 @@ export function createRenderer(
   const harbour = createHarbour(city);
   const houses = createHouses(city);
   const island = createIsland(city);
+  const boulders = createBoulders(city);
   const mall = createMall(city);
-  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group);
+  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, boulders.group);
   if (mall) scene.add(mall.group);
 
   // The Player: an animated character with its origin at the feet, facing -Z.
@@ -179,6 +185,7 @@ export function createRenderer(
     ...harbour.obstacles,
     ...houses.obstacles,
     ...island.obstacles,
+    ...boulders.obstacles,
   ]);
 
   // 4x MSAA on the scene pass keeps edges clean without a separate antialiasing pass.

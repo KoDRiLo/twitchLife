@@ -30,7 +30,7 @@ describe('The coast', () => {
     expect(where(game).x).toBeLessThan(water + 26);
   });
 
-  it('the seabed rises from the deep up to the beach across the shallows, and to the island round its shore', () => {
+  it('the seabed rises from the deep up to the beach across the shallows; round the island it stays deep', () => {
     const water = tilePoint(oceanStrip, 44, 0).x;
     const z = tilePoint(oceanStrip, 0, 5.5).z;
     const seabed = (x: number) => seabedHeight(city, { x, z });
@@ -40,10 +40,9 @@ describe('The coast', () => {
     expect(seabed(water + 18)).toBeCloseTo(-0.7, 1);
     expect(seabed(water + 24)).toBeCloseTo(-3, 1);
     expect(seabed(water + 40)).toBeCloseTo(-3, 1);
-    // Out at sea, the island's beach shelves into the water too.
+    // Out at sea, the island's cliffs drop straight into deep water.
     const [hill] = city.hills;
-    const shore = { x: hill!.centre.x, z: hill!.centre.z - 33 };
-    expect(seabedHeight(city, shore)).toBeGreaterThan(-0.6);
+    expect(seabedHeight(city, { x: hill!.centre.x, z: hill!.centre.z - hill!.foot - 1 })).toBeCloseTo(-3, 1);
   });
 
   it("the pier is a wooden deck over the water, its railings keep the Player on it", async () => {

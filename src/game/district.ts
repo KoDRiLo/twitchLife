@@ -28,6 +28,7 @@ const SURFACE_BY_CODE = {
   o: 'plaza',
   f: 'field',
   q: 'quay',
+  r: 'rocks',
   s: 'beach',
   P: 'pier',
   '~': 'shallow-water',
@@ -270,6 +271,7 @@ export const SURFACE_TOP: Record<SurfaceKind, number> = {
   plaza: 0.15,
   field: 0,
   quay: 0.15,
+  rocks: 0.15,
   pier: 0.3,
   // The foot of the shelf of sand under the shallows, which slopes up from it to the beach (see shelfSolids).
   'shallow-water': -0.7,

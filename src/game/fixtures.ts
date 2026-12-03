@@ -2,14 +2,14 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { isSurface, SURFACE_TOP, tileCentre, type DistrictLayout, type GroundPoint, type TileKind, type WorldLayout } from './district';
 import { rotate, type Quat, type Vec3 } from './geometry';
 import { seededRandom } from './random';
-import { hillHeight, hillRadiusAt, type Hill, type RopeBridge } from './island';
+import { hillHeight, hillRadiusAt, LIGHTHOUSE, ROPE_BRIDGE, ropeBridgeShape, type Hill, type RopeBridge } from './island';
 
 /** The kinds of palm: tall leaning coconut, straight royal, shaggy fan, and short thick date palm. */
 export const PALM_KINDS = ['coconut-palm', 'royal-palm', 'fan-palm', 'date-palm'] as const;
 export type PalmKind = (typeof PALM_KINDS)[number];
 
-/** What a Fixture is. */
-export type FixtureKind = PalmKind | 'street-lamp';
+/** What a Fixture is: a palm, a street lamp, or a boulder on a rocky shore. */
+export type FixtureKind = PalmKind | 'street-lamp' | 'boulder';
 
 /** A Fixture standing in the City, as placed. */
 export interface Fixture {
@@ -23,14 +23,44 @@ export interface Fixture {
   scale: number;
 }
 
-/** The solid part of each kind of Fixture at scale 1: its trunk or pole, a cylinder from its foot up. */
+/**
+ * The solid part of each kind of Fixture at scale 1: its trunk or pole, a cylinder from its foot up; a boulder's
+ * radius is the least it reaches out from its middle, its height how tall it stands (see boulderPoints).
+ */
 export const FIXTURE_SHAPES: Record<FixtureKind, { radius: number; height: number }> = {
   'coconut-palm': { radius: 0.2, height: 7.5 },
   'royal-palm': { radius: 0.3, height: 9 },
   'fan-palm': { radius: 0.26, height: 8.5 },
   'date-palm': { radius: 0.45, height: 3.8 },
   'street-lamp': { radius: 0.1, height: 5 },
+  boulder: { radius: 0.6, height: 1.3 },
 };
+
+/**
+ * A boulder's shape at scale 1 (m): points round its middle, each this far out at most and at least, and how far its
+ * bottom is sunk into the ground. Its solid is the hull round them, and so is its look.
+ */
+const BOULDER = { points: 18, reach: 1.1, least: 0.8, sunk: 0.3 };
+
+/**
+ * The points a boulder is the hull of, relative to its foot and turned by its yaw: a lumpy, flattened ball, the same
+ * every time for the same boulder.
+ */
+export function boulderPoints({ position, yaw, scale }: Fixture): Vec3[] {
+  const random = seededRandom(Math.round(position.x * 73 + position.z * 131) >>> 0);
+  const { points, reach, least, sunk } = BOULDER;
+  const { height } = FIXTURE_SHAPES.boulder;
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  return Array.from({ length: points }, (_, i) => {
+    // Spread evenly over a ball (a golden spiral), each pushed in or out a little.
+    const y = 1 - (2 * (i + 0.5)) / points;
+    const ring = Math.sqrt(1 - y * y);
+    const angle = i * golden + yaw;
+    const r = least + random() * (reach - least);
+    const up = ((y + 1) / 2) * (height + sunk) - sunk;
+    return { x: Math.cos(angle) * ring * r * scale, y: Math.max(-sunk, up) * scale, z: Math.sin(angle) * ring * r * scale };
+  });
+}
 
 /** How far each kind of palm may lean either way (rad): coconut palms lean, the others grow nearly straight. */
 const LEAN: Record<PalmKind, number> = { 'coconut-palm': 0.22, 'royal-palm': 0.03, 'fan-palm': 0.05, 'date-palm': 0.08 };
@@ -74,7 +104,18 @@ const pickPalm = (palms: [PalmKind, number][], roll: number) => palms.find(([, c
  * Palms on a hill: how many places to try, how high over the water the lowest may stand and how far out from its top
  * the highest (m), and how far they keep from the way up from a rope bridge (m).
  */
-const ISLAND_PALMS = { tries: 16, aboveWater: 1.5, fromTop: 2, offTheWay: 3.5 };
+const ISLAND_PALMS = { tries: 16, aboveWater: 1.5, fromLighthouse: 2, offTheWay: 3.5, steepest: 0.4 };
+/**
+ * Boulders on a rocky shore, per tile: how many (fewest, most) and how big (scale), along its edge and further in.
+ * At the foot of a hill's cliffs: how many to try, how far round its foot they spread (m), how big. A hill is cliffs
+ * when it rises more steeply than this (rise over run).
+ */
+const SHORE_BOULDERS = {
+  edge: { count: [2, 3], scale: [1.3, 2.4] },
+  inland: { count: [0, 1], scale: [0.6, 1.3] },
+} as const;
+const CLIFF_BOULDERS = { tries: 22, out: 5, scale: [2.6, 3.6] } as const;
+const CLIFF_STEEPNESS = 1.5;
 
 /** The seed of the Fixtures' placement: the same District always gets the same palms. */
 const PLACEMENT_SEED = 305;
@@ -143,7 +184,67 @@ export function placeFixtures(layout: Omit<DistrictLayout, 'fixtures'>): Fixture
     }),
   );
   for (const hill of layout.hills) fixtures.push(...islandPalms(hill, layout.ropeBridges, random));
+  fixtures.push(...shoreBoulders(layout, random).filter(({ position }) => clear(position.x, position.z)));
+  for (const hill of layout.hills) fixtures.push(...cliffBoulders(hill, layout.ropeBridges, random));
   return fixtures;
+}
+
+/**
+ * Boulders strewn over the rocks of a rocky shore: big ones along its edge, over the water, a few smaller ones
+ * further in; none in the way of a rope bridge's stairs.
+ */
+function shoreBoulders(layout: Omit<DistrictLayout, 'fixtures'>, random: () => number): Fixture[] {
+  const { grid } = layout;
+  const { edge, inland } = SHORE_BOULDERS;
+  const boulders: Fixture[] = [];
+  grid.kinds.forEach((row, r) =>
+    row.forEach((kind, c) => {
+      if (kind !== 'rocks') return;
+      const { x, z } = tileCentre(layout, r, c);
+      const half = grid.tileSize / 2;
+      // Which side the sea is on, if this tile is at the shore's edge.
+      const sea = [-1, 1].find((side) => row[c + side] === 'deep-water' || row[c + side] === 'shallow-water');
+      const { count, scale } = sea ? edge : inland;
+      const many = count[0] + Math.floor(random() * (count[1] - count[0] + 1));
+      for (let i = 0; i < many; i++) {
+        const across = sea ? sea * (half - random() * half * 0.8) : (random() - 0.5) * half * 1.6;
+        const foot = { x: x + across, y: SURFACE_TOP.rocks, z: z + (random() - 0.5) * grid.tileSize * 0.9 };
+        const size = scale[0] + random() * (scale[1] - scale[0]);
+        if (clearOfRopeBridges(foot, layout.ropeBridges, size)) {
+          boulders.push({ kind: 'boulder', position: foot, yaw: random() * Math.PI * 2, tilt: 0, scale: size });
+        }
+      }
+    }),
+  );
+  return boulders;
+}
+
+/** Boulders tumbled at the foot of a hill whose sides are cliffs, out of the sea; none under a rope bridge. */
+function cliffBoulders(hill: Hill, bridges: RopeBridge[], random: () => number): Fixture[] {
+  const steep = (hill.height - hill.base) / (hill.foot - hill.top) > CLIFF_STEEPNESS;
+  if (!steep) return [];
+  const { tries, out, scale } = CLIFF_BOULDERS;
+  const boulders: Fixture[] = [];
+  for (let i = 0; i < tries; i++) {
+    const angle = random() * Math.PI * 2;
+    const r = hill.foot + (random() - 0.4) * out;
+    const point = { x: hill.centre.x + r * Math.cos(angle), z: hill.centre.z + r * Math.sin(angle) };
+    const foot = { ...point, y: Math.max(hill.base, hillHeight(hill, point) ?? hill.base) };
+    const size = scale[0] + random() * (scale[1] - scale[0]);
+    if (clearOfRopeBridges(foot, bridges, size)) {
+      boulders.push({ kind: 'boulder', position: foot, yaw: random() * Math.PI * 2, tilt: 0, scale: size });
+    }
+  }
+  return boulders;
+}
+
+/** Whether a boulder of `size` at `foot` keeps clear of every rope bridge: its stairs, platform and planks. */
+function clearOfRopeBridges(foot: GroundPoint, bridges: RopeBridge[], size: number): boolean {
+  return bridges.every((bridge) => {
+    const { at, stairsFoot } = ropeBridgeShape(bridge);
+    const room = ROPE_BRIDGE.platform / 2 + FIXTURE_SHAPES.boulder.radius * size * 1.8 + 0.5;
+    return distanceToSegment(foot, at(stairsFoot - 1, 0, 0), bridge.to) > room;
+  });
 }
 
 /** A palm of `kind` at `foot`, turned, leaning and sized at random. */
@@ -158,20 +259,23 @@ function palmAt(kind: PalmKind, foot: Vec3, random: () => number): Fixture {
 }
 
 /**
- * Palms scattered over a hill's slopes, between its top and where it nears the water, clear of the way up from where
- * a rope bridge reaches it to its middle.
+ * Palms scattered over a hill wherever it is gentle enough (its top, its slopes, not its cliffs), from round its
+ * lighthouse out to where it nears the water, clear of the way up from where a rope bridge reaches it to its middle.
  */
 function islandPalms(hill: Hill, bridges: RopeBridge[], random: () => number): Fixture[] {
-  const { tries, aboveWater, fromTop, offTheWay } = ISLAND_PALMS;
+  const { tries, aboveWater, fromLighthouse, offTheWay, steepest } = ISLAND_PALMS;
+  const nearest = hill.lighthouse ? LIGHTHOUSE.radius + fromLighthouse : 0;
   const lowest = hillRadiusAt(hill, aboveWater);
   const ways = bridges.filter(({ to }) => hillHeight(hill, to) !== undefined).map(({ to }) => [to, hill.centre] as const);
   const palms: Fixture[] = [];
   for (let i = 0; i < tries; i++) {
     const angle = random() * Math.PI * 2;
-    const r = hill.top + fromTop + random() * (lowest - hill.top - fromTop);
-    const point = { x: hill.centre.x + r * Math.cos(angle), z: hill.centre.z + r * Math.sin(angle) };
+    const r = nearest + random() * (lowest - nearest);
+    const at = (distance: number) => ({ x: hill.centre.x + distance * Math.cos(angle), z: hill.centre.z + distance * Math.sin(angle) });
+    const point = at(r);
+    const slope = Math.abs((hillHeight(hill, at(r + 0.5)) ?? hill.base) - (hillHeight(hill, at(r - 0.5)) ?? hill.base));
     const palm = palmAt(pickPalm(PALMS_ON.park!, random()), { ...point, y: hillHeight(hill, point)! }, random);
-    if (ways.every(([from, to]) => distanceToSegment(point, from, to) > offTheWay)) palms.push(palm);
+    if (slope < steepest && ways.every(([from, to]) => distanceToSegment(point, from, to) > offTheWay)) palms.push(palm);
   }
   return palms;
 }
@@ -196,9 +300,15 @@ export function fixtureRotation({ yaw, tilt }: Fixture): Quat {
   };
 }
 
-/** Makes each Fixture solid: a fixed cylinder along its trunk or pole, leaning with it. */
+/** Makes each Fixture solid: a fixed cylinder along its trunk or pole, leaning with it; a boulder, its hull. */
 export function addFixtures(world: RAPIER.World, layout: WorldLayout) {
   for (const fixture of layout.fixtures) {
+    if (fixture.kind === 'boulder') {
+      const { x, y, z } = fixture.position;
+      const hull = RAPIER.ColliderDesc.convexHull(new Float32Array(boulderPoints(fixture).flatMap((p) => [p.x, p.y, p.z])));
+      if (hull) world.createCollider(hull.setTranslation(x, y, z));
+      continue;
+    }
     const { radius, height } = FIXTURE_SHAPES[fixture.kind];
     const halfHeight = (height * fixture.scale) / 2;
     const rotation = fixtureRotation(fixture);
