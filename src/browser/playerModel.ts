@@ -5,6 +5,9 @@ import { canFight, RUN_SPEED, WALK_SPEED, type GameEvent, type PlayerSnapshot } 
 import { childNamed } from './assets';
 import { PALETTE } from './scenery/palette';
 
+/** The material the hair, beard and eyebrows share. */
+const HAIR_MATERIAL = 'MI_Hair_1';
+
 /** How long animations take to blend into each other (s); quick moves (punches, a Reload) blend in at once. */
 const BLEND_SECONDS = 0.18;
 const QUICK_BLEND_SECONDS = 0.05;
@@ -102,12 +105,30 @@ function createLayer(mixer: THREE.AnimationMixer, clips: Map<string, THREE.Anima
 }
 
 /**
- * The Player's character: a rigged low-poly figure whose animations follow the Player's state in the snapshot. Its
- * origin is at the feet, facing -Z like the Player.
+ * The moves, fitted to the character: they were made on a figure with shorter legs, so the pelvis' movement is scaled
+ * to the character's own hip height (bones otherwise only turn, keeping the character's proportions).
  */
-export function createPlayerModel(gltf: GLTF) {
+function fittedClips(moves: GLTF, figure: THREE.Object3D) {
+  const hips = childNamed(figure, 'pelvis', 'The Player model').position.length();
+  const madeFor = childNamed(moves.scene, 'pelvis', 'The Player moves').position.length();
+  return new Map(
+    moves.animations.map((original) => {
+      const clip = original.clone();
+      for (const track of clip.tracks) {
+        if (track.name === 'pelvis.position') track.values = track.values.map((value) => (value * hips) / madeFor);
+      }
+      return [clip.name, clip];
+    }),
+  );
+}
+
+/**
+ * The Player's character: a rigged figure whose animations follow the Player's state in the snapshot. Its origin is
+ * at the feet, facing -Z like the Player.
+ */
+export function createPlayerModel(character: GLTF, moves: GLTF) {
   const object = new THREE.Group();
-  const figure = clone(gltf.scene);
+  const figure = clone(character.scene);
   figure.rotation.y = Math.PI; // the model faces +Z
   object.add(figure);
 
@@ -116,9 +137,11 @@ export function createPlayerModel(gltf: GLTF) {
     if (node instanceof THREE.Mesh) {
       node.frustumCulled = false; // its bounds are the bind pose's; animated limbs reach outside them
       const material = (node.material as THREE.MeshStandardMaterial).clone();
-      // Neon colours of its own, so the Player never looks like a Target Dummy.
-      material.color.set(material.name === 'M_Joints' ? PALETTE.player.joints : PALETTE.player.body);
-      material.transparent = true;
+      if (material.name === HAIR_MATERIAL) {
+        material.color.set(PALETTE.player.hair); // the pack's hair is grey, made to be tinted
+      } else {
+        material.side = THREE.FrontSide; // a closed body: faded, it would show its inside through its back
+      }
       node.material = material;
       materials.push(material);
     }
@@ -133,7 +156,15 @@ export function createPlayerModel(gltf: GLTF) {
   const leanAxis = new THREE.Vector3();
   const towardsChest = new THREE.Quaternion();
   const leaning = new THREE.Quaternion();
+  /**
+   * The chest as the animation posed it, before leaning: the mixer leaves a bone alone while its pose does not change,
+   * so the lean is taken back before each update instead of piling up.
+   */
+  const unleaned = new THREE.Quaternion();
+  let leaned = false;
   const lean = (angle: number) => {
+    unleaned.copy(chest.quaternion);
+    leaned = true;
     const parent = chest.parent!;
     parent.updateWorldMatrix(true, false);
     // The figure's side axis, seen from the chest's parent bone.
@@ -142,7 +173,7 @@ export function createPlayerModel(gltf: GLTF) {
     chest.quaternion.premultiply(leaning.setFromAxisAngle(leanAxis, angle));
   };
 
-  const clips = new Map(gltf.animations.map((clip) => [clip.name, clip]));
+  const clips = fittedClips(moves, figure);
   const mixer = new THREE.AnimationMixer(figure);
   const legs = createLayer(mixer, clips, 'lower');
   const torso = createLayer(mixer, clips, 'upper');
@@ -180,7 +211,13 @@ export function createPlayerModel(gltf: GLTF) {
     rightHand,
     /** Fades the character, e.g. when the camera comes so close it would fill the screen. */
     setOpacity(opacity: number) {
-      for (const material of materials) material.opacity = opacity;
+      // See-through only while faded: drawn as transparent, the hair and body would sort against each other.
+      const transparent = opacity < 1;
+      for (const material of materials) {
+        if (material.transparent !== transparent) material.needsUpdate = true;
+        material.transparent = transparent;
+        material.opacity = opacity;
+      }
     },
 
     handle(events: GameEvent[]) {
@@ -225,6 +262,8 @@ export function createPlayerModel(gltf: GLTF) {
       }
       newShot = false;
 
+      if (leaned) chest.quaternion.copy(unleaned);
+      leaned = false;
       mixer.update(seconds);
       if (player.aiming) lean(-pitch * AIM_LEAN);
     },

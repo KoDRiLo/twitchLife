@@ -3,8 +3,10 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 /** The models the game draws, loaded before it starts (see CREDITS.md for where they come from), by where they are. */
 const MODELS = {
-  /** The Player: a rigged character with all its animations. */
-  player: 'models/player.glb',
+  /** The Player: a rigged character (body, hair and beard on one skeleton)… */
+  player: 'models/player/character.glb',
+  /** …and the moves it plays, made for the same skeleton. */
+  playerMoves: 'models/player/animations.glb',
   /** The Vehicle's body and wheels. */
   vehicle: 'models/car/sedan-sports.glb',
 } as const;

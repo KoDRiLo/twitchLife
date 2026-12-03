@@ -13,8 +13,8 @@ export const PALETTE = {
   skyLight: '#ffc2e0',
   groundLight: '#3a2050',
   sea: '#167a8c',
-  /** The Player's character: its body and the joints between its parts. */
-  player: { body: '#25d9e6', joints: '#ff3d8b' },
+  /** The Player's hair, beard and eyebrows. */
+  player: { hair: '#3a2418' },
   /** Target Dummies: a sandbag body on a post, with a neon target. */
   dummy: { body: '#d9b98a', post: '#3a2a3a', target: '#ff2e88' },
   /** Breakable Props. */

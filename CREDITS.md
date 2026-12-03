@@ -6,10 +6,13 @@ Every third-party asset in the game is CC0 (public domain): free to use, credit 
 
 | Asset | Used for | Author | Source | Licence |
 |---|---|---|---|---|
-| Universal Animation Library (Standard, free part) — the mannequin and its animations | The Player's character and all its moves (`public/models/player.glb`) | Quaternius | https://quaternius.itch.io/universal-animation-library | CC0 1.0 (`public/models/player-LICENSE.txt`) |
+| Universal Base Characters (Standard, free part) — `Superhero_Male_FullBody`, hairstyle `Hair_SimpleParted`, `Hair_Beard` | The Player's character (`public/models/player/character.glb`) | Quaternius | https://quaternius.itch.io/universal-base-characters | CC0 1.0 (`public/models/player/LICENSE-characters.txt`) |
+| Universal Animation Library (Standard, free part) | The Player's moves (`public/models/player/animations.glb`) | Quaternius | https://quaternius.itch.io/universal-animation-library | CC0 1.0 (`public/models/player/LICENSE-animations.txt`) |
 | Car Kit 3.1 — `sedan-sports` | The Vehicle (`public/models/car/`) | Kenney (www.kenney.nl) | https://kenney.nl/assets/car-kit | CC0 1.0 (`public/models/car/LICENSE.txt`) |
 
-The character's colours are changed in code; nothing else in the files is altered.
+The Player's two files are built from the packs by `tools/build_player_assets.py`: the body, hair and beard are put on
+one skeleton, their textures shrunk to 1024 px (the roughness map left out), and only the 15 animations the game
+plays are kept, reduced to bone rotations and the pelvis' movement. The hair is tinted in code. The car is unaltered.
 
 Target Dummies, Breakable Props, the Pistol, buildings, palms and the sea are shapes built in code.
 

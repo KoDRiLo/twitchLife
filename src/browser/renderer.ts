@@ -105,7 +105,7 @@ export function createRenderer(
 
   // The Player: an animated character with its origin at the feet, facing -Z.
   const player = new THREE.Group();
-  const character = createPlayerModel(assets.player);
+  const character = createPlayerModel(assets.player, assets.playerMoves);
   player.add(character.object);
   scene.add(player);
 
