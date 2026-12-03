@@ -213,11 +213,13 @@ const RAILING_THICKNESS = 0.4;
 const BEACH_FENCE = { height: 0.7, thickness: 0.12, opening: 2.4 };
 /** How high the fountain's basin rim stands over the plaza (m). */
 const FOUNTAIN_RIM = 0.6;
-/** The harbour (m): warehouses, a container's height, houses' storeys, and the cranes' legs at their tile's corners. */
+/** The harbour's warehouses, and one container of a stack (m). */
 const WAREHOUSE_HEIGHT = 7;
-const CONTAINER_HEIGHT = 2.6;
-const HOUSE_STOREY = 3.5;
+export const CONTAINER_HEIGHT = 2.6;
+/** A crane (m): how tall its legs stand, how thick they are, and how far in from its tile's corners. */
 export const CRANE = { height: 26, leg: 0.8, inset: 0.4 };
+/** One storey of a house in Palm Grove (m). */
+export const HOUSE_STOREY = 3.5;
 
 /** Height of the walkable top of each surface. Neighbouring walkable surfaces differ by less than a curb step. */
 export const SURFACE_TOP: Record<SurfaceKind, number> = {

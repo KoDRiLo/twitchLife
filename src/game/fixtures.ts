@@ -58,6 +58,15 @@ const PALMS_ON: Partial<Record<TileKind, [PalmKind, number][]>> = {
   ],
 };
 
+/**
+ * How likely a tile is to have a palm: most of the sand beside the promenade, half the parks, the sidewalks beside a
+ * yard (a park) and less of the rest.
+ */
+const PALM_CHANCE = { seafront: 0.9, besideYard: 0.5 } as const;
+const PALM_CHANCE_ON: Partial<Record<TileKind, number>> = { park: 0.5, beach: 0.15, field: 0.06 };
+/** A palm on a sidewalk stands this far (m) in from the yard's edge, leaving the rest of the sidewalk clear. */
+const YARD_PALM_INSET = 0.9;
+
 const pickPalm = (palms: [PalmKind, number][], roll: number) => palms.find(([, chance]) => roll < chance)![0];
 
 /** The seed of the Fixtures' placement: the same District always gets the same palms. */
@@ -80,7 +89,7 @@ const NEIGHBOURS = [
 
 /**
  * Where a District's Fixtures stand, from its tiles: a row of palms on the sand along the promenade (the promenade
- * itself stays clear), a few more over the beach, dotted around parks and here and there on a Field; street lamps on every other sidewalk tile that faces a road. None stand near a Landmark where
+ * itself stays clear), a few more over the beach, dotted around parks, along the sidewalks at a yard's edge and here and there on a Field; street lamps on every other sidewalk tile that faces a road. None stand near a Landmark where
  * something stands or appears.
  */
 export function placeFixtures(layout: Omit<DistrictLayout, 'fixtures'>): Fixture[] {
@@ -103,10 +112,15 @@ export function placeFixtures(layout: Omit<DistrictLayout, 'fixtures'>): Fixture
 
       if (isSurface(kind)) {
         const seafront = kind === 'beach' && kindAt(r, c - 1) === 'promenade';
-        const palmChance = seafront ? 0.9 : kind === 'park' ? 0.5 : kind === 'beach' ? 0.15 : kind === 'field' ? 0.06 : 0;
+        const yard = kind === 'sidewalk' ? NEIGHBOURS.find(([dr, dc]) => kindAt(r + dr, c + dc) === 'park') : undefined;
+        const palmChance = seafront ? PALM_CHANCE.seafront : yard ? PALM_CHANCE.besideYard : (PALM_CHANCE_ON[kind] ?? 0);
         if (random() < palmChance) {
-          const foot = { x: x + jitter(), y: SURFACE_TOP[kind], z: z + jitter() };
-          const palmKind = pickPalm(seafront ? SEAFRONT_PALMS : PALMS_ON[kind]!, random());
+          // Beside a yard, at the yard's edge of the sidewalk; elsewhere, anywhere round the tile's middle.
+          const toYard = half - YARD_PALM_INSET;
+          const foot = yard
+            ? { x: x + (yard[1] === 0 ? jitter() : yard[1] * toYard), y: SURFACE_TOP[kind], z: z + (yard[0] === 0 ? jitter() : yard[0] * toYard) }
+            : { x: x + jitter(), y: SURFACE_TOP[kind], z: z + jitter() };
+          const palmKind = pickPalm(seafront ? SEAFRONT_PALMS : PALMS_ON[yard ? 'park' : kind]!, random());
           const palm: Fixture = {
             kind: palmKind,
             position: foot,

@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { buildDistrict, tileAt } from './district';
+import { buildCity, buildDistrict, tileAt, type DistrictLayout } from './district';
 import { FIXTURE_SHAPES, PALM_KINDS, type FixtureKind } from './fixtures';
+import { coralBay } from './coralBay';
 import { oceanStrip } from './districts/oceanStrip';
 import { createGame, NO_INPUT, PLAYER_SHAPE, type InputFrame } from './game';
 import { groundDistance } from './geometry';
 import { flatLayout, hold } from './testing';
+
+/** What kind of tile `point` is on, in `layout`. */
+const tileKind = (layout: DistrictLayout, point: { x: number; z: number }) => {
+  const { row, col } = tileAt(layout, point);
+  return layout.grid.kinds[row]?.[col];
+};
 
 const forward: InputFrame = { ...NO_INPUT, move: { x: 0, z: 1 } };
 
@@ -71,6 +78,27 @@ describe('Fixtures', () => {
     );
     expect(palmsOn.filter(({ kind }) => kind === 'promenade')).toEqual([]);
     expect(palmsOn.filter(({ kind, besidePromenade }) => kind === 'beach' && besidePromenade).length).toBeGreaterThan(15);
+  });
+
+  it("Palm Grove's sidewalks have palms, standing at the yards' edge, clear of the way along the sidewalk", () => {
+    const city = buildCity(coralBay);
+    const layout = city.districts.find(({ name }) => name === 'Palm Grove')!;
+    const onSidewalks = PALM_KINDS.flatMap((kind) => city.fixtures.filter((fixture) => fixture.kind === kind)).filter(
+      ({ position }) => {
+        const { row, col } = tileAt(layout, position);
+        return layout.grid.kinds[row]?.[col] === 'sidewalk';
+      },
+    );
+    expect(onSidewalks.length).toBeGreaterThan(20);
+    for (const { position } of onSidewalks) {
+      // Within a metre and a half of a yard (park) tile.
+      const nearYard = [-1.5, 1.5].some(
+        (d) =>
+          tileKind(layout, { x: position.x + d, z: position.z }) === 'park' ||
+          tileKind(layout, { x: position.x, z: position.z + d }) === 'park',
+      );
+      expect(nearYard).toBe(true);
+    }
   });
 
   it('Ocean Strip has palms and street lamps, none standing where the Player, the Vehicle or a Target appears', () => {

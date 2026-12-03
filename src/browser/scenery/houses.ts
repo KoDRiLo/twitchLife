@@ -1,24 +1,18 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { WorldLayout } from '../../game/district';
+import { HOUSE_STOREY, type WorldLayout } from '../../game/district';
 import type { Box } from '../../game/geometry';
 import { pick, seededRandom } from '../../game/random';
-import { canvasTexture, tinted } from './helpers';
+import { canvasTexture, tinted, type SolidScenery } from './helpers';
 import { PALETTE } from './palette';
 
-/** A storey of a house (m), which one repeat of the window texture covers top to bottom. */
-const STOREY = 3.5;
 /** The roof (m): how high its ridge rises over the walls, and how far its eaves stand out past them. */
 const ROOF = { rise: 2.2, eaves: 0.4 };
-
-export interface Houses {
-  group: THREE.Group;
-  /** Meshes the camera must not look through. */
-  obstacles: THREE.Object3D[];
-}
+/** How brightly the lamps inside light the windows. */
+const LIT_WINDOW_INTENSITY = 0.8;
 
 /** Palm Grove's low pastel houses: walls with two windows a storey on each side, under a gabled roof. */
-export function createHouses(layout: WorldLayout): Houses {
+export function createHouses(layout: WorldLayout): SolidScenery {
   const random = seededRandom(1957);
   const walls: THREE.BufferGeometry[] = [];
   const roofs: THREE.BufferGeometry[] = [];
@@ -38,7 +32,7 @@ export function createHouses(layout: WorldLayout): Houses {
       map: textures.map,
       emissive: '#ffffff',
       emissiveMap: textures.emissiveMap,
-      emissiveIntensity: 0.8,
+      emissiveIntensity: LIT_WINDOW_INTENSITY,
       roughness: 0.85,
     }),
   );
@@ -47,10 +41,10 @@ export function createHouses(layout: WorldLayout): Houses {
   return { group, obstacles: [wallMesh, roofMesh] };
 }
 
-/** The house's four walls (no top or bottom), each storey one repeat of the window texture high. */
+/** The house's four walls (no top or bottom), each storey (HOUSE_STOREY) one repeat of the window texture high. */
 function wallGeometry({ center, halfExtents: half }: Box, colour: string) {
   const geometry = new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2);
-  const storeys = Math.round((half.y * 2) / STOREY);
+  const storeys = Math.round((half.y * 2) / HOUSE_STOREY);
   const uv = geometry.getAttribute('uv') as THREE.BufferAttribute;
   for (let vertex = 0; vertex < uv.count; vertex++) uv.setY(vertex, uv.getY(vertex) * storeys);
   // BoxGeometry's groups, in order: +x, -x, +y, -y, +z, -z; the walls are all but the top and bottom.

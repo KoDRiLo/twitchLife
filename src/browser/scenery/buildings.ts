@@ -4,7 +4,7 @@ import type { WorldLayout } from '../../game/district';
 import type { Box } from '../../game/geometry';
 import { PALETTE } from './palette';
 import { pick, seededRandom } from '../../game/random';
-import { addTo, glowMaterial } from './helpers';
+import { addTo, glowMaterial, type SolidScenery } from './helpers';
 
 /** Size of one window cell on a facade, in metres (one storey high). */
 const WINDOW_CELL = 4;
@@ -54,14 +54,8 @@ function windowTextures() {
   return { map, emissiveMap };
 }
 
-export interface Buildings {
-  group: THREE.Group;
-  /** Meshes the camera must not look through. */
-  obstacles: THREE.Object3D[];
-}
-
 /** The City's buildings with lit windows, neon signs and neon roof trims, merged into a handful of draw calls. */
-export function createBuildings(layout: WorldLayout): Buildings {
+export function createBuildings(layout: WorldLayout): SolidScenery {
   const random = seededRandom(1983);
   const textures = windowTextures();
   const facades: THREE.BufferGeometry[] = [];

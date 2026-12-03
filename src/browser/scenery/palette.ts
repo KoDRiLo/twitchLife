@@ -86,6 +86,7 @@ export const PALETTE = {
     mall: '#ff7ab8',
     warehouse: '#8fb8c9',
     containers: '#ff9f6b',
+    crane: '#ffb03b',
     house: '#ffc6d9',
     frame: '#ff2e88',
     glow: '#22e5ff',
@@ -125,7 +126,7 @@ export const PALETTE = {
    * The harbour: warehouses' corrugated walls and roofs, containers in their colours, the cranes' steel, dark parts
    * and warning lights.
    */
-  port: {
+  harbour: {
     warehouses: ['#9fd3d0', '#f4b6c2', '#c9b6f2', '#ffd59e', '#b8e0b0'],
     warehouseRoof: '#6b5a7e',
     warehouseNeon: '#22e5ff',

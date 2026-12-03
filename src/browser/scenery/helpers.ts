@@ -34,6 +34,12 @@ export function addTo<K, V>(map: Map<K, V[]>, key: K, item: V) {
   else map.set(key, [item]);
 }
 
+/** A part of the scenery: what to add to the scene, and which of its meshes the camera must not look through. */
+export interface SolidScenery {
+  group: THREE.Group;
+  obstacles: THREE.Object3D[];
+}
+
 /** A repeating sRGB texture drawn on a canvas `width` × `height` pixels. */
 export function canvasTexture(width: number, height: number, paint: (context: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement('canvas');

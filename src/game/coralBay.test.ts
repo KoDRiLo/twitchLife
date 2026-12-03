@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { coralBay } from './coralBay';
-import { buildCity, playerStart, tileCentre, tileKindAt, vehicleParkings } from './district';
+import { buildCity, playerStart, tileCentre, tileKindAt, vehicleParkings, type CityDefinition } from './district';
 import { coralHeights as coralHeightsDefinition } from './districts/coralHeights';
 import { oceanStrip as oceanStripDefinition } from './districts/oceanStrip';
 import { palmGrove as palmGroveDefinition } from './districts/palmGrove';
@@ -22,12 +22,12 @@ const walking = { ...NO_INPUT, move: { x: 0, z: 1 }, run: true };
 const driving = { ...NO_INPUT, move: { x: 0, z: 1 } };
 
 /** A game of `definition`, the Player having got into the Vehicle parked beside them. */
-async function inTheCar(definition: Parameters<typeof buildCity>[0], car: string) {
+async function inTheVehicle(definition: CityDefinition, vehicle: string) {
   const game = await createGame(buildCity(definition));
   hold(game, NO_INPUT, 1);
   game.step({ ...NO_INPUT, interact: true });
   hold(game, NO_INPUT, 1);
-  expect(game.snapshot().player.vehicle).toBe(car);
+  expect(game.snapshot().player.vehicle).toBe(vehicle);
   return game;
 }
 const sedan = { name: 'test-sedan', kind: 'vehicle-parking' as const, vehicle: 'sedan' as const };
@@ -94,7 +94,7 @@ describe('Coral Bay', () => {
     travel(game, SOUTH, walking, there, 20);
     expect(where(game).z).toBeGreaterThan(pastField);
 
-    game = await inTheCar(definition, 'test-sedan');
+    game = await inTheVehicle(definition, 'test-sedan');
     travel(game, SOUTH, driving, there, 20);
     expect(where(game).z).toBeGreaterThan(pastField);
   });
@@ -121,7 +121,7 @@ describe('Coral Bay', () => {
     travel(game, NORTH, walking, there, 20);
     expect(where(game).z).toBeLessThan(overCanal);
 
-    game = await inTheCar(definition, 'test-sedan');
+    game = await inTheVehicle(definition, 'test-sedan');
     travel(game, NORTH, driving, there, 20);
     expect(where(game).z).toBeLessThan(overCanal);
     expect(game.snapshot().vehicles.find(({ id }) => id === 'test-sedan')!.flipped).toBe(false);

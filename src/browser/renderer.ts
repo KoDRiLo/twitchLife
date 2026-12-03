@@ -23,7 +23,7 @@ import { createMall } from './scenery/mall';
 import { createStreetDressing } from './scenery/streetDressing';
 import { createBridgeAndFountains } from './scenery/bridgeAndFountain';
 import { createBeachFences } from './scenery/beachFence';
-import { createPort } from './scenery/port';
+import { createHarbour } from './scenery/harbour';
 import { createHouses } from './scenery/houses';
 import { PAVING_METRES, pavingTexture } from './scenery/paving';
 import { PALETTE } from './scenery/palette';
@@ -124,10 +124,10 @@ export function createRenderer(
   const ground = createGround(city);
   const buildings = createBuildings(city);
   const ocean = createOcean(city.waterLevel, city.bounds);
-  const port = createPort(city);
+  const harbour = createHarbour(city);
   const houses = createHouses(city);
   const mall = createMall(city);
-  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createBeachFences(city), port.group, houses.group);
+  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createBeachFences(city), harbour.group, houses.group);
   if (mall) scene.add(mall.group);
 
   // The Player: an animated character with its origin at the feet, facing -Z.
@@ -152,7 +152,7 @@ export function createRenderer(
     ...ground.children,
     ...buildings.obstacles,
     ...(mall?.obstacles ?? []),
-    ...port.obstacles,
+    ...harbour.obstacles,
     ...houses.obstacles,
   ]);
 

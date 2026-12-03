@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldLayout } from '../../game/district';
 import { pick, seededRandom } from '../../game/random';
-import { canvasTexture, glowMaterial, projectUVs } from './helpers';
+import { canvasTexture, glowMaterial, projectUVs, type SolidScenery } from './helpers';
 import { PALETTE } from './palette';
 
 const COLOURS = PALETTE.mall;
@@ -21,12 +21,6 @@ const GLASS_TOP = 12.6;
 /** How many shop-window looks the shop texture holds, stacked top to bottom. */
 const SHOP_LOOKS = 4;
 const NEON_INTENSITY = 2.6;
-
-export interface Mall {
-  group: THREE.Group;
-  /** Meshes the camera must not look through. */
-  obstacles: THREE.Object3D[];
-}
 
 type Part = 'concrete' | 'band' | 'curtain' | 'shops' | 'atrium' | 'trim' | 'pylonNeon' | 'downlight' | 'sign';
 
@@ -47,7 +41,7 @@ interface SideLook {
  * walls and glowing shop windows, the entrance atrium on its south side under a canopy and a neon rooftop sign.
  * Everything stays inside its solid box but the band, the pylons and the canopy, which stand out a little.
  */
-export function createMall(layout: WorldLayout): Mall | undefined {
+export function createMall(layout: WorldLayout): SolidScenery | undefined {
   const boxes = layout.solids.filter(({ kind }) => kind === 'mall').map(({ box }) => box);
   if (boxes.length === 0) return undefined;
   const west = Math.min(...boxes.map(({ center, halfExtents }) => center.x - halfExtents.x));

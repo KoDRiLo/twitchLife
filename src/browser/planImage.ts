@@ -19,7 +19,7 @@ const SOLID_COLOURS: Partial<Record<SolidKind, string>> = {
   mall: PALETTE.plan.mall,
   warehouse: PALETTE.plan.warehouse,
   containers: PALETTE.plan.containers,
-  crane: PALETTE.port.crane,
+  crane: PALETTE.plan.crane,
   house: PALETTE.plan.house,
 };
 
