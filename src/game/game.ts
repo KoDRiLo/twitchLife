@@ -8,6 +8,7 @@ import { createPlayerBody } from './player';
 import { createVehicleBody, type DriverControls } from './vehicle';
 import { createVehicleSeat } from './vehicleSeat';
 import { createTargets } from './targets';
+import { addFixtures } from './fixtures';
 import { createCombat } from './combat';
 import { createVehicleRespawn } from './vehicleRespawn';
 import { isOutOfDepth, nearestShore } from './water';
@@ -17,6 +18,7 @@ export { PLAYER_SHAPE, RUN_SPEED, WALK_SPEED } from './player';
 export { VEHICLE_SHAPE, TOP_SPEED as VEHICLE_TOP_SPEED } from './vehicle';
 export { DUMMY_SHAPE, PROP_SHAPES, type PropShape } from './targets';
 export type { PropKind } from './district';
+export { FIXTURE_SHAPES, fixtureRotation, type Fixture, type FixtureKind } from './fixtures';
 export type { Vec3 } from './geometry';
 
 const PLAYER_MAX_HEALTH = 100;
@@ -70,6 +72,8 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
       RAPIER.ColliderDesc.cuboid(halfExtents.x, halfExtents.y, halfExtents.z).setTranslation(center.x, center.y, center.z),
     );
   }
+
+  addFixtures(world, district);
 
   const player = createPlayerBody(world, playerStart(district).position);
   const parking = vehicleParking(district);

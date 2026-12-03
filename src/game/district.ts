@@ -1,4 +1,5 @@
 import type { Box, Vec3 } from './geometry';
+import { placeFixtures, type Fixture } from './fixtures';
 
 /**
  * Tile codes of a District's tile grid, one character per tile.
@@ -82,6 +83,8 @@ export interface DistrictLayout {
   water: Box[];
   waterLevel: number;
   landmarks: Landmark[];
+  /** Palms and street lamps: solid, they stand in the way. */
+  fixtures: Fixture[];
   /** What each tile is, row by row (north first); see tileCentre() for where a tile lies. */
   grid: {
     tileSize: number;
@@ -200,7 +203,7 @@ export function buildDistrict(definition: DistrictDefinition): DistrictLayout {
     ...(landmark.prop && { prop: landmark.prop }),
   });
 
-  return {
+  const layout = {
     name: definition.name,
     width,
     depth,
@@ -215,6 +218,7 @@ export function buildDistrict(definition: DistrictDefinition): DistrictLayout {
       kinds: tiles.map((row) => row.map((tile) => ('building' in tile ? 'building' : tile.surface))),
     },
   };
+  return { ...layout, fixtures: placeFixtures(layout) };
 }
 
 /** Invisible walls around the District, so nothing leaves it. */
@@ -266,7 +270,7 @@ function buildLandmarks(
 }
 
 /** World position (on the ground plane) of the centre of the tile at (row, col). */
-export function tileCentre(layout: DistrictLayout, row: number, col: number) {
+export function tileCentre(layout: Pick<DistrictLayout, 'grid' | 'width' | 'depth'>, row: number, col: number) {
   return {
     x: (col + 0.5) * layout.grid.tileSize - layout.width / 2,
     z: (row + 0.5) * layout.grid.tileSize - layout.depth / 2,

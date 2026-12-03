@@ -1,86 +1,55 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { SURFACE_TOP, tileCentre, type DistrictLayout, type TileKind } from '../../game/district';
+import { tileCentre, type DistrictLayout, type TileKind } from '../../game/district';
+import { FIXTURE_SHAPES, fixtureRotation, type Fixture } from '../../game/fixtures';
 import { PALETTE } from './palette';
-import { seededRandom } from '../../game/random';
 import { glowMaterial } from './helpers';
 
 const DASH_LENGTH = 2;
 const DASH_SPACING = 4;
-const PALM_HEIGHT = 6.5;
-/** Palms keep this far (m) from Targets, so they never stand in or through one. */
-const PALM_CLEARANCE = 1.5;
-const LAMP_HEIGHT = 5;
-
-const NEIGHBOURS = [
-  [0, -1],
-  [0, 1],
-  [-1, 0],
-  [1, 0],
-] as const;
+const PALM_HEIGHT = FIXTURE_SHAPES.palm.height;
+const LAMP_HEIGHT = FIXTURE_SHAPES['street-lamp'].height;
 
 interface Placement {
   x: number;
   y: number;
   z: number;
   yaw?: number;
-  tilt?: number;
-  scale?: number;
 }
 
-function matrixFor({ x, y, z, yaw = 0, tilt = 0, scale = 1 }: Placement) {
+function matrixFor({ x, y, z, yaw = 0 }: Placement) {
   return new THREE.Matrix4().compose(
     new THREE.Vector3(x, y, z),
-    new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, yaw, 0, 'YXZ')),
+    new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw),
+    new THREE.Vector3(1, 1, 1),
+  );
+}
+
+/** Where a Fixture stands, as the simulation has it (the same lean its solid trunk has). */
+function fixtureMatrix(fixture: Fixture) {
+  const { x, y, z, w } = fixtureRotation(fixture);
+  const { position, scale } = fixture;
+  return new THREE.Matrix4().compose(
+    new THREE.Vector3(position.x, position.y, position.z),
+    new THREE.Quaternion(x, y, z, w),
     new THREE.Vector3(scale, scale, scale),
   );
 }
 
-/** Palms, street lamps and road markings, each drawn as one instanced mesh. */
+/** The District's Fixtures (palms, street lamps) and road markings, each drawn as one instanced mesh. */
 export function createStreetDressing(district: DistrictLayout): THREE.Group {
   const { grid } = district;
-  const random = seededRandom(305);
   const kindAt = (row: number, col: number): TileKind | undefined => grid.kinds[row]?.[col];
-  const targets = district.landmarks.filter(({ kind }) => kind === 'target-dummy' || kind === 'breakable-prop');
-  const clearOfTargets = (x: number, z: number) =>
-    targets.every(({ position }) => Math.hypot(position.x - x, position.z - z) >= PALM_CLEARANCE);
-
-  const palms: THREE.Matrix4[] = [];
-  const lamps: THREE.Matrix4[] = [];
+  const placed = (kind: Fixture['kind']) =>
+    district.fixtures.filter((fixture) => fixture.kind === kind).map(fixtureMatrix);
+  const palms = placed('palm');
+  const lamps = placed('street-lamp');
   const dashes: THREE.Matrix4[] = [];
 
   grid.kinds.forEach((row, r) =>
     row.forEach((kind, c) => {
       const { x, z } = tileCentre(district, r, c);
       const half = grid.tileSize / 2;
-      const jitter = () => (random() - 0.5) * half;
-
-      // Palms along the promenade, on the beach next to it, and dotted around parks.
-      if (kind !== 'building') {
-        const palmChance =
-          kind === 'promenade' ? 1 : kind === 'park' ? 0.35 : kind === 'beach' && kindAt(r, c - 1) === 'promenade' ? 0.4 : 0;
-        if (random() < palmChance) {
-          const at = { x: x + jitter(), z: z + jitter() };
-          const palm = matrixFor({
-            ...at,
-            y: SURFACE_TOP[kind],
-            yaw: random() * Math.PI * 2,
-            tilt: (random() - 0.5) * 0.25,
-            scale: 0.85 + random() * 0.35,
-          });
-          if (clearOfTargets(at.x, at.z)) palms.push(palm);
-        }
-      }
-
-      // Street lamps on sidewalks that face a road, every other tile.
-      if (kind === 'sidewalk' && (r + c) % 2 === 0) {
-        const road = NEIGHBOURS.find(([dr, dc]) => kindAt(r + dr, c + dc) === 'road');
-        if (road) {
-          const edge = grid.tileSize * 0.4;
-          lamps.push(matrixFor({ x: x + road[1] * edge, y: SURFACE_TOP.sidewalk, z: z + road[0] * edge }));
-        }
-      }
-
       // Dashed centre lines of two-tile-wide roads; intersections stay unmarked.
       if (kind === 'road') {
         const isRoad = (dr: number, dc: number) => kindAt(r + dr, c + dc) === 'road';

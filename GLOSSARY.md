@@ -16,6 +16,10 @@ _Avoid_: Zone, area, chunk
 A named, stable point in a District (e.g. "the pier", "beach hotel") that future missions and respawns refer to by name.
 _Avoid_: Waypoint, marker, POI
 
+**Fixture**:
+A palm or street lamp standing in a District: solid, so the Player and the Vehicle cannot pass through it, but nothing breaks, moves or knocks it down. Not a Breakable Prop (a lamp post on a Landmark is one).
+_Avoid_: Obstacle, decoration, scenery (for the solid ones)
+
 **Respawn**:
 Putting the Player, a Vehicle, a Target Dummy or a Breakable Prop back at its home Landmark or spot after it is lost (drowned, sunk, knocked down, destroyed, flipped).
 _Avoid_: Reset, reload

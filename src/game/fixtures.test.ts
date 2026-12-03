@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import { buildDistrict } from './district';
+import { FIXTURE_SHAPES, type FixtureKind } from './fixtures';
+import { oceanStrip } from './districts/oceanStrip';
+import { createGame, NO_INPUT, PLAYER_SHAPE, type InputFrame } from './game';
+import { groundDistance } from './geometry';
+import { flatLayout, hold } from './testing';
+
+const forward: InputFrame = { ...NO_INPUT, move: { x: 0, z: 1 } };
+
+describe('Fixtures', () => {
+  it.each<FixtureKind>(['palm', 'street-lamp'])(
+    'the Player cannot walk through a %s: walking straight at it, they stop against it or go round it',
+    async (kind) => {
+      const foot = { x: 0, y: 0, z: -3 };
+      const game = await createGame(flatLayout({ fixtures: [{ kind, position: foot, yaw: 0, tilt: 0, scale: 1 }] }));
+      hold(game, NO_INPUT, 0.5);
+
+      let closest = Infinity;
+      for (let tick = 0; tick < 150; tick++) {
+        game.step({ ...forward, run: true });
+        closest = Math.min(closest, groundDistance(game.snapshot().player.position, foot));
+      }
+
+      // Never closer than the trunk's (or pole's) radius plus the Player's own.
+      expect(closest).toBeGreaterThan(FIXTURE_SHAPES[kind].radius + PLAYER_SHAPE.radius - 0.02);
+    },
+  );
+
+  it('a leaning palm blocks the Player where its trunk leans, not just at its foot', async () => {
+    // Leaning 0.3 rad towards +Z (the Player stands there): at chest height the trunk is ~0.4 m nearer the Player.
+    const game = await createGame(
+      flatLayout({
+        start: { x: 0, y: 0, z: 0 },
+        fixtures: [{ kind: 'palm', position: { x: 0, y: 0, z: -2.5 }, yaw: 0, tilt: 0.3, scale: 1 }],
+      }),
+    );
+    hold(game, NO_INPUT, 0.5);
+
+    hold(game, forward, 2);
+
+    expect(game.snapshot().player.position.z).toBeGreaterThan(-2.2);
+  });
+
+  it('the Vehicle cannot drive through a palm', async () => {
+    const parking = { x: 0, y: 0, z: 0 };
+    const game = await createGame(
+      flatLayout({
+        start: { x: 2.5, y: 0, z: 0 },
+        parking,
+        fixtures: [{ kind: 'palm', position: { x: 0, y: 0, z: -12 }, yaw: 0, tilt: 0, scale: 1 }],
+      }),
+    );
+    hold(game, NO_INPUT, 1);
+    game.step({ ...NO_INPUT, interact: true });
+    hold(game, NO_INPUT, 1);
+    expect(game.snapshot().player.mode).toBe('in-vehicle');
+
+    hold(game, forward, 4);
+
+    expect(game.snapshot().vehicle.position.z).toBeGreaterThan(-12);
+  });
+
+  it('Ocean Strip has palms and street lamps, none standing where the Player, the Vehicle or a Target appears', () => {
+    const layout = buildDistrict(oceanStrip);
+    const count = (kind: FixtureKind) => layout.fixtures.filter((fixture) => fixture.kind === kind).length;
+    expect(count('palm')).toBeGreaterThan(10);
+    expect(count('street-lamp')).toBeGreaterThan(10);
+
+    for (const { kind, position } of layout.landmarks) {
+      if (kind === 'place') continue;
+      // Room for the Player's body (or a Target's) beside a trunk, or the whole length of the Vehicle.
+      const room = kind === 'vehicle-parking' ? 3 : 1;
+      for (const fixture of layout.fixtures) expect(groundDistance(fixture.position, position)).toBeGreaterThan(room);
+    }
+  });
+});

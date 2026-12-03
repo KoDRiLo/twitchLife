@@ -1,5 +1,6 @@
 import type { DistrictLayout, PropKind, SolidKind } from './district';
 import type { Box, Vec3 } from './geometry';
+import type { Fixture } from './fixtures';
 import { STEP_SECONDS, type Game, type InputFrame } from './game';
 
 /** A Breakable Prop for a test layout: what it is and where it stands. */
@@ -27,6 +28,7 @@ export function flatLayout(options: {
   /** Breakable Prop spots, named prop-1, prop-2… */
   props?: PropSpot[];
   solids?: (Box & { kind?: SolidKind })[];
+  fixtures?: Fixture[];
 }): DistrictLayout {
   const size = options.size ?? 100;
   const half = size / 2;
@@ -56,6 +58,7 @@ export function flatLayout(options: {
         prop,
       })),
     ],
+    fixtures: options.fixtures ?? [],
     grid: { tileSize: size, columns: 1, rows: 1, kinds: [['road']] },
   };
 }
