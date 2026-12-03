@@ -4,7 +4,9 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { canFight, RUN_SPEED, WALK_SPEED, type GameEvent, type PlayerSnapshot } from '../game/game';
 import { childNamed } from './assets';
 import { PALETTE } from './scenery/palette';
-import { dress, putOnSunglasses } from './outfit';
+import { dress } from './outfit';
+import { putOnBoots } from './boots';
+import { putOnSunglasses } from './sunglasses';
 import { createPistolModel } from './pistolModel';
 
 /** The material the hair, beard and eyebrows share. */
@@ -190,6 +192,7 @@ export function createPlayerModel(character: GLTF, moves: GLTF) {
 
   // Clothes and sunglasses, made in code on the character.
   putOnSunglasses(body, eyes, head);
+  putOnBoots(body);
   dress(body);
 
 
@@ -233,11 +236,11 @@ export function createPlayerModel(character: GLTF, moves: GLTF) {
    * Every material (clothes, sunglasses and the Pistol included) with how see-through it is of its own (the lenses
    * are), for fading the whole character.
    */
-  const materials = new Map<THREE.Material, { opacity: number; transparent: boolean }>();
+  const materials = new Map<THREE.Material, { opacity: number; transparent: boolean; side: THREE.Side }>();
   figure.traverse((node) => {
     if (node instanceof THREE.Mesh) {
       const material = node.material as THREE.Material;
-      materials.set(material, { opacity: material.opacity, transparent: material.transparent });
+      materials.set(material, { opacity: material.opacity, transparent: material.transparent, side: material.side });
     }
   });
   const mixer = new THREE.AnimationMixer(figure);
@@ -283,6 +286,8 @@ export function createPlayerModel(character: GLTF, moves: GLTF) {
         if (material.transparent !== transparent) material.needsUpdate = true;
         material.transparent = transparent;
         material.opacity = own.opacity * opacity;
+        // Faded, only outsides: a garment's or a lens' inside would show through its back.
+        material.side = opacity < 1 ? THREE.FrontSide : own.side;
       }
     },
 
