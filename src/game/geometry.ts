@@ -34,6 +34,9 @@ export function rotate(q: Quat, v: Vec3): Vec3 {
 /** Distance between two points on the ground plane (ignoring height). */
 export const groundDistance = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.z - b.z);
 
+/** Straight-line distance between two points. */
+export const distance = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
 /** `v` scaled to length 1. */
 export function unit(v: Vec3): Vec3 {
   const length = Math.hypot(v.x, v.y, v.z);

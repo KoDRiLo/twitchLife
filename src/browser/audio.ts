@@ -1,23 +1,18 @@
 import type { DistrictLayout } from '../game/district';
-import type { GameEvent, GameSnapshot, LandmarkName, PropKind, Vec3 } from '../game/game';
+import { VEHICLE_TOP_SPEED, type GameEvent, type GameSnapshot, type PropKind, type Vec3 } from '../game/game';
+import { distance } from '../game/geometry';
 import { distanceToWater } from '../game/water';
+import { loadSoundSettings, saveSoundSettings, type SoundSettings } from './soundSettings';
 
 /**
  * Sound: effects for what happens in the game, a running engine and the sea. Every sound is synthesised here with Web
  * Audio (no recordings), and sound only reads events and snapshots.
  */
 
-export interface SoundSettings {
-  /** 0..1. */
-  volume: number;
-  muted: boolean;
-}
-
-const DEFAULT_SETTINGS: SoundSettings = { volume: 0.7, muted: false };
-const SETTINGS_KEY = 'coral-bay.sound';
-
 /** One-off sounds fade with distance: at this many metres they are at half loudness. */
 const HALF_LOUDNESS_DISTANCE = 12;
+/** m/s, for hearing a ricochet a moment after the shot. */
+const SPEED_OF_SOUND = 340;
 /** The waves are heard from this far (m) from the water, loudest at its edge. */
 const WAVES_REACH = 45;
 const WAVES_LOUDNESS = 0.3;
@@ -26,22 +21,8 @@ const ENGINE_IDLE_PITCH = 42;
 const ENGINE_PITCH_PER_SPEED = 3.4;
 const ENGINE_IDLE_LOUDNESS = 0.07;
 const ENGINE_SPEED_LOUDNESS = 0.08;
-const TOP_SPEED = 32;
 /** How quickly (s) continuous sounds follow changes. */
 const SMOOTHING = 0.08;
-
-export function loadSoundSettings(): SoundSettings {
-  try {
-    const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null') as Partial<SoundSettings> | null;
-    return { ...DEFAULT_SETTINGS, ...stored };
-  } catch {
-    return { ...DEFAULT_SETTINGS };
-  }
-}
-
-function saveSoundSettings(settings: SoundSettings) {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-}
 
 /** The pieces sounds are made of, played into `out` at `at` (AudioContext time). */
 function synth(context: AudioContext, noise: AudioBuffer) {
@@ -97,57 +78,57 @@ type Synth = ReturnType<typeof synth>;
 
 /** Each sound effect, played into `out` starting at `at`. */
 const EFFECTS = {
-  shot(s: Synth, out: AudioNode, at: number) {
-    s.noise(out, at, { filter: 'lowpass', frequency: 4000, sweepTo: 600, peak: 0.9, decay: 0.2 });
-    s.tone(out, at, { wave: 'sine', from: 170, to: 55, peak: 0.7, decay: 0.14 });
+  shot(voice: Synth, out: AudioNode, at: number) {
+    voice.noise(out, at, { filter: 'lowpass', frequency: 4000, sweepTo: 600, peak: 0.9, decay: 0.2 });
+    voice.tone(out, at, { wave: 'sine', from: 170, to: 55, peak: 0.7, decay: 0.14 });
   },
-  ricochet(s: Synth, out: AudioNode, at: number) {
-    s.tone(out, at, { wave: 'sine', from: 2600 + Math.random() * 800, to: 1700, peak: 0.08, decay: 0.16 });
-    s.noise(out, at, { filter: 'highpass', frequency: 2500, peak: 0.15, decay: 0.04 });
+  ricochet(voice: Synth, out: AudioNode, at: number) {
+    voice.tone(out, at, { wave: 'sine', from: 2600 + Math.random() * 800, to: 1700, peak: 0.08, decay: 0.16 });
+    voice.noise(out, at, { filter: 'highpass', frequency: 2500, peak: 0.15, decay: 0.04 });
   },
-  click(s: Synth, out: AudioNode, at: number) {
-    s.noise(out, at, { filter: 'bandpass', frequency: 2400, q: 4, peak: 0.5, decay: 0.03 });
-    s.tone(out, at, { wave: 'square', from: 900, to: 700, peak: 0.05, decay: 0.02 });
+  click(voice: Synth, out: AudioNode, at: number) {
+    voice.noise(out, at, { filter: 'bandpass', frequency: 2400, q: 4, peak: 0.5, decay: 0.03 });
+    voice.tone(out, at, { wave: 'square', from: 900, to: 700, peak: 0.05, decay: 0.02 });
   },
-  reloadStarted(s: Synth, out: AudioNode, at: number) {
-    EFFECTS.click(s, out, at); // magazine out
-    s.noise(out, at + 0.55, { filter: 'bandpass', frequency: 1200, sweepTo: 1800, q: 2, peak: 0.25, decay: 0.09 });
-    EFFECTS.click(s, out, at + 0.7); // magazine in
+  reloadStarted(voice: Synth, out: AudioNode, at: number) {
+    EFFECTS.click(voice, out, at); // magazine out
+    voice.noise(out, at + 0.55, { filter: 'bandpass', frequency: 1200, sweepTo: 1800, q: 2, peak: 0.25, decay: 0.09 });
+    EFFECTS.click(voice, out, at + 0.7); // magazine in
   },
-  reloadFinished(s: Synth, out: AudioNode, at: number) {
-    s.noise(out, at, { filter: 'bandpass', frequency: 1500, sweepTo: 900, q: 2, peak: 0.35, decay: 0.1 }); // slide
-    EFFECTS.click(s, out, at + 0.1);
+  reloadFinished(voice: Synth, out: AudioNode, at: number) {
+    voice.noise(out, at, { filter: 'bandpass', frequency: 1500, sweepTo: 900, q: 2, peak: 0.35, decay: 0.1 }); // slide
+    EFFECTS.click(voice, out, at + 0.1);
   },
-  whoosh(s: Synth, out: AudioNode, at: number) {
-    s.noise(out, at, { filter: 'bandpass', frequency: 350, sweepTo: 1400, q: 1.5, peak: 0.3, attack: 0.05, decay: 0.18 });
+  whoosh(voice: Synth, out: AudioNode, at: number) {
+    voice.noise(out, at, { filter: 'bandpass', frequency: 350, sweepTo: 1400, q: 1.5, peak: 0.3, attack: 0.05, decay: 0.18 });
   },
-  punchHit(s: Synth, out: AudioNode, at: number, heavy: boolean) {
-    s.tone(out, at, { wave: 'sine', from: heavy ? 130 : 160, to: 45, peak: heavy ? 0.9 : 0.7, decay: heavy ? 0.22 : 0.15 });
-    s.noise(out, at, { filter: 'lowpass', frequency: 900, peak: 0.5, decay: 0.08 });
+  punchHit(voice: Synth, out: AudioNode, at: number, heavy: boolean) {
+    voice.tone(out, at, { wave: 'sine', from: heavy ? 130 : 160, to: 45, peak: heavy ? 0.9 : 0.7, decay: heavy ? 0.22 : 0.15 });
+    voice.noise(out, at, { filter: 'lowpass', frequency: 900, peak: 0.5, decay: 0.08 });
   },
-  bulletHit(s: Synth, out: AudioNode, at: number) {
-    s.noise(out, at, { filter: 'bandpass', frequency: 1800, q: 1.5, peak: 0.45, decay: 0.06 });
-    s.tone(out, at, { wave: 'triangle', from: 320, to: 110, peak: 0.35, decay: 0.09 });
+  bulletHit(voice: Synth, out: AudioNode, at: number) {
+    voice.noise(out, at, { filter: 'bandpass', frequency: 1800, q: 1.5, peak: 0.45, decay: 0.06 });
+    voice.tone(out, at, { wave: 'triangle', from: 320, to: 110, peak: 0.35, decay: 0.09 });
   },
-  knockedDown(s: Synth, out: AudioNode, at: number) {
-    s.tone(out, at + 0.35, { wave: 'sine', from: 95, to: 38, peak: 0.8, decay: 0.3 });
-    s.noise(out, at + 0.35, { filter: 'lowpass', frequency: 500, peak: 0.4, decay: 0.25 });
+  knockedDown(voice: Synth, out: AudioNode, at: number) {
+    voice.tone(out, at + 0.35, { wave: 'sine', from: 95, to: 38, peak: 0.8, decay: 0.3 });
+    voice.noise(out, at + 0.35, { filter: 'lowpass', frequency: 500, peak: 0.4, decay: 0.25 });
   },
-  broken(s: Synth, out: AudioNode, at: number, prop: PropKind | undefined) {
-    s.noise(out, at, { filter: 'lowpass', frequency: 2200, sweepTo: 400, peak: 0.8, decay: 0.4 });
+  destroyed(voice: Synth, out: AudioNode, at: number, prop: PropKind | undefined) {
+    voice.noise(out, at, { filter: 'lowpass', frequency: 2200, sweepTo: 400, peak: 0.8, decay: 0.4 });
     for (let i = 0; i < 4; i++) {
-      s.noise(out, at + 0.04 + Math.random() * 0.25, { filter: 'bandpass', frequency: 900 + Math.random() * 1500, q: 3, peak: 0.25, decay: 0.05 });
+      voice.noise(out, at + 0.04 + Math.random() * 0.25, { filter: 'bandpass', frequency: 900 + Math.random() * 1500, q: 3, peak: 0.25, decay: 0.05 });
     }
-    if (prop === 'lamp-post') s.noise(out, at + 0.05, { filter: 'highpass', frequency: 4500, peak: 0.4, decay: 0.5 }); // glass
-    if (prop === 'hydrant') s.tone(out, at, { wave: 'triangle', from: 600, to: 420, peak: 0.25, decay: 0.6 }); // metal
+    if (prop === 'lamp-post') voice.noise(out, at + 0.05, { filter: 'highpass', frequency: 4500, peak: 0.4, decay: 0.5 }); // glass
+    if (prop === 'hydrant') voice.tone(out, at, { wave: 'triangle', from: 600, to: 420, peak: 0.25, decay: 0.6 }); // metal
   },
-  door(s: Synth, out: AudioNode, at: number) {
-    EFFECTS.click(s, out, at); // handle
-    s.tone(out, at + 0.12, { wave: 'sine', from: 110, to: 55, peak: 0.8, decay: 0.16 }); // thump
-    s.noise(out, at + 0.12, { filter: 'lowpass', frequency: 700, peak: 0.35, decay: 0.1 });
+  door(voice: Synth, out: AudioNode, at: number) {
+    EFFECTS.click(voice, out, at); // handle
+    voice.tone(out, at + 0.12, { wave: 'sine', from: 110, to: 55, peak: 0.8, decay: 0.16 }); // thump
+    voice.noise(out, at + 0.12, { filter: 'lowpass', frequency: 700, peak: 0.35, decay: 0.1 });
   },
-  splash(s: Synth, out: AudioNode, at: number) {
-    s.noise(out, at, { filter: 'lowpass', frequency: 1800, sweepTo: 300, peak: 0.7, attack: 0.02, decay: 0.7 });
+  splash(voice: Synth, out: AudioNode, at: number) {
+    voice.noise(out, at, { filter: 'lowpass', frequency: 1800, sweepTo: 300, peak: 0.7, attack: 0.02, decay: 0.7 });
   },
 } as const;
 
@@ -180,7 +161,7 @@ function createEngine(context: AudioContext, out: AudioNode) {
 
   const follow = (running: boolean, speed: number, distance: number) => {
     const now = context.currentTime;
-    const pace = Math.min(1, Math.abs(speed) / TOP_SPEED);
+    const pace = Math.min(1, Math.abs(speed) / VEHICLE_TOP_SPEED);
     const pitch = ENGINE_IDLE_PITCH + Math.abs(speed) * ENGINE_PITCH_PER_SPEED;
     main.frequency.setTargetAtTime(pitch, now, SMOOTHING);
     sub.frequency.setTargetAtTime(pitch / 2, now, SMOOTHING);
@@ -223,8 +204,6 @@ function createWaves(context: AudioContext, noise: AudioBuffer, out: AudioNode) 
 /** How loud a sound `distance` metres away is, 0..1. */
 const fade = (distance: number) => 1 / (1 + distance / HALF_LOUDNESS_DISTANCE);
 
-const distanceBetween = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-
 export interface GameAudio {
   handle(events: GameEvent[]): void;
   /** Follows the game: where the Player hears from, the engine, the sea. */
@@ -234,7 +213,7 @@ export interface GameAudio {
   /** Silences everything while the game is paused, and back. */
   pause(): void;
   resume(): void;
-  /** What is sounding now, for checking by hand (dev tools). */
+  /** What is sounding now, for checking by hand (the dev-only window.__audio). */
   levels(): { state: AudioContextState | 'not started'; master: number; engine: { pitch: number; loudness: number }; waves: number } | undefined;
 }
 
@@ -245,14 +224,13 @@ export function createAudio(district: DistrictLayout): GameAudio {
   let settings = loadSoundSettings();
   let paused = true;
   let latest: GameSnapshot | undefined;
-  let props = new Map<LandmarkName, PropKind>();
 
   let started:
     | {
         context: AudioContext;
         master: GainNode;
         effects: GainNode;
-        s: Synth;
+        voice: Synth;
         engine: ReturnType<typeof createEngine>;
         waves: ReturnType<typeof createWaves>;
       }
@@ -277,7 +255,7 @@ export function createAudio(district: DistrictLayout): GameAudio {
       context,
       master,
       effects,
-      s: synth(context, noise),
+      voice: synth(context, noise),
       engine: createEngine(context, master),
       waves: createWaves(context, noise, master),
     };
@@ -290,11 +268,11 @@ export function createAudio(district: DistrictLayout): GameAudio {
   const listener = (): Vec3 | undefined => latest?.player.position;
 
   /** An output for a sound made at `where`: quieter the further it is from the Player. */
-  const at = (where: Vec3 | undefined): AudioNode | undefined => {
+  const outputNear = (where: Vec3 | undefined): AudioNode | undefined => {
     if (!started) return undefined;
     const from = listener();
     const gain = started.context.createGain();
-    gain.gain.value = where && from ? fade(distanceBetween(where, from)) : 1;
+    gain.gain.value = where && from ? fade(distance(where, from)) : 1;
     gain.connect(started.effects);
     return gain;
   };
@@ -302,64 +280,59 @@ export function createAudio(district: DistrictLayout): GameAudio {
   return {
     handle(events) {
       if (!started || paused) return;
-      const { s, context } = started;
-      const now = context.currentTime;
+      const voice = started.voice;
+      const now = started.context.currentTime;
+      /** Plays `effect` at `where` (quieter the further it is from the Player), `delay` seconds from now. */
+      const play = (where: Vec3 | undefined, effect: (out: AudioNode, at: number) => void, delay = 0) => {
+        const out = outputNear(where);
+        if (out) effect(out, now + delay);
+      };
       const player = latest?.player.position;
-      const vehicle = latest?.vehicle.position;
       for (const event of events) {
         switch (event.type) {
           case 'shot': {
-            const out = at(event.from);
-            if (out) EFFECTS.shot(s, out, now);
-            const impact = event.impact && !event.target ? at(event.impact.point) : undefined;
-            if (impact && event.impact) EFFECTS.ricochet(s, impact, now + distanceBetween(event.from, event.impact.point) / 340);
+            play(event.from, (out, at) => EFFECTS.shot(voice, out, at));
+            const { impact } = event;
+            // Off a wall or the ground (a Target answers with its own hit), heard once the sound gets back.
+            if (impact && !event.target) {
+              const echo = distance(event.from, impact.point) / SPEED_OF_SOUND;
+              play(impact.point, (out, at) => EFFECTS.ricochet(voice, out, at), echo);
+            }
             break;
           }
-          case 'reload-started': {
-            const out = at(player);
-            if (out) EFFECTS.reloadStarted(s, out, now);
+          case 'reload-started':
+            play(player, (out, at) => EFFECTS.reloadStarted(voice, out, at));
             break;
-          }
-          case 'reload-finished': {
-            const out = at(player);
-            if (out) EFFECTS.reloadFinished(s, out, now);
+          case 'reload-finished':
+            play(player, (out, at) => EFFECTS.reloadFinished(voice, out, at));
             break;
-          }
-          case 'punch': {
-            const out = at(event.point);
-            if (out && !event.hit) EFFECTS.whoosh(s, out, now);
+          case 'punch':
+            if (!event.hit) play(event.point, (out, at) => EFFECTS.whoosh(voice, out, at));
             break;
-          }
-          case 'target-hit': {
-            const out = at(event.point);
-            if (!out) break;
-            if (event.weapon === 'fists') EFFECTS.punchHit(s, out, now, event.knockback);
-            else EFFECTS.bulletHit(s, out, now);
+          case 'target-hit':
+            play(event.point, (out, at) =>
+              event.weapon === 'fists'
+                ? EFFECTS.punchHit(voice, out, at, event.knockback)
+                : EFFECTS.bulletHit(voice, out, at),
+            );
             break;
-          }
           case 'dummy-knocked-down': {
             const dummy = latest?.dummies.find((candidate) => candidate.id === event.dummy);
-            const out = at(dummy?.position);
-            if (out) EFFECTS.knockedDown(s, out, now);
+            play(dummy?.position, (out, at) => EFFECTS.knockedDown(voice, out, at));
             break;
           }
           case 'prop-destroyed': {
             const prop = latest?.props.find((candidate) => candidate.id === event.prop);
-            const out = at(prop?.position);
-            if (out) EFFECTS.broken(s, out, now, props.get(event.prop));
+            play(prop?.position, (out, at) => EFFECTS.destroyed(voice, out, at, prop?.prop));
             break;
           }
           case 'vehicle-entered':
-          case 'vehicle-exited': {
-            const out = at(vehicle);
-            if (out) EFFECTS.door(s, out, now);
+          case 'vehicle-exited':
+            play(latest?.vehicle.position, (out, at) => EFFECTS.door(voice, out, at));
             break;
-          }
-          case 'player-drowning': {
-            const out = at(player);
-            if (out) EFFECTS.splash(s, out, now);
+          case 'player-drowning':
+            play(player, (out, at) => EFFECTS.splash(voice, out, at));
             break;
-          }
           default:
             break;
         }
@@ -368,10 +341,9 @@ export function createAudio(district: DistrictLayout): GameAudio {
 
     update(snapshot) {
       latest = snapshot;
-      if (props.size !== snapshot.props.length) props = new Map(snapshot.props.map(({ id, prop }) => [id, prop]));
       if (!started) return;
       const { player, vehicle } = snapshot;
-      started.engine(vehicle.occupied, vehicle.speed, distanceBetween(vehicle.position, player.position));
+      started.engine(vehicle.occupied, vehicle.speed, distance(vehicle.position, player.position));
       started.waves(distanceToWater(district, player.position));
     },
 
@@ -386,6 +358,8 @@ export function createAudio(district: DistrictLayout): GameAudio {
     pause() {
       paused = true;
       applySettings();
+      // Stops the clock too, so sounds already on their way (a Reload's last click) wait instead of playing unheard.
+      void started?.context.suspend();
     },
 
     resume() {

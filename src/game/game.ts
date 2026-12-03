@@ -14,7 +14,7 @@ import { isOutOfDepth, nearestShore } from './water';
 
 export * from './model';
 export { PLAYER_SHAPE } from './player';
-export { VEHICLE_SHAPE } from './vehicle';
+export { VEHICLE_SHAPE, TOP_SPEED as VEHICLE_TOP_SPEED } from './vehicle';
 export { DUMMY_SHAPE, PROP_SHAPES, type PropShape } from './targets';
 export type { PropKind } from './district';
 export type { Vec3 } from './geometry';

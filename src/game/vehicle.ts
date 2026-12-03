@@ -35,7 +35,7 @@ const FLIPPED_UP = 0.5;
 /** Rear-wheel drive force at a standstill, per wheel (N); it fades out towards TOP_SPEED. */
 const ENGINE_FORCE = 4500;
 const REVERSE_FORCE = 1800;
-const TOP_SPEED = 32;
+export const TOP_SPEED = 32;
 const TOP_REVERSE_SPEED = 8;
 /** Brake impulse per wheel and step. */
 const BRAKE = 45;

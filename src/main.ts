@@ -44,7 +44,7 @@ async function main() {
   if (import.meta.env.DEV) {
     const { installDebugHandle } = await import('./browser/debug');
     debug = installDebugHandle(game);
-    Object.assign(window, { __audio: audio });
+    window.__audio = audio;
   }
 
   const loop = startLoop(game, {

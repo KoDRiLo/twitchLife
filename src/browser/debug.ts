@@ -1,3 +1,4 @@
+import type { GameAudio } from './audio';
 import type { Game, GameEvent, GameSnapshot, InputFrame } from '../game/game';
 import type { Loop } from './loop';
 
@@ -18,6 +19,8 @@ export interface DebugHandle {
 declare global {
   interface Window {
     __game?: DebugHandle;
+    /** The game's sound, to look at what is sounding (levels()). */
+    __audio?: GameAudio;
   }
 }
 
