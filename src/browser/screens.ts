@@ -1,19 +1,17 @@
-import type { GameSnapshot } from '../game/game';
 import type { Loop } from './loop';
 
 /**
- * The overlay screens around play: "click to play", pause (Esc) with the controls hint, and the HUD.
+ * The overlay screens around play: "click to play" and pause (Esc) with the controls hint.
  * The browser releases pointer lock on Esc, so losing the lock is what pauses the game.
  */
 export function connectScreens(options: {
   canvas: HTMLCanvasElement;
   overlay: HTMLElement;
   title: HTMLElement;
-  health: HTMLElement;
   loop: Loop;
   onPause(): void;
 }) {
-  const { canvas, overlay, title, health, loop, onPause } = options;
+  const { canvas, overlay, title, loop, onPause } = options;
 
   const showOverlay = (text: string) => {
     title.textContent = text;
@@ -40,13 +38,4 @@ export function connectScreens(options: {
 
   loop.pause();
   showOverlay('Клікни, щоб грати');
-
-  let shownHealth: number | undefined;
-  return {
-    updateHud(snapshot: GameSnapshot) {
-      if (snapshot.player.health === shownHealth) return;
-      shownHealth = snapshot.player.health;
-      health.textContent = `♥ ${Math.round(shownHealth)}`;
-    },
-  };
 }

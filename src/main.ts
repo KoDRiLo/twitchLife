@@ -4,6 +4,7 @@ import { startLoop } from './browser/loop';
 import { createRenderer } from './browser/renderer';
 import { createKeyboardMouseInput } from './browser/input';
 import { connectScreens } from './browser/screens';
+import { createHud } from './browser/hud';
 import type { DebugBridge } from './browser/debug';
 
 function element<T extends HTMLElement>(selector: string): T {
@@ -19,6 +20,7 @@ async function main() {
   const game = await createGame(placeholderDistrict);
   const renderer = createRenderer(canvas, placeholderDistrict);
   const input = createKeyboardMouseInput(canvas);
+  const hud = createHud(element('#hud-health'));
 
   let debug: DebugBridge | undefined;
   if (import.meta.env.DEV) {
@@ -26,22 +28,20 @@ async function main() {
     debug = installDebugHandle(game);
   }
 
-  let screens: ReturnType<typeof connectScreens> | undefined;
   const loop = startLoop(game, {
     readInput: () => debug?.nextQueuedInput() ?? input.read(),
     render: (view) => {
       renderer.render(view);
-      screens?.updateHud(view.current);
+      hud.update(view.current);
     },
     onEvents: (events: GameEvent[]) => debug?.record(events),
   });
   debug?.attach(loop);
 
-  screens = connectScreens({
+  connectScreens({
     canvas,
     overlay: element('#overlay'),
     title: element('#overlay-title'),
-    health: element('#hud-health'),
     loop,
     onPause: () => input.reset(),
   });

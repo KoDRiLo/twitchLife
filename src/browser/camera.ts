@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { GameSnapshot } from '../game/game';
+import type { Look } from '../game/game';
 
 /** Height of the point the camera orbits around, above the Player's feet. */
 const PIVOT_HEIGHT = 1.6;
@@ -24,7 +24,12 @@ export class ThirdPersonCamera {
   ) {}
 
   /** Places the camera; returns its distance from the orbit point so callers can react to a tight squeeze. */
-  update(playerFeet: THREE.Vector3, look: GameSnapshot['look']): number {
+  setAspect(aspect: number) {
+    this.camera.aspect = aspect;
+    this.camera.updateProjectionMatrix();
+  }
+
+  update(playerFeet: THREE.Vector3, look: Look): number {
     this.pivot.copy(playerFeet).y += PIVOT_HEIGHT;
 
     const cosPitch = Math.cos(look.pitch);

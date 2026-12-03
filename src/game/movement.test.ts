@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, STEP_SECONDS, type DistrictDefinition, type Game, type InputFrame } from './game';
+import { createGame, NO_INPUT, type DistrictDefinition, type Game, type InputFrame } from './game';
+import { hold } from './testing';
 
 const openGround: DistrictDefinition = {
   size: 100,
@@ -7,13 +8,8 @@ const openGround: DistrictDefinition = {
   boxes: [],
 };
 
-const idle: InputFrame = { move: { x: 0, z: 0 }, run: false, jump: false, look: { yaw: 0, pitch: 0 } };
+const idle = NO_INPUT;
 const forward: InputFrame = { ...idle, move: { x: 0, z: 1 } };
-
-function hold(game: Game, input: InputFrame, seconds: number) {
-  const ticks = Math.round(seconds / STEP_SECONDS);
-  for (let i = 0; i < ticks; i++) game.step(input);
-}
 
 async function standingGame(district: DistrictDefinition = openGround) {
   const game = await createGame(district);
@@ -149,5 +145,50 @@ describe('Player movement', () => {
     expect(up).toBeLessThan(Math.PI / 2);
     expect(down).toBeLessThan(-0.3);
     expect(down).toBeGreaterThan(-Math.PI / 2);
+  });
+
+  it('slides along a wall when walking into it at an angle', async () => {
+    const wallAhead: DistrictDefinition = {
+      ...openGround,
+      boxes: [{ center: { x: 0, y: 1.5, z: -2.5 }, halfExtents: { x: 20, y: 1.5, z: 0.5 } }],
+    };
+    const game = await standingGame(wallAhead);
+    const forwardAndRight: InputFrame = { ...idle, move: { x: 1, z: 1 } };
+
+    hold(game, forwardAndRight, 2);
+
+    const { position } = game.snapshot().player;
+    expect(position.z).toBeGreaterThan(-2 + 0.3);
+    expect(position.x).toBeGreaterThan(3);
+  });
+
+  it('cannot walk up a step taller than a curb', async () => {
+    const tallStep: DistrictDefinition = {
+      ...openGround,
+      boxes: [{ center: { x: 0, y: 0.25, z: -6.5 }, halfExtents: { x: 3, y: 0.25, z: 5 } }],
+    };
+    const game = await standingGame(tallStep);
+
+    hold(game, forward, 2.5);
+
+    const { position } = game.snapshot().player;
+    expect(position.z).toBeGreaterThan(-1.5 + 0.3);
+    expect(position.y).toBeCloseTo(0, 1);
+  });
+
+  it('a jump ends early when the Player bumps their head on a low ceiling', async () => {
+    // Ceiling underside 2.3 m above the ground: 0.5 m above the Player's head.
+    const lowCeiling: DistrictDefinition = {
+      ...openGround,
+      boxes: [{ center: { x: 0, y: 2.55, z: 0 }, halfExtents: { x: 5, y: 0.25, z: 5 } }],
+    };
+    const game = await standingGame(lowCeiling);
+
+    hold(game, { ...idle, jump: true }, 0.35);
+    const peak = game.snapshot().player.position.y;
+    hold(game, idle, 0.15);
+
+    expect(peak).toBeLessThan(0.55);
+    expect(game.snapshot().player.position.y).toBeLessThan(peak - 0.05);
   });
 });

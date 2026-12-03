@@ -3,10 +3,26 @@ import type { InputFrame } from '../game/game';
 /** Radians of look rotation per pixel of mouse movement. */
 const MOUSE_SENSITIVITY = 0.0025;
 
-const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'Space']);
+/** Key bindings, by KeyboardEvent.code. */
+const BINDINGS = {
+  forward: ['KeyW'],
+  back: ['KeyS'],
+  left: ['KeyA'],
+  right: ['KeyD'],
+  run: ['ShiftLeft', 'ShiftRight'],
+  jump: ['Space'],
+} as const satisfies Record<string, readonly string[]>;
+
+type Action = keyof typeof BINDINGS;
+
+const ACTION_BY_CODE = new Map<string, Action>(
+  Object.entries(BINDINGS).flatMap(([action, codes]) =>
+    codes.map((code): [string, Action] => [code, action as Action]),
+  ),
+);
 
 export interface KeyboardMouseInput {
-  /** Builds the InputFrame for the next step and consumes the mouse movement gathered so far. */
+  /** Builds the InputFrame for the next step and consumes the mouse movement and key taps gathered so far. */
   read(): InputFrame;
   /** Forgets held keys and pending mouse movement (e.g. when the game pauses or loses focus). */
   reset(): void;
@@ -14,42 +30,53 @@ export interface KeyboardMouseInput {
 
 /** Turns keyboard and pointer-locked mouse into InputFrames. Mouse look only counts while `canvas` holds the pointer lock. */
 export function createKeyboardMouseInput(canvas: HTMLCanvasElement): KeyboardMouseInput {
-  const held = new Set<string>();
+  const heldCodes = new Set<string>();
+  /** Actions pressed since the last read, so a tap shorter than a frame is still seen once. */
+  const tapped = new Set<Action>();
   let mouseX = 0;
   let mouseY = 0;
 
   window.addEventListener('keydown', (event) => {
-    if (!GAME_KEYS.has(event.code)) return;
-    held.add(event.code);
+    const action = ACTION_BY_CODE.get(event.code);
+    if (!action) return;
     event.preventDefault();
+    if (event.repeat) return;
+    heldCodes.add(event.code);
+    tapped.add(action);
   });
-  window.addEventListener('keyup', (event) => held.delete(event.code));
-  window.addEventListener('blur', () => held.clear());
+  window.addEventListener('keyup', (event) => heldCodes.delete(event.code));
+  window.addEventListener('blur', () => heldCodes.clear());
   window.addEventListener('mousemove', (event) => {
     if (document.pointerLockElement !== canvas) return;
     mouseX += event.movementX;
     mouseY += event.movementY;
   });
 
-  const axis = (positive: string, negative: string) =>
-    (held.has(positive) ? 1 : 0) - (held.has(negative) ? 1 : 0);
+  const active = (action: Action) =>
+    tapped.has(action) || BINDINGS[action].some((code) => heldCodes.has(code));
+  const axis = (positive: Action, negative: Action) =>
+    (active(positive) ? 1 : 0) - (active(negative) ? 1 : 0);
+
+  const reset = () => {
+    heldCodes.clear();
+    tapped.clear();
+    mouseX = 0;
+    mouseY = 0;
+  };
 
   return {
     read() {
       const frame: InputFrame = {
-        move: { x: axis('KeyD', 'KeyA'), z: axis('KeyW', 'KeyS') },
-        run: held.has('ShiftLeft') || held.has('ShiftRight'),
-        jump: held.has('Space'),
+        move: { x: axis('right', 'left'), z: axis('forward', 'back') },
+        run: active('run'),
+        jump: active('jump'),
         look: { yaw: -mouseX * MOUSE_SENSITIVITY, pitch: -mouseY * MOUSE_SENSITIVITY },
       };
+      tapped.clear();
       mouseX = 0;
       mouseY = 0;
       return frame;
     },
-    reset() {
-      held.clear();
-      mouseX = 0;
-      mouseY = 0;
-    },
+    reset,
   };
 }

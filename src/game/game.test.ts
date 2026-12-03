@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, NO_INPUT, STEP_SECONDS, type DistrictDefinition } from './game';
+import { createGame, NO_INPUT, type DistrictDefinition } from './game';
+import { hold } from './testing';
 
 const flatTestDistrict: DistrictDefinition = {
   size: 40,
@@ -7,16 +8,11 @@ const flatTestDistrict: DistrictDefinition = {
   boxes: [],
 };
 
-function stepFor(game: Awaited<ReturnType<typeof createGame>>, seconds: number) {
-  const ticks = Math.round(seconds / STEP_SECONDS);
-  for (let i = 0; i < ticks; i++) game.step(NO_INPUT);
-}
-
 describe('Game core', () => {
   it('Player created above the ground falls and ends up standing on it', async () => {
     const game = await createGame(flatTestDistrict);
 
-    stepFor(game, 3);
+    hold(game, NO_INPUT, 3);
 
     const { player } = game.snapshot();
     expect(player.onGround).toBe(true);
@@ -40,10 +36,10 @@ describe('Game core', () => {
   it('reports landing as a single event, and draining clears it', async () => {
     const game = await createGame(flatTestDistrict);
 
-    stepFor(game, 3);
+    hold(game, NO_INPUT, 3);
 
     expect(game.drainEvents().map((e) => e.type)).toEqual(['player-landed']);
-    stepFor(game, 1);
+    hold(game, NO_INPUT, 1);
     expect(game.drainEvents()).toEqual([]);
   });
 });

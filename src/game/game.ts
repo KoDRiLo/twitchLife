@@ -1,4 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
+import { angleBetween } from './angles';
 
 /** Fixed simulation step: every `step` advances the world by exactly this many seconds. */
 export const STEP_SECONDS = 1 / 60;
@@ -9,6 +10,11 @@ const PLAYER_HALF_HEIGHT = 0.55;
 const CONTROLLER_SKIN = 0.01;
 /** Highest ledge (curb, step) the Player walks up without jumping, in metres. */
 const MAX_STEP_HEIGHT = 0.35;
+/** Narrowest ledge top the Player can step onto, in metres. */
+const MIN_STEP_WIDTH = 0.2;
+/** How far down the Player sticks to the ground when walking off small drops, in metres. */
+const SNAP_TO_GROUND_DISTANCE = 0.3;
+const PLAYER_MAX_HEALTH = 100;
 
 const WALK_SPEED = 3.5;
 const RUN_SPEED = 7;
@@ -52,6 +58,12 @@ export interface DistrictDefinition {
   boxes: Box[];
 }
 
+/** A view direction in radians. yaw: positive turns left, 0 looks towards -Z; pitch: positive looks up. */
+export interface Look {
+  yaw: number;
+  pitch: number;
+}
+
 /** Device-independent Player intent for one step. */
 export interface InputFrame {
   /** Wanted movement relative to the look direction: x = right, z = forward; each in -1..1. */
@@ -59,8 +71,8 @@ export interface InputFrame {
   run: boolean;
   /** Held jump; a jump starts only on the step it goes from released to held. */
   jump: boolean;
-  /** Change of look direction for this step, in radians (yaw: positive turns left; pitch: positive looks up). */
-  look: { yaw: number; pitch: number };
+  /** Change of look direction for this step. */
+  look: Look;
 }
 
 export const NO_INPUT: InputFrame = {
@@ -85,8 +97,8 @@ export interface PlayerSnapshot {
 export interface GameSnapshot {
   tick: number;
   player: PlayerSnapshot;
-  /** Where the Player looks; yaw 0 looks towards -Z. */
-  look: { yaw: number; pitch: number };
+  /** Where the Player looks. */
+  look: Look;
 }
 
 export type GameEvent = { type: 'player-landed'; tick: number };
@@ -106,10 +118,6 @@ function initRapier(): Promise<void> {
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-
-/** Signed smallest rotation from `from` to `to`, in -PI..PI. */
-const angleBetween = (from: number, to: number) =>
-  Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 export async function createGame(district: DistrictDefinition): Promise<Game> {
   await initRapier();
@@ -144,12 +152,13 @@ export async function createGame(district: DistrictDefinition): Promise<Game> {
     playerBody,
   );
   const controller = world.createCharacterController(CONTROLLER_SKIN);
-  controller.enableSnapToGround(0.3);
-  controller.enableAutostep(MAX_STEP_HEIGHT, 0.2, false);
+  controller.enableSnapToGround(SNAP_TO_GROUND_DISTANCE);
+  controller.enableAutostep(MAX_STEP_HEIGHT, MIN_STEP_WIDTH, false);
 
   let tick = 0;
   let events: GameEvent[] = [];
-  const look = { yaw: 0, pitch: 0 };
+  const look: Look = { yaw: 0, pitch: 0 };
+  const health = PLAYER_MAX_HEALTH;
   const velocity = { x: 0, y: 0, z: 0 };
   let onGround = false;
   let jumpHeld = false;
@@ -189,12 +198,15 @@ export async function createGame(district: DistrictDefinition): Promise<Game> {
         onGround = false;
       }
 
+      const wantedRise = velocity.y * STEP_SECONDS;
       controller.computeColliderMovement(playerCollider, {
         x: velocity.x * STEP_SECONDS,
-        y: velocity.y * STEP_SECONDS,
+        y: wantedRise,
         z: velocity.z * STEP_SECONDS,
       });
       const moved = controller.computedMovement();
+      // Bumped into something overhead: the jump is over.
+      if (wantedRise > 0 && moved.y < wantedRise / 2) velocity.y = 0;
       const wasOnGround = onGround;
       onGround = controller.computedGrounded();
       if (onGround && !wasOnGround) events.push({ type: 'player-landed', tick: tick + 1 });
@@ -227,7 +239,7 @@ export async function createGame(district: DistrictDefinition): Promise<Game> {
           facing,
           onGround,
           movement,
-          health: 100,
+          health,
         },
         look: { ...look },
       };

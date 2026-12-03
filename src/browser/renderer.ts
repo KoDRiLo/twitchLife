@@ -1,20 +1,19 @@
 import * as THREE from 'three';
-import { PLAYER_SHAPE, type DistrictDefinition } from '../game/game';
+import { PLAYER_SHAPE, type DistrictDefinition, type Look } from '../game/game';
+import { lerpAngle } from '../game/angles';
 import { ThirdPersonCamera } from './camera';
 import type { FrameView } from './loop';
 
 /** Below this camera distance the Player turns see-through instead of filling the screen. */
 const SEE_THROUGH_DISTANCE = 1.2;
 
+/** Height of the facing marker on the placeholder Player, roughly at the face. */
+const NOSE_HEIGHT = 1.45;
+
 const BOX_COLORS = ['#f6c6d9', '#a8e6e2', '#ffd59e', '#c9b6f2', '#f7a8a8'];
 
 export interface Renderer {
   render(view: FrameView): void;
-}
-
-/** Interpolates between two angles along the shorter way round. */
-function lerpAngle(from: number, to: number, alpha: number) {
-  return from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * alpha;
 }
 
 export function createRenderer(canvas: HTMLCanvasElement, district: DistrictDefinition): Renderer {
@@ -62,13 +61,11 @@ export function createRenderer(canvas: HTMLCanvasElement, district: DistrictDefi
     12,
   );
   bodyGeometry.translate(0, PLAYER_SHAPE.feetToCentre, 0);
-  const playerMaterials = [
-    new THREE.MeshStandardMaterial({ color: '#25d9e6', flatShading: true, transparent: true }),
-    new THREE.MeshStandardMaterial({ color: '#ff3d8b', transparent: true }),
-  ] as const;
-  player.add(new THREE.Mesh(bodyGeometry, playerMaterials[0]));
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.15, 0.3), playerMaterials[1]);
-  nose.position.set(0, 1.45, -PLAYER_SHAPE.radius);
+  const bodyMaterial = new THREE.MeshStandardMaterial({ color: '#25d9e6', flatShading: true, transparent: true });
+  const noseMaterial = new THREE.MeshStandardMaterial({ color: '#ff3d8b', transparent: true });
+  player.add(new THREE.Mesh(bodyGeometry, bodyMaterial));
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.15, 0.3), noseMaterial);
+  nose.position.set(0, NOSE_HEIGHT, -PLAYER_SHAPE.radius);
   player.add(nose);
   scene.add(player);
 
@@ -77,14 +74,14 @@ export function createRenderer(canvas: HTMLCanvasElement, district: DistrictDefi
   const resize = () => {
     const { clientWidth: width, clientHeight: height } = canvas;
     webgl.setSize(width, height, false);
-    thirdPerson.camera.aspect = width / height;
-    thirdPerson.camera.updateProjectionMatrix();
+    thirdPerson.setAspect(width / height);
   };
   window.addEventListener('resize', resize);
   resize();
 
   const from = new THREE.Vector3();
   const to = new THREE.Vector3();
+  const look: Look = { yaw: 0, pitch: 0 };
 
   return {
     render({ previous, current, alpha }) {
@@ -93,9 +90,12 @@ export function createRenderer(canvas: HTMLCanvasElement, district: DistrictDefi
       player.position.lerpVectors(from, to, alpha);
       player.rotation.y = lerpAngle(previous.player.facing, current.player.facing, alpha);
 
-      const cameraDistance = thirdPerson.update(player.position, current.look);
+      look.yaw = lerpAngle(previous.look.yaw, current.look.yaw, alpha);
+      look.pitch = previous.look.pitch + (current.look.pitch - previous.look.pitch) * alpha;
+      const cameraDistance = thirdPerson.update(player.position, look);
       const opacity = cameraDistance < SEE_THROUGH_DISTANCE ? 0.25 : 1;
-      for (const material of playerMaterials) material.opacity = opacity;
+      bodyMaterial.opacity = opacity;
+      noseMaterial.opacity = opacity;
       webgl.render(scene, thirdPerson.camera);
     },
   };
