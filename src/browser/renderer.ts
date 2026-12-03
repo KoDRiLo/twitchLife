@@ -18,14 +18,19 @@ import { createShotEffects } from './shotEffects';
 import type { FrameView } from './loop';
 import { createSky, SUN_DIRECTION } from './scenery/sky';
 import { createOcean } from './scenery/ocean';
+import { seabedHeight } from '../game/water';
 import { createBuildings } from './scenery/buildings';
 import { createMall } from './scenery/mall';
 import { createStreetDressing } from './scenery/streetDressing';
 import { createBridgeAndFountains } from './scenery/bridgeAndFountain';
-import { createBeachFences } from './scenery/beachFence';
+import { createWoodenFences } from './scenery/woodenFences';
+import { createPierPosts } from './scenery/pier';
+import { createIsland } from './scenery/island';
 import { createHarbour } from './scenery/harbour';
 import { createHouses } from './scenery/houses';
 import { PAVING_METRES, pavingTexture } from './scenery/paving';
+import { SAND_METRES, sandTexture } from './scenery/sand';
+import { PLANK_METRES, planksTexture } from './scenery/wood';
 import { PALETTE } from './scenery/palette';
 import { addTo, projectUVs, solidGeometry } from './scenery/helpers';
 
@@ -65,17 +70,31 @@ const GROUND_COLOURS: Partial<Record<SolidKind, string>> = {
   embankment: PALETTE.bridge.embankment,
 };
 
-/** Ground paved with stones: the sidewalks, the Bridge's included. */
-const PAVED: SolidKind[] = ['sidewalk', 'bridge-sidewalk'];
+/**
+ * Ground with a texture, each repeat covering so many metres, tinted by its colour (white keeps the texture's own):
+ * paving stones on the sidewalks, sand on the beach and the shelf under the shallows, boards on the piers.
+ */
+const TEXTURED_GROUND: Partial<Record<SolidKind, { texture: 'paving' | 'sand' | 'planks'; colour: string }>> = {
+  sidewalk: { texture: 'paving', colour: '#ffffff' },
+  'bridge-sidewalk': { texture: 'paving', colour: '#ffffff' },
+  beach: { texture: 'sand', colour: PALETTE.surfaces.beach },
+  'shallow-water': { texture: 'sand', colour: PALETTE.surfaces['shallow-water'] },
+  pier: { texture: 'planks', colour: '#ffffff' },
+};
+const TEXTURES = {
+  paving: { make: pavingTexture, metres: PAVING_METRES },
+  sand: { make: sandTexture, metres: SAND_METRES },
+  planks: { make: planksTexture, metres: PLANK_METRES },
+};
 
 /** Ground surfaces (roads, sidewalks, beach, seabed, the Bridge…), one merged mesh per kind of ground. */
 function createGround(world: WorldLayout) {
   const ground = new THREE.Group();
   const slabsByColour = new Map<string, THREE.BufferGeometry[]>();
-  const paved: THREE.BufferGeometry[] = [];
+  const slabsByKind = new Map<SolidKind, THREE.BufferGeometry[]>();
   for (const solid of world.solids) {
     const colour = GROUND_COLOURS[solid.kind];
-    if (PAVED.includes(solid.kind)) paved.push(solidGeometry(solid));
+    if (TEXTURED_GROUND[solid.kind]) addTo(slabsByKind, solid.kind, solidGeometry(solid));
     else if (colour) addTo(slabsByColour, colour, solidGeometry(solid));
   }
   for (const [colour, slabs] of slabsByColour) {
@@ -83,10 +102,14 @@ function createGround(world: WorldLayout) {
       new THREE.Mesh(mergeGeometries(slabs), new THREE.MeshStandardMaterial({ color: colour, flatShading: true, roughness: 0.9 })),
     );
   }
-  if (paved.length > 0) {
-    const geometry = mergeGeometries(paved);
-    projectUVs(geometry, PAVING_METRES);
-    ground.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map: pavingTexture(), roughness: 0.85 })));
+  const textures = new Map<keyof typeof TEXTURES, THREE.Texture>();
+  for (const [kind, slabs] of slabsByKind) {
+    const { texture, colour } = TEXTURED_GROUND[kind]!;
+    const { make, metres } = TEXTURES[texture];
+    if (!textures.has(texture)) textures.set(texture, make());
+    const geometry = mergeGeometries(slabs);
+    projectUVs(geometry, metres);
+    ground.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map: textures.get(texture)!, color: colour, roughness: 0.9 })));
   }
   return ground;
 }
@@ -123,11 +146,12 @@ export function createRenderer(
 
   const ground = createGround(city);
   const buildings = createBuildings(city);
-  const ocean = createOcean(city.waterLevel, city.bounds);
+  const ocean = createOcean(city.waterLevel, city.bounds, (point) => seabedHeight(city, point));
   const harbour = createHarbour(city);
   const houses = createHouses(city);
+  const island = createIsland(city);
   const mall = createMall(city);
-  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createBeachFences(city), harbour.group, houses.group);
+  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group);
   if (mall) scene.add(mall.group);
 
   // The Player: an animated character with its origin at the feet, facing -Z.
@@ -154,6 +178,7 @@ export function createRenderer(
     ...(mall?.obstacles ?? []),
     ...harbour.obstacles,
     ...houses.obstacles,
+    ...island.obstacles,
   ]);
 
   // 4x MSAA on the scene pass keeps edges clean without a separate antialiasing pass.
@@ -243,6 +268,7 @@ export function createRenderer(
       // The sky follows the camera so its horizon never comes closer.
       sky.position.copy(thirdPerson.camera.position);
       ocean.update((performance.now() - startTime) / 1000);
+      island.update((performance.now() - startTime) / 1000);
       composer.render();
     },
   };

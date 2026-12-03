@@ -28,6 +28,14 @@ _Avoid_: Downtown, CBD
 A road over water, with sidewalks and solid railings: between two Districts, or over a canal inside one; it belongs to the District on whose tiles it stands.
 _Avoid_: Overpass, crossing
 
+**Rope Bridge**:
+A footbridge of planks hung between rope nets, from a platform with stairs up from a pier to an island; it carries no road, so it is not a Bridge.
+_Avoid_: Suspension bridge, footbridge
+
+**Lighthouse Island**:
+A small hill rising out of the sea off Ocean Strip, with a lighthouse on its top and palms on its slopes; the Rope Bridge reaches it from the pier.
+_Avoid_: Islet, rock
+
 **Field**:
 Open land without buildings (grass, waste ground, a few palms) with a road across it, joining one District to the next; like a Bridge, it belongs to one of the two Districts.
 _Avoid_: Countryside, wasteland, outskirts

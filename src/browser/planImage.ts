@@ -1,5 +1,6 @@
 import { tileCentre, type CityLayout, type GroundPoint, type Landmark, type SolidKind, type TileKind, type WorldLayout } from '../game/district';
 import type { GameSnapshot } from '../game/game';
+import { hillRadiusAt, ROPE_BRIDGE, ropeBridgeShape } from '../game/island';
 import { PALETTE } from './scenery/palette';
 
 /** How finely the City's plan is drawn, in canvas pixels per metre. */
@@ -21,14 +22,18 @@ const SOLID_COLOURS: Partial<Record<SolidKind, string>> = {
   containers: PALETTE.plan.containers,
   crane: PALETTE.plan.crane,
   house: PALETTE.plan.house,
+  lighthouse: PALETTE.lighthouse.red,
 };
+/** How high over the water an island turns from sand to green on the plans (m). */
+const ISLAND_GREEN_FROM = 1;
 
 /** Canvas pixels per CSS pixel for the plans: sharp on dense screens, but no more than twice the work. */
 export const pixelRatio = () => Math.min(window.devicePixelRatio, 2);
 
 /**
  * The City seen from above, north up: each District's tiles in their colours, the Mall, the harbour's warehouses,
- * containers and cranes, and Palm Grove's houses in their own; outside the Districts the image is clear. Drawn once.
+ * containers and cranes, and Palm Grove's houses in their own; the islands, the rope bridges to them and the
+ * lighthouse over the sea; outside the Districts the image is clear. Drawn once.
  */
 export function drawCityPlan(city: CityLayout): HTMLCanvasElement {
   const { bounds } = city;
@@ -48,6 +53,26 @@ export function drawCityPlan(city: CityLayout): HTMLCanvasElement {
         context.fillRect(corner.x, corner.y, tile + 0.5, tile + 0.5);
       }),
     );
+  }
+  for (const hill of city.hills) {
+    // The island where it rises out of the water: a ring of sand round its green.
+    const centre = planPixel(city, hill.centre);
+    for (const [height, colour] of [[city.waterLevel, PALETTE.island.sand], [ISLAND_GREEN_FROM, PALETTE.island.grass]] as const) {
+      context.fillStyle = colour;
+      context.beginPath();
+      context.arc(centre.x, centre.y, hillRadiusAt(hill, height) * PLAN_PIXELS_PER_METRE, 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+  for (const bridge of city.ropeBridges) {
+    const { at, stairsFoot } = ropeBridgeShape(bridge);
+    const [foot, end] = [planPixel(city, at(stairsFoot, 0, 0)), planPixel(city, bridge.to)];
+    context.strokeStyle = PALETTE.wood.boards[0]!;
+    context.lineWidth = ROPE_BRIDGE.width * PLAN_PIXELS_PER_METRE * 1.5;
+    context.beginPath();
+    context.moveTo(foot.x, foot.y);
+    context.lineTo(end.x, end.y);
+    context.stroke();
   }
   for (const { kind, box } of city.solids) {
     const colour = SOLID_COLOURS[kind];

@@ -1,7 +1,8 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { isSurface, SURFACE_TOP, tileCentre, type DistrictLayout, type TileKind, type WorldLayout } from './district';
+import { isSurface, SURFACE_TOP, tileCentre, type DistrictLayout, type GroundPoint, type TileKind, type WorldLayout } from './district';
 import { rotate, type Quat, type Vec3 } from './geometry';
 import { seededRandom } from './random';
+import { hillHeight, hillRadiusAt, type Hill, type RopeBridge } from './island';
 
 /** The kinds of palm: tall leaning coconut, straight royal, shaggy fan, and short thick date palm. */
 export const PALM_KINDS = ['coconut-palm', 'royal-palm', 'fan-palm', 'date-palm'] as const;
@@ -69,6 +70,12 @@ const YARD_PALM_INSET = 0.9;
 
 const pickPalm = (palms: [PalmKind, number][], roll: number) => palms.find(([, chance]) => roll < chance)![0];
 
+/**
+ * Palms on a hill: how many places to try, how high over the water the lowest may stand and how far out from its top
+ * the highest (m), and how far they keep from the way up from a rope bridge (m).
+ */
+const ISLAND_PALMS = { tries: 16, aboveWater: 1.5, fromTop: 2, offTheWay: 3.5 };
+
 /** The seed of the Fixtures' placement: the same District always gets the same palms. */
 const PLACEMENT_SEED = 305;
 /**
@@ -114,20 +121,13 @@ export function placeFixtures(layout: Omit<DistrictLayout, 'fixtures'>): Fixture
         const seafront = kind === 'beach' && kindAt(r, c - 1) === 'promenade';
         const yard = kind === 'sidewalk' ? NEIGHBOURS.find(([dr, dc]) => kindAt(r + dr, c + dc) === 'park') : undefined;
         const palmChance = seafront ? PALM_CHANCE.seafront : yard ? PALM_CHANCE.besideYard : (PALM_CHANCE_ON[kind] ?? 0);
-        if (random() < palmChance) {
+        if (palmChance > 0 && random() < palmChance) {
           // Beside a yard, at the yard's edge of the sidewalk; elsewhere, anywhere round the tile's middle.
           const toYard = half - YARD_PALM_INSET;
           const foot = yard
             ? { x: x + (yard[1] === 0 ? jitter() : yard[1] * toYard), y: SURFACE_TOP[kind], z: z + (yard[0] === 0 ? jitter() : yard[0] * toYard) }
             : { x: x + jitter(), y: SURFACE_TOP[kind], z: z + jitter() };
-          const palmKind = pickPalm(seafront ? SEAFRONT_PALMS : PALMS_ON[yard ? 'park' : kind]!, random());
-          const palm: Fixture = {
-            kind: palmKind,
-            position: foot,
-            yaw: random() * Math.PI * 2,
-            tilt: (random() - 0.5) * 2 * LEAN[palmKind],
-            scale: 0.85 + random() * 0.3,
-          };
+          const palm = palmAt(pickPalm(seafront ? SEAFRONT_PALMS : PALMS_ON[yard ? 'park' : kind]!, random()), foot, random);
           if (clear(foot.x, foot.z)) fixtures.push(palm);
         }
       }
@@ -142,7 +142,45 @@ export function placeFixtures(layout: Omit<DistrictLayout, 'fixtures'>): Fixture
       }
     }),
   );
+  for (const hill of layout.hills) fixtures.push(...islandPalms(hill, layout.ropeBridges, random));
   return fixtures;
+}
+
+/** A palm of `kind` at `foot`, turned, leaning and sized at random. */
+function palmAt(kind: PalmKind, foot: Vec3, random: () => number): Fixture {
+  return {
+    kind,
+    position: foot,
+    yaw: random() * Math.PI * 2,
+    tilt: (random() - 0.5) * 2 * LEAN[kind],
+    scale: 0.85 + random() * 0.3,
+  };
+}
+
+/**
+ * Palms scattered over a hill's slopes, between its top and where it nears the water, clear of the way up from where
+ * a rope bridge reaches it to its middle.
+ */
+function islandPalms(hill: Hill, bridges: RopeBridge[], random: () => number): Fixture[] {
+  const { tries, aboveWater, fromTop, offTheWay } = ISLAND_PALMS;
+  const lowest = hillRadiusAt(hill, aboveWater);
+  const ways = bridges.filter(({ to }) => hillHeight(hill, to) !== undefined).map(({ to }) => [to, hill.centre] as const);
+  const palms: Fixture[] = [];
+  for (let i = 0; i < tries; i++) {
+    const angle = random() * Math.PI * 2;
+    const r = hill.top + fromTop + random() * (lowest - hill.top - fromTop);
+    const point = { x: hill.centre.x + r * Math.cos(angle), z: hill.centre.z + r * Math.sin(angle) };
+    const palm = palmAt(pickPalm(PALMS_ON.park!, random()), { ...point, y: hillHeight(hill, point)! }, random);
+    if (ways.every(([from, to]) => distanceToSegment(point, from, to) > offTheWay)) palms.push(palm);
+  }
+  return palms;
+}
+
+/** How far `point` is from the segment from `a` to `b`, on the ground. */
+function distanceToSegment(point: GroundPoint, a: GroundPoint, b: GroundPoint): number {
+  const [dx, dz] = [b.x - a.x, b.z - a.z];
+  const t = Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.z - a.z) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(point.x - (a.x + t * dx), point.z - (a.z + t * dz));
 }
 
 /** How a Fixture stands: turned by its yaw, then leaning by its tilt. */

@@ -62,15 +62,17 @@ describe('Water', () => {
   });
 
   it('ignores controls while the Player is drowning', async () => {
-    const game = await seasideGame();
-    hold(game, walkEast, 3);
-    const inWater = game.drainEvents().some((event) => event.type === 'player-drowning');
-    expect(inWater).toBe(true);
-
-    const before = game.snapshot().player.position;
-    hold(game, { ...walkEast, move: { x: 0, z: -1 }, run: true }, 0.3);
-    const after = game.snapshot().player.position;
-    expect(Math.abs(after.x - before.x)).toBeLessThan(0.2);
+    // Two games alike up to the drowning: in one the Player then runs north, in the other does nothing.
+    const drowning = async () => {
+      const game = await seasideGame();
+      for (let tick = 0; tick < 300 && game.snapshot().player.movement !== 'drowning'; tick++) game.step(walkEast);
+      expect(game.snapshot().player.movement).toBe('drowning');
+      return game;
+    };
+    const [running, still] = [await drowning(), await drowning()];
+    hold(running, { ...walkEast, move: { x: 0, z: -1 }, run: true }, 0.3);
+    hold(still, NO_INPUT, 0.3);
+    expect(running.snapshot().player.position).toEqual(still.snapshot().player.position);
   });
 
   it('wading in shallow water is fine: no Respawn', async () => {

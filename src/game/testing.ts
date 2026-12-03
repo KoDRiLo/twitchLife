@@ -1,8 +1,8 @@
-import type { CityDefinition, DistrictDefinition, DistrictLayout, LandmarkDefinition, PropKind, SolidKind } from './district';
+import type { CityDefinition, DistrictDefinition, DistrictLayout, GroundPoint, LandmarkDefinition, PropKind, SolidKind } from './district';
 import type { Box, Vec3 } from './geometry';
 import type { Fixture } from './fixtures';
 import type { VehicleKind } from './vehicleTypes';
-import { STEP_SECONDS, type Game, type InputFrame } from './game';
+import { NO_INPUT, STEP_SECONDS, type Game, type InputFrame } from './game';
 
 /** A Breakable Prop for a test layout: what it is and where it stands. */
 export interface PropSpot {
@@ -46,6 +46,8 @@ export function flatLayout(options: {
     ],
     water: [],
     waterLevel: -1,
+    hills: [],
+    ropeBridges: [],
     landmarks: [
       { name: 'start', kind: 'player-start', position: options.start ?? { x: 0, y: 0, z: 0 } },
       {
@@ -102,3 +104,43 @@ export function startingIn(
     }),
   };
 }
+
+/** Where the Player is, or their Vehicle while they sit in one. */
+export const where = (game: Game): Vec3 => {
+  const { player, vehicles } = game.snapshot();
+  return vehicles.find(({ id }) => id === player.vehicle)?.position ?? player.position;
+};
+
+/** Look yaws (rad): 0 looks north, and positive turns left. */
+export const NORTH = 0;
+export const WEST = Math.PI / 2;
+export const SOUTH = Math.PI;
+export const EAST = -Math.PI / 2;
+/** Running ahead on foot, and driving ahead. */
+export const walking: InputFrame = { ...NO_INPUT, move: { x: 0, z: 1 }, run: true };
+export const driving: InputFrame = { ...NO_INPUT, move: { x: 0, z: 1 } };
+
+/**
+ * Turns the look to `yaw` and holds `input` for up to `seconds`, until the Player (or their Vehicle) is `there`;
+ * `watch` sees where they are after every step.
+ */
+export function travel(
+  game: Game,
+  yaw: number,
+  input: InputFrame,
+  there: (at: Vec3) => boolean,
+  seconds: number,
+  watch?: (at: Vec3) => void,
+) {
+  game.step({ ...NO_INPUT, look: { yaw: yaw - game.snapshot().look.yaw, pitch: 0 } });
+  for (let tick = 0; tick < seconds / STEP_SECONDS && !there(where(game)); tick++) {
+    game.step(input);
+    watch?.(where(game));
+  }
+}
+
+/** The point `col` and `row` tiles (fractions too) from `layout`'s north-west corner, in metres. */
+export const tilePoint = (layout: DistrictLayout, col: number, row: number): GroundPoint => ({
+  x: layout.centre.x - layout.width / 2 + col * layout.grid.tileSize,
+  z: layout.centre.z - layout.depth / 2 + row * layout.grid.tileSize,
+});

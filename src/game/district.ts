@@ -1,4 +1,14 @@
-import type { Box, Quat, Vec3 } from './geometry';
+import { slabBetween, type Box, type Quat, type Vec3 } from './geometry';
+import {
+  hillHeight,
+  lighthouseSolids,
+  ropeBridgeGround,
+  ropeBridgeSolids,
+  type Hill,
+  type RopeBridge,
+  type HillDefinition,
+  type RopeBridgeDefinition,
+} from './island';
 import { placeFixtures, type Fixture } from './fixtures';
 import { VEHICLE_KINDS, type VehicleKind } from './vehicleTypes';
 
@@ -40,7 +50,18 @@ export type SurfaceKind = (typeof SURFACE_BY_CODE)[keyof typeof SURFACE_BY_CODE]
 export type BridgeKind = 'bridge-road' | 'bridge-sidewalk' | 'embankment' | 'railing';
 /** What stands solid on a tile, filling it: a building of some kind, or a stack of containers. */
 export type BlockKind = 'building' | 'mall' | 'warehouse' | 'containers' | 'house';
-export type SolidKind = SurfaceKind | BridgeKind | BlockKind | 'crane' | 'fountain' | 'fence' | 'edge';
+export type SolidKind =
+  | SurfaceKind
+  | BridgeKind
+  | BlockKind
+  | 'crane'
+  | 'fountain'
+  | 'fence'
+  | 'pier-railing'
+  | 'lighthouse'
+  | 'rope-bridge'
+  | 'rope-net'
+  | 'edge';
 /** What a single tile of the grid is: the Mall's, warehouses', containers' and houses' tiles are 'building' too. */
 export type TileKind = SurfaceKind | 'building' | 'crane' | 'fountain' | 'bridge-road' | 'bridge-sidewalk';
 
@@ -73,6 +94,10 @@ export interface DistrictDefinition {
   /** The tile grid, north (−Z) row first; each character is a tile code. */
   rows: string[];
   landmarks: LandmarkDefinition[];
+  /** Hills rising out of its sea: islands. */
+  hills?: HillDefinition[];
+  /** Rope bridges, from a platform over its ground (or a pier) to a hill. */
+  ropeBridges?: RopeBridgeDefinition[];
 }
 
 export interface LandmarkDefinition {
@@ -106,7 +131,7 @@ export interface Landmark {
 export interface Solid {
   kind: SolidKind;
   box: Box;
-  /** How the box is turned about its centre: only the Bridge's ramps and their railings are. */
+  /** How the box is turned about its centre: the Bridge's ramps, the shelf under the shallows, the Rope Bridge's planks. */
   rotation?: Quat;
 }
 
@@ -127,6 +152,10 @@ export interface WorldLayout {
   landmarks: Landmark[];
   /** Palms and street lamps: solid, they stand in the way. */
   fixtures: Fixture[];
+  /** Hills rising out of the sea, solid all over their surface (see hillMesh). */
+  hills: Hill[];
+  /** Rope bridges (see ropeBridgeShape). */
+  ropeBridges: RopeBridge[];
 }
 
 /** A District ready for the simulation and the renderer, in world coordinates. */
@@ -211,6 +240,15 @@ const RAILING_THICKNESS = 0.4;
  * other tile of it has an opening onto the sand.
  */
 const BEACH_FENCE = { height: 0.7, thickness: 0.12, opening: 2.4 };
+/**
+ * The shelf of sand under the shallows: it slopes from the beach down to the shallows' foot (SURFACE_TOP), then over
+ * the next tile of deep water down to its seabed; how thick its slabs are (m).
+ */
+const SHELF_THICKNESS = 1.5;
+/** How close to the rope bridge's height the ground at its far end must be (m). */
+const ROPE_BRIDGE_LANDING = 0.5;
+/** A pier: its wooden deck's thickness, and the railings along its sides over the water (m). */
+const PIER = { deck: 0.35, railing: 1, railingThickness: 0.15 };
 /** How high the fountain's basin rim stands over the plaza (m). */
 const FOUNTAIN_RIM = 0.6;
 /** The harbour's warehouses, and one container of a stack (m). */
@@ -233,7 +271,8 @@ export const SURFACE_TOP: Record<SurfaceKind, number> = {
   field: 0,
   quay: 0.15,
   pier: 0.3,
-  'shallow-water': -0.3,
+  // The foot of the shelf of sand under the shallows, which slopes up from it to the beach (see shelfSolids).
+  'shallow-water': -0.7,
   'deep-water': -3,
 };
 
@@ -241,8 +280,10 @@ export const SURFACE_TOP: Record<SurfaceKind, number> = {
 export const isSurface = (kind: TileKind): kind is SurfaceKind => kind in SURFACE_TOP;
 
 type BridgeTile = (typeof BRIDGE_BY_CODE)[keyof typeof BRIDGE_BY_CODE];
+type WaterKind = 'shallow-water' | 'deep-water';
 type Tile =
-  | { surface: SurfaceKind }
+  /** A pier's deck stands over water: `under` is which (see piersOverWater). */
+  | { surface: SurfaceKind; under?: WaterKind }
   | { building: number; block: BlockKind }
   | { fountain: true }
   | { crane: true }
@@ -292,6 +333,7 @@ interface Ground {
 }
 
 function groundOf(tile: Tile): Ground | undefined {
+  if ('surface' in tile && tile.under) return { kind: tile.under, top: SURFACE_TOP[tile.under], water: true };
   if ('surface' in tile) return { kind: tile.surface, top: SURFACE_TOP[tile.surface], water: isWater(tile) };
   if ('building' in tile) {
     return { kind: 'sidewalk', top: 0, on: { kind: tile.block, top: tile.building }, water: false };
@@ -374,6 +416,8 @@ export function buildCity(definition: CityDefinition): CityLayout {
     waterLevel: WATER_LEVEL,
     landmarks: districts.flatMap(({ landmarks }) => landmarks),
     fixtures: districts.flatMap(({ fixtures }) => fixtures),
+    hills: districts.flatMap(({ hills }) => hills),
+    ropeBridges: districts.flatMap(({ ropeBridges }) => ropeBridges),
     bounds: {
       west: Math.min(...rectangles.map(({ west }) => west)),
       east: Math.max(...rectangles.map(({ east }) => east)),
@@ -412,12 +456,14 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
   const columns = rows[0]?.length ?? 0;
   if (columns === 0) fail('the tile grid has no tiles');
 
-  const tiles: Tile[][] = rows.map((row, rowIndex) => {
-    if (row.length !== columns) fail(`row ${rowIndex} has ${row.length} tiles, expected ${columns}`);
-    return [...row].map(
-      (code, column) => parseTile(code) ?? fail(`unknown tile "${code}" at row ${rowIndex}, column ${column}`),
-    );
-  });
+  const tiles: Tile[][] = piersOverWater(
+    rows.map((row, rowIndex) => {
+      if (row.length !== columns) fail(`row ${rowIndex} has ${row.length} tiles, expected ${columns}`);
+      return [...row].map(
+        (code, column) => parseTile(code) ?? fail(`unknown tile "${code}" at row ${rowIndex}, column ${column}`),
+      );
+    }),
+  );
 
   const width = columns * tileSize;
   const depth = rows.length * tileSize;
@@ -455,18 +501,57 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     }
   });
 
+  solids.push(...shelfSolids(tiles, { toX, toZ }));
+  solids.push(...pierSolids(tiles, { toX, toZ }));
   solids.push(...bridgeSolids(tiles, { toX, toZ }, fail));
   solids.push(...beachFences(tiles, { toX, toZ }));
   solids.push(...craneLegs(tiles, { toX, toZ }));
 
+  const hills: Hill[] = (definition.hills ?? []).map(({ name, at, height, top, foot, lighthouse }) => ({
+    name,
+    centre: { x: toX(at.col), z: toZ(at.row) },
+    base: SURFACE_TOP['deep-water'],
+    height,
+    top,
+    foot,
+    lighthouse: lighthouse ?? false,
+  }));
+  /** How high a hill's surface stands out of the water at `point`, if one does. */
+  const hillTop = (point: GroundPoint) => {
+    const heights = hills.map((hill) => hillHeight(hill, point) ?? -Infinity);
+    const highest = Math.max(-Infinity, ...heights);
+    return highest > WATER_LEVEL ? highest : undefined;
+  };
+  const tileUnder = ({ x, z }: GroundPoint) =>
+    tiles[Math.floor((z - toZ(0)) / tileSize)]?.[Math.floor((x - toX(0)) / tileSize)];
+  solids.push(...hills.filter(({ lighthouse }) => lighthouse).flatMap(lighthouseSolids));
+  const ropeBridges: RopeBridge[] = (definition.ropeBridges ?? []).map(({ name, height, ...ends }) => {
+    const [from, to] = [ends.from, ends.to].map((at) => ({ x: toX(at.col), z: toZ(at.row) })) as [GroundPoint, GroundPoint];
+    const far = hillTop(to);
+    if (far === undefined || Math.abs(far - height) > ROPE_BRIDGE_LANDING) {
+      fail(`the rope bridge "${name}" must reach the ground at its far end, ${height} m up`);
+    }
+    const ground = ropeBridgeGround(from, to, height, (point) => {
+      const tile = tileUnder(point);
+      if (tile && 'surface' in tile && tile.surface === 'pier') return SURFACE_TOP.pier;
+      const below = tile && groundOf(tile);
+      if (!below || below.water || below.on) {
+        return fail(`the stairs of the rope bridge "${name}" must come down onto open ground or a pier`);
+      }
+      return below.top;
+    });
+    return { name, from, to, height, ground };
+  });
+  solids.push(...ropeBridges.flatMap(ropeBridgeSolids));
+
   const landmarks = buildLandmarks(definition.landmarks, fail, (at) => {
     const tile = tiles[Math.floor(at.row)]?.[Math.floor(at.col)];
     return at.row < 0 || at.col < 0 ? undefined : tile;
-  });
-  const placeLandmark = (landmark: LandmarkDefinition, tile: Tile & { surface: SurfaceKind }): Landmark => ({
+  }, (at) => hillTop({ x: toX(at.col), z: toZ(at.row) }));
+  const placeLandmark = (landmark: LandmarkDefinition, top: number): Landmark => ({
     name: landmark.name,
     kind: landmark.kind,
-    position: { x: toX(landmark.at.col), y: SURFACE_TOP[tile.surface], z: toZ(landmark.at.row) },
+    position: { x: toX(landmark.at.col), y: top, z: toZ(landmark.at.row) },
     ...(landmark.prop && { prop: landmark.prop }),
     ...(landmark.vehicle && { vehicle: landmark.vehicle, heading: HEADINGS[landmark.facing ?? 'north'] }),
     ...(landmark.label !== undefined && { label: landmark.label }),
@@ -480,7 +565,9 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     solids,
     water,
     waterLevel: WATER_LEVEL,
-    landmarks: landmarks.map(({ landmark, tile }) => placeLandmark(landmark, tile)),
+    landmarks: landmarks.map(({ landmark, top }) => placeLandmark(landmark, top)),
+    hills,
+    ropeBridges,
     grid: {
       tileSize,
       columns,
@@ -570,6 +657,96 @@ function bridgeSolids(
     }
   }
   return solids;
+}
+
+/** What the seabed under a tile is, if the tile is water or a pier over it. */
+const seabedOf = (tile: Tile | undefined): WaterKind | undefined =>
+  tile && 'surface' in tile ? (tile.under ?? (isWater(tile) ? (tile.surface as WaterKind) : undefined)) : undefined;
+
+/**
+ * `tiles` with each pier standing over the water its neighbours along it stand in (north, else south; deep water if
+ * neither is water), so the seabed runs on under it.
+ */
+function piersOverWater(tiles: Tile[][]): Tile[][] {
+  return tiles.map((row, r) =>
+    row.map((tile, c) => {
+      if (!('surface' in tile) || tile.surface !== 'pier') return tile;
+      const under = seabedOf(tiles[r - 1]?.[c]) ?? seabedOf(tiles[r + 1]?.[c]) ?? 'deep-water';
+      return { surface: 'pier', under };
+    }),
+  );
+}
+
+/**
+ * The shelf of sand under the shallows: along each row, every run of shallows slopes from the land beside it down to
+ * its foot, and on over the next tile of deep water down to the seabed.
+ */
+function shelfSolids(
+  tiles: Tile[][],
+  { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
+): Solid[] {
+  const solids: Solid[] = [];
+  const landTop = (tile: Tile | undefined) => {
+    const ground = tile && groundOf(tile);
+    return ground && !ground.water ? (ground.on?.top ?? ground.top) : undefined;
+  };
+  tiles.forEach((row, r) => {
+    const z = (toZ(r) + toZ(r + 1)) / 2;
+    const width = toZ(r + 1) - toZ(r);
+    const slope = (kind: SolidKind, from: Vec3, to: Vec3) => ({ kind, ...slabBetween(from, to, width, SHELF_THICKNESS) });
+    for (let start = 0; start < row.length; ) {
+      if (seabedOf(row[start]) !== 'shallow-water') {
+        start++;
+        continue;
+      }
+      let end = start + 1;
+      while (seabedOf(row[end]) === 'shallow-water') end++;
+      const [west, east] = [landTop(row[start - 1]), landTop(row[end])];
+      // Down from the land, towards the sea: a run with land on both sides, or neither, lies flat at its foot.
+      if ((west === undefined) !== (east === undefined)) {
+        const fromWest = west !== undefined;
+        const [shore, foot] = fromWest ? [toX(start), toX(end)] : [toX(end), toX(start)];
+        const seaward = fromWest ? 1 : -1;
+        const bottom = SURFACE_TOP['shallow-water'];
+        solids.push(slope('shallow-water', { x: shore, y: (west ?? east)!, z }, { x: foot, y: bottom, z }));
+        if (seabedOf(row[fromWest ? end : start - 1]) === 'deep-water') {
+          const seabed = SURFACE_TOP['deep-water'];
+          solids.push(slope('deep-water', { x: foot, y: bottom, z }, { x: foot + seaward * width, y: seabed, z }));
+        }
+      }
+      start = end;
+    }
+  });
+  return solids;
+}
+
+/** Each pier's wooden deck over the water, and its railings along every side that looks out over the water. */
+function pierSolids(
+  tiles: Tile[][],
+  { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
+): Solid[] {
+  const top = SURFACE_TOP.pier;
+  const { deck, railing, railingThickness: thick } = PIER;
+  const box = (x0: number, x1: number, z0: number, z1: number, bottom: number, height: number): Box => ({
+    center: { x: (x0 + x1) / 2, y: bottom + height / 2, z: (z0 + z1) / 2 },
+    halfExtents: { x: (x1 - x0) / 2, y: height / 2, z: (z1 - z0) / 2 },
+  });
+  const isPier = (tile: Tile | undefined) => tile !== undefined && 'surface' in tile && tile.surface === 'pier';
+  const overWater = (tile: Tile | undefined) => tile === undefined || isWater(tile);
+  return tiles.flatMap((row, r) =>
+    row.flatMap((tile, c): Solid[] => {
+      if (!isPier(tile)) return [];
+      const [x0, x1, z0, z1] = [toX(c), toX(c + 1), toZ(r), toZ(r + 1)];
+      const solids: Solid[] = [{ kind: 'pier', box: box(x0, x1, z0, z1, top - deck, deck) }];
+      const rail = (bounds: [number, number, number, number]) =>
+        solids.push({ kind: 'pier-railing', box: box(...bounds, top, railing) });
+      if (overWater(tiles[r - 1]?.[c])) rail([x0, x1, z0, z0 + thick]);
+      if (overWater(tiles[r + 1]?.[c])) rail([x0, x1, z1 - thick, z1]);
+      if (overWater(row[c - 1])) rail([x0, x0 + thick, z0, z1]);
+      if (overWater(row[c + 1])) rail([x1 - thick, x1, z0, z1]);
+      return solids;
+    }),
+  );
 }
 
 /** Each crane's four legs, square posts standing on the quay just inside its tile's corners. */
@@ -708,6 +885,7 @@ function buildLandmarks(
   definitions: LandmarkDefinition[],
   fail: (problem: string) => never,
   tileAt: (at: LandmarkDefinition['at']) => Tile | undefined,
+  hillTopAt: (at: LandmarkDefinition['at']) => number | undefined,
 ) {
   const names = new Set<string>();
   const placed = definitions.map((landmark) => {
@@ -720,7 +898,8 @@ function buildLandmarks(
     if ('fountain' in tile) return fail(`Landmark "${landmark.name}" is in the fountain`);
     if ('crane' in tile) return fail(`Landmark "${landmark.name}" is under a crane`);
     if ('bridge' in tile) return fail(`Landmark "${landmark.name}" is on the Bridge`);
-    if (isWater(tile)) return fail(`Landmark "${landmark.name}" is in the water`);
+    const onHill = hillTopAt(landmark.at);
+    if (isWater(tile) && onHill === undefined) return fail(`Landmark "${landmark.name}" is in the water`);
     if ((landmark.kind === 'breakable-prop') !== (landmark.prop !== undefined)) {
       return fail(`Landmark "${landmark.name}": only breakable-prop Landmarks say which prop stands there, and they must`);
     }
@@ -736,7 +915,7 @@ function buildLandmarks(
     if (landmark.facing && landmark.kind !== 'vehicle-parking') {
       return fail(`Landmark "${landmark.name}": only a parked Vehicle faces a way`);
     }
-    return { landmark, tile };
+    return { landmark, top: onHill ?? SURFACE_TOP[(tile as { surface: SurfaceKind }).surface] };
   });
 
   for (const kind of DISTRICT_LANDMARKS) {

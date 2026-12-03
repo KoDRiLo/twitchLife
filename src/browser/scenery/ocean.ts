@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { boundsCentre, type Bounds } from '../../game/district';
+import { boundsCentre, type Bounds, type GroundPoint } from '../../game/district';
 import { PALETTE } from './palette';
 
 /** How far the sea reaches past the City on every side (m), and how finely it is cut for its waves (m). */
@@ -10,6 +10,12 @@ const OCEAN_SEGMENT = 6;
  * so crests must stay lower than that or the sea would show through them.
  */
 const WAVE_HEIGHT = 0.08;
+/**
+ * Over the shallows the sea shows the sand under it: up to this deep (m) it turns from clear turquoise at the water's
+ * edge, this see-through, to the open sea's own colour and opacity. Where nothing says, the sea is this deep (m).
+ */
+const SHALLOWS = { depth: 2.4, opacity: 0.35 };
+const OPEN_SEA_DEPTH = 10;
 
 export interface Ocean {
   object: THREE.Object3D;
@@ -20,7 +26,7 @@ export interface Ocean {
  * One big animated sea plane at water level, out to the horizon; land simply stands above it.
  * Centred on the City, it surrounds it on every side, so its edges look out to sea rather than into a void.
  */
-export function createOcean(waterLevel: number, bounds: Bounds): Ocean {
+export function createOcean(waterLevel: number, bounds: Bounds, seabedAt: (point: GroundPoint) => number | undefined): Ocean {
   const uniforms = { uTime: { value: 0 } };
   const material = new THREE.MeshStandardMaterial({
     color: PALETTE.sea,
@@ -29,12 +35,18 @@ export function createOcean(waterLevel: number, bounds: Bounds): Ocean {
     transparent: true,
     opacity: 0.9,
   });
+  const shallowColour = new THREE.Color(PALETTE.seaShallow)
+    .toArray()
+    .map((channel) => channel.toFixed(3))
+    .join(', ');
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = uniforms.uTime;
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
         /* glsl */ `#include <common>
+        attribute float aDepth;
+        varying float vDepth;
         uniform float uTime;
         const float WAVE_HEIGHT = ${WAVE_HEIGHT.toFixed(3)};
         // Sum of a few travelling sine waves; returns height and its slope.
@@ -57,13 +69,35 @@ export function createOcean(waterLevel: number, bounds: Bounds): Ocean {
         /* glsl */ `vec3 wave = waves(position.xy);
         vec3 objectNormal = normalize(vec3(-wave.y, -wave.z, 1.0));`,
       )
-      .replace('#include <begin_vertex>', /* glsl */ `vec3 transformed = vec3(position.xy, wave.x);`);
+      .replace('#include <begin_vertex>', /* glsl */ `vec3 transformed = vec3(position.xy, wave.x);
+        vDepth = aDepth;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', /* glsl */ `#include <common>
+        varying float vDepth;`)
+      .replace(
+        '#include <color_fragment>',
+        /* glsl */ `#include <color_fragment>
+        float open = smoothstep(0.0, ${SHALLOWS.depth.toFixed(2)}, vDepth);
+        diffuseColor.rgb = mix(vec3(${shallowColour}), diffuseColor.rgb, open);
+        diffuseColor.a = mix(${SHALLOWS.opacity.toFixed(2)}, diffuseColor.a, open);`,
+      );
   };
 
   const size = Math.max(bounds.east - bounds.west, bounds.south - bounds.north) + 2 * OCEAN_MARGIN;
   const segments = Math.ceil(size / OCEAN_SEGMENT);
-  const ocean = new THREE.Mesh(new THREE.PlaneGeometry(size, size, segments, segments), material);
+  const geometry = new THREE.PlaneGeometry(size, size, segments, segments);
   const centre = boundsCentre(bounds);
+  // How deep the sea is at each vertex (the plane lies turned flat: its y runs north, against the world's z).
+  const position = geometry.getAttribute('position');
+  const depths = new Float32Array(position.count);
+  for (let i = 0; i < position.count; i++) {
+    const point = { x: centre.x + position.getX(i), z: centre.z - position.getY(i) };
+    const inside = point.x > bounds.west && point.x < bounds.east && point.z > bounds.north && point.z < bounds.south;
+    const seabed = inside ? seabedAt(point) : undefined;
+    depths[i] = seabed === undefined ? OPEN_SEA_DEPTH : waterLevel - seabed;
+  }
+  geometry.setAttribute('aDepth', new THREE.BufferAttribute(depths, 1));
+  const ocean = new THREE.Mesh(geometry, material);
   ocean.rotation.x = -Math.PI / 2;
   ocean.position.set(centre.x, waterLevel, centre.z);
 

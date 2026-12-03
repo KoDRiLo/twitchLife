@@ -13,6 +13,8 @@ export const PALETTE = {
   skyLight: '#ffc2e0',
   groundLight: '#3a2050',
   sea: '#167a8c',
+  /** The sea over the shallows, where the sand shows through. */
+  seaShallow: '#4fd6cf',
   /** The Player's hair, beard and eyebrows. */
   player: { hair: '#3a2418' },
   /** The Player's clothes: a Hawaiian shirt's print, trousers, shoes, and the sunglasses (lenses fade top to bottom). */
@@ -113,6 +115,26 @@ export const PALETTE = {
   },
   /** The sidewalks' paving: the joints, and the stones' tints (lightened by the sidewalk colour beneath). */
   paving: { joint: '#8f7f92', stones: ['#d6c6d3', '#cbb9c8', '#e0d2dc', '#c4b1c2', '#d9cbd0'] },
+  /** Wood weathered by the sea: the pier's and the rope bridge's boards in a few shades, the gaps between them, posts. */
+  wood: {
+    boards: ['#b08a63', '#a47f59', '#bd9670', '#9a7550', '#b5916b'],
+    gap: '#4a3626',
+    post: '#6e5038',
+  },
+  /** The lighthouse island: grass on its slopes, rock showing through, sand and wet sand at the water's edge. */
+  island: { grass: '#6cb85f', grassDark: '#4f9a52', rock: '#9a8f7c', sand: '#e9cf98', wetSand: '#b9a274' },
+  /** The lighthouse: white and red bands, its gallery and roof, the lantern's glow and the beam it sweeps round. */
+  lighthouse: {
+    white: '#f4f1ea',
+    red: '#d8344f',
+    trim: '#2d2b3a',
+    roof: '#b02a43',
+    lantern: '#fff2b8',
+    beam: '#fff6d0',
+    door: '#3a2a2a',
+  },
+  /** The rope bridge's ropes and nets. */
+  rope: { rope: '#d9c08a', net: '#c9ae78' },
   /** The low wooden fence between the promenade and the beach: weathered planks and darker posts. */
   beachFence: { rail: '#b8875a', post: '#86603f' },
   /** Palm Grove's houses: pastel walls, roofs, the shutters by their windows, and a lamp lit inside. */

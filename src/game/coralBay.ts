@@ -12,9 +12,9 @@ import { pelicanDocks } from './districts/pelicanDocks';
 export const coralBay: CityDefinition = {
   name: 'Coral Bay',
   districts: [
-    { district: oceanStrip, centre: { x: 0, z: 0 } },
-    { district: coralHeights, centre: { x: 42, z: -234 } },
-    { district: pelicanDocks, centre: { x: 42, z: 234 } },
-    { district: palmGrove, centre: { x: 42, z: -546 } },
+    { district: oceanStrip, centre: { x: 63, z: 0 } },
+    { district: coralHeights, centre: { x: 105, z: -234 } },
+    { district: pelicanDocks, centre: { x: 105, z: 234 } },
+    { district: palmGrove, centre: { x: 105, z: -546 } },
   ],
 };

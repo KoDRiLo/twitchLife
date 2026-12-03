@@ -4,22 +4,10 @@ import { buildCity, playerStart, tileCentre, tileKindAt, vehicleParkings, type C
 import { coralHeights as coralHeightsDefinition } from './districts/coralHeights';
 import { oceanStrip as oceanStripDefinition } from './districts/oceanStrip';
 import { palmGrove as palmGroveDefinition } from './districts/palmGrove';
-import { createGame, NO_INPUT, type Game, type InputFrame } from './game';
+import { createGame, NO_INPUT } from './game';
 import { groundDistance } from './geometry';
-import { hold, startingIn } from './testing';
+import { driving, hold, NORTH, SOUTH, startingIn, travel, walking, where } from './testing';
 
-/**
- * Turns the look to `yaw` (0 north, π south) and holds `input` for up to `seconds`, until the Player (or their
- * Vehicle) is `there`.
- */
-function travel(game: Game, yaw: number, input: InputFrame, there: (at: { z: number }) => boolean, seconds: number) {
-  game.step({ ...NO_INPUT, look: { yaw: yaw - game.snapshot().look.yaw, pitch: 0 } });
-  for (let tick = 0; tick < seconds * 60 && !there(where(game)); tick++) game.step(input);
-}
-const SOUTH = Math.PI;
-const NORTH = 0;
-const walking = { ...NO_INPUT, move: { x: 0, z: 1 }, run: true };
-const driving = { ...NO_INPUT, move: { x: 0, z: 1 } };
 
 /** A game of `definition`, the Player having got into the Vehicle parked beside them. */
 async function inTheVehicle(definition: CityDefinition, vehicle: string) {
@@ -31,10 +19,6 @@ async function inTheVehicle(definition: CityDefinition, vehicle: string) {
   return game;
 }
 const sedan = { name: 'test-sedan', kind: 'vehicle-parking' as const, vehicle: 'sedan' as const };
-const where = (game: Game) => {
-  const { player, vehicles } = game.snapshot();
-  return vehicles.find(({ id }) => id === player.vehicle)?.position ?? player.position;
-};
 
 describe('Coral Bay', () => {
   const city = buildCity(coralBay);

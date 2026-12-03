@@ -9,6 +9,7 @@ import { createVehicleBody, type DriverControls } from './vehicle';
 import { createVehicleSeat, type SeatVehicle } from './vehicleSeat';
 import { VEHICLE_TYPES } from './vehicleTypes';
 import { createTargets } from './targets';
+import { hillMesh } from './island';
 import { addFixtures } from './fixtures';
 import { createCombat } from './combat';
 import { createVehicleRespawn } from './vehicleRespawn';
@@ -75,6 +76,11 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
       center.z,
     );
     world.createCollider(rotation ? solid.setRotation(rotation) : solid);
+  }
+
+  for (const hill of layout.hills) {
+    const { vertices, indices } = hillMesh(hill);
+    world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, indices));
   }
 
   addFixtures(world, layout);

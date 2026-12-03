@@ -3,17 +3,20 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { WorldLayout } from '../../game/district';
 import { PALETTE } from './palette';
 
-/** The fence's look (m): posts this far apart, two rails across them. */
+/** A fence's look (m): posts this far apart, two rails across them. */
 const POST = { spacing: 1.2, size: 0.11 };
 /** The rails: how high each sits, as a share of the fence's height. */
 const RAIL = { height: 0.07, thickness: 0.04, at: [0.4, 0.86] };
 
-/** The low wooden fences between promenade and beach: posts and two rails, filling each fence solid. */
-export function createBeachFences(world: WorldLayout): THREE.Group {
+/**
+ * The wooden fences: the low ones between promenade and beach, and the piers' railings; posts and two rails, filling
+ * each fence's solid.
+ */
+export function createWoodenFences(world: WorldLayout): THREE.Group {
   const posts: THREE.BufferGeometry[] = [];
   const rails: THREE.BufferGeometry[] = [];
   for (const { kind, box } of world.solids) {
-    if (kind !== 'fence') continue;
+    if (kind !== 'fence' && kind !== 'pier-railing') continue;
     const { center, halfExtents: half } = box;
     const alongX = half.x > half.z;
     const length = 2 * (alongX ? half.x : half.z);
