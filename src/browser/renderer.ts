@@ -1,11 +1,20 @@
 import * as THREE from 'three';
 import { PLAYER_SHAPE, type DistrictDefinition } from '../game/game';
+import { ThirdPersonCamera } from './camera';
 import type { FrameView } from './loop';
 
-const CAMERA_OFFSET = new THREE.Vector3(0, 4, 8);
+/** Below this camera distance the Player turns see-through instead of filling the screen. */
+const SEE_THROUGH_DISTANCE = 1.2;
+
+const BOX_COLORS = ['#f6c6d9', '#a8e6e2', '#ffd59e', '#c9b6f2', '#f7a8a8'];
 
 export interface Renderer {
   render(view: FrameView): void;
+}
+
+/** Interpolates between two angles along the shorter way round. */
+function lerpAngle(from: number, to: number, alpha: number) {
+  return from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * alpha;
 }
 
 export function createRenderer(canvas: HTMLCanvasElement, district: DistrictDefinition): Renderer {
@@ -15,12 +24,12 @@ export function createRenderer(canvas: HTMLCanvasElement, district: DistrictDefi
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#ff9a8b');
 
-  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 500);
-
   scene.add(new THREE.HemisphereLight('#ffd1e8', '#3a2a5a', 1.2));
   const sun = new THREE.DirectionalLight('#ffb070', 2);
   sun.position.set(-20, 30, -10);
   scene.add(sun);
+
+  const obstacles: THREE.Object3D[] = [];
 
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(district.size, district.size),
@@ -28,27 +37,48 @@ export function createRenderer(canvas: HTMLCanvasElement, district: DistrictDefi
   );
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
+  obstacles.push(ground);
   scene.add(new THREE.GridHelper(district.size, district.size / 2, '#ff5fa2', '#7a6a8e'));
 
-  // Placeholder Player: the simulation capsule, with its origin moved to the feet.
-  const playerGeometry = new THREE.CapsuleGeometry(
+  district.boxes.forEach(({ center, halfExtents }, index) => {
+    const box = new THREE.Mesh(
+      new THREE.BoxGeometry(halfExtents.x * 2, halfExtents.y * 2, halfExtents.z * 2),
+      new THREE.MeshStandardMaterial({
+        color: BOX_COLORS[index % BOX_COLORS.length],
+        flatShading: true,
+      }),
+    );
+    box.position.set(center.x, center.y, center.z);
+    scene.add(box);
+    obstacles.push(box);
+  });
+
+  // Placeholder Player: the simulation capsule with its origin at the feet, plus a "nose" showing where it faces.
+  const player = new THREE.Group();
+  const bodyGeometry = new THREE.CapsuleGeometry(
     PLAYER_SHAPE.radius,
     PLAYER_SHAPE.halfHeight * 2,
     4,
     12,
   );
-  playerGeometry.translate(0, PLAYER_SHAPE.feetToCentre, 0);
-  const player = new THREE.Mesh(
-    playerGeometry,
-    new THREE.MeshStandardMaterial({ color: '#25d9e6', flatShading: true }),
-  );
+  bodyGeometry.translate(0, PLAYER_SHAPE.feetToCentre, 0);
+  const playerMaterials = [
+    new THREE.MeshStandardMaterial({ color: '#25d9e6', flatShading: true, transparent: true }),
+    new THREE.MeshStandardMaterial({ color: '#ff3d8b', transparent: true }),
+  ] as const;
+  player.add(new THREE.Mesh(bodyGeometry, playerMaterials[0]));
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.15, 0.3), playerMaterials[1]);
+  nose.position.set(0, 1.45, -PLAYER_SHAPE.radius);
+  player.add(nose);
   scene.add(player);
+
+  const thirdPerson = new ThirdPersonCamera(new THREE.PerspectiveCamera(60, 1, 0.1, 500), obstacles);
 
   const resize = () => {
     const { clientWidth: width, clientHeight: height } = canvas;
     webgl.setSize(width, height, false);
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
+    thirdPerson.camera.aspect = width / height;
+    thirdPerson.camera.updateProjectionMatrix();
   };
   window.addEventListener('resize', resize);
   resize();
@@ -61,11 +91,12 @@ export function createRenderer(canvas: HTMLCanvasElement, district: DistrictDefi
       from.copy(previous.player.position);
       to.copy(current.player.position);
       player.position.lerpVectors(from, to, alpha);
+      player.rotation.y = lerpAngle(previous.player.facing, current.player.facing, alpha);
 
-      camera.position.copy(player.position).add(CAMERA_OFFSET);
-      camera.lookAt(player.position.x, player.position.y + 1, player.position.z);
-
-      webgl.render(scene, camera);
+      const cameraDistance = thirdPerson.update(player.position, current.look);
+      const opacity = cameraDistance < SEE_THROUGH_DISTANCE ? 0.25 : 1;
+      for (const material of playerMaterials) material.opacity = opacity;
+      webgl.render(scene, thirdPerson.camera);
     },
   };
 }

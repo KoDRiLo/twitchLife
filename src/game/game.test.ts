@@ -4,6 +4,7 @@ import { createGame, NO_INPUT, STEP_SECONDS, type DistrictDefinition } from './g
 const flatTestDistrict: DistrictDefinition = {
   size: 40,
   playerSpawn: { x: 0, y: 5, z: 0 },
+  boxes: [],
 };
 
 function stepFor(game: Awaited<ReturnType<typeof createGame>>, seconds: number) {

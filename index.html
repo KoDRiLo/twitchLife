@@ -6,15 +6,43 @@
     <title>Coral Bay</title>
     <style>
       html, body { margin: 0; height: 100%; overflow: hidden; background: #1a0f2e; }
+      body { font: 16px/1.4 system-ui, sans-serif; color: #ffe3f3; }
       #game { display: block; width: 100%; height: 100%; }
       #status {
         position: fixed; inset: 0; display: grid; place-items: center;
-        color: #ffd6f0; font: 600 18px/1.4 system-ui, sans-serif; pointer-events: none;
+        font-weight: 600; font-size: 18px; pointer-events: none;
       }
+      #overlay {
+        position: fixed; inset: 0; display: grid; place-content: center; gap: 20px; text-align: center;
+        background: rgb(26 15 46 / 0.55); cursor: pointer; user-select: none;
+      }
+      #overlay[hidden] { display: none; }
+      #overlay-title {
+        font-size: 32px; font-weight: 800; letter-spacing: 0.04em;
+        color: #fff; text-shadow: 0 0 12px #ff3d8b, 0 0 28px #ff3d8b;
+      }
+      #controls { display: grid; grid-template-columns: auto auto; gap: 6px 18px; text-align: left; }
+      #controls kbd {
+        font: 600 14px/1 ui-monospace, monospace; padding: 4px 8px; border-radius: 6px;
+        background: rgb(255 255 255 / 0.12); border: 1px solid rgb(255 255 255 / 0.3);
+      }
+      #hud { position: fixed; top: 16px; right: 20px; pointer-events: none; }
+      #hud-health { font-size: 24px; font-weight: 800; color: #ff7aa8; text-shadow: 0 0 8px #ff3d8b; }
     </style>
   </head>
   <body>
     <canvas id="game"></canvas>
+    <div id="hud"><div id="hud-health"></div></div>
+    <div id="overlay" hidden>
+      <div id="overlay-title"></div>
+      <div id="controls">
+        <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span><span>рух</span>
+        <span><kbd>Shift</kbd></span><span>біг</span>
+        <span><kbd>Space</kbd></span><span>стрибок</span>
+        <span><kbd>Миша</kbd></span><span>огляд</span>
+        <span><kbd>Esc</kbd></span><span>пауза</span>
+      </div>
+    </div>
     <div id="status">Завантаження…</div>
     <script type="module" src="/src/main.ts"></script>
   </body>
