@@ -16,6 +16,8 @@ export function flatLayout(options: {
   size?: number;
   start?: Vec3;
   parking?: Vec3;
+  /** Target Dummy spots, named dummy-1, dummy-2… */
+  dummies?: Vec3[];
   solids?: (Box & { kind?: SolidKind })[];
 }): DistrictLayout {
   const size = options.size ?? 100;
@@ -34,6 +36,11 @@ export function flatLayout(options: {
       { name: 'start', kind: 'player-start', position: options.start ?? { x: 0, y: 0, z: 0 } },
       { name: 'parking', kind: 'vehicle-parking', position: options.parking ?? { x: half - 5, y: 0, z: 0 } },
       { name: 'shore', kind: 'shore', position: { x: 0, y: 0, z: half - 5 } },
+      ...(options.dummies ?? []).map((position, index) => ({
+        name: `dummy-${index + 1}`,
+        kind: 'target-dummy' as const,
+        position,
+      })),
     ],
     grid: { tileSize: size, columns: 1, rows: 1, kinds: [['road']] },
   };

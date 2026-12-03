@@ -13,6 +13,8 @@ const BINDINGS = {
   /** Space is jump on foot and the handbrake in a Vehicle. */
   jump: ['Space'],
   interact: ['KeyF'],
+  /** The left mouse button, while the game holds the pointer. */
+  attack: ['Mouse0'],
 } as const satisfies Record<string, readonly string[]>;
 
 type Action = keyof typeof BINDINGS;
@@ -47,6 +49,14 @@ export function createKeyboardMouseInput(canvas: HTMLCanvasElement): KeyboardMou
     tapped.add(action);
   });
   window.addEventListener('keyup', (event) => heldCodes.delete(event.code));
+  // Mouse buttons count only while the game holds the pointer, so the click that captures it does not attack.
+  window.addEventListener('mousedown', (event) => {
+    const action = ACTION_BY_CODE.get(`Mouse${event.button}`);
+    if (!action || document.pointerLockElement !== canvas) return;
+    heldCodes.add(`Mouse${event.button}`);
+    tapped.add(action);
+  });
+  window.addEventListener('mouseup', (event) => heldCodes.delete(`Mouse${event.button}`));
   window.addEventListener('blur', () => heldCodes.clear());
   window.addEventListener('mousemove', (event) => {
     if (document.pointerLockElement !== canvas) return;
@@ -74,6 +84,7 @@ export function createKeyboardMouseInput(canvas: HTMLCanvasElement): KeyboardMou
         jump: active('jump'),
         interact: active('interact'),
         handbrake: active('jump'),
+        attack: active('attack'),
         look: { yaw: -mouseX * MOUSE_SENSITIVITY, pitch: -mouseY * MOUSE_SENSITIVITY },
       };
       tapped.clear();

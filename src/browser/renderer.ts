@@ -4,11 +4,13 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { isSeated, PLAYER_SHAPE, type Look } from '../game/game';
+import { isSeated, PLAYER_SHAPE, type CombatSnapshot, type GameEvent, type GameSnapshot, type Look } from '../game/game';
 import type { DistrictLayout, SurfaceKind } from '../game/district';
 import { lerpAngle } from '../game/angles';
 import { ThirdPersonCamera, type Framing } from './camera';
 import { createVehicleModel } from './vehicleModel';
+import { createDummyModels } from './dummyModels';
+import { createEffects } from './effects';
 import type { FrameView } from './loop';
 import { createSky, SUN_DIRECTION } from './scenery/sky';
 import { createOcean } from './scenery/ocean';
@@ -31,6 +33,18 @@ const FOG_FAR = 380;
 
 export interface Renderer {
   render(view: FrameView): void;
+  /** Starts the visual reactions to what just happened (hits, knock-downs, Respawns). */
+  handle(events: GameEvent[]): void;
+}
+
+/** Shoulder height of the placeholder Player's punching arm. */
+const ARM_HEIGHT = 1.25;
+const ARM_REACH = 0.55;
+
+/** How far the punching arm is thrust out, 0..1, over a punch: quick out, slower back. */
+function jab({ state, progress }: CombatSnapshot) {
+  if (state !== 'punching') return 0;
+  return progress < 0.35 ? progress / 0.35 : 1 - (progress - 0.35) / 0.65;
 }
 
 /** Ground surfaces (roads, sidewalks, beach, seabed…), one merged mesh per kind of surface. */
@@ -51,7 +65,11 @@ function createGround(district: DistrictLayout) {
   return ground;
 }
 
-export function createRenderer(canvas: HTMLCanvasElement, district: DistrictLayout): Renderer {
+export function createRenderer(
+  canvas: HTMLCanvasElement,
+  district: DistrictLayout,
+  initial: GameSnapshot,
+): Renderer {
   // The composer renders into its own targets, so the canvas's own antialiasing would only cost time.
   const webgl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   webgl.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
@@ -91,7 +109,18 @@ export function createRenderer(canvas: HTMLCanvasElement, district: DistrictLayo
   const nose = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.15, 0.3), noseMaterial);
   nose.position.set(0, NOSE_HEIGHT, -PLAYER_SHAPE.radius);
   player.add(nose);
+  // Two fists; the Combo alternates right, left, then both for the finisher.
+  const fists = [-1, 1].map((side) => {
+    const fist = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.2), noseMaterial);
+    fist.position.set(side * (PLAYER_SHAPE.radius + 0.05), ARM_HEIGHT, -0.1);
+    player.add(fist);
+    return { fist, side };
+  });
   scene.add(player);
+
+  const dummies = createDummyModels(initial.dummies);
+  const effects = createEffects();
+  scene.add(dummies.object, effects.object);
 
   const vehicle = createVehicleModel();
   scene.add(vehicle.object);
@@ -124,13 +153,31 @@ export function createRenderer(canvas: HTMLCanvasElement, district: DistrictLayo
   const to = new THREE.Vector3();
   const look: Look = { yaw: 0, pitch: 0 };
   const startTime = performance.now();
+  let lastFrame = startTime;
 
   return {
+    handle(events) {
+      dummies.handle(events);
+      effects.handle(events);
+    },
+
     render({ previous, current, alpha }) {
       from.copy(previous.player.position);
       to.copy(current.player.position);
       player.position.lerpVectors(from, to, alpha);
       player.rotation.y = lerpAngle(previous.player.facing, current.player.facing, alpha);
+      const { combat } = current.player;
+      const thrust = jab(combat);
+      for (const { fist, side } of fists) {
+        const punching = combat.comboStep === 3 || (combat.comboStep % 2 === 1 ? side > 0 : side < 0);
+        fist.position.z = -0.1 - (punching ? thrust * ARM_REACH : 0);
+      }
+
+      const now = performance.now();
+      const seconds = Math.min(0.1, (now - lastFrame) / 1000);
+      lastFrame = now;
+      dummies.update(current.dummies, seconds);
+      effects.update(seconds);
 
       look.yaw = lerpAngle(previous.look.yaw, current.look.yaw, alpha);
       look.pitch = previous.look.pitch + (current.look.pitch - previous.look.pitch) * alpha;

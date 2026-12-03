@@ -31,13 +31,15 @@
       #hud-hint { position: fixed; left: 50%; bottom: 12%; transform: translateX(-50%); padding: 6px 14px;
         font-size: 20px; font-weight: 800; color: #fff; background: rgba(40, 8, 60, 0.55); border: 2px solid #25d9e6;
         border-radius: 8px; text-shadow: 0 0 8px #25d9e6; pointer-events: none; }
+      #hud-weapon { margin-top: 6px; font-size: 18px; font-weight: 800; color: #fff; text-align: right;
+        text-shadow: 0 0 8px #25d9e6; }
       #hud-health { font-size: 24px; font-weight: 800; color: #ff7aa8; text-shadow: 0 0 8px #ff3d8b; }
     </style>
   </head>
   <body>
     <canvas id="game"></canvas>
     <div id="fade"></div>
-    <div id="hud"><div id="hud-health"></div></div>
+    <div id="hud"><div id="hud-health"></div><div id="hud-weapon"></div></div>
     <div id="hud-hint" hidden></div>
     <div id="overlay" hidden>
       <div id="overlay-title"></div>
@@ -46,6 +48,7 @@
         <span><kbd>Shift</kbd></span><span>біг</span>
         <span><kbd>Space</kbd></span><span>стрибок / ручник</span>
         <span><kbd>F</kbd></span><span>сісти в машину / вийти</span>
+        <span><kbd>ЛКМ</kbd></span><span>удар (кілька поспіль — комбо)</span>
         <span><kbd>Миша</kbd></span><span>огляд</span>
         <span><kbd>Esc</kbd></span><span>пауза</span>
       </div>

@@ -7,11 +7,16 @@ import { clamp } from './numbers';
 import { createPlayerBody } from './player';
 import { createVehicleBody, type DriverControls } from './vehicle';
 import { createVehicleSeat } from './vehicleSeat';
+import { createTargetDummies, DUMMY_CLEARANCE } from './targetDummies';
+import { createFists } from './fists';
+import { PLAYER_SHAPE } from './player';
 import { isOutOfDepth, nearestShore } from './water';
 
 export * from './model';
 export { PLAYER_SHAPE } from './player';
 export { VEHICLE_SHAPE } from './vehicle';
+export { DUMMY_SHAPE } from './targetDummies';
+export type { Vec3 } from './geometry';
 
 const PLAYER_MAX_HEALTH = 100;
 const PITCH_MIN = -1.0;
@@ -76,6 +81,16 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
     emit,
   });
   const standing = () => !drowning && player.onGround;
+  const dummies = createTargetDummies(world, district);
+  const fists = createFists(world, player, dummies);
+  let attackHeld = false;
+  /** Whether the Player or the Vehicle is on a Target Dummy's spot. */
+  const spotTaken = (spot: Vec3) => {
+    const feet = player.feet();
+    const playerThere =
+      !seat.seated() && Math.hypot(feet.x - spot.x, feet.z - spot.z) < DUMMY_CLEARANCE + PLAYER_SHAPE.radius;
+    return playerThere || vehicle.distanceTo(spot) < DUMMY_CLEARANCE;
+  };
 
   const updateLook = (input: InputFrame) => {
     look.yaw = angleBetween(0, look.yaw + input.look.yaw);
@@ -100,7 +115,7 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
       }
     }
 
-    const stand = drowning || seat.mode === 'entering';
+    const stand = drowning || seat.mode === 'entering' || fists.punching;
     const { landed } = player.step(stand ? NO_INPUT : input, look.yaw);
     // Sinking onto the seabed while Drowning is not a landing worth telling anyone about.
     if (landed && !drowning) emit({ type: 'player-landed', tick: tick + 1 });
@@ -127,7 +142,16 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
       // Just sat down: the look swings behind the Vehicle straight away.
       if (seat.seated() && !wasSeated) secondsSinceLook = LOOK_RECENTRE_DELAY;
 
+      const attackPressed = input.attack && !attackHeld;
+      attackHeld = input.attack;
+      // Fighting is for the Player on foot only: no punches while Drowning, Entering or in the Vehicle.
+      const canFight = seat.mode === 'on-foot' && !drowning;
+      if (!canFight) fists.stop();
+      else if (attackPressed) fists.press(look.yaw);
+      fists.step(tick + 1, look.yaw, emit);
+
       if (!seat.seated()) stepOnFoot(input);
+      dummies.step(tick + 1, spotTaken, emit);
       vehicle.step(driving(input));
 
       world.step();
@@ -152,6 +176,8 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
           mode: seat.mode,
           canEnterVehicle: seat.canEnter(standing()),
           health,
+          weapon: 'fists',
+          combat: fists.snapshot(),
         },
         vehicle: {
           position: vehicle.position(),
@@ -162,6 +188,7 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
           wheelSpin: vehicle.wheelSpin(),
           occupied: seat.mode !== 'on-foot',
         },
+        dummies: dummies.snapshot(),
         look: { ...look },
       };
     },

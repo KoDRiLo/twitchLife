@@ -21,9 +21,9 @@ async function main() {
 
   const district = buildDistrict(oceanStrip);
   const game = await createGame(district);
-  const renderer = createRenderer(canvas, district);
+  const renderer = createRenderer(canvas, district, game.snapshot());
   const input = createKeyboardMouseInput(canvas);
-  const hud = createHud({ health: element('#hud-health'), hint: element('#hud-hint') });
+  const hud = createHud({ health: element('#hud-health'), hint: element('#hud-hint'), weapon: element('#hud-weapon') });
   const fade = createFade(element('#fade'));
 
   let debug: DebugBridge | undefined;
@@ -40,6 +40,7 @@ async function main() {
     },
     onEvents: (events: GameEvent[]) => {
       fade.handle(events);
+      renderer.handle(events);
       debug?.record(events);
     },
   });

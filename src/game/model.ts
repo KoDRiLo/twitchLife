@@ -23,6 +23,8 @@ export interface InputFrame {
   interact: boolean;
   /** Held handbrake, in a Vehicle. */
   handbrake: boolean;
+  /** Held attack; an attack starts only on the step it goes from released to held. */
+  attack: boolean;
   /** Change of look direction for this step. */
   look: Look;
 }
@@ -33,6 +35,7 @@ export const NO_INPUT: InputFrame = {
   jump: false,
   interact: false,
   handbrake: false,
+  attack: false,
   look: { yaw: 0, pitch: 0 },
 };
 
@@ -45,6 +48,28 @@ export type PlayerMode = 'on-foot' | 'entering' | 'in-vehicle' | 'exiting';
 /** In the Vehicle's seat: In vehicle, or Exiting (still sitting while the Vehicle stops). */
 export const isSeated = (mode: PlayerMode) => mode === 'in-vehicle' || mode === 'exiting';
 
+/** What the Player fights with. */
+export type Weapon = 'fists';
+
+/** The combat layer, alongside movement: punching (with the Combo step) or nothing. */
+export interface CombatSnapshot {
+  state: 'none' | 'punching';
+  /** Step of the current Combo, 1–3; 0 when no Combo is going. */
+  comboStep: number;
+  /** How far through the current punch, 0..1. */
+  progress: number;
+}
+
+export interface DummySnapshot {
+  /** The name of the Landmark it stands on. */
+  id: LandmarkName;
+  /** Its spot on the ground. */
+  position: Vec3;
+  state: 'standing' | 'down';
+  /** Seconds until it may Respawn while down (it waits longer if its spot is taken); 0 when standing. */
+  respawnIn: number;
+}
+
 export interface PlayerSnapshot {
   /** Position of the Player's feet. */
   position: Vec3;
@@ -56,6 +81,8 @@ export interface PlayerSnapshot {
   /** On foot and close enough to the Vehicle to Enter it. */
   canEnterVehicle: boolean;
   health: number;
+  weapon: Weapon;
+  combat: CombatSnapshot;
 }
 
 export interface VehicleSnapshot {
@@ -78,6 +105,7 @@ export interface GameSnapshot {
   tick: number;
   player: PlayerSnapshot;
   vehicle: VehicleSnapshot;
+  dummies: DummySnapshot[];
   /** Where the Player looks. */
   look: Look;
 }
@@ -89,8 +117,21 @@ export type GameEvent =
   /** Something came back at a Landmark. */
   | { type: 'respawn'; tick: number; subject: RespawnSubject; landmark: LandmarkName }
   | { type: 'vehicle-entered'; tick: number }
-  | { type: 'vehicle-exited'; tick: number };
+  | { type: 'vehicle-exited'; tick: number }
+  /** A Fists punch reached its striking moment at `point`; `hit` tells whether it landed on a target. */
+  | { type: 'punch'; tick: number; comboStep: number; hit: boolean; point: Vec3 }
+  /** A target took a hit at `point`, struck along `direction`. */
+  | {
+      type: 'target-hit';
+      tick: number;
+      target: LandmarkName;
+      weapon: Weapon;
+      point: Vec3;
+      direction: Vec3;
+      knockback: boolean;
+    }
+  | { type: 'dummy-knocked-down'; tick: number; dummy: LandmarkName };
 
-/** What can Respawn; Vehicles, Target Dummies and Breakable Props join later. */
-export type RespawnSubject = 'player';
+/** What can Respawn; Vehicles and Breakable Props join later. */
+export type RespawnSubject = 'player' | 'target-dummy';
 export type LandmarkName = string;

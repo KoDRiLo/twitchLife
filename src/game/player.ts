@@ -40,6 +40,8 @@ export type Locomotion = 'idle' | 'walk' | 'run' | 'airborne';
 export interface PlayerBody {
   /** Moves the body for one step; `lookYaw` makes movement relative to the look direction. Returns true on landing. */
   step(input: Pick<InputFrame, 'move' | 'run' | 'jump'>, lookYaw: number): { landed: boolean };
+  /** Turns the body to face `yaw` at once. */
+  face(yaw: number): void;
   /** Turns the body's collider on or off (off while the Player sits in a Vehicle). */
   setSolid(solid: boolean): void;
   /** Puts the body's feet at `feet`, standing still on the ground there. */
@@ -120,6 +122,10 @@ export function createPlayerBody(world: RAPIER.World, start: Vec3): PlayerBody {
 
       locomotion = !onGround ? 'airborne' : !wanted.moving ? 'idle' : input.run ? 'run' : 'walk';
       return { landed: onGround && !wasOnGround };
+    },
+
+    face(yaw) {
+      facing = angleBetween(0, yaw);
     },
 
     setSolid(solid) {
