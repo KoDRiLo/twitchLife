@@ -13,8 +13,12 @@ const BINDINGS = {
   /** Space is jump on foot and the handbrake in a Vehicle. */
   jump: ['Space'],
   interact: ['KeyF'],
-  /** The left mouse button, while the game holds the pointer. */
+  /** Mouse buttons count only while the game holds the pointer. */
   attack: ['Mouse0'],
+  aim: ['Mouse2'],
+  reload: ['KeyR'],
+  fists: ['Digit1'],
+  pistol: ['Digit2'],
 } as const satisfies Record<string, readonly string[]>;
 
 type Action = keyof typeof BINDINGS;
@@ -39,6 +43,8 @@ export function createKeyboardMouseInput(canvas: HTMLCanvasElement): KeyboardMou
   const tapped = new Set<Action>();
   let mouseX = 0;
   let mouseY = 0;
+  /** Mouse wheel notches since the last read: positive scrolls down (next Weapon). */
+  let wheel = 0;
 
   window.addEventListener('keydown', (event) => {
     const action = ACTION_BY_CODE.get(event.code);
@@ -58,6 +64,15 @@ export function createKeyboardMouseInput(canvas: HTMLCanvasElement): KeyboardMou
   });
   window.addEventListener('mouseup', (event) => heldCodes.delete(`Mouse${event.button}`));
   window.addEventListener('blur', () => heldCodes.clear());
+  canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+  window.addEventListener(
+    'wheel',
+    (event) => {
+      if (document.pointerLockElement !== canvas || event.deltaY === 0) return;
+      wheel += Math.sign(event.deltaY);
+    },
+    { passive: true },
+  );
   window.addEventListener('mousemove', (event) => {
     if (document.pointerLockElement !== canvas) return;
     mouseX += event.movementX;
@@ -74,6 +89,7 @@ export function createKeyboardMouseInput(canvas: HTMLCanvasElement): KeyboardMou
     tapped.clear();
     mouseX = 0;
     mouseY = 0;
+    wheel = 0;
   };
 
   return {
@@ -85,11 +101,16 @@ export function createKeyboardMouseInput(canvas: HTMLCanvasElement): KeyboardMou
         interact: active('interact'),
         handbrake: active('jump'),
         attack: active('attack'),
+        aim: active('aim'),
+        reload: active('reload'),
+        selectWeapon: tapped.has('fists') ? 'fists' : tapped.has('pistol') ? 'pistol' : null,
+        cycleWeapon: Math.sign(wheel),
         look: { yaw: -mouseX * MOUSE_SENSITIVITY, pitch: -mouseY * MOUSE_SENSITIVITY },
       };
       tapped.clear();
       mouseX = 0;
       mouseY = 0;
+      wheel = 0;
       return frame;
     },
     reset,

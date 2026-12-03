@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { DistrictLayout } from '../../game/district';
 import type { Box } from '../../game/geometry';
 import { PALETTE } from './palette';
-import { pick, seededRandom } from './random';
+import { pick, seededRandom } from '../../game/random';
 import { addTo, glowMaterial } from './helpers';
 
 /** Size of one window cell on a facade, in metres (one storey high). */

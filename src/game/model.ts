@@ -25,6 +25,14 @@ export interface InputFrame {
   handbrake: boolean;
   /** Held attack; an attack starts only on the step it goes from released to held. */
   attack: boolean;
+  /** Held aim (Pistol). */
+  aim: boolean;
+  /** Held reload; acts only on the step it goes from released to held. */
+  reload: boolean;
+  /** A Weapon picked directly this step (keys 1/2), if any. */
+  selectWeapon: Weapon | null;
+  /** Steps through the Weapons this step (mouse wheel): +1 next, -1 previous, 0 none. */
+  cycleWeapon: number;
   /** Change of look direction for this step. */
   look: Look;
 }
@@ -36,6 +44,10 @@ export const NO_INPUT: InputFrame = {
   interact: false,
   handbrake: false,
   attack: false,
+  aim: false,
+  reload: false,
+  selectWeapon: null,
+  cycleWeapon: 0,
   look: { yaw: 0, pitch: 0 },
 };
 
@@ -48,8 +60,16 @@ export type PlayerMode = 'on-foot' | 'entering' | 'in-vehicle' | 'exiting';
 /** In the Vehicle's seat: In vehicle, or Exiting (still sitting while the Vehicle stops). */
 export const isSeated = (mode: PlayerMode) => mode === 'in-vehicle' || mode === 'exiting';
 
-/** What the Player fights with. */
-export type Weapon = 'fists';
+/** What the Player fights with, in the order the mouse wheel steps through them. */
+export const WEAPONS = ['fists', 'pistol'] as const;
+export type Weapon = (typeof WEAPONS)[number];
+
+export interface PistolSnapshot {
+  magazine: number;
+  capacity: number;
+  /** How far through a Reload, 0..1; null when not reloading. */
+  reloading: number | null;
+}
 
 /** Step of a Combo: 1–3, or 0 when no Combo is going. */
 export type ComboStep = 0 | 1 | 2 | 3;
@@ -87,6 +107,9 @@ export interface PlayerSnapshot {
   health: number;
   weapon: Weapon;
   combat: CombatSnapshot;
+  /** Aiming the Pistol over the shoulder. */
+  aiming: boolean;
+  pistol: PistolSnapshot;
 }
 
 export interface VehicleSnapshot {
@@ -137,7 +160,21 @@ export type GameEvent =
       direction: Vec3;
       knockback: boolean;
     }
-  | { type: 'dummy-knocked-down'; tick: number; dummy: LandmarkName };
+  | { type: 'dummy-knocked-down'; tick: number; dummy: LandmarkName }
+  /**
+   * The Pistol fired from `from` along `direction`; `impact` is where the bullet stopped (nothing within range: none),
+   * `target` the Target Dummy it hit, if any.
+   */
+  | {
+      type: 'shot';
+      tick: number;
+      from: Vec3;
+      direction: Vec3;
+      impact?: { point: Vec3; normal: Vec3 };
+      target?: LandmarkName;
+    }
+  | { type: 'reload-started'; tick: number }
+  | { type: 'reload-finished'; tick: number };
 
 /** What can Respawn; Breakable Props join later. */
 export type RespawnSubject = 'player' | 'vehicle' | 'target-dummy';

@@ -8,7 +8,7 @@ import { createPlayerBody, PLAYER_SHAPE } from './player';
 import { createVehicleBody, type DriverControls } from './vehicle';
 import { createVehicleSeat } from './vehicleSeat';
 import { createTargetDummies } from './targetDummies';
-import { createFists } from './fists';
+import { createCombat } from './combat';
 import { createVehicleRespawn } from './vehicleRespawn';
 import { isOutOfDepth, nearestShore } from './water';
 
@@ -16,6 +16,7 @@ export * from './model';
 export { PLAYER_SHAPE } from './player';
 export { VEHICLE_SHAPE } from './vehicle';
 export { DUMMY_SHAPE } from './targetDummies';
+export { aimViewpoint, SHOULDER } from './combat';
 export type { Vec3 } from './geometry';
 
 const PLAYER_MAX_HEALTH = 100;
@@ -23,8 +24,6 @@ const PITCH_MIN = -1.0;
 const PITCH_MAX = 0.6;
 /** How long Drowning lasts (the screen fades) before the Respawn on the shore, in seconds. */
 const DROWNING_SECONDS = 1.2;
-/** While punching the Player still moves, at this fraction of walking speed. */
-const PUNCHING_PACE = 0.4;
 /** In a Vehicle the look swings back behind it once the mouse has been still this long (s)… */
 const LOOK_RECENTRE_DELAY = 1;
 /** …at this rate (1/s)… */
@@ -89,8 +88,7 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
   });
   const standing = () => !drowning && player.onGround;
   const dummies = createTargetDummies(world, district);
-  const fists = createFists(world, player, dummies);
-  let attackHeld = false;
+  const combat = createCombat(world, player, dummies);
   const updateLook = (input: InputFrame) => {
     look.yaw = angleBetween(0, look.yaw + input.look.yaw);
     look.pitch = clamp(look.pitch + input.look.pitch, PITCH_MIN, PITCH_MAX);
@@ -115,11 +113,8 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
     }
 
     const stand = drowning || seat.mode === 'entering';
-    const moving = fists.punching
-      ? { ...input, run: false, move: { x: input.move.x * PUNCHING_PACE, z: input.move.z * PUNCHING_PACE } }
-      : input;
-    // While punching the body keeps facing the punch.
-    const { landed } = player.step(stand ? NO_INPUT : moving, look.yaw, !fists.punching);
+    const fighting = combat.restrain(input);
+    const { landed } = player.step(stand ? NO_INPUT : fighting.input, look.yaw, fighting.turn);
     // Sinking onto the seabed while Drowning is not a landing worth telling anyone about.
     if (landed && !drowning) emit({ type: 'player-landed', tick: tick + 1 });
 
@@ -145,13 +140,8 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
       // Just sat down: the look swings behind the Vehicle straight away.
       if (seat.seated() && !wasSeated) secondsSinceLook = LOOK_RECENTRE_DELAY;
 
-      const attackPressed = input.attack && !attackHeld;
-      attackHeld = input.attack;
-      // Fighting is for the Player on foot only: no punches while Drowning, Entering or in the Vehicle.
-      const canFight = seat.mode === 'on-foot' && !drowning;
-      if (!canFight) fists.stop();
-      else if (attackPressed) fists.press(look.yaw);
-      fists.step(tick + 1, look.yaw, emit);
+      // Fighting is for the Player on foot only: not while Drowning, Entering or in the Vehicle.
+      combat.step(input, seat.mode === 'on-foot' && !drowning, look, tick + 1, emit);
 
       // Driven into deep water: the Player is thrown out into the sea (and Drowns, then Respawns on the shore).
       if (seat.occupied() && vehicleSunk()) {
@@ -192,8 +182,7 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
           mode: seat.mode,
           canEnterVehicle: seat.canEnter(standing()),
           health,
-          weapon: 'fists',
-          combat: fists.snapshot(),
+          ...combat.snapshot(),
         },
         vehicle: {
           position: vehicle.position(),

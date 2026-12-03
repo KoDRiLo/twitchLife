@@ -4,13 +4,14 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { isSeated, PLAYER_SHAPE, type CombatSnapshot, type GameEvent, type GameSnapshot, type Look } from '../game/game';
+import { aimViewpoint, isSeated, PLAYER_SHAPE, type CombatSnapshot, type GameEvent, type GameSnapshot, type Look } from '../game/game';
 import type { DistrictLayout, SurfaceKind } from '../game/district';
 import { lerpAngle } from '../game/angles';
-import { ThirdPersonCamera, type Framing } from './camera';
+import { ON_FOOT_FRAMING, ThirdPersonCamera, type Framing } from './camera';
 import { createVehicleModel } from './vehicleModel';
 import { createDummyModels } from './dummyModels';
 import { createEffects } from './effects';
+import { createShotEffects } from './shotEffects';
 import type { FrameView } from './loop';
 import { createSky, SUN_DIRECTION } from './scenery/sky';
 import { createOcean } from './scenery/ocean';
@@ -24,6 +25,16 @@ const SEE_THROUGH_DISTANCE = 1.2;
 
 /** Height of the facing marker on the placeholder Player, roughly at the face. */
 const NOSE_HEIGHT = 1.45;
+
+/** Aiming: the camera sits close behind the aim point over the Player's shoulder, zoomed in. */
+const AIM_DISTANCE = 2.6;
+const FIELD_OF_VIEW = 60;
+const AIM_FIELD_OF_VIEW = 42;
+/** How fast the camera moves into and out of the aiming view (1/s). */
+const AIM_BLEND_RATE = 10;
+/** Where the gun sits in the right hand, relative to the Player's feet: lowered, and raised to the eye when aiming. */
+const GUN_LOWERED = new THREE.Vector3(PLAYER_SHAPE.radius + 0.08, 1.0, -0.15);
+const GUN_RAISED = new THREE.Vector3(0.3, 1.45, -0.55);
 
 /** In a Vehicle the camera sits further back, behind it. */
 const VEHICLE_FRAMING: Framing = { pivotHeight: 1.3, distance: 7.5 };
@@ -118,14 +129,22 @@ export function createRenderer(
   });
   scene.add(player);
 
+  const gun = new THREE.Mesh(
+    new THREE.BoxGeometry(0.08, 0.16, 0.3),
+    new THREE.MeshStandardMaterial({ color: PALETTE.pistol.gun, metalness: 0.7, roughness: 0.3 }),
+  );
+  player.add(gun);
+  const muzzle = new THREE.Vector3();
+
   const dummies = createDummyModels(initial.dummies);
   const effects = createEffects();
-  scene.add(dummies.object, effects.object);
+  const shots = createShotEffects();
+  scene.add(dummies.object, effects.object, shots.object);
 
   const vehicle = createVehicleModel();
   scene.add(vehicle.object);
 
-  const thirdPerson = new ThirdPersonCamera(new THREE.PerspectiveCamera(60, 1, 0.1, 1000), [
+  const thirdPerson = new ThirdPersonCamera(new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 1000), [
     ...ground.children,
     ...buildings.obstacles,
   ]);
@@ -154,11 +173,16 @@ export function createRenderer(
   const look: Look = { yaw: 0, pitch: 0 };
   const startTime = performance.now();
   let lastFrame = startTime;
+  /** 0 = normal view … 1 = fully in the aiming view. */
+  let aimBlend = 0;
+  const onFootPivot = new THREE.Vector3();
+  const aimPivot = new THREE.Vector3();
 
   return {
     handle(events) {
       dummies.handle(events);
       effects.handle(events);
+      shots.handle(events, gun.getWorldPosition(muzzle));
     },
 
     render({ previous, current, alpha }) {
@@ -178,6 +202,12 @@ export function createRenderer(
       lastFrame = now;
       dummies.update(current.dummies, seconds);
       effects.update(seconds);
+      shots.update(seconds);
+
+      const aiming = current.player.aiming;
+      gun.visible = current.player.weapon === 'pistol';
+      gun.position.copy(aiming ? GUN_RAISED : GUN_LOWERED);
+      aimBlend += ((aiming ? 1 : 0) - aimBlend) * Math.min(1, AIM_BLEND_RATE * seconds);
 
       look.yaw = lerpAngle(previous.look.yaw, current.look.yaw, alpha);
       look.pitch = previous.look.pitch + (current.look.pitch - previous.look.pitch) * alpha;
@@ -186,9 +216,22 @@ export function createRenderer(
       const seated = isSeated(current.player.mode);
       player.visible = !seated;
 
-      const cameraDistance = seated
-        ? thirdPerson.update(vehicle.object.position, look, VEHICLE_FRAMING)
-        : thirdPerson.update(player.position, look);
+      let cameraDistance: number;
+      if (seated) cameraDistance = thirdPerson.update(vehicle.object.position, look, VEHICLE_FRAMING);
+      else {
+        // Between the usual orbit and the aiming view, whose centre is exactly the line shots fly along.
+        onFootPivot.copy(player.position).y += ON_FOOT_FRAMING.pivotHeight;
+        aimPivot.copy(aimViewpoint(player.position, look));
+        cameraDistance = thirdPerson.update(onFootPivot.lerp(aimPivot, aimBlend), look, {
+          pivotHeight: 0,
+          distance: ON_FOOT_FRAMING.distance + (AIM_DISTANCE - ON_FOOT_FRAMING.distance) * aimBlend,
+        });
+      }
+      const fov = FIELD_OF_VIEW + (AIM_FIELD_OF_VIEW - FIELD_OF_VIEW) * aimBlend;
+      if (Math.abs(thirdPerson.camera.fov - fov) > 0.01) {
+        thirdPerson.camera.fov = fov;
+        thirdPerson.camera.updateProjectionMatrix();
+      }
       const opacity = cameraDistance < SEE_THROUGH_DISTANCE ? 0.25 : 1;
       bodyMaterial.opacity = opacity;
       noseMaterial.opacity = opacity;

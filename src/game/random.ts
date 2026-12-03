@@ -1,4 +1,4 @@
-/** Small seeded PRNG (mulberry32), so scenery looks the same on every load. Returns numbers in [0, 1). */
+/** Small seeded PRNG (mulberry32): the same sequence on every run (scenery, hip-fire spread). Returns numbers in [0, 1). */
 export function seededRandom(seed: number): () => number {
   let state = seed >>> 0;
   return () => {

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SURFACE_TOP, tileCentre, type DistrictLayout, type TileKind } from '../../game/district';
 import { PALETTE } from './palette';
-import { seededRandom } from './random';
+import { seededRandom } from '../../game/random';
 import { glowMaterial } from './helpers';
 
 const DASH_LENGTH = 2;

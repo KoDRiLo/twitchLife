@@ -1,0 +1,97 @@
+import type RAPIER from '@dimforge/rapier3d-compat';
+import { createFists } from './fists';
+import type { Vec3 } from './geometry';
+import { WEAPONS, type GameEvent, type InputFrame, type Look, type PlayerSnapshot, type Weapon } from './model';
+import { createPistol } from './pistol';
+import type { PlayerBody } from './player';
+import { seededRandom } from './random';
+import type { TargetDummies } from './targetDummies';
+
+/**
+ * The point the Player aims from: over their right shoulder. Shots start here and fly along the look direction; the
+ * renderer puts the aiming camera on the same line, so the crosshair in the middle of the screen is where shots go.
+ */
+export const SHOULDER = { right: 0.5, height: 1.6 } as const;
+
+/** Where shots start for a Player standing at `feet` and looking along `look`. */
+export function aimViewpoint(feet: Vec3, look: Look): Vec3 {
+  return {
+    x: feet.x + Math.cos(look.yaw) * SHOULDER.right,
+    y: feet.y + SHOULDER.height,
+    z: feet.z - Math.sin(look.yaw) * SHOULDER.right,
+  };
+}
+/** While punching the Player still moves, at this fraction of walking speed. */
+const PUNCHING_PACE = 0.4;
+/** While aiming the Player walks (never runs), at this fraction of walking speed. */
+const AIMING_PACE = 0.7;
+/** Fixed seed for hip-fire spread, so a game replays the same from the same inputs. */
+const SPREAD_SEED = 1984;
+
+/** The direction the Player looks in, as a unit vector. */
+const lookDirection = ({ yaw, pitch }: Look): Vec3 => ({
+  x: -Math.sin(yaw) * Math.cos(pitch),
+  y: Math.sin(pitch),
+  z: -Math.cos(yaw) * Math.cos(pitch),
+});
+
+/**
+ * The combat layer, alongside movement: the current Weapon (Fists or Pistol), switching between them, punching,
+ * aiming, shooting and Reloads.
+ */
+export function createCombat(world: RAPIER.World, player: PlayerBody, dummies: TargetDummies) {
+  const fists = createFists(world, player, dummies);
+  const pistol = createPistol(world, dummies, seededRandom(SPREAD_SEED));
+  let weapon: Weapon = 'fists';
+  let attackHeld = false;
+  let reloadHeld = false;
+  let aiming = false;
+
+  const switchTo = (next: Weapon) => {
+    if (next === weapon) return;
+    weapon = next;
+    fists.stop();
+    pistol.cancelReload();
+  };
+
+  return {
+    /** One step of combat; `canFight` is false when the Player may not attack (in the Vehicle, Drowning…). */
+    step(input: InputFrame, canFight: boolean, look: Look, tick: number, emit: (event: GameEvent) => void) {
+      if (input.selectWeapon) switchTo(input.selectWeapon);
+      else if (input.cycleWeapon !== 0) {
+        const index = WEAPONS.indexOf(weapon) + Math.sign(input.cycleWeapon);
+        switchTo(WEAPONS[(index + WEAPONS.length) % WEAPONS.length]!);
+      }
+
+      const attackPressed = input.attack && !attackHeld;
+      attackHeld = input.attack;
+      const reloadPressed = input.reload && !reloadHeld;
+      reloadHeld = input.reload;
+
+      aiming = canFight && weapon === 'pistol' && input.aim;
+      if (aiming) player.face(look.yaw);
+      if (!canFight) fists.stop();
+      else if (weapon === 'fists' && attackPressed) fists.press(look.yaw);
+      else if (weapon === 'pistol') {
+        if (reloadPressed) pistol.reload(tick, emit);
+        if (attackPressed) pistol.fire(aimViewpoint(player.feet(), look), lookDirection(look), aiming, tick, emit);
+      }
+      fists.step(tick, look.yaw, emit);
+      pistol.step(tick, emit);
+    },
+
+    /** How fighting limits movement this step: slower, no running, and the body keeps facing the fight. */
+    restrain(input: InputFrame): { input: InputFrame; turn: boolean } {
+      const pace = fists.punching ? PUNCHING_PACE : aiming ? AIMING_PACE : 1;
+      if (pace === 1) return { input, turn: true };
+      return { input: { ...input, run: false, move: { x: input.move.x * pace, z: input.move.z * pace } }, turn: false };
+    },
+
+    snapshot: (): Pick<PlayerSnapshot, 'weapon' | 'combat' | 'aiming' | 'pistol'> => ({
+      weapon,
+      combat: fists.snapshot(),
+      aiming,
+      pistol: pistol.snapshot(),
+    }),
+  };
+}

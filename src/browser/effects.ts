@@ -22,6 +22,7 @@ interface BurstStyle {
 
 const HIT_SPARKS: BurstStyle = { colours: PALETTE.hitSpark, glow: 3, count: 8, speed: 3.5, lifetime: 0.45, upward: 0.4 };
 const KNOCKBACK_SPARKS: BurstStyle = { ...HIT_SPARKS, count: 14, speed: 5 };
+const RICOCHET: BurstStyle = { colours: [PALETTE.pistol.ricochet], glow: 3, count: 6, speed: 2.5, lifetime: 0.25, upward: 0.3 };
 const MISS_PUFF: BurstStyle = { colours: [PALETTE.missPuff], glow: 1, count: 6, speed: 1.2, lifetime: 0.3, upward: 0.2 };
 
 interface Particle {
@@ -31,7 +32,7 @@ interface Particle {
   lifetime: number;
 }
 
-/** Short-lived visual feedback: sparks where a hit lands, a puff of air where a punch misses. */
+/** Short-lived visual feedback: sparks where a hit lands, a puff of air where a punch misses, a ricochet off walls. */
 export function createEffects() {
   const object = new THREE.Group();
   const geometry = new THREE.BoxGeometry(0.06, 0.06, 0.06);
@@ -74,6 +75,7 @@ export function createEffects() {
       for (const event of events) {
         if (event.type === 'target-hit') burst(event.point, event.knockback ? KNOCKBACK_SPARKS : HIT_SPARKS);
         if (event.type === 'punch' && !event.hit) burst(event.point, MISS_PUFF);
+        if (event.type === 'shot' && event.impact && !event.target) burst(event.impact.point, RICOCHET);
       }
     },
 
