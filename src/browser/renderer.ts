@@ -22,8 +22,10 @@ import { createBuildings } from './scenery/buildings';
 import { createMall } from './scenery/mall';
 import { createStreetDressing } from './scenery/streetDressing';
 import { createBridgeAndFountains } from './scenery/bridgeAndFountain';
+import { createBeachFences } from './scenery/beachFence';
+import { PAVING_METRES, pavingTexture } from './scenery/paving';
 import { PALETTE } from './scenery/palette';
-import { addTo, solidGeometry } from './scenery/helpers';
+import { addTo, projectUVs, solidGeometry } from './scenery/helpers';
 
 /** Below this camera distance the Player turns see-through instead of filling the screen. */
 const SEE_THROUGH_DISTANCE = 1.2;
@@ -61,18 +63,28 @@ const GROUND_COLOURS: Partial<Record<SolidKind, string>> = {
   embankment: PALETTE.bridge.embankment,
 };
 
+/** Ground paved with stones: the sidewalks, the Bridge's included. */
+const PAVED: SolidKind[] = ['sidewalk', 'bridge-sidewalk'];
+
 /** Ground surfaces (roads, sidewalks, beach, seabed, the Bridge…), one merged mesh per kind of ground. */
 function createGround(world: WorldLayout) {
   const ground = new THREE.Group();
   const slabsByColour = new Map<string, THREE.BufferGeometry[]>();
+  const paved: THREE.BufferGeometry[] = [];
   for (const solid of world.solids) {
     const colour = GROUND_COLOURS[solid.kind];
-    if (colour) addTo(slabsByColour, colour, solidGeometry(solid));
+    if (PAVED.includes(solid.kind)) paved.push(solidGeometry(solid));
+    else if (colour) addTo(slabsByColour, colour, solidGeometry(solid));
   }
   for (const [colour, slabs] of slabsByColour) {
     ground.add(
       new THREE.Mesh(mergeGeometries(slabs), new THREE.MeshStandardMaterial({ color: colour, flatShading: true, roughness: 0.9 })),
     );
+  }
+  if (paved.length > 0) {
+    const geometry = mergeGeometries(paved);
+    projectUVs(geometry, PAVING_METRES);
+    ground.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map: pavingTexture(), roughness: 0.85 })));
   }
   return ground;
 }
@@ -112,7 +124,7 @@ export function createRenderer(
   const { bounds } = city;
   const ocean = createOcean(city.waterLevel, { x: (bounds.west + bounds.east) / 2, z: (bounds.north + bounds.south) / 2 });
   const mall = createMall(city);
-  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city));
+  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createBeachFences(city));
   if (mall) scene.add(mall.group);
 
   // The Player: an animated character with its origin at the feet, facing -Z.

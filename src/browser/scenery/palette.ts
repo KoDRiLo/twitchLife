@@ -107,6 +107,10 @@ export const PALETTE = {
     railing: '#e6e1ee',
     railingNeon: '#22e5ff',
   },
+  /** The sidewalks' paving: the joints, and the stones' tints (lightened by the sidewalk colour beneath). */
+  paving: { joint: '#8f7f92', stones: ['#d6c6d3', '#cbb9c8', '#e0d2dc', '#c4b1c2', '#d9cbd0'] },
+  /** The low wooden fence between the promenade and the beach: weathered planks and darker posts. */
+  beachFence: { rail: '#b8875a', post: '#86603f' },
   /** The fountain on Coral Heights' plaza: its pale stone basin, the water, and the lit jets. */
   fountain: { basin: '#eadde6', water: '#3fb6c8', jet: '#bff6ff' },
   surfaces: {

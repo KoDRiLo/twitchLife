@@ -46,3 +46,17 @@ export function canvasTexture(width: number, height: number, paint: (context: Ca
   texture.anisotropy = 4;
   return texture;
 }
+
+/** Gives every face texture coordinates in metres of the world (one repeat per `metres`), seen along its normal. */
+export function projectUVs(geometry: THREE.BufferGeometry, metres: number) {
+  const position = geometry.getAttribute('position');
+  const normal = geometry.getAttribute('normal');
+  const uv = geometry.getAttribute('uv');
+  for (let i = 0; i < position.count; i++) {
+    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+    const [nx, ny, nz] = [Math.abs(normal.getX(i)), Math.abs(normal.getY(i)), Math.abs(normal.getZ(i))];
+    if (ny >= nx && ny >= nz) uv.setXY(i, x / metres, z / metres);
+    else if (nx >= nz) uv.setXY(i, z / metres, y / metres);
+    else uv.setXY(i, x / metres, y / metres);
+  }
+}

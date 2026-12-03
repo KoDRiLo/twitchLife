@@ -215,6 +215,43 @@ describe('District', () => {
     expect(() => buildDistrict({ ...tiny, rows: bridged, landmarks: [...tiny.landmarks, onBridge] })).toThrow(/Landmark "odd" is on the Bridge/);
   });
 
+  it('a low wooden fence stands where the promenade meets the beach, with an opening on every other tile', async () => {
+    const seafront: DistrictDefinition = {
+      name: 'Seafront',
+      tileSize: 4,
+      rows: ['-.=ssW', '-.=ssW', '-.=ssW'],
+      landmarks: [
+        { name: 'start', kind: 'player-start', at: { col: 2.5, row: 0.5 } },
+        { name: 'parking', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 1.5, row: 1.5 } },
+        { name: 'shore', kind: 'shore', at: { col: 3.5, row: 2.5 } },
+      ],
+    };
+    const layout = buildDistrict(seafront);
+    const fence = layout.solids.filter(({ kind }) => kind === 'fence');
+    const promenadeEdge = -layout.width / 2 + 3 * seafront.tileSize;
+    for (const { box } of fence) {
+      expect(box.center.x).toBeCloseTo(promenadeEdge, 0);
+      expect(box.center.y - box.halfExtents.y).toBeCloseTo(SURFACE_TOP.promenade);
+      expect(box.halfExtents.y * 2).toBeLessThan(1);
+    }
+    // Rows 0 and 2 are fenced all along; row 1 has an opening in the middle.
+    const fenced = (z: number) => fence.some(({ box }) => Math.abs(z - box.center.z) <= box.halfExtents.z);
+    const rowMiddle = (row: number) => -layout.depth / 2 + (row + 0.5) * seafront.tileSize;
+    expect([0, 1, 2].map((row) => fenced(rowMiddle(row)))).toEqual([true, false, true]);
+
+    // Walking east from the promenade: the fence holds the Player in row 0, the opening lets them through in row 1.
+    const walkEastFrom = async (row: number) => {
+      const start = { name: 'start', kind: 'player-start' as const, at: { col: 2.5, row } };
+      const game = await createGame(buildDistrict({ ...seafront, landmarks: [start, ...seafront.landmarks.slice(1)] }));
+      hold(game, NO_INPUT, 0.3);
+      game.step({ ...NO_INPUT, look: { yaw: -Math.PI / 2, pitch: 0 } });
+      hold(game, { ...NO_INPUT, move: { x: 0, z: 1 } }, 1.5);
+      return game.snapshot().player.position.x;
+    };
+    expect(await walkEastFrom(0.5)).toBeLessThan(promenadeEdge);
+    expect(await walkEastFrom(1.5)).toBeGreaterThan(promenadeEdge);
+  });
+
   it('rejects a non-positive tile size and an empty tile grid', () => {
     expect(() => buildDistrict({ ...tiny, tileSize: 0 })).toThrow(/tile size must be positive/);
     expect(() => buildDistrict(withRows([]))).toThrow(/has no tiles/);

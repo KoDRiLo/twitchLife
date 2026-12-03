@@ -34,7 +34,7 @@ const BRIDGE_BY_CODE = {
 export type SurfaceKind = (typeof SURFACE_BY_CODE)[keyof typeof SURFACE_BY_CODE];
 /** What the Bridge is made of: its roadway and sidewalks, the embankment under its ramps, and its railings. */
 export type BridgeKind = 'bridge-road' | 'bridge-sidewalk' | 'embankment' | 'railing';
-export type SolidKind = SurfaceKind | BridgeKind | 'building' | 'mall' | 'fountain' | 'edge';
+export type SolidKind = SurfaceKind | BridgeKind | 'building' | 'mall' | 'fountain' | 'fence' | 'edge';
 /** What a single tile of the grid is: the Mall's tiles are 'building' too, solid and with nothing on them. */
 export type TileKind = SurfaceKind | 'building' | 'fountain' | 'bridge-road' | 'bridge-sidewalk';
 
@@ -186,6 +186,11 @@ const RAMP_THICKNESS = 1.2;
 /** The railings: over the sidewalk (m), low enough for the Player to jump, solid enough to hold a Vehicle. */
 export const RAILING_HEIGHT = 0.9;
 const RAILING_THICKNESS = 0.4;
+/**
+ * The low wooden fence between the promenade and the beach (m): too high to step over, low enough to jump; every
+ * other tile of it has an opening onto the sand.
+ */
+const BEACH_FENCE = { height: 0.7, thickness: 0.12, opening: 2.4 };
 /** How high the fountain's basin rim stands over the plaza (m). */
 const FOUNTAIN_RIM = 0.6;
 
@@ -398,6 +403,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
   });
 
   solids.push(...bridgeSolids(tiles, { toX, toZ }, fail));
+  solids.push(...beachFences(tiles, { toX, toZ }));
 
   const landmarks = buildLandmarks(definition.landmarks, fail, (at) => {
     const tile = tiles[Math.floor(at.row)]?.[Math.floor(at.col)];
@@ -510,6 +516,53 @@ function bridgeSolids(
     }
   }
   return solids;
+}
+
+/**
+ * The beach fence: along every edge where a promenade tile meets a beach tile, on the promenade's side, with an
+ * opening in the middle of every other tile.
+ */
+function beachFences(
+  tiles: Tile[][],
+  { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
+): Solid[] {
+  const fences: Solid[] = [];
+  const surfaceAt = (row: number, col: number) => {
+    const tile = tiles[row]?.[col];
+    return tile && 'surface' in tile ? tile.surface : undefined;
+  };
+  const { height, thickness, opening } = BEACH_FENCE;
+  const bottom = SURFACE_TOP.promenade;
+  tiles.forEach((tileRow, row) =>
+    tileRow.forEach((_, col) => {
+      if (surfaceAt(row, col) !== 'promenade') return;
+      for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
+        if (surfaceAt(row + dr, col + dc) !== 'beach') continue;
+        // A north or south edge runs along x; an east or west edge along z.
+        const alongX = dr !== 0;
+        const [from, to] = alongX ? [toX(col), toX(col + 1)] : [toZ(row), toZ(row + 1)];
+        const edge = alongX ? (dr < 0 ? toZ(row) : toZ(row + 1)) : dc < 0 ? toX(col) : toX(col + 1);
+        const across = edge - (Math.sign(dr + dc) * thickness) / 2;
+        const middle = (from + to) / 2;
+        const pieces = (row + col) % 2 === 1 ? [[from, middle - opening / 2], [middle + opening / 2, to]] : [[from, to]];
+        for (const [a, b] of pieces as [number, number][]) {
+          const along = { centre: (a + b) / 2, half: (b - a) / 2 };
+          fences.push({
+            kind: 'fence',
+            box: {
+              center: alongX
+                ? { x: along.centre, y: bottom + height / 2, z: across }
+                : { x: across, y: bottom + height / 2, z: along.centre },
+              halfExtents: alongX
+                ? { x: along.half, y: height / 2, z: thickness / 2 }
+                : { x: thickness / 2, y: height / 2, z: along.half },
+            },
+          });
+        }
+      }
+    }),
+  );
+  return fences;
 }
 
 /** How close two edges must be (m) to count as the same line. */
