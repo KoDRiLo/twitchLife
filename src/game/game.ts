@@ -2,87 +2,18 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { angleBetween } from './angles';
 import { playerStart, type DistrictLayout } from './district';
 import type { Vec3 } from './geometry';
+import { GRAVITY, NO_INPUT, STEP_SECONDS, type GameEvent, type GameSnapshot, type InputFrame, type Look } from './model';
+import { createPlayerBody } from './player';
+import { isOutOfDepth, nearestShore } from './water';
 
-/** Fixed simulation step: every `step` advances the world by exactly this many seconds. */
-export const STEP_SECONDS = 1 / 60;
+export * from './model';
+export { PLAYER_SHAPE } from './player';
 
-const GRAVITY = -9.81;
-const PLAYER_RADIUS = 0.35;
-const PLAYER_HALF_HEIGHT = 0.55;
-const CONTROLLER_SKIN = 0.01;
-/** Highest ledge (curb, step) the Player walks up without jumping, in metres. */
-const MAX_STEP_HEIGHT = 0.35;
-/** Narrowest ledge top the Player can step onto, in metres. */
-const MIN_STEP_WIDTH = 0.2;
-/** How far down the Player sticks to the ground when walking off small drops, in metres. */
-const SNAP_TO_GROUND_DISTANCE = 0.3;
 const PLAYER_MAX_HEALTH = 100;
-
-const WALK_SPEED = 3.5;
-const RUN_SPEED = 7;
-/** How quickly horizontal velocity approaches the wanted velocity on the ground (1/s). */
-const GROUND_RESPONSE = 12;
-/** How fast the Player's body turns towards the movement direction (rad/s). */
-const TURN_SPEED = 10;
-/** Upward speed at take-off; gives a jump of about 1.3 m. */
-const JUMP_SPEED = 5;
-
 const PITCH_MIN = -1.0;
 const PITCH_MAX = 0.6;
-
-/** The Player's capsule; the renderer draws the same shape. */
-export const PLAYER_SHAPE = {
-  radius: PLAYER_RADIUS,
-  /** Half the length of the capsule's cylindrical part. */
-  halfHeight: PLAYER_HALF_HEIGHT,
-  /** Distance from the feet to the capsule's centre. */
-  feetToCentre: PLAYER_HALF_HEIGHT + PLAYER_RADIUS,
-} as const;
-
-/** A view direction in radians. yaw: positive turns left, 0 looks towards -Z; pitch: positive looks up. */
-export interface Look {
-  yaw: number;
-  pitch: number;
-}
-
-/** Device-independent Player intent for one step. */
-export interface InputFrame {
-  /** Wanted movement relative to the look direction: x = right, z = forward; each in -1..1. */
-  move: { x: number; z: number };
-  run: boolean;
-  /** Held jump; a jump starts only on the step it goes from released to held. */
-  jump: boolean;
-  /** Change of look direction for this step. */
-  look: Look;
-}
-
-export const NO_INPUT: InputFrame = {
-  move: { x: 0, z: 0 },
-  run: false,
-  jump: false,
-  look: { yaw: 0, pitch: 0 },
-};
-
-export type Movement = 'idle' | 'walk' | 'run' | 'airborne';
-
-export interface PlayerSnapshot {
-  /** Position of the Player's feet. */
-  position: Vec3;
-  /** Direction the Player's body faces, as a yaw in radians (0 faces -Z). */
-  facing: number;
-  onGround: boolean;
-  movement: Movement;
-  health: number;
-}
-
-export interface GameSnapshot {
-  tick: number;
-  player: PlayerSnapshot;
-  /** Where the Player looks. */
-  look: Look;
-}
-
-export type GameEvent = { type: 'player-landed'; tick: number };
+/** How long the Player goes under (screen fades) before the Respawn on the shore, in seconds. */
+const DROWNING_SECONDS = 1.2;
 
 export interface Game {
   step(input: InputFrame): void;
@@ -106,97 +37,42 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
 
   const world = new RAPIER.World({ x: 0, y: GRAVITY, z: 0 });
   world.timestep = STEP_SECONDS;
-
   for (const { box: { center, halfExtents } } of district.solids) {
     world.createCollider(
-      RAPIER.ColliderDesc.cuboid(halfExtents.x, halfExtents.y, halfExtents.z).setTranslation(
-        center.x,
-        center.y,
-        center.z,
-      ),
+      RAPIER.ColliderDesc.cuboid(halfExtents.x, halfExtents.y, halfExtents.z).setTranslation(center.x, center.y, center.z),
     );
   }
 
-  const start = playerStart(district).position;
-  const playerBody = world.createRigidBody(
-    RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(
-      start.x,
-      start.y + PLAYER_SHAPE.feetToCentre,
-      start.z,
-    ),
-  );
-  const playerCollider = world.createCollider(
-    RAPIER.ColliderDesc.capsule(PLAYER_SHAPE.halfHeight, PLAYER_SHAPE.radius),
-    playerBody,
-  );
-  const controller = world.createCharacterController(CONTROLLER_SKIN);
-  controller.enableSnapToGround(SNAP_TO_GROUND_DISTANCE);
-  controller.enableAutostep(MAX_STEP_HEIGHT, MIN_STEP_WIDTH, false);
-
-  let tick = 0;
-  let events: GameEvent[] = [];
+  const player = createPlayerBody(world, playerStart(district).position);
   const look: Look = { yaw: 0, pitch: 0 };
   const health = PLAYER_MAX_HEALTH;
-  const velocity = { x: 0, y: 0, z: 0 };
-  let onGround = false;
-  let jumpHeld = false;
-  let facing = 0;
-  let movement: Movement = 'airborne';
+  let tick = 0;
+  let events: GameEvent[] = [];
+  /** Set while the Player is going under in deep water: where they went in and how long is left. */
+  let drowning: { at: Vec3; secondsLeft: number } | undefined;
 
   return {
     step(input) {
       look.yaw = angleBetween(0, look.yaw + input.look.yaw);
       look.pitch = clamp(look.pitch + input.look.pitch, PITCH_MIN, PITCH_MAX);
 
-      // Wanted horizontal velocity, relative to the look direction (yaw 0 looks towards -Z).
-      const sin = Math.sin(look.yaw);
-      const cos = Math.cos(look.yaw);
-      const length = Math.hypot(input.move.x, input.move.z);
-      const scale = length > 1 ? 1 / length : 1;
-      const right = input.move.x * scale;
-      const ahead = input.move.z * scale;
-      const speed = input.run ? RUN_SPEED : WALK_SPEED;
-      const wantedX = (right * cos - ahead * sin) * speed;
-      const wantedZ = (-right * sin - ahead * cos) * speed;
-
-      if (length > 0) {
-        const turn = angleBetween(facing, Math.atan2(-wantedX, -wantedZ));
-        const maxTurn = TURN_SPEED * STEP_SECONDS;
-        facing = angleBetween(0, facing + clamp(turn, -maxTurn, maxTurn));
+      if (drowning) {
+        drowning.secondsLeft -= STEP_SECONDS;
+        if (drowning.secondsLeft <= 0) {
+          const shore = nearestShore(district, drowning.at);
+          player.teleport(shore.position);
+          drowning = undefined;
+          events.push({ type: 'player-respawned', tick: tick + 1, landmark: shore.name });
+        }
       }
 
-      const response = Math.min(1, GROUND_RESPONSE * STEP_SECONDS);
-      velocity.x += (wantedX - velocity.x) * response;
-      velocity.z += (wantedZ - velocity.z) * response;
-      velocity.y = onGround ? 0 : velocity.y + GRAVITY * STEP_SECONDS;
-      const jumpPressed = input.jump && !jumpHeld;
-      jumpHeld = input.jump;
-      if (jumpPressed && onGround) {
-        velocity.y = JUMP_SPEED;
-        onGround = false;
+      const { landed } = player.step(drowning ? NO_INPUT : input, look.yaw);
+      if (landed) events.push({ type: 'player-landed', tick: tick + 1 });
+
+      if (!drowning && isOutOfDepth(district, player.feet())) {
+        drowning = { at: player.feet(), secondsLeft: DROWNING_SECONDS };
+        events.push({ type: 'player-in-deep-water', tick: tick + 1 });
       }
-
-      const wantedRise = velocity.y * STEP_SECONDS;
-      controller.computeColliderMovement(playerCollider, {
-        x: velocity.x * STEP_SECONDS,
-        y: wantedRise,
-        z: velocity.z * STEP_SECONDS,
-      });
-      const moved = controller.computedMovement();
-      // Bumped into something overhead: the jump is over.
-      if (wantedRise > 0 && moved.y < wantedRise / 2) velocity.y = 0;
-      const wasOnGround = onGround;
-      onGround = controller.computedGrounded();
-      if (onGround && !wasOnGround) events.push({ type: 'player-landed', tick: tick + 1 });
-
-      const current = playerBody.translation();
-      playerBody.setNextKinematicTranslation({
-        x: current.x + moved.x,
-        y: current.y + moved.y,
-        z: current.z + moved.z,
-      });
-
-      movement = !onGround ? 'airborne' : length === 0 ? 'idle' : input.run ? 'run' : 'walk';
 
       world.step();
       tick++;
@@ -209,14 +85,13 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
     },
 
     snapshot() {
-      const body = playerBody.translation();
       return {
         tick,
         player: {
-          position: { x: body.x, y: body.y - PLAYER_SHAPE.feetToCentre, z: body.z },
-          facing,
-          onGround,
-          movement,
+          position: player.feet(),
+          facing: player.facing,
+          onGround: player.onGround,
+          movement: drowning ? 'drowning' : player.locomotion,
           health,
         },
         look: { ...look },

@@ -6,6 +6,7 @@ import { createRenderer } from './browser/renderer';
 import { createKeyboardMouseInput } from './browser/input';
 import { connectScreens } from './browser/screens';
 import { createHud } from './browser/hud';
+import { createFade } from './browser/fade';
 import type { DebugBridge } from './browser/debug';
 
 function element<T extends HTMLElement>(selector: string): T {
@@ -23,6 +24,7 @@ async function main() {
   const renderer = createRenderer(canvas, district);
   const input = createKeyboardMouseInput(canvas);
   const hud = createHud(element('#hud-health'));
+  const fade = createFade(element('#fade'));
 
   let debug: DebugBridge | undefined;
   if (import.meta.env.DEV) {
@@ -36,7 +38,10 @@ async function main() {
       renderer.render(view);
       hud.update(view.current);
     },
-    onEvents: (events: GameEvent[]) => debug?.record(events),
+    onEvents: (events: GameEvent[]) => {
+      fade.handle(events);
+      debug?.record(events);
+    },
   });
   debug?.attach(loop);
 
