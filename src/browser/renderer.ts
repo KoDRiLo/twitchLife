@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { PLAYER_SHAPE, type DistrictDefinition, type Look } from '../game/game';
+import { PLAYER_SHAPE, type Look } from '../game/game';
+import type { DistrictLayout, Solid, SolidKind } from '../game/district';
 import { lerpAngle } from '../game/angles';
 import { ThirdPersonCamera } from './camera';
 import type { FrameView } from './loop';
@@ -10,13 +11,51 @@ const SEE_THROUGH_DISTANCE = 1.2;
 /** Height of the facing marker on the placeholder Player, roughly at the face. */
 const NOSE_HEIGHT = 1.45;
 
-const BOX_COLORS = ['#f6c6d9', '#a8e6e2', '#ffd59e', '#c9b6f2', '#f7a8a8'];
+const BUILDING_COLORS = ['#f6c6d9', '#a8e6e2', '#ffd59e', '#c9b6f2', '#f7a8a8', '#fbe3c4'];
+
+const SURFACE_COLORS: Record<Exclude<SolidKind, 'building' | 'edge'>, string> = {
+  road: '#3d3550',
+  sidewalk: '#b9a7b8',
+  park: '#5fbf7a',
+  promenade: '#c99a6b',
+  beach: '#f2d9a0',
+  pier: '#9b7653',
+  'shallow-water': '#d9c58f',
+  'deep-water': '#1e4f6e',
+};
+
+const surfaceMaterials = new Map<string, THREE.MeshStandardMaterial>();
+const material = (color: string) => {
+  let found = surfaceMaterials.get(color);
+  if (!found) {
+    found = new THREE.MeshStandardMaterial({ color, flatShading: true });
+    surfaceMaterials.set(color, found);
+  }
+  return found;
+};
+
+/** Deterministic pastel per building, so the city looks the same on every load. */
+function buildingColor({ box }: Solid) {
+  const hash = Math.abs(Math.round(box.center.x * 7 + box.center.z * 13));
+  return BUILDING_COLORS[hash % BUILDING_COLORS.length]!;
+}
+
+function solidMesh(solid: Solid) {
+  const { center, halfExtents } = solid.box;
+  const color = solid.kind === 'building' ? buildingColor(solid) : SURFACE_COLORS[solid.kind as keyof typeof SURFACE_COLORS];
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(halfExtents.x * 2, halfExtents.y * 2, halfExtents.z * 2),
+    material(color),
+  );
+  mesh.position.set(center.x, center.y, center.z);
+  return mesh;
+}
 
 export interface Renderer {
   render(view: FrameView): void;
 }
 
-export function createRenderer(canvas: HTMLCanvasElement, district: DistrictDefinition): Renderer {
+export function createRenderer(canvas: HTMLCanvasElement, district: DistrictLayout): Renderer {
   const webgl = new THREE.WebGLRenderer({ canvas, antialias: true });
   webgl.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
@@ -29,28 +68,27 @@ export function createRenderer(canvas: HTMLCanvasElement, district: DistrictDefi
   scene.add(sun);
 
   const obstacles: THREE.Object3D[] = [];
+  for (const solid of district.solids) {
+    if (solid.kind === 'edge') continue;
+    const mesh = solidMesh(solid);
+    scene.add(mesh);
+    obstacles.push(mesh);
+  }
 
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(district.size, district.size),
-    new THREE.MeshStandardMaterial({ color: '#5a4a6e', flatShading: true }),
-  );
-  ground.rotation.x = -Math.PI / 2;
-  scene.add(ground);
-  obstacles.push(ground);
-  scene.add(new THREE.GridHelper(district.size, district.size / 2, '#ff5fa2', '#7a6a8e'));
-
-  district.boxes.forEach(({ center, halfExtents }, index) => {
-    const box = new THREE.Mesh(
-      new THREE.BoxGeometry(halfExtents.x * 2, halfExtents.y * 2, halfExtents.z * 2),
-      new THREE.MeshStandardMaterial({
-        color: BOX_COLORS[index % BOX_COLORS.length],
-        flatShading: true,
-      }),
-    );
-    box.position.set(center.x, center.y, center.z);
-    scene.add(box);
-    obstacles.push(box);
+  const waterMaterial = new THREE.MeshStandardMaterial({
+    color: '#2bb3c0',
+    transparent: true,
+    opacity: 0.75,
   });
+  for (const area of district.water) {
+    const surface = new THREE.Mesh(
+      new THREE.PlaneGeometry(area.halfExtents.x * 2, area.halfExtents.z * 2),
+      waterMaterial,
+    );
+    surface.rotation.x = -Math.PI / 2;
+    surface.position.set(area.center.x, district.waterLevel, area.center.z);
+    scene.add(surface);
+  }
 
   // Placeholder Player: the simulation capsule with its origin at the feet, plus a "nose" showing where it faces.
   const player = new THREE.Group();

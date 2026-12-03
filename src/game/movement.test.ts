@@ -1,17 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, NO_INPUT, type DistrictDefinition, type Game, type InputFrame } from './game';
-import { hold } from './testing';
+import type { DistrictLayout } from './district';
+import { createGame, NO_INPUT, type Game, type InputFrame } from './game';
+import { flatLayout, hold } from './testing';
 
-const openGround: DistrictDefinition = {
-  size: 100,
-  playerSpawn: { x: 0, y: 0, z: 0 },
-  boxes: [],
-};
+const openGround = flatLayout({});
 
 const idle = NO_INPUT;
 const forward: InputFrame = { ...idle, move: { x: 0, z: 1 } };
 
-async function standingGame(district: DistrictDefinition = openGround) {
+async function standingGame(district: DistrictLayout = openGround) {
   const game = await createGame(district);
   hold(game, idle, 0.5); // settle onto the ground
   return game;
@@ -89,11 +86,10 @@ describe('Player movement', () => {
   });
 
   it('walks up a low step such as a curb', async () => {
-    const curbAndSidewalk: DistrictDefinition = {
-      ...openGround,
+    const curbAndSidewalk = flatLayout({
       // 0.2 m high platform starting 1.5 m ahead of the Player.
-      boxes: [{ center: { x: 0, y: 0.1, z: -6.5 }, halfExtents: { x: 3, y: 0.1, z: 5 } }],
-    };
+      solids: [{ center: { x: 0, y: 0.1, z: -6.5 }, halfExtents: { x: 3, y: 0.1, z: 5 } }],
+    });
     const game = await standingGame(curbAndSidewalk);
 
     hold(game, forward, 2.5);
@@ -105,11 +101,10 @@ describe('Player movement', () => {
   });
 
   it('cannot walk through a wall', async () => {
-    const wallAhead: DistrictDefinition = {
-      ...openGround,
+    const wallAhead = flatLayout({
       // Wall face at z = -2.
-      boxes: [{ center: { x: 0, y: 1.5, z: -2.5 }, halfExtents: { x: 5, y: 1.5, z: 0.5 } }],
-    };
+      solids: [{ center: { x: 0, y: 1.5, z: -2.5 }, halfExtents: { x: 5, y: 1.5, z: 0.5 } }],
+    });
     const game = await standingGame(wallAhead);
 
     hold(game, { ...forward, run: true }, 2);
@@ -148,10 +143,9 @@ describe('Player movement', () => {
   });
 
   it('slides along a wall when walking into it at an angle', async () => {
-    const wallAhead: DistrictDefinition = {
-      ...openGround,
-      boxes: [{ center: { x: 0, y: 1.5, z: -2.5 }, halfExtents: { x: 20, y: 1.5, z: 0.5 } }],
-    };
+    const wallAhead = flatLayout({
+      solids: [{ center: { x: 0, y: 1.5, z: -2.5 }, halfExtents: { x: 20, y: 1.5, z: 0.5 } }],
+    });
     const game = await standingGame(wallAhead);
     const forwardAndRight: InputFrame = { ...idle, move: { x: 1, z: 1 } };
 
@@ -163,10 +157,9 @@ describe('Player movement', () => {
   });
 
   it('cannot walk up a step taller than a curb', async () => {
-    const tallStep: DistrictDefinition = {
-      ...openGround,
-      boxes: [{ center: { x: 0, y: 0.25, z: -6.5 }, halfExtents: { x: 3, y: 0.25, z: 5 } }],
-    };
+    const tallStep = flatLayout({
+      solids: [{ center: { x: 0, y: 0.25, z: -6.5 }, halfExtents: { x: 3, y: 0.25, z: 5 } }],
+    });
     const game = await standingGame(tallStep);
 
     hold(game, forward, 2.5);
@@ -178,10 +171,9 @@ describe('Player movement', () => {
 
   it('a jump ends early when the Player bumps their head on a low ceiling', async () => {
     // Ceiling underside 2.3 m above the ground: 0.5 m above the Player's head.
-    const lowCeiling: DistrictDefinition = {
-      ...openGround,
-      boxes: [{ center: { x: 0, y: 2.55, z: 0 }, halfExtents: { x: 5, y: 0.25, z: 5 } }],
-    };
+    const lowCeiling = flatLayout({
+      solids: [{ center: { x: 0, y: 2.55, z: 0 }, halfExtents: { x: 5, y: 0.25, z: 5 } }],
+    });
     const game = await standingGame(lowCeiling);
 
     hold(game, { ...idle, jump: true }, 0.35);

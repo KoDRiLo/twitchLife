@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, NO_INPUT, type DistrictDefinition } from './game';
-import { hold } from './testing';
+import { createGame, NO_INPUT } from './game';
+import { flatLayout, hold } from './testing';
 
-const flatTestDistrict: DistrictDefinition = {
-  size: 40,
-  playerSpawn: { x: 0, y: 5, z: 0 },
-  boxes: [],
-};
+const flatTestDistrict = flatLayout({ size: 40, start: { x: 0, y: 5, z: 0 } });
 
 describe('Game core', () => {
   it('Player created above the ground falls and ends up standing on it', async () => {

@@ -1,7 +1,38 @@
+import type { DistrictLayout, SolidKind } from './district';
+import type { Box, Vec3 } from './geometry';
 import { STEP_SECONDS, type Game, type InputFrame } from './game';
 
 /** Steps `game` with the same input for (about) `seconds` of simulated time. */
 export function hold(game: Game, input: InputFrame, seconds: number) {
   const ticks = Math.round(seconds / STEP_SECONDS);
   for (let i = 0; i < ticks; i++) game.step(input);
+}
+
+/**
+ * A hand-made test layout: flat ground with its top at y = 0, extra solids, and the Landmarks the simulation needs.
+ * Solids default to kind "building".
+ */
+export function flatLayout(options: {
+  size?: number;
+  start?: Vec3;
+  solids?: (Box & { kind?: SolidKind })[];
+}): DistrictLayout {
+  const size = options.size ?? 100;
+  const half = size / 2;
+  return {
+    name: 'Test ground',
+    width: size,
+    depth: size,
+    solids: [
+      { kind: 'road', box: { center: { x: 0, y: -0.5, z: 0 }, halfExtents: { x: half, y: 0.5, z: half } } },
+      ...(options.solids ?? []).map(({ kind = 'building', ...box }) => ({ kind, box })),
+    ],
+    water: [],
+    waterLevel: -1,
+    landmarks: [
+      { name: 'start', kind: 'player-start', position: options.start ?? { x: 0, y: 0, z: 0 } },
+      { name: 'parking', kind: 'vehicle-parking', position: { x: half - 5, y: 0, z: 0 } },
+      { name: 'shore', kind: 'shore', position: { x: 0, y: 0, z: half - 5 } },
+    ],
+  };
 }

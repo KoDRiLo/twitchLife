@@ -1,5 +1,9 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { angleBetween } from './angles';
+import type { DistrictLayout } from './district';
+import type { Vec3 } from './geometry';
+
+export type { Box, Vec3 } from './geometry';
 
 /** Fixed simulation step: every `step` advances the world by exactly this many seconds. */
 export const STEP_SECONDS = 1 / 60;
@@ -36,27 +40,6 @@ export const PLAYER_SHAPE = {
   /** Distance from the feet to the capsule's centre. */
   feetToCentre: PLAYER_HALF_HEIGHT + PLAYER_RADIUS,
 } as const;
-
-export interface Vec3 {
-  x: number;
-  y: number;
-  z: number;
-}
-
-/** A solid axis-aligned box standing in the District (buildings, walls, steps). */
-export interface Box {
-  center: Vec3;
-  halfExtents: Vec3;
-}
-
-/** Data-only description of a District. Grows into the tile grid + Landmarks format in #22. */
-export interface DistrictDefinition {
-  /** Edge length of the square, flat ground, in metres. */
-  size: number;
-  /** Where the Player's feet start. */
-  playerSpawn: Vec3;
-  boxes: Box[];
-}
 
 /** A view direction in radians. yaw: positive turns left, 0 looks towards -Z; pitch: positive looks up. */
 export interface Look {
@@ -119,17 +102,14 @@ function initRapier(): Promise<void> {
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
-export async function createGame(district: DistrictDefinition): Promise<Game> {
+/** Starts a simulation of a built District; the Player starts on its player-start Landmark. */
+export async function createGame(district: DistrictLayout): Promise<Game> {
   await initRapier();
 
   const world = new RAPIER.World({ x: 0, y: GRAVITY, z: 0 });
   world.timestep = STEP_SECONDS;
 
-  const groundHalf = district.size / 2;
-  world.createCollider(
-    RAPIER.ColliderDesc.cuboid(groundHalf, 0.5, groundHalf).setTranslation(0, -0.5, 0),
-  );
-  for (const { center, halfExtents } of district.boxes) {
+  for (const { box: { center, halfExtents } } of district.solids) {
     world.createCollider(
       RAPIER.ColliderDesc.cuboid(halfExtents.x, halfExtents.y, halfExtents.z).setTranslation(
         center.x,
@@ -139,7 +119,8 @@ export async function createGame(district: DistrictDefinition): Promise<Game> {
     );
   }
 
-  const spawn = district.playerSpawn;
+  const spawn = district.landmarks.find((landmark) => landmark.kind === 'player-start')?.position;
+  if (!spawn) throw new Error(`District "${district.name}" has no player-start Landmark`);
   const playerBody = world.createRigidBody(
     RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(
       spawn.x,

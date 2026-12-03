@@ -1,5 +1,6 @@
 import { createGame, type GameEvent } from './game/game';
-import { placeholderDistrict } from './game/districts';
+import { buildDistrict } from './game/district';
+import { oceanStrip } from './game/districts/oceanStrip';
 import { startLoop } from './browser/loop';
 import { createRenderer } from './browser/renderer';
 import { createKeyboardMouseInput } from './browser/input';
@@ -17,8 +18,9 @@ async function main() {
   const canvas = element<HTMLCanvasElement>('#game');
   const status = element('#status');
 
-  const game = await createGame(placeholderDistrict);
-  const renderer = createRenderer(canvas, placeholderDistrict);
+  const district = buildDistrict(oceanStrip);
+  const game = await createGame(district);
+  const renderer = createRenderer(canvas, district);
   const input = createKeyboardMouseInput(canvas);
   const hud = createHud(element('#hud-health'));
 
