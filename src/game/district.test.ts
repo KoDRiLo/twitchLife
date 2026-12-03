@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDistrict, playerStart, type DistrictDefinition } from './district';
+import { buildDistrict, playerStart, vehicleParkings, type DistrictDefinition } from './district';
 import { oceanStrip } from './districts/oceanStrip';
 import { createGame, NO_INPUT } from './game';
 import { hold } from './testing';
@@ -17,10 +17,14 @@ const tiny: DistrictDefinition = {
   ],
   landmarks: [
     { name: 'start', kind: 'player-start', at: { col: 0.5, row: 3.5 } },
-    { name: 'parking', kind: 'vehicle-parking', at: { col: 3.5, row: 3.5 } },
+    { name: 'parking', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 3.5, row: 3.5 } },
     { name: 'shore', kind: 'shore', at: { col: 5.5, row: 0.5 } },
   ],
 };
+
+/** Who is parked where in `layout`. */
+const vehiclesIn = (layout: ReturnType<typeof buildDistrict>) =>
+  vehicleParkings(layout).map(({ name, vehicle, heading }) => ({ name, vehicle, heading }));
 
 const withRows = (rows: string[]): DistrictDefinition => ({ ...tiny, rows });
 const withLandmarks = (landmarks: DistrictDefinition['landmarks']): DistrictDefinition => ({
@@ -86,6 +90,19 @@ describe('District', () => {
     );
   });
 
+  it('parks a named Vehicle on each vehicle-parking Landmark, facing the way it says (north if it does not)', () => {
+    const add = (landmark: DistrictDefinition['landmarks'][number]) => withLandmarks([...tiny.landmarks, landmark]);
+    const at = { col: 2.5, row: 3.5 };
+    const layout = buildDistrict(add({ name: 'van', kind: 'vehicle-parking', vehicle: 'van', facing: 'west', at }));
+    expect(vehiclesIn(layout)).toEqual([
+      { name: 'parking', vehicle: 'sedan-sports', heading: 0 },
+      { name: 'van', vehicle: 'van', heading: Math.PI / 2 },
+    ]);
+    expect(() => buildDistrict(add({ name: 'nothing', kind: 'vehicle-parking', at }))).toThrow(/Landmark "nothing"/);
+    expect(() => buildDistrict(add({ name: 'pier', kind: 'place', vehicle: 'van', at }))).toThrow(/Landmark "pier"/);
+    expect(() => buildDistrict(add({ name: 'pier', kind: 'place', facing: 'east', at }))).toThrow(/Landmark "pier"/);
+  });
+
   it('rejects a Landmark outside the District, in the water or inside a building', () => {
     const at = (col: number, row: number) =>
       withLandmarks([...tiny.landmarks, { name: 'odd', kind: 'place', at: { col, row } }]);
@@ -125,7 +142,7 @@ describe('District', () => {
       rows: ['---ss~~W', '---ss~~W', '---ss~~W'],
       landmarks: [
         { name: 'start', kind: 'player-start', at: { col: 4.5, row: 1.5 } },
-        { name: 'parking', kind: 'vehicle-parking', at: { col: 0.5, row: 1.5 } },
+        { name: 'parking', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 0.5, row: 1.5 } },
         { name: 'shore', kind: 'shore', at: { col: 3.5, row: 1.5 } },
       ],
     };
@@ -147,7 +164,7 @@ describe('District', () => {
     expect(back.y).toBeCloseTo(0, 1);
   });
 
-  it('rejects a second player-start or vehicle-parking Landmark', () => {
+  it('rejects a second player-start Landmark', () => {
     expect(() =>
       buildDistrict(withLandmarks([...tiny.landmarks, { name: 'start-2', kind: 'player-start', at: { col: 0.5, row: 4.5 } }])),
     ).toThrow(/has more than one "player-start" Landmark/);

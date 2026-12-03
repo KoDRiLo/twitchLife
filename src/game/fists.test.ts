@@ -183,13 +183,13 @@ describe('Fists', () => {
     hold(game, NO_INPUT, 1);
     expect(game.snapshot().player.mode).toBe('in-vehicle');
     // Drive slowly onto the spot, then stop there.
-    for (let step = 0; step < 600 && game.snapshot().vehicle.position.z > IN_FRONT.z; step++) {
-      game.step({ ...NO_INPUT, move: { x: 0, z: game.snapshot().vehicle.speed < 2 ? 1 : 0 } });
+    for (let step = 0; step < 600 && game.snapshot().vehicles[0]!.position.z > IN_FRONT.z; step++) {
+      game.step({ ...NO_INPUT, move: { x: 0, z: game.snapshot().vehicles[0]!.speed < 2 ? 1 : 0 } });
     }
-    for (let step = 0; step < 300 && game.snapshot().vehicle.speed > 0.2; step++) {
+    for (let step = 0; step < 300 && game.snapshot().vehicles[0]!.speed > 0.2; step++) {
       game.step({ ...NO_INPUT, move: { x: 0, z: -1 } });
     }
-    const { vehicle } = game.snapshot();
+    const vehicle = game.snapshot().vehicles[0]!;
     expect(Math.abs(vehicle.position.z - IN_FRONT.z)).toBeLessThan(1.5);
 
     hold(game, NO_INPUT, 12);

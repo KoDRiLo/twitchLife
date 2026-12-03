@@ -40,7 +40,7 @@ export const oceanStrip: DistrictDefinition = {
   ],
   landmarks: [
     { name: 'start', kind: 'player-start', at: { col: 26.5, row: 12.5 } },
-    { name: 'parking', kind: 'vehicle-parking', at: { col: 24.5, row: 10.5 } },
+    { name: 'parking', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 24.5, row: 10.5 } },
     { name: 'beach', kind: 'shore', at: { col: 28.5, row: 12.5 } },
     { name: 'pier', kind: 'place', at: { col: 32.5, row: 13.5 } },
     { name: 'beach-hotel', kind: 'place', at: { col: 23.6, row: 9.5 } },

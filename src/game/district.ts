@@ -1,5 +1,6 @@
 import type { Box, Vec3 } from './geometry';
 import { placeFixtures, type Fixture } from './fixtures';
+import { VEHICLE_KINDS, type VehicleKind } from './vehicleTypes';
 
 /**
  * Tile codes of a District's tile grid, one character per tile.
@@ -35,7 +36,11 @@ export type PropKind = 'crate' | 'hydrant' | 'lamp-post';
 
 /** Landmarks every District needs, and the ones it may have only one of. */
 const REQUIRED_LANDMARKS: LandmarkKind[] = ['player-start', 'vehicle-parking', 'shore'];
-const SINGLE_LANDMARKS: LandmarkKind[] = ['player-start', 'vehicle-parking'];
+const SINGLE_LANDMARKS: LandmarkKind[] = ['player-start'];
+
+/** Which way a parked Vehicle faces, and its heading (rad; 0 faces north, -Z, and positive turns left). */
+export type Facing = 'north' | 'east' | 'south' | 'west';
+const HEADINGS: Record<Facing, number> = { north: 0, west: Math.PI / 2, south: Math.PI, east: -Math.PI / 2 };
 
 /** Hand-authored, data-only description of a District. */
 export interface DistrictDefinition {
@@ -54,6 +59,9 @@ export interface LandmarkDefinition {
   at: { col: number; row: number };
   /** What stands there: required on breakable-prop Landmarks, and only there. */
   prop?: PropKind;
+  /** What is parked there: required on vehicle-parking Landmarks, and only there; with which way it faces (north). */
+  vehicle?: VehicleKind;
+  facing?: Facing;
 }
 
 export interface Landmark {
@@ -63,6 +71,9 @@ export interface Landmark {
   position: Vec3;
   /** What stands there, on breakable-prop Landmarks. */
   prop?: PropKind;
+  /** What is parked there and its heading (rad; 0 faces -Z, positive turns left), on vehicle-parking Landmarks. */
+  vehicle?: VehicleKind;
+  heading?: number;
 }
 
 export interface Solid {
@@ -201,6 +212,7 @@ export function buildDistrict(definition: DistrictDefinition): DistrictLayout {
     kind: landmark.kind,
     position: { x: toX(landmark.at.col), y: SURFACE_TOP[tile.surface], z: toZ(landmark.at.row) },
     ...(landmark.prop && { prop: landmark.prop }),
+    ...(landmark.vehicle && { vehicle: landmark.vehicle, heading: HEADINGS[landmark.facing ?? 'north'] }),
   });
 
   const layout = {
@@ -255,6 +267,15 @@ function buildLandmarks(
     if ((landmark.kind === 'breakable-prop') !== (landmark.prop !== undefined)) {
       return fail(`Landmark "${landmark.name}": only breakable-prop Landmarks say which prop stands there, and they must`);
     }
+    if ((landmark.kind === 'vehicle-parking') !== (landmark.vehicle !== undefined)) {
+      return fail(`Landmark "${landmark.name}": only vehicle-parking Landmarks say which Vehicle is parked there, and they must`);
+    }
+    if (landmark.vehicle && !VEHICLE_KINDS.includes(landmark.vehicle)) {
+      return fail(`Landmark "${landmark.name}": unknown Vehicle "${landmark.vehicle}"`);
+    }
+    if (landmark.facing && landmark.kind !== 'vehicle-parking') {
+      return fail(`Landmark "${landmark.name}": only a parked Vehicle faces a way`);
+    }
     return { landmark, tile };
   });
 
@@ -286,5 +307,8 @@ function onlyLandmark(layout: DistrictLayout, kind: LandmarkKind): Landmark {
 /** The Landmark the Player starts on. */
 export const playerStart = (layout: DistrictLayout) => onlyLandmark(layout, 'player-start');
 
-/** The Landmark the Vehicle is parked on. */
-export const vehicleParking = (layout: DistrictLayout) => onlyLandmark(layout, 'vehicle-parking');
+/** The Landmarks Vehicles are parked on, each with what is parked there and its heading. */
+export const vehicleParkings = (layout: DistrictLayout) =>
+  layout.landmarks
+    .filter((landmark) => landmark.kind === 'vehicle-parking')
+    .map((landmark) => ({ ...landmark, vehicle: landmark.vehicle!, heading: landmark.heading ?? 0 }));

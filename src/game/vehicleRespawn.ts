@@ -1,27 +1,31 @@
 import type { Landmark } from './district';
 import { groundDistance, type Vec3 } from './geometry';
 import { STEP_SECONDS, type GameEvent } from './model';
-import { VEHICLE_SHAPE, type VehicleBody } from './vehicle';
+import type { VehicleBody } from './vehicle';
 
 /** How long the Vehicle must be lost (flipped or sunk, and left alone) before its Respawn, in seconds. */
 const LOST_SECONDS = 2;
 /** A lost Vehicle Respawns only once the Player is at least this far away (m), so it never vanishes before their eyes. */
 const OUT_OF_SIGHT = 40;
-/** The parking spot counts as taken while the Player is this close to it, in metres. */
-const SPOT_CLEARANCE = VEHICLE_SHAPE.halfLength + 0.7;
+/** The parking spot counts as taken while the Player is this much further (m) than half the Vehicle's length from it. */
+const SPOT_CLEARANCE = 0.7;
 
 /** What the Vehicle's Respawn needs to know about the Player this step. */
 export interface PlayerWhereabouts {
-  /** The Player is in, or getting in or out of, the Vehicle. */
+  /** The Player is in, or getting in or out of, this Vehicle. */
   inVehicle: boolean;
   feet: Vec3;
 }
 
 /**
- * Brings a lost Vehicle back to its parking Landmark: one flipped or sunk where the Player cannot see it, or one the
- * Player drove into deep water; it waits while the Player is on the parking spot.
+ * Brings a lost Vehicle back to its parking Landmark (facing its `heading`): one flipped or sunk where the Player cannot
+ * see it, or one the Player drove into deep water; it waits while the Player is on the parking spot.
  */
-export function createVehicleRespawn(vehicle: VehicleBody, parking: Landmark, sunk: () => boolean) {
+export function createVehicleRespawn(
+  vehicle: VehicleBody,
+  parking: Landmark & { heading: number },
+  sunk: () => boolean,
+) {
   let lostFor = 0;
   /** The Player was in the Vehicle when it sank: it comes back regardless of distance. */
   let drivenIntoWater = false;
@@ -38,8 +42,8 @@ export function createVehicleRespawn(vehicle: VehicleBody, parking: Landmark, su
       lostFor = lost ? lostFor + STEP_SECONDS : 0;
       if (lostFor < LOST_SECONDS) return;
 
-      if (groundDistance(player.feet, parking.position) < SPOT_CLEARANCE) return; // the spot is taken
-      vehicle.park(parking.position);
+      if (groundDistance(player.feet, parking.position) < vehicle.type.halfLength + SPOT_CLEARANCE) return; // taken
+      vehicle.park(parking.position, parking.heading);
       lostFor = 0;
       drivenIntoWater = false;
       emit({ type: 'respawn', tick, subject: 'vehicle', landmark: parking.name });

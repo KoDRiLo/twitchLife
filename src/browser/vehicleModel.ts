@@ -1,29 +1,22 @@
 import * as THREE from 'three';
-import { VEHICLE_SHAPE, type VehicleSnapshot } from '../game/game';
+import { VEHICLE_MODEL_SCALE, type VehicleSnapshot, type VehicleType } from '../game/game';
 import { lerpAngle } from '../game/angles';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { childNamed } from './assets';
 
-/** The ground under a parked car (its wheels' lowest point; the suspension is most of the way to its rest length). */
-const GROUND =
-  VEHICLE_SHAPE.wheelHubHeight - VEHICLE_SHAPE.suspensionRestLength * 0.8 - VEHICLE_SHAPE.wheelRadius;
-/** The model's size at its own (toy) scale; its wheels stand on its base (y = 0). */
-const MODEL_SIZE = { width: 1.3, length: 2.55 };
-/**
- * Brings the model to the Vehicle's size: as long and as wide as its body. Height follows the length, so the wheels
- * stay round; they keep the model's own places and size, standing on the ground the simulation's wheels stand on.
- */
-const LENGTHWISE = (VEHICLE_SHAPE.halfLength * 2) / MODEL_SIZE.length;
-const MODEL_SCALE = new THREE.Vector3((VEHICLE_SHAPE.halfWidth * 2) / MODEL_SIZE.width, LENGTHWISE, LENGTHWISE);
+/** The four road wheels every model has (some have a spare too, which stays put). */
 const WHEELS = ['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right'] as const;
 
-/** The Vehicle: a low-poly sports car (CC0, see CREDITS.md) drawn from the simulation's Vehicle snapshots. */
-export function createVehicleModel(gltf: GLTF) {
+/**
+ * A Vehicle: its low-poly model (CC0, see CREDITS.md) drawn from the simulation's snapshots of it. The model is brought
+ * to the Vehicle's size (the simulation's sizes come from the same model) and stands where its chassis does.
+ */
+export function createVehicleModel(gltf: GLTF, type: VehicleType) {
   const car = new THREE.Group();
   const body = gltf.scene.clone();
-  body.scale.copy(MODEL_SCALE);
+  body.scale.set(VEHICLE_MODEL_SCALE.x, VEHICLE_MODEL_SCALE.y, VEHICLE_MODEL_SCALE.z);
   body.rotation.y = Math.PI; // the model's nose points along +Z
-  body.position.y = GROUND; // the model's base is where its wheels touch the ground
+  body.position.set(type.modelOrigin.x, type.modelOrigin.y, type.modelOrigin.z);
   body.traverse((node) => {
     if (node instanceof THREE.Mesh && node.material instanceof THREE.MeshStandardMaterial && node.material.map) {
       node.material.map.magFilter = THREE.NearestFilter; // crisp colour blocks
@@ -32,7 +25,7 @@ export function createVehicleModel(gltf: GLTF) {
   car.add(body);
 
   const wheels = WHEELS.map((name) => {
-    const wheel = childNamed(body, name, 'The Vehicle model');
+    const wheel = childNamed(body, name, `The ${type.kind} model`);
     wheel.rotation.order = 'YXZ'; // steer, then roll
     return { wheel, front: name.includes('front') };
   });
@@ -43,6 +36,8 @@ export function createVehicleModel(gltf: GLTF) {
   const to = new THREE.Quaternion();
   return {
     object: car,
+    /** Its length, nose to tail (m). */
+    length: type.halfLength * 2,
     update(previous: VehicleSnapshot, current: VehicleSnapshot, alpha: number) {
       car.position.lerpVectors(fromPosition.copy(previous.position), toPosition.copy(current.position), alpha);
       from.set(previous.rotation.x, previous.rotation.y, previous.rotation.z, previous.rotation.w);

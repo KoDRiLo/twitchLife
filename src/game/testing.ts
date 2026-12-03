@@ -1,6 +1,7 @@
 import type { DistrictLayout, PropKind, SolidKind } from './district';
 import type { Box, Vec3 } from './geometry';
 import type { Fixture } from './fixtures';
+import type { VehicleKind } from './vehicleTypes';
 import { STEP_SECONDS, type Game, type InputFrame } from './game';
 
 /** A Breakable Prop for a test layout: what it is and where it stands. */
@@ -22,7 +23,10 @@ export function hold(game: Game, input: InputFrame, seconds: number) {
 export function flatLayout(options: {
   size?: number;
   start?: Vec3;
+  /** Where the sports car (the first Vehicle, "parking") is parked, facing north. */
   parking?: Vec3;
+  /** More parked Vehicles, named parking-2, parking-3…; heading in radians (0 faces north, -Z). */
+  vehicles?: { at: Vec3; vehicle: VehicleKind; heading?: number }[];
   /** Target Dummy spots, named dummy-1, dummy-2… */
   dummies?: Vec3[];
   /** Breakable Prop spots, named prop-1, prop-2… */
@@ -44,7 +48,20 @@ export function flatLayout(options: {
     waterLevel: -1,
     landmarks: [
       { name: 'start', kind: 'player-start', position: options.start ?? { x: 0, y: 0, z: 0 } },
-      { name: 'parking', kind: 'vehicle-parking', position: options.parking ?? { x: half - 5, y: 0, z: 0 } },
+      {
+        name: 'parking',
+        kind: 'vehicle-parking',
+        position: options.parking ?? { x: half - 5, y: 0, z: 0 },
+        vehicle: 'sedan-sports',
+        heading: 0,
+      },
+      ...(options.vehicles ?? []).map(({ at, vehicle, heading = 0 }, index) => ({
+        name: `parking-${index + 2}`,
+        kind: 'vehicle-parking' as const,
+        position: at,
+        vehicle,
+        heading,
+      })),
       { name: 'shore', kind: 'shore', position: { x: 0, y: 0, z: half - 5 } },
       ...(options.dummies ?? []).map((position, index) => ({
         name: `dummy-${index + 1}`,

@@ -1,12 +1,13 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { angleBetween, lerpAngle } from './angles';
-import { playerStart, vehicleParking, type DistrictLayout } from './district';
+import { playerStart, vehicleParkings, type DistrictLayout } from './district';
 import { scaled, type Vec3 } from './geometry';
 import { canFight, GRAVITY, NO_INPUT, STEP_SECONDS, type GameEvent, type GameSnapshot, type InputFrame, type Look } from './model';
 import { clamp } from './numbers';
 import { createPlayerBody } from './player';
 import { createVehicleBody, type DriverControls } from './vehicle';
-import { createVehicleSeat } from './vehicleSeat';
+import { createVehicleSeat, type SeatVehicle } from './vehicleSeat';
+import { VEHICLE_TYPES } from './vehicleTypes';
 import { createTargets } from './targets';
 import { addFixtures } from './fixtures';
 import { createCombat } from './combat';
@@ -15,7 +16,7 @@ import { isOutOfDepth, nearestShore } from './water';
 
 export * from './model';
 export { PLAYER_SHAPE, RUN_SPEED, WALK_SPEED } from './player';
-export { VEHICLE_SHAPE, TOP_SPEED as VEHICLE_TOP_SPEED } from './vehicle';
+export { MODEL_SCALE as VEHICLE_MODEL_SCALE, VEHICLE_KINDS, VEHICLE_TYPES, type VehicleKind, type VehicleType } from './vehicleTypes';
 export { DUMMY_SHAPE, PROP_SHAPES, type PropShape } from './targets';
 export type { PropKind } from './district';
 export { FIXTURE_SHAPES, fixtureRotation, type Fixture, type FixtureKind } from './fixtures';
@@ -76,11 +77,13 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
   addFixtures(world, district);
 
   const player = createPlayerBody(world, playerStart(district).position);
-  const parking = vehicleParking(district);
-  const vehicle = createVehicleBody(world, parking.position);
-  /** The Vehicle lies in water too deep to drive out of. */
-  const vehicleSunk = () => isOutOfDepth(district, vehicle.position());
-  const vehicleRespawn = createVehicleRespawn(vehicle, parking, vehicleSunk);
+  /** Every Vehicle, parked on its Landmark (its id), with its Respawn there. */
+  const vehicles = vehicleParkings(district).map((parking) => {
+    const body = createVehicleBody(world, VEHICLE_TYPES[parking.vehicle], parking.position, parking.heading);
+    /** It lies in water too deep to drive out of. */
+    const sunk = () => isOutOfDepth(district, body.position());
+    return { id: parking.name, body, sunk, usable: () => !sunk(), respawn: createVehicleRespawn(body, parking, sunk) };
+  });
   const look: Look = { yaw: 0, pitch: 0 };
   const health = PLAYER_MAX_HEALTH;
   let tick = 0;
@@ -92,9 +95,8 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
   let drowning: { at: Vec3; secondsLeft: number } | undefined;
   const seat = createVehicleSeat({
     player,
-    vehicle,
+    vehicles: vehicles satisfies SeatVehicle[],
     canStandAt: (feet) => !isOutOfDepth(district, feet),
-    usable: () => !vehicleSunk(),
     emit,
   });
   const standing = () => !drowning && player.onGround;
@@ -105,9 +107,10 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
     look.pitch = clamp(look.pitch + input.look.pitch, PITCH_MIN, PITCH_MAX);
     const looked = input.look.yaw !== 0 || input.look.pitch !== 0;
     secondsSinceLook = looked ? 0 : secondsSinceLook + STEP_SECONDS;
-    if (seat.seated() && secondsSinceLook >= LOOK_RECENTRE_DELAY) {
+    const driven = seat.vehicle;
+    if (driven && seat.seated() && secondsSinceLook >= LOOK_RECENTRE_DELAY) {
       const alpha = LOOK_RECENTRE_RATE * STEP_SECONDS;
-      look.yaw = angleBetween(0, lerpAngle(look.yaw, vehicle.heading(), alpha));
+      look.yaw = angleBetween(0, lerpAngle(look.yaw, driven.body.heading(), alpha));
       look.pitch += (VEHICLE_LOOK_PITCH - look.pitch) * alpha;
     }
   };
@@ -136,8 +139,8 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
     }
   };
 
-  /** At speed the Vehicle breaks the targets it is about to hit, so it goes straight through them. */
-  const ram = () => {
+  /** At speed a Vehicle breaks the targets it is about to hit, so it goes straight through them. */
+  const ram = (vehicle: (typeof vehicles)[number]['body']) => {
     const velocity = vehicle.velocity();
     if (Math.hypot(velocity.x, velocity.z) < RAMMING_SPEED) return;
     vehicle.touching(scaled(velocity, STEP_SECONDS * RAMMING_LOOKAHEAD_STEPS), RAMMING_MARGIN, (collider) => {
@@ -146,8 +149,9 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
     });
   };
 
-  /** Only the driver drives; while Exiting (and with nobody in it) the Vehicle brakes. */
-  const driving = (input: InputFrame) => (seat.mode === 'in-vehicle' ? driverControls(input) : undefined);
+  /** Only the driver drives their Vehicle; while Exiting (and with nobody in it) a Vehicle brakes. */
+  const driving = (input: InputFrame, vehicle: SeatVehicle) =>
+    seat.mode === 'in-vehicle' && seat.vehicle === vehicle ? driverControls(input) : undefined;
 
   return {
     step(input) {
@@ -165,15 +169,20 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
       combat.step(input, canFight(seat.mode, drowning ? 'drowning' : player.locomotion), look, tick + 1, emit);
 
       // Driven into deep water: the Player is thrown out into the sea (and Drowns, then Respawns on the shore).
-      if (seat.occupied() && vehicleSunk()) {
+      const occupied = vehicles.find((vehicle) => vehicle === seat.vehicle);
+      if (occupied?.sunk()) {
         seat.forceExit(tick + 1);
-        vehicleRespawn.driverLeftInWater();
+        occupied.respawn.driverLeftInWater();
       }
       if (!seat.seated()) stepOnFoot(input);
-      vehicleRespawn.step(tick + 1, { inVehicle: seat.occupied(), feet: player.feet() }, emit);
+      for (const vehicle of vehicles) {
+        vehicle.respawn.step(tick + 1, { inVehicle: seat.vehicle === vehicle, feet: player.feet() }, emit);
+      }
       targets.step(tick + 1, emit);
-      vehicle.step(driving(input));
-      ram();
+      for (const vehicle of vehicles) {
+        vehicle.body.step(driving(input, vehicle));
+        ram(vehicle.body);
+      }
 
       world.step();
       tick++;
@@ -191,24 +200,27 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
         tick,
         player: {
           position: seated ? seat.seatPosition() : player.feet(),
-          facing: seated ? vehicle.heading() : player.facing,
+          facing: seated && seat.vehicle ? seat.vehicle.body.heading() : player.facing,
           onGround: seated ? false : player.onGround,
           movement: drowning ? 'drowning' : seated ? 'idle' : player.locomotion,
           mode: seat.mode,
           canEnterVehicle: seat.canEnter(standing()),
+          ...(seat.vehicle && { vehicle: seat.vehicle.id }),
           health,
           ...combat.snapshot(look),
         },
-        vehicle: {
-          position: vehicle.position(),
-          rotation: vehicle.rotation(),
-          heading: vehicle.heading(),
-          speed: vehicle.speed(),
-          steering: vehicle.steering,
-          wheelSpin: vehicle.wheelSpin(),
-          occupied: seat.occupied(),
-          flipped: vehicle.flipped(),
-        },
+        vehicles: vehicles.map((vehicle) => ({
+          id: vehicle.id,
+          kind: vehicle.body.type.kind,
+          position: vehicle.body.position(),
+          rotation: vehicle.body.rotation(),
+          heading: vehicle.body.heading(),
+          speed: vehicle.body.speed(),
+          steering: vehicle.body.steering,
+          wheelSpin: vehicle.body.wheelSpin(),
+          occupied: seat.vehicle === vehicle,
+          flipped: vehicle.body.flipped(),
+        })),
         dummies: targets.dummies(),
         props: targets.props(),
         look: { ...look },

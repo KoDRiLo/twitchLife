@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PropSpot } from './testing';
-import { createGame, NO_INPUT, PROP_SHAPES, VEHICLE_SHAPE, type Game, type GameEvent, type InputFrame } from './game';
+import { createGame, NO_INPUT, PROP_SHAPES, VEHICLE_TYPES, type Game, type GameEvent, type InputFrame } from './game';
 import type { Vec3 } from './geometry';
 import { flatLayout, hold } from './testing';
 
@@ -51,7 +51,7 @@ function driveAhead(game: Game, seconds: number, topSpeed = Infinity) {
   hold(game, NO_INPUT, 1);
   expect(game.snapshot().player.mode).toBe('in-vehicle');
   for (let i = 0; i < seconds * 60; i++) {
-    step(game, { move: { x: 0, z: game.snapshot().vehicle.speed < topSpeed ? 1 : 0 } });
+    step(game, { move: { x: 0, z: game.snapshot().vehicles[0]!.speed < topSpeed ? 1 : 0 } });
   }
 }
 
@@ -97,7 +97,7 @@ describe('Breakable Props', () => {
     driveAhead(game, 4.5);
 
     expect(game.snapshot().props[0]!.state).toBe('destroyed');
-    expect(game.snapshot().vehicle.position.z).toBeLessThan(DOWN_THE_ROAD.z - 5);
+    expect(game.snapshot().vehicles[0]!.position.z).toBeLessThan(DOWN_THE_ROAD.z - 5);
     expect(types(game.drainEvents())).toContain('prop-destroyed');
   });
 
@@ -110,12 +110,12 @@ describe('Breakable Props', () => {
   });
 
   it('the Vehicle at speed passes a hydrant half a metre to its side without touching it', async () => {
-    const beside = { x: VEHICLE_SHAPE.halfWidth + 0.5 + HYDRANT_RADIUS, y: 0, z: -22 };
+    const beside = { x: VEHICLE_TYPES['sedan-sports'].halfWidth + 0.5 + HYDRANT_RADIUS, y: 0, z: -22 };
     const game = await street({ byTheVehicle: true, props: [{ at: beside, prop: 'hydrant' }] });
 
     driveAhead(game, 4.5);
 
-    expect(game.snapshot().vehicle.position.z).toBeLessThan(beside.z - 5);
+    expect(game.snapshot().vehicles[0]!.position.z).toBeLessThan(beside.z - 5);
     expect(game.snapshot().props[0]!.state).toBe('intact');
   });
 
@@ -125,7 +125,7 @@ describe('Breakable Props', () => {
     driveAhead(game, 4, 2);
 
     expect(game.snapshot().props[0]!.state).toBe('intact');
-    expect(game.snapshot().vehicle.position.z).toBeGreaterThan(-5);
+    expect(game.snapshot().vehicles[0]!.position.z).toBeGreaterThan(-5);
   });
 
   it('a destroyed Prop Respawns on its spot about 10 s later', async () => {
@@ -147,11 +147,11 @@ describe('Breakable Props', () => {
     hold(game, NO_INPUT, 1);
     expect(game.snapshot().player.mode).toBe('in-vehicle');
     // Drive slowly onto the spot, then stop there.
-    for (let i = 0; i < 600 && game.snapshot().vehicle.position.z > IN_FRONT.z; i++) {
-      step(game, { move: { x: 0, z: game.snapshot().vehicle.speed < 2 ? 1 : 0 } });
+    for (let i = 0; i < 600 && game.snapshot().vehicles[0]!.position.z > IN_FRONT.z; i++) {
+      step(game, { move: { x: 0, z: game.snapshot().vehicles[0]!.speed < 2 ? 1 : 0 } });
     }
-    for (let i = 0; i < 300 && game.snapshot().vehicle.speed > 0.2; i++) step(game, { move: { x: 0, z: -1 } });
-    expect(Math.abs(game.snapshot().vehicle.position.z - IN_FRONT.z)).toBeLessThan(1.5);
+    for (let i = 0; i < 300 && game.snapshot().vehicles[0]!.speed > 0.2; i++) step(game, { move: { x: 0, z: -1 } });
+    expect(Math.abs(game.snapshot().vehicles[0]!.position.z - IN_FRONT.z)).toBeLessThan(1.5);
 
     hold(game, NO_INPUT, 12);
 

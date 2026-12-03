@@ -1,5 +1,5 @@
 import type { DistrictLayout } from '../game/district';
-import { VEHICLE_TOP_SPEED, type GameEvent, type GameSnapshot, type PropKind, type Vec3 } from '../game/game';
+import { type GameEvent, type GameSnapshot, type PropKind, type Vec3 } from '../game/game';
 import { distance } from '../game/geometry';
 import { distanceToWater } from '../game/water';
 import { loadSoundSettings, saveSoundSettings, type SoundSettings } from './soundSettings';
@@ -16,6 +16,8 @@ const SPEED_OF_SOUND = 340;
 /** The waves are heard from this far (m) from the water, loudest at its edge. */
 const WAVES_REACH = 45;
 const WAVES_LOUDNESS = 0.3;
+/** At this speed (m/s) the engine sounds flat out: as bright and loud as it gets. */
+const ENGINE_FULL_SPEED = 32;
 /** The engine's pitch (Hz) at a standstill, and how much it rises per m/s. */
 const ENGINE_IDLE_PITCH = 42;
 const ENGINE_PITCH_PER_SPEED = 3.4;
@@ -161,7 +163,7 @@ function createEngine(context: AudioContext, out: AudioNode) {
 
   const follow = (running: boolean, speed: number, distance: number) => {
     const now = context.currentTime;
-    const pace = Math.min(1, Math.abs(speed) / VEHICLE_TOP_SPEED);
+    const pace = Math.min(1, Math.abs(speed) / ENGINE_FULL_SPEED);
     const pitch = ENGINE_IDLE_PITCH + Math.abs(speed) * ENGINE_PITCH_PER_SPEED;
     main.frequency.setTargetAtTime(pitch, now, SMOOTHING);
     sub.frequency.setTargetAtTime(pitch / 2, now, SMOOTHING);
@@ -327,9 +329,11 @@ export function createAudio(district: DistrictLayout): GameAudio {
             break;
           }
           case 'vehicle-entered':
-          case 'vehicle-exited':
-            play(latest?.vehicle.position, (out, at) => EFFECTS.door(voice, out, at));
+          case 'vehicle-exited': {
+            const vehicle = latest?.vehicles.find((candidate) => candidate.id === event.vehicle);
+            play(vehicle?.position, (out, at) => EFFECTS.door(voice, out, at));
             break;
+          }
           case 'player-drowning':
             play(player, (out, at) => EFFECTS.splash(voice, out, at));
             break;
@@ -342,8 +346,10 @@ export function createAudio(district: DistrictLayout): GameAudio {
     update(snapshot) {
       latest = snapshot;
       if (!started) return;
-      const { player, vehicle } = snapshot;
-      started.engine(vehicle.occupied, vehicle.speed, distance(vehicle.position, player.position));
+      // Only the Vehicle the Player is in runs its engine.
+      const { player } = snapshot;
+      const vehicle = snapshot.vehicles.find((candidate) => candidate.id === player.vehicle);
+      started.engine(vehicle !== undefined, vehicle?.speed ?? 0, vehicle ? distance(vehicle.position, player.position) : 0);
       started.waves(distanceToWater(district, player.position));
     },
 

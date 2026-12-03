@@ -58,7 +58,7 @@ describe('Fixtures', () => {
 
     hold(game, forward, 4);
 
-    expect(game.snapshot().vehicle.position.z).toBeGreaterThan(-12);
+    expect(game.snapshot().vehicles[0]!.position.z).toBeGreaterThan(-12);
   });
 
   it('Ocean Strip has palms and street lamps, none standing where the Player, the Vehicle or a Target appears', () => {

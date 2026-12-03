@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { VEHICLE_KINDS, type VehicleKind } from '../game/game';
 
 /** The models the game draws, loaded before it starts (see CREDITS.md for where they come from), by where they are. */
 const MODELS = {
@@ -7,9 +8,9 @@ const MODELS = {
   player: 'models/player/character.glb',
   /** …and the moves it plays, made for the same skeleton. */
   playerMoves: 'models/player/animations.glb',
-  /** The Vehicle's body and wheels. */
-  vehicle: 'models/car/sedan-sports.glb',
-} as const;
+  /** Each kind of Vehicle's body and wheels, named after it. */
+  ...Object.fromEntries(VEHICLE_KINDS.map((kind) => [kind, `models/car/${kind}.glb`])),
+} as Record<'player' | 'playerMoves' | VehicleKind, string>;
 
 export type Assets = Record<keyof typeof MODELS, GLTF>;
 

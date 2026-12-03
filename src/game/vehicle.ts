@@ -2,40 +2,22 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { rotate, type Quat, type Vec3 } from './geometry';
 import { STEP_SECONDS } from './model';
 import { clamp } from './numbers';
+import { SUSPENSION_STIFFNESS, type VehicleType } from './vehicleTypes';
 
-/** The placeholder Vehicle's size, in metres; it faces -Z when its heading is 0. */
-export const VEHICLE_SHAPE = {
-  halfWidth: 0.9,
-  halfHeight: 0.4,
-  halfLength: 2.1,
-  wheelRadius: 0.36,
-  /** Wheel hubs relative to the chassis centre; front wheels steer, rear wheels drive. */
-  wheels: [
-    { x: -0.8, z: -1.35, front: true },
-    { x: 0.8, z: -1.35, front: true },
-    { x: -0.8, z: 1.35, front: false },
-    { x: 0.8, z: 1.35, front: false },
-  ],
-  wheelHubHeight: -0.15,
-  suspensionRestLength: 0.35,
-} as const;
-
-const MASS = 1000;
-/** Centre of mass well below the chassis centre, so the Vehicle hardly ever rolls over. */
-const CENTRE_OF_MASS: Vec3 = { x: 0, y: -0.45, z: 0 };
-const SUSPENSION_STIFFNESS = 30;
+/** Forces and impulses below are for a Vehicle of this mass (kg); heavier ones get proportionally more. */
+const REFERENCE_MASS = 1000;
+const MAX_SUSPENSION_FORCE = 20000;
 const SUSPENSION_COMPRESSION = 4.4;
 const SUSPENSION_RELAXATION = 5.5;
-const MAX_SUSPENSION_FORCE = 20000;
 const FRICTION_SLIP = 10.5;
+/** The centre of mass this far below the chassis box, so the Vehicle hardly ever rolls over. */
+const CENTRE_OF_MASS_BELOW = 0.05;
 
 /** Tilted further than this (the up axis's height, 1 = level), the Vehicle counts as flipped: on its side or roof. */
 const FLIPPED_UP = 0.5;
 
-/** Rear-wheel drive force at a standstill, per wheel (N); it fades out towards TOP_SPEED. */
-const ENGINE_FORCE = 4500;
-const REVERSE_FORCE = 1800;
-export const TOP_SPEED = 32;
+/** Reversing pulls this much of the forward pull, up to TOP_REVERSE_SPEED (or half the top speed, if less). */
+const REVERSE_PULL = 0.4;
 const TOP_REVERSE_SPEED = 8;
 /** Brake impulse per wheel and step. */
 const BRAKE = 45;
@@ -66,6 +48,7 @@ export interface DriverControls {
 }
 
 export interface VehicleBody {
+  readonly type: VehicleType;
   /** Advances the Vehicle's drive, brakes and steering; `undefined` controls mean nobody is driving. Call before world.step(). */
   step(controls: DriverControls | undefined): void;
   /**
@@ -92,28 +75,36 @@ export interface VehicleBody {
   wheelSpin(): number;
   /** On its side or roof. */
   flipped(): boolean;
-  /** Puts the Vehicle back on the ground at `at`, upright, facing -Z, at rest. */
-  park(at: Vec3): void;
+  /** Puts the Vehicle back on the ground at `at`, upright, facing `heading`, at rest. */
+  park(at: Vec3, heading: number): void;
 }
 
-/** A Rapier raycast vehicle with arcade tuning, parked on the ground at `at` facing -Z. */
-export function createVehicleBody(world: RAPIER.World, at: Vec3): VehicleBody {
-  const rideHeight = VEHICLE_SHAPE.suspensionRestLength + VEHICLE_SHAPE.wheelRadius - VEHICLE_SHAPE.wheelHubHeight;
+/** The rotation of a Vehicle facing `heading` (0 faces -Z, positive turns left). */
+const facing = (heading: number): Quat => ({ x: 0, y: Math.sin(heading / 2), z: 0, w: Math.cos(heading / 2) });
+
+/** A Rapier raycast vehicle of `type` with arcade tuning, parked on the ground at `at` facing `parkedHeading`. */
+export function createVehicleBody(world: RAPIER.World, type: VehicleType, at: Vec3, parkedHeading = 0): VehicleBody {
+  const { rideHeight, mass } = type;
+  /** Forces and impulses scale with the weight they move. */
+  const heft = mass / REFERENCE_MASS;
+  const engineForce = (mass * type.acceleration) / 2; // two driven wheels
+  const topReverseSpeed = Math.min(TOP_REVERSE_SPEED, type.topSpeed / 2);
   const chassis = world.createRigidBody(
     RAPIER.RigidBodyDesc.dynamic()
       .setTranslation(at.x, at.y + rideHeight, at.z)
+      .setRotation(facing(parkedHeading))
       .setLinearDamping(0.05)
       .setAngularDamping(0.5)
       .setCanSleep(false),
   );
-  const { halfWidth: w, halfHeight: h, halfLength: l } = VEHICLE_SHAPE;
+  const { halfWidth: w, halfHeight: h, halfLength: l } = type;
   world.createCollider(
     RAPIER.ColliderDesc.cuboid(w, h, l)
       .setFriction(0.3)
       .setMassProperties(
-        MASS,
-        CENTRE_OF_MASS,
-        { x: (MASS / 3) * (h * h + l * l), y: (MASS / 3) * (w * w + l * l), z: (MASS / 3) * (w * w + h * h) },
+        mass,
+        { x: 0, y: -h - CENTRE_OF_MASS_BELOW, z: 0 },
+        { x: (mass / 3) * (h * h + l * l), y: (mass / 3) * (w * w + l * l), z: (mass / 3) * (w * w + h * h) },
         { x: 0, y: 0, z: 0, w: 1 },
       ),
     chassis,
@@ -122,23 +113,23 @@ export function createVehicleBody(world: RAPIER.World, at: Vec3): VehicleBody {
   const controller = world.createVehicleController(chassis);
   controller.indexUpAxis = 1;
   controller.setIndexForwardAxis = 2; // the chassis's Z axis (the car's nose points along -Z)
-  for (const wheel of VEHICLE_SHAPE.wheels) {
+  for (const wheel of type.wheels) {
     controller.addWheel(
-      { x: wheel.x, y: VEHICLE_SHAPE.wheelHubHeight, z: wheel.z },
+      { x: wheel.x, y: wheel.y, z: wheel.z },
       { x: 0, y: -1, z: 0 },
       { x: -1, y: 0, z: 0 },
-      VEHICLE_SHAPE.suspensionRestLength,
-      VEHICLE_SHAPE.wheelRadius,
+      type.suspensionRestLength,
+      wheel.radius,
     );
   }
-  const wheels = VEHICLE_SHAPE.wheels.map((_, index) => index);
-  const front = wheels.filter((i) => VEHICLE_SHAPE.wheels[i]!.front);
-  const rear = wheels.filter((i) => !VEHICLE_SHAPE.wheels[i]!.front);
+  const wheels = type.wheels.map((_, index) => index);
+  const front = wheels.filter((i) => type.wheels[i]!.front);
+  const rear = wheels.filter((i) => !type.wheels[i]!.front);
   for (const i of wheels) {
     controller.setWheelSuspensionStiffness(i, SUSPENSION_STIFFNESS);
     controller.setWheelSuspensionCompression(i, SUSPENSION_COMPRESSION);
     controller.setWheelSuspensionRelaxation(i, SUSPENSION_RELAXATION);
-    controller.setWheelMaxSuspensionForce(i, MAX_SUSPENSION_FORCE);
+    controller.setWheelMaxSuspensionForce(i, MAX_SUSPENSION_FORCE * heft);
     controller.setWheelFrictionSlip(i, FRICTION_SLIP);
   }
 
@@ -164,19 +155,21 @@ export function createVehicleBody(world: RAPIER.World, at: Vec3): VehicleBody {
   const drive = (controls: DriverControls | undefined) => {
     const forwardSpeed = speed();
     let engine = 0;
-    let brake = controls ? COAST_BRAKE : PARKED_BRAKE;
+    let brake = (controls ? COAST_BRAKE : PARKED_BRAKE) * heft;
     const throttle = controls?.throttle ?? 0;
     // Pressing against the direction of travel brakes; once (nearly) stopped it drives that way.
     const against = (throttle > 0 && forwardSpeed < -REVERSE_BELOW_SPEED) || (throttle < 0 && forwardSpeed > REVERSE_BELOW_SPEED);
-    if (against) brake = BRAKE * Math.abs(throttle);
-    else if (throttle > 0) engine = ENGINE_FORCE * throttle * clamp(1 - forwardSpeed / TOP_SPEED, 0, 1);
-    else if (throttle < 0) engine = REVERSE_FORCE * throttle * clamp(1 + forwardSpeed / TOP_REVERSE_SPEED, 0, 1);
+    if (against) brake = BRAKE * heft * Math.abs(throttle);
+    else if (throttle > 0) engine = engineForce * throttle * clamp(1 - forwardSpeed / type.topSpeed, 0, 1);
+    else if (throttle < 0) {
+      engine = engineForce * REVERSE_PULL * throttle * clamp(1 + forwardSpeed / topReverseSpeed, 0, 1);
+    }
     const handbrake = controls?.handbrake ?? false;
     // The controller's forward axis is +Z, the nose points along -Z: forward drive is a negative force.
     for (const i of rear) controller.setWheelEngineForce(i, -engine);
     for (const i of front) controller.setWheelBrake(i, brake);
     for (const i of rear) {
-      controller.setWheelBrake(i, handbrake ? HANDBRAKE : brake);
+      controller.setWheelBrake(i, handbrake ? HANDBRAKE * heft : brake);
       controller.setWheelSideFrictionStiffness(i, handbrake ? HANDBRAKE_SIDE_GRIP : 1);
       controller.setWheelFrictionSlip(i, handbrake ? HANDBRAKE_FRICTION_SLIP : FRICTION_SLIP);
     }
@@ -189,6 +182,7 @@ export function createVehicleBody(world: RAPIER.World, at: Vec3): VehicleBody {
   };
 
   return {
+    type,
     step(controls) {
       drive(controls);
       controller.updateVehicle(STEP_SECONDS);
@@ -225,9 +219,9 @@ export function createVehicleBody(world: RAPIER.World, at: Vec3): VehicleBody {
     },
     wheelSpin: () => controller.wheelRotation(rear[0]!) ?? 0,
     flipped: () => rotate(rotation(), { x: 0, y: 1, z: 0 }).y < FLIPPED_UP,
-    park(spot) {
+    park(spot, towards) {
       chassis.setTranslation({ x: spot.x, y: spot.y + rideHeight, z: spot.z }, true);
-      chassis.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true);
+      chassis.setRotation(facing(towards), true);
       chassis.setLinvel({ x: 0, y: 0, z: 0 }, true);
       chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
       steering = 0;

@@ -4,7 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { isSeated, type GameEvent, type GameSnapshot, type Look } from '../game/game';
+import { isSeated, VEHICLE_TYPES, type GameEvent, type GameSnapshot, type Look } from '../game/game';
 import type { DistrictLayout, SurfaceKind } from '../game/district';
 import { lerpAngle } from '../game/angles';
 import { ON_FOOT_FRAMING, ThirdPersonCamera, type Framing } from './camera';
@@ -33,8 +33,14 @@ const AIM_FIELD_OF_VIEW = 42;
 /** How fast the camera moves into and out of the aiming view (1/s). */
 const AIM_BLEND_RATE = 10;
 
-/** In a Vehicle the camera sits further back, behind it. */
+/** In a Vehicle the camera sits further back, behind it: further still behind a long one. */
 const VEHICLE_FRAMING: Framing = { pivotHeight: 1.3, distance: 7.5 };
+/** The Vehicle length VEHICLE_FRAMING suits (m); longer or shorter ones move the camera back or in by as much. */
+const FRAMED_LENGTH = 4.2;
+const framingFor = (length: number): Framing => ({
+  pivotHeight: VEHICLE_FRAMING.pivotHeight + Math.max(0, length - FRAMED_LENGTH) * 0.3,
+  distance: VEHICLE_FRAMING.distance + (length - FRAMED_LENGTH),
+});
 
 const FOG_NEAR = 70;
 const FOG_FAR = 380;
@@ -112,8 +118,9 @@ export function createRenderer(
   const shots = createShotEffects();
   scene.add(dummies.object, props.object, effects.object, shots.object);
 
-  const vehicle = createVehicleModel(assets.vehicle);
-  scene.add(vehicle.object);
+  // Every Vehicle, in the snapshot's order (it never changes).
+  const vehicles = initial.vehicles.map(({ kind }) => createVehicleModel(assets[kind], VEHICLE_TYPES[kind]));
+  for (const vehicle of vehicles) scene.add(vehicle.object);
 
   const thirdPerson = new ThirdPersonCamera(new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 1000), [
     ...ground.children,
@@ -179,13 +186,14 @@ export function createRenderer(
       look.yaw = lerpAngle(previous.look.yaw, current.look.yaw, alpha);
       look.pitch = previous.look.pitch + (current.look.pitch - previous.look.pitch) * alpha;
 
-      vehicle.update(previous.vehicle, current.vehicle, alpha);
+      vehicles.forEach((vehicle, index) => vehicle.update(previous.vehicles[index]!, current.vehicles[index]!, alpha));
+      const driven = vehicles[current.vehicles.findIndex(({ id }) => id === current.player.vehicle)];
       const seated = isSeated(current.player.mode);
       player.visible = !seated;
       character.update(current.player, look.pitch, seconds, seated);
 
       let cameraDistance: number;
-      if (seated) cameraDistance = thirdPerson.update(vehicle.object.position, look, VEHICLE_FRAMING);
+      if (seated && driven) cameraDistance = thirdPerson.update(driven.object.position, look, framingFor(driven.length));
       else {
         // Between the usual orbit and the aiming view, whose centre is exactly the line shots fly along.
         onFootPivot.copy(player.position).y += ON_FOOT_FRAMING.pivotHeight;

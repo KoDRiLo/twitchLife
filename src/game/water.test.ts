@@ -11,7 +11,7 @@ const seaside: DistrictDefinition = {
   rows: ['---ss~WW', '---ss~WW', '---ss~WW'],
   landmarks: [
     { name: 'start', kind: 'player-start', at: { col: 4.5, row: 1.5 } },
-    { name: 'parking', kind: 'vehicle-parking', at: { col: 0.5, row: 1.5 } },
+    { name: 'parking', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 0.5, row: 1.5 } },
     { name: 'north-beach', kind: 'shore', at: { col: 3.5, row: 0.5 } },
     { name: 'south-beach', kind: 'shore', at: { col: 3.5, row: 2.5 } },
   ],

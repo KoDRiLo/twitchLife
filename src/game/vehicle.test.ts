@@ -29,7 +29,7 @@ const distance = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.z - b.z);
 
 describe('Vehicle', () => {
   it('stands parked on its Landmark, facing north (-Z)', async () => {
-    const { vehicle } = (await gameNearParking()).snapshot();
+    const vehicle = (await gameNearParking()).snapshot().vehicles[0]!;
     expect(vehicle.position.x).toBeCloseTo(PARKING.x, 1);
     expect(vehicle.position.z).toBeCloseTo(PARKING.z, 1);
     expect(vehicle.heading).toBeCloseTo(0, 2);
@@ -49,7 +49,8 @@ describe('Vehicle', () => {
     expect(game.snapshot().player.mode).toBe('entering');
     hold(game, NO_INPUT, 1);
 
-    const { player, vehicle } = game.snapshot();
+    const { player, vehicles } = game.snapshot();
+    const vehicle = vehicles[0]!;
     expect(player.mode).toBe('in-vehicle');
     expect(vehicle.occupied).toBe(true);
     expect(game.drainEvents().map((event) => event.type)).toContain('vehicle-entered');
@@ -62,7 +63,7 @@ describe('Vehicle', () => {
     hold(game, NO_INPUT, 1);
 
     expect(game.snapshot().player.mode).toBe('on-foot');
-    expect(game.snapshot().vehicle.occupied).toBe(false);
+    expect(game.snapshot().vehicles[0]!.occupied).toBe(false);
   });
 
   it('W drives the Vehicle forward, and the Player rides along', async () => {
@@ -70,7 +71,8 @@ describe('Vehicle', () => {
 
     hold(game, W, 2);
 
-    const { vehicle, player } = game.snapshot();
+    const { vehicles, player } = game.snapshot();
+    const vehicle = vehicles[0]!;
     expect(vehicle.position.z).toBeLessThan(PARKING.z - 5);
     expect(Math.abs(vehicle.position.x - PARKING.x)).toBeLessThan(1);
     expect(vehicle.speed).toBeGreaterThan(3);
@@ -84,21 +86,21 @@ describe('Vehicle', () => {
     hold(left, drive({ move: { x: -1, z: 1 } }), 2);
     hold(right, drive({ move: { x: 1, z: 1 } }), 2);
 
-    expect(left.snapshot().vehicle.heading).toBeGreaterThan(0.3);
-    expect(right.snapshot().vehicle.heading).toBeLessThan(-0.3);
+    expect(left.snapshot().vehicles[0]!.heading).toBeGreaterThan(0.3);
+    expect(right.snapshot().vehicles[0]!.heading).toBeLessThan(-0.3);
   });
 
   it('S brakes, then reverses', async () => {
     const game = await gameInVehicle();
     hold(game, W, 2);
-    const fast = game.snapshot().vehicle.speed;
+    const fast = game.snapshot().vehicles[0]!.speed;
 
     hold(game, drive({ move: { x: 0, z: -1 } }), 0.5);
     // A proper brake: much harder than the reverse gear's pull (about 8 m/s² or more).
-    expect(game.snapshot().vehicle.speed).toBeLessThan(fast - 4);
+    expect(game.snapshot().vehicles[0]!.speed).toBeLessThan(fast - 4);
 
     hold(game, drive({ move: { x: 0, z: -1 } }), 3);
-    expect(game.snapshot().vehicle.speed).toBeLessThan(-1);
+    expect(game.snapshot().vehicles[0]!.speed).toBeLessThan(-1);
   });
 
   it('the handbrake lets the rear slide out for a sharper turn', async () => {
@@ -109,7 +111,7 @@ describe('Vehicle', () => {
     hold(grip, drive({ move: { x: -1, z: 1 } }), 0.8);
     hold(slide, drive({ move: { x: -1, z: 1 }, handbrake: true }), 0.8);
 
-    expect(slide.snapshot().vehicle.heading).toBeGreaterThan(grip.snapshot().vehicle.heading + 0.1);
+    expect(slide.snapshot().vehicles[0]!.heading).toBeGreaterThan(grip.snapshot().vehicles[0]!.heading + 0.1);
   });
 
   it('cannot drive through a wall', async () => {
@@ -118,7 +120,7 @@ describe('Vehicle', () => {
 
     hold(game, W, 5);
 
-    expect(game.snapshot().vehicle.position.z).toBeGreaterThan(-20);
+    expect(game.snapshot().vehicles[0]!.position.z).toBeGreaterThan(-20);
   });
 
   it('F inside: the Player Exits on the ground beside the driver door (left)', async () => {
@@ -128,7 +130,8 @@ describe('Vehicle', () => {
     press(game, { interact: true });
     hold(game, NO_INPUT, 1);
 
-    const { player, vehicle } = game.snapshot();
+    const { player, vehicles } = game.snapshot();
+    const vehicle = vehicles[0]!;
     expect(player.mode).toBe('on-foot');
     expect(player.onGround).toBe(true);
     expect(vehicle.occupied).toBe(false);
@@ -140,12 +143,13 @@ describe('Vehicle', () => {
   it('F at speed: the Vehicle brakes to a stop and the Player Exits on the ground beside it', async () => {
     const game = await gameInVehicle();
     hold(game, W, 3);
-    expect(game.snapshot().vehicle.speed).toBeGreaterThan(10);
+    expect(game.snapshot().vehicles[0]!.speed).toBeGreaterThan(10);
 
     press(game, { interact: true });
     hold(game, NO_INPUT, 3);
 
-    const { player, vehicle } = game.snapshot();
+    const { player, vehicles } = game.snapshot();
+    const vehicle = vehicles[0]!;
     expect(player.mode).toBe('on-foot');
     expect(player.onGround).toBe(true);
     expect(Math.abs(vehicle.speed)).toBeLessThan(0.5);
@@ -159,7 +163,8 @@ describe('Vehicle', () => {
     press(game, { interact: true });
     hold(game, NO_INPUT, 1);
 
-    const { player, vehicle } = game.snapshot();
+    const { player, vehicles } = game.snapshot();
+    const vehicle = vehicles[0]!;
     expect(player.mode).toBe('on-foot');
     expect(player.position.x).toBeGreaterThan(vehicle.position.x + 0.8);
   });
@@ -185,7 +190,7 @@ describe('Vehicle', () => {
     expect(game.snapshot().look.yaw).toBeGreaterThan(0.9); // not yet
 
     hold(game, NO_INPUT, 2);
-    expect(game.snapshot().look.yaw).toBeCloseTo(game.snapshot().vehicle.heading, 1);
+    expect(game.snapshot().look.yaw).toBeCloseTo(game.snapshot().vehicles[0]!.heading, 1);
   });
 
   it('while driving, a look up or down also levels out a second after the mouse stops', async () => {

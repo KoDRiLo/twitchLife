@@ -1,6 +1,7 @@
 import type { PropKind } from './district';
 import type { Quat, Vec3 } from './geometry';
 import type { Locomotion } from './player';
+import type { VehicleKind } from './vehicleTypes';
 
 /** Fixed simulation step: every `step` advances the world by exactly this many seconds. */
 export const STEP_SECONDS = 1 / 60;
@@ -117,8 +118,10 @@ export interface PlayerSnapshot {
   onGround: boolean;
   movement: Movement;
   mode: PlayerMode;
-  /** On foot and close enough to the Vehicle to Enter it. */
+  /** On foot and close enough to a Vehicle to Enter it. */
   canEnterVehicle: boolean;
+  /** The Vehicle the Player is in or getting in or out of (its id), if any. */
+  vehicle?: LandmarkName;
   health: number;
   weapon: Weapon;
   combat: CombatSnapshot;
@@ -130,6 +133,9 @@ export interface PlayerSnapshot {
 }
 
 export interface VehicleSnapshot {
+  /** The name of the parking Landmark it Respawns on. */
+  id: LandmarkName;
+  kind: VehicleKind;
   /** Centre of the chassis. */
   position: Vec3;
   rotation: Quat;
@@ -150,7 +156,7 @@ export interface VehicleSnapshot {
 export interface GameSnapshot {
   tick: number;
   player: PlayerSnapshot;
-  vehicle: VehicleSnapshot;
+  vehicles: VehicleSnapshot[];
   dummies: DummySnapshot[];
   props: PropSnapshot[];
   /** Where the Player looks. */
@@ -163,8 +169,8 @@ export type GameEvent =
   | { type: 'player-drowning'; tick: number }
   /** Something came back at a Landmark. */
   | { type: 'respawn'; tick: number; subject: RespawnSubject; landmark: LandmarkName }
-  | { type: 'vehicle-entered'; tick: number }
-  | { type: 'vehicle-exited'; tick: number }
+  | { type: 'vehicle-entered'; tick: number; vehicle: LandmarkName }
+  | { type: 'vehicle-exited'; tick: number; vehicle: LandmarkName }
   /** A Fists punch reached its striking moment at `point`; `hit` tells whether it landed on a target. */
   | { type: 'punch'; tick: number; comboStep: ComboStep; hit: boolean; point: Vec3 }
   /** A target took a hit at `point` on its surface (facing `normal`), struck along `direction`. */
