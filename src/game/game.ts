@@ -1,9 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { angleBetween } from './angles';
-import type { DistrictLayout } from './district';
+import { playerStart, type DistrictLayout } from './district';
 import type { Vec3 } from './geometry';
-
-export type { Box, Vec3 } from './geometry';
 
 /** Fixed simulation step: every `step` advances the world by exactly this many seconds. */
 export const STEP_SECONDS = 1 / 60;
@@ -119,13 +117,12 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
     );
   }
 
-  const spawn = district.landmarks.find((landmark) => landmark.kind === 'player-start')?.position;
-  if (!spawn) throw new Error(`District "${district.name}" has no player-start Landmark`);
+  const start = playerStart(district).position;
   const playerBody = world.createRigidBody(
     RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(
-      spawn.x,
-      spawn.y + PLAYER_SHAPE.feetToCentre,
-      spawn.z,
+      start.x,
+      start.y + PLAYER_SHAPE.feetToCentre,
+      start.z,
     ),
   );
   const playerCollider = world.createCollider(

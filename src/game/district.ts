@@ -1,7 +1,7 @@
 import type { Box, Vec3 } from './geometry';
 
 /**
- * Tile codes of a District map, one character per tile.
+ * Tile codes of a District's tile grid, one character per tile.
  * Digits are buildings: the digit times BUILDING_STOREY_HEIGHT is the building's height.
  */
 const SURFACE_BY_CODE = {
@@ -27,14 +27,16 @@ export type LandmarkKind =
   /** A named place (pier, hotel, park) for missions to refer to. */
   | 'place';
 
+/** Landmarks every District needs, and the ones it may have only one of. */
 const REQUIRED_LANDMARKS: LandmarkKind[] = ['player-start', 'vehicle-parking', 'shore'];
+const SINGLE_LANDMARKS: LandmarkKind[] = ['player-start', 'vehicle-parking'];
 
 /** Hand-authored, data-only description of a District. */
 export interface DistrictDefinition {
   name: string;
   /** Edge length of one tile, in metres. */
   tileSize: number;
-  /** The map, north (−Z) row first; each character is a tile code. */
+  /** The tile grid, north (−Z) row first; each character is a tile code. */
   rows: string[];
   landmarks: LandmarkDefinition[];
 }
@@ -42,7 +44,7 @@ export interface DistrictDefinition {
 export interface LandmarkDefinition {
   name: string;
   kind: LandmarkKind;
-  /** Position in tile units: (0, 0) is the north-west corner of the map, (0.5, 0.5) the centre of the first tile. */
+  /** Position in tile units: (0, 0) is the north-west corner of the grid, (0.5, 0.5) the centre of the first tile. */
   at: { col: number; row: number };
 }
 
@@ -67,7 +69,7 @@ export interface DistrictLayout {
   depth: number;
   /** Everything solid: ground, curbs, buildings and the invisible walls at the District's edge. */
   solids: Solid[];
-  /** Areas covered by water, as boxes from the seabed up to the water surface. */
+  /** Bodies of water, as boxes from the seabed up to the water surface. */
   water: Box[];
   waterLevel: number;
   landmarks: Landmark[];
@@ -84,8 +86,9 @@ const BUILDING_STOREY_HEIGHT = 4;
 const WATER_LEVEL = -0.1;
 const GROUND_BOTTOM = -4;
 const EDGE_WALL_HEIGHT = 40;
+const EDGE_WALL_THICKNESS = 1;
 
-/** Height of the walkable top of each surface. */
+/** Height of the walkable top of each surface. Neighbouring walkable surfaces differ by less than a curb step. */
 const SURFACE_TOP: Record<SurfaceKind, number> = {
   road: 0,
   beach: 0,
@@ -93,7 +96,7 @@ const SURFACE_TOP: Record<SurfaceKind, number> = {
   park: 0.15,
   promenade: 0.15,
   pier: 0.3,
-  'shallow-water': -0.5,
+  'shallow-water': -0.3,
   'deep-water': -3,
 };
 
@@ -103,6 +106,12 @@ function parseTile(code: string): Tile | undefined {
   if (code in SURFACE_BY_CODE) return { surface: SURFACE_BY_CODE[code as keyof typeof SURFACE_BY_CODE] };
   if (/^[1-9]$/.test(code)) return { building: Number(code) * BUILDING_STOREY_HEIGHT };
   return undefined;
+}
+
+function sameTile(a: Tile, b: Tile) {
+  return 'surface' in a
+    ? 'surface' in b && a.surface === b.surface
+    : 'building' in b && a.building === b.building;
 }
 
 const isWater = (tile: Tile) =>
@@ -115,14 +124,15 @@ export function buildDistrict(definition: DistrictDefinition): DistrictLayout {
   };
 
   const { rows, tileSize } = definition;
-  if (rows.length === 0) fail('the map has no rows');
-  const columns = rows[0]!.length;
+  if (!(tileSize > 0)) fail('tile size must be positive');
+  const columns = rows[0]?.length ?? 0;
+  if (columns === 0) fail('the tile grid has no tiles');
 
   const tiles: Tile[][] = rows.map((row, rowIndex) => {
     if (row.length !== columns) fail(`row ${rowIndex} has ${row.length} tiles, expected ${columns}`);
-    return [...row].map((code, column) => {
-      return parseTile(code) ?? fail(`unknown tile "${code}" at row ${rowIndex}, column ${column}`);
-    });
+    return [...row].map(
+      (code, column) => parseTile(code) ?? fail(`unknown tile "${code}" at row ${rowIndex}, column ${column}`),
+    );
   });
 
   const width = columns * tileSize;
@@ -139,7 +149,7 @@ export function buildDistrict(definition: DistrictDefinition): DistrictLayout {
     for (let col = 1; col <= row.length; col++) {
       const current = row[start]!;
       const next = row[col];
-      if (next && JSON.stringify(next) === JSON.stringify(current)) continue;
+      if (next && sameTile(next, current)) continue;
 
       const x0 = toX(start);
       const x1 = toX(col);
@@ -161,37 +171,77 @@ export function buildDistrict(definition: DistrictDefinition): DistrictLayout {
     }
   });
 
-  // Invisible walls around the District.
-  const wallThickness = 1;
+  solids.push(...edgeWalls(width, depth));
+
+  const landmarks = buildLandmarks(definition.landmarks, fail, (at) => {
+    const tile = tiles[Math.floor(at.row)]?.[Math.floor(at.col)];
+    return at.row < 0 || at.col < 0 ? undefined : tile;
+  });
+  const placeLandmark = (landmark: LandmarkDefinition, tile: Tile & { surface: SurfaceKind }): Landmark => ({
+    name: landmark.name,
+    kind: landmark.kind,
+    position: { x: toX(landmark.at.col), y: SURFACE_TOP[tile.surface], z: toZ(landmark.at.row) },
+  });
+
+  return {
+    name: definition.name,
+    width,
+    depth,
+    solids,
+    water,
+    waterLevel: WATER_LEVEL,
+    landmarks: landmarks.map(({ landmark, tile }) => placeLandmark(landmark, tile)),
+  };
+}
+
+/** Invisible walls around the District, so nothing leaves it. */
+function edgeWalls(width: number, depth: number): Solid[] {
+  const y = EDGE_WALL_HEIGHT / 2 + GROUND_BOTTOM;
+  const half = EDGE_WALL_THICKNESS / 2;
   const wall = (center: Vec3, halfX: number, halfZ: number): Solid => ({
     kind: 'edge',
     box: { center, halfExtents: { x: halfX, y: EDGE_WALL_HEIGHT / 2, z: halfZ } },
   });
-  const wallY = EDGE_WALL_HEIGHT / 2 + GROUND_BOTTOM;
-  solids.push(
-    wall({ x: -width / 2 - wallThickness / 2, y: wallY, z: 0 }, wallThickness / 2, depth / 2 + wallThickness),
-    wall({ x: width / 2 + wallThickness / 2, y: wallY, z: 0 }, wallThickness / 2, depth / 2 + wallThickness),
-    wall({ x: 0, y: wallY, z: -depth / 2 - wallThickness / 2 }, width / 2 + wallThickness, wallThickness / 2),
-    wall({ x: 0, y: wallY, z: depth / 2 + wallThickness / 2 }, width / 2 + wallThickness, wallThickness / 2),
-  );
+  return [
+    wall({ x: -width / 2 - half, y, z: 0 }, half, depth / 2 + EDGE_WALL_THICKNESS),
+    wall({ x: width / 2 + half, y, z: 0 }, half, depth / 2 + EDGE_WALL_THICKNESS),
+    wall({ x: 0, y, z: -depth / 2 - half }, width / 2 + EDGE_WALL_THICKNESS, half),
+    wall({ x: 0, y, z: depth / 2 + half }, width / 2 + EDGE_WALL_THICKNESS, half),
+  ];
+}
 
-  // Landmarks.
-  const seen = new Set<string>();
-  const landmarks = definition.landmarks.map(({ name, kind, at }): Landmark => {
-    if (seen.has(name)) fail(`Landmark name "${name}" is used twice`);
-    seen.add(name);
+/** Checks the Landmarks against each other and the tiles they stand on. */
+function buildLandmarks(
+  definitions: LandmarkDefinition[],
+  fail: (problem: string) => never,
+  tileAt: (at: LandmarkDefinition['at']) => Tile | undefined,
+) {
+  const names = new Set<string>();
+  const placed = definitions.map((landmark) => {
+    if (names.has(landmark.name)) fail(`Landmark name "${landmark.name}" is used twice`);
+    names.add(landmark.name);
 
-    const tile = tiles[Math.floor(at.row)]?.[Math.floor(at.col)];
-    if (!tile || at.row < 0 || at.col < 0) return fail(`Landmark "${name}" is outside the District`);
-    if ('building' in tile) return fail(`Landmark "${name}" is inside a building`);
-    if (isWater(tile)) return fail(`Landmark "${name}" is in the water`);
-
-    return { name, kind, position: { x: toX(at.col), y: SURFACE_TOP[tile.surface], z: toZ(at.row) } };
+    const tile = tileAt(landmark.at);
+    if (!tile) return fail(`Landmark "${landmark.name}" is outside the District`);
+    if ('building' in tile) return fail(`Landmark "${landmark.name}" is inside a building`);
+    if (isWater(tile)) return fail(`Landmark "${landmark.name}" is in the water`);
+    return { landmark, tile };
   });
 
   for (const kind of REQUIRED_LANDMARKS) {
-    if (!landmarks.some((landmark) => landmark.kind === kind)) fail(`needs a "${kind}" Landmark`);
+    if (!definitions.some((landmark) => landmark.kind === kind)) fail(`needs a "${kind}" Landmark`);
   }
+  for (const kind of SINGLE_LANDMARKS) {
+    if (definitions.filter((landmark) => landmark.kind === kind).length > 1) {
+      fail(`has more than one "${kind}" Landmark`);
+    }
+  }
+  return placed;
+}
 
-  return { name: definition.name, width, depth, solids, water, waterLevel: WATER_LEVEL, landmarks };
+/** The Landmark the Player starts on. */
+export function playerStart(layout: DistrictLayout): Landmark {
+  const start = layout.landmarks.find((landmark) => landmark.kind === 'player-start');
+  if (!start) throw new DistrictError(layout.name, 'needs a "player-start" Landmark');
+  return start;
 }

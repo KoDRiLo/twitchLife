@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDistrict, type DistrictDefinition } from './district';
+import { buildDistrict, playerStart, type DistrictDefinition } from './district';
 import { oceanStrip } from './districts/oceanStrip';
 import { createGame, NO_INPUT } from './game';
 import { hold } from './testing';
@@ -31,17 +31,16 @@ const withLandmarks = (landmarks: DistrictDefinition['landmarks']): DistrictDefi
 describe('District', () => {
   it('Ocean Strip builds, and the Player starts on its player-start Landmark', async () => {
     const layout = buildDistrict(oceanStrip);
-    const start = layout.landmarks.find((landmark) => landmark.kind === 'player-start');
-    expect(start).toBeDefined();
+    const start = playerStart(layout);
 
     const game = await createGame(layout);
     hold(game, NO_INPUT, 0.5);
 
     const { position, onGround } = game.snapshot().player;
     expect(onGround).toBe(true);
-    expect(position.x).toBeCloseTo(start!.position.x, 1);
-    expect(position.z).toBeCloseTo(start!.position.z, 1);
-    expect(position.y).toBeCloseTo(start!.position.y, 1);
+    expect(position.x).toBeCloseTo(start.position.x, 1);
+    expect(position.z).toBeCloseTo(start.position.z, 1);
+    expect(position.y).toBeCloseTo(start.position.y, 1);
   });
 
   it('Ocean Strip names its places: pier, beach hotel and park', () => {
@@ -67,7 +66,7 @@ describe('District', () => {
     );
   });
 
-  it('rejects a Landmark outside the map, in the water or inside a building', () => {
+  it('rejects a Landmark outside the District, in the water or inside a building', () => {
     const at = (col: number, row: number) =>
       withLandmarks([...tiny.landmarks, { name: 'odd', kind: 'place', at: { col, row } }]);
 
@@ -83,23 +82,61 @@ describe('District', () => {
   });
 
   it('the Player cannot walk through a building', async () => {
-    const game = await createGame(buildDistrict(tiny));
-    hold(game, NO_INPUT, 0.3);
-
-    // From the start (col 0.5, row 3.5) look north (towards -Z) at the building's column and walk.
-    game.step({ ...NO_INPUT, look: { yaw: 0, pitch: 0 } });
-    hold(game, { ...NO_INPUT, move: { x: 0.3, z: 1 }, run: true }, 3);
-
-    const buildings = buildDistrict(tiny).solids.filter((solid) => solid.kind === 'building');
-    const { position } = game.snapshot().player;
-    const inside = buildings.some(
-      ({ box }) =>
-        Math.abs(position.x - box.center.x) < box.halfExtents.x &&
-        Math.abs(position.z - box.center.z) < box.halfExtents.z,
+    // Start on the road right below the building (columns 1-2, rows 1-2) and run north into its south face.
+    const layout = buildDistrict(
+      withLandmarks(tiny.landmarks.map((l) => (l.kind === 'player-start' ? { ...l, at: { col: 1.5, row: 3.5 } } : l))),
     );
-    expect(buildings.length).toBeGreaterThan(0);
-    expect(position.z).toBeLessThan(buildDistrict(tiny).landmarks[0]!.position.z - 2); // it did walk north
-    expect(inside).toBe(false);
+    const game = await createGame(layout);
+    hold(game, NO_INPUT, 0.3);
+    const startZ = game.snapshot().player.position.z;
+
+    hold(game, { ...NO_INPUT, move: { x: 0, z: 1 }, run: true }, 2);
+
+    const buildingSouthFace = -layout.depth / 2 + 3 * tiny.tileSize;
+    const { z } = game.snapshot().player.position;
+    expect(z).toBeLessThan(startZ - 1); // it did run north
+    expect(z).toBeGreaterThan(buildingSouthFace);
+    expect(z).toBeLessThan(buildingSouthFace + 0.6); // stopped right at the wall
+  });
+
+  it('the Player can wade into shallow water and walk back out onto the beach', async () => {
+    const shore: DistrictDefinition = {
+      ...tiny,
+      rows: ['---ss~~W', '---ss~~W', '---ss~~W'],
+      landmarks: [
+        { name: 'start', kind: 'player-start', at: { col: 4.5, row: 1.5 } },
+        { name: 'parking', kind: 'vehicle-parking', at: { col: 0.5, row: 1.5 } },
+        { name: 'shore', kind: 'shore', at: { col: 3.5, row: 1.5 } },
+      ],
+    };
+    const layout = buildDistrict(shore);
+    const game = await createGame(layout);
+    hold(game, NO_INPUT, 0.3);
+    const beachX = game.snapshot().player.position.x;
+
+    // Yaw -90° looks east (+X), towards the sea.
+    game.step({ ...NO_INPUT, look: { yaw: -Math.PI / 2, pitch: 0 } });
+    hold(game, { ...NO_INPUT, move: { x: 0, z: 1 } }, 1.5);
+    const wading = game.snapshot().player.position;
+    expect(wading.x).toBeGreaterThan(beachX + 3);
+    expect(wading.y).toBeLessThan(0);
+
+    hold(game, { ...NO_INPUT, move: { x: 0, z: -1 } }, 2.5);
+    const back = game.snapshot().player.position;
+    expect(back.x).toBeLessThan(beachX);
+    expect(back.y).toBeCloseTo(0, 1);
+  });
+
+  it('rejects a second player-start or vehicle-parking Landmark', () => {
+    expect(() =>
+      buildDistrict(withLandmarks([...tiny.landmarks, { name: 'start-2', kind: 'player-start', at: { col: 0.5, row: 4.5 } }])),
+    ).toThrow(/has more than one "player-start" Landmark/);
+  });
+
+  it('rejects a non-positive tile size and an empty tile grid', () => {
+    expect(() => buildDistrict({ ...tiny, tileSize: 0 })).toThrow(/tile size must be positive/);
+    expect(() => buildDistrict(withRows([]))).toThrow(/has no tiles/);
+    expect(() => buildDistrict(withRows(['']))).toThrow(/has no tiles/);
   });
 
   it('the Player cannot leave the District over its edge', async () => {

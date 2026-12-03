@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PLAYER_SHAPE, type Look } from '../game/game';
-import type { DistrictLayout, Solid, SolidKind } from '../game/district';
+import type { DistrictLayout, Solid, SolidKind, SurfaceKind } from '../game/district';
 import { lerpAngle } from '../game/angles';
 import { ThirdPersonCamera } from './camera';
 import type { FrameView } from './loop';
@@ -13,7 +13,7 @@ const NOSE_HEIGHT = 1.45;
 
 const BUILDING_COLORS = ['#f6c6d9', '#a8e6e2', '#ffd59e', '#c9b6f2', '#f7a8a8', '#fbe3c4'];
 
-const SURFACE_COLORS: Record<Exclude<SolidKind, 'building' | 'edge'>, string> = {
+const SURFACE_COLORS: Record<SurfaceKind, string> = {
   road: '#3d3550',
   sidewalk: '#b9a7b8',
   park: '#5fbf7a',
@@ -24,12 +24,12 @@ const SURFACE_COLORS: Record<Exclude<SolidKind, 'building' | 'edge'>, string> = 
   'deep-water': '#1e4f6e',
 };
 
-const surfaceMaterials = new Map<string, THREE.MeshStandardMaterial>();
-const material = (color: string) => {
-  let found = surfaceMaterials.get(color);
+const materialsByColor = new Map<string, THREE.MeshStandardMaterial>();
+const materialFor = (color: string) => {
+  let found = materialsByColor.get(color);
   if (!found) {
     found = new THREE.MeshStandardMaterial({ color, flatShading: true });
-    surfaceMaterials.set(color, found);
+    materialsByColor.set(color, found);
   }
   return found;
 };
@@ -40,12 +40,13 @@ function buildingColor({ box }: Solid) {
   return BUILDING_COLORS[hash % BUILDING_COLORS.length]!;
 }
 
-function solidMesh(solid: Solid) {
+/** Mesh for a visible solid; edge walls are invisible and never get one. */
+function solidMesh(solid: Solid & { kind: Exclude<SolidKind, 'edge'> }) {
   const { center, halfExtents } = solid.box;
-  const color = solid.kind === 'building' ? buildingColor(solid) : SURFACE_COLORS[solid.kind as keyof typeof SURFACE_COLORS];
+  const color = solid.kind === 'building' ? buildingColor(solid) : SURFACE_COLORS[solid.kind];
   const mesh = new THREE.Mesh(
     new THREE.BoxGeometry(halfExtents.x * 2, halfExtents.y * 2, halfExtents.z * 2),
-    material(color),
+    materialFor(color),
   );
   mesh.position.set(center.x, center.y, center.z);
   return mesh;
@@ -70,7 +71,7 @@ export function createRenderer(canvas: HTMLCanvasElement, district: DistrictLayo
   const obstacles: THREE.Object3D[] = [];
   for (const solid of district.solids) {
     if (solid.kind === 'edge') continue;
-    const mesh = solidMesh(solid);
+    const mesh = solidMesh({ kind: solid.kind, box: solid.box });
     scene.add(mesh);
     obstacles.push(mesh);
   }
@@ -80,13 +81,13 @@ export function createRenderer(canvas: HTMLCanvasElement, district: DistrictLayo
     transparent: true,
     opacity: 0.75,
   });
-  for (const area of district.water) {
+  for (const body of district.water) {
     const surface = new THREE.Mesh(
-      new THREE.PlaneGeometry(area.halfExtents.x * 2, area.halfExtents.z * 2),
+      new THREE.PlaneGeometry(body.halfExtents.x * 2, body.halfExtents.z * 2),
       waterMaterial,
     );
     surface.rotation.x = -Math.PI / 2;
-    surface.position.set(area.center.x, district.waterLevel, area.center.z);
+    surface.position.set(body.center.x, district.waterLevel, body.center.z);
     scene.add(surface);
   }
 
