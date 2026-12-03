@@ -121,8 +121,8 @@ export const PALETTE = {
     gap: '#4a3626',
     post: '#6e5038',
   },
-  /** The lighthouse island: grass on its slopes, rock showing through, sand and wet sand at the water's edge. */
-  island: { grass: '#6cb85f', grassDark: '#4f9a52', rock: '#9a8f7c', sand: '#e9cf98', wetSand: '#b9a274' },
+  /** The lighthouse island: grass on its top and slopes, sand and wet sand at the water's edge. */
+  island: { grass: '#6cb85f', sand: '#e9cf98', wetSand: '#b9a274' },
   /** The lighthouse: white and red bands, its gallery and roof, the lantern's glow and the beam it sweeps round. */
   lighthouse: {
     white: '#f4f1ea',

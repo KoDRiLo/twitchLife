@@ -7,6 +7,10 @@ import { PALM_MATERIAL, palmGeometry } from './palms';
 
 const DASH_LENGTH = 2;
 const DASH_SPACING = 4;
+/** The Bridge's roadway: solid lines along its kerbs, this wide and this far in from them (m). */
+const BRIDGE_EDGE_LINE = { width: 0.15, inset: 0.35 };
+/** How far markings sit above what they are painted on (m), clear of it. */
+const PAINT_LIFT = 0.012;
 /** Parking bays on a parking lot: painted lines either side of each parked Vehicle, and across its back. */
 const BAY = { width: 4.2, length: 6.4, line: 0.14 };
 const LAMP_HEIGHT = FIXTURE_SHAPES['street-lamp'].height;
@@ -86,6 +90,9 @@ export function createStreetDressing(city: CityLayout): THREE.Group {
     );
   }
 
+  const { centre: bridgeDashes, edges: bridgeEdges } = bridgeMarkings(city);
+  dashes.push(...bridgeDashes);
+
   const dressing = new THREE.Group();
   dressing.add(
     ...PALM_KINDS.map((kind) => instanced(palmGeometry(kind), PALM_MATERIAL, placed(kind))),
@@ -95,6 +102,11 @@ export function createStreetDressing(city: CityLayout): THREE.Group {
       new THREE.PlaneGeometry(0.18, DASH_LENGTH).rotateX(-Math.PI / 2),
       new THREE.MeshStandardMaterial({ color: PALETTE.roadMarking, roughness: 0.6 }),
       dashes,
+    ),
+    instanced(
+      new THREE.PlaneGeometry(BRIDGE_EDGE_LINE.width, 1).rotateX(-Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: PALETTE.roadMarking, roughness: 0.6 }),
+      bridgeEdges,
     ),
     instanced(
       new THREE.PlaneGeometry(BAY.line, BAY.length).rotateX(-Math.PI / 2),
@@ -108,6 +120,42 @@ export function createStreetDressing(city: CityLayout): THREE.Group {
     ),
   );
   return dressing;
+}
+
+/**
+ * The Bridge's road markings, painted on its roadway and sloping with its ramps: a dashed centre line where two runs
+ * of roadway meet side by side, carrying on the road's own, and a solid line along each kerb. Each dash and line is
+ * placed for a plane along z, one metre long for the lines (stretched to its run).
+ */
+function bridgeMarkings(city: CityLayout) {
+  const roadway = city.solids.filter(({ kind }) => kind === 'bridge-road');
+  const centre: THREE.Matrix4[] = [];
+  const edges: THREE.Matrix4[] = [];
+  for (const solid of roadway) {
+    const { center, halfExtents: half } = solid.box;
+    const turn = solid.rotation
+      ? new THREE.Quaternion(solid.rotation.x, solid.rotation.y, solid.rotation.z, solid.rotation.w)
+      : new THREE.Quaternion();
+    /** A point on the run's top, `x` across from its middle and `z` along it, in its own frame. */
+    const onTop = (x: number, z: number) =>
+      new THREE.Vector3(x, half.y + PAINT_LIFT, z).applyQuaternion(turn).add(new THREE.Vector3(center.x, center.y, center.z));
+    const beside = (side: -1 | 1) =>
+      roadway.some(
+        ({ box }) =>
+          Math.abs(box.center.x - (center.x + side * 2 * half.x)) < 0.01 && Math.abs(box.center.z - center.z) < 0.01,
+      );
+    if (beside(1)) {
+      for (let d = -half.z + DASH_SPACING / 2; d < half.z; d += DASH_SPACING) {
+        centre.push(new THREE.Matrix4().compose(onTop(half.x, d), turn, new THREE.Vector3(1, 1, 1)));
+      }
+    }
+    for (const side of [-1, 1] as const) {
+      if (beside(side)) continue;
+      const x = side * (half.x - BRIDGE_EDGE_LINE.inset);
+      edges.push(new THREE.Matrix4().compose(onTop(x, 0), turn, new THREE.Vector3(1, 1, half.z * 2)));
+    }
+  }
+  return { centre, edges };
 }
 
 function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, matrices: THREE.Matrix4[]) {

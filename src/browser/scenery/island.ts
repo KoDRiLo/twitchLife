@@ -7,12 +7,13 @@ import { glowMaterial, projectUVs, tinted, type SolidScenery } from './helpers';
 import { pick, seededRandom } from '../../game/random';
 import { PALETTE } from './palette';
 import { WOOD_METRES, woodTexture } from './wood';
+import { GRASS_METRES, grassTexture } from './grass';
 
 /**
- * The island's ground (m): up to this high it is wet sand, then dry sand; above it grass, with rock here and there;
- * and wherever it is steeper than this (the upward share of its slope's normal), bare rock: a cliff.
+ * The island's ground (m): up to this high it is wet sand, then dry sand; above it grass; and wherever it is steeper
+ * than this (the upward share of its slope's normal), bare rock: a cliff.
  */
-const SHORE = { wet: -0.25, dry: 0.9, rocky: 0.08, cliff: 0.55 };
+const SHORE = { wet: -0.25, dry: 0.9, cliff: 0.55 };
 /**
  * The lighthouse's look (m): red and white bands up its tapering tower, the gallery round its top, the lantern and
  * the roof over it, the door at its foot.
@@ -48,10 +49,11 @@ export function createIsland(world: WorldLayout): Island {
   const group = new THREE.Group();
   const obstacles: THREE.Object3D[] = [];
   const beams: THREE.Object3D[] = [];
+  const grass = grassTexture();
   for (const hill of world.hills) {
-    const ground = hillGround(hill);
-    group.add(ground);
-    obstacles.push(ground);
+    const ground = hillGround(hill, grass);
+    group.add(...ground);
+    obstacles.push(...ground);
     if (hill.lighthouse) {
       const lighthouse = createLighthouse(hill);
       group.add(lighthouse.group);
@@ -70,28 +72,35 @@ export function createIsland(world: WorldLayout): Island {
 }
 
 /**
- * A hill's surface, the same as its collider's, each triangle in one colour: bare rock on its cliffs; elsewhere wet
- * sand at the water's edge, then sand, then grass in two shades with rock showing through here and there.
+ * A hill's surface, the same as its collider's: grass (`grass`, tinted) wherever it is gentle and above the sand;
+ * the rest each triangle in one colour, bare rock on its cliffs, wet sand at the water's edge, then sand.
  */
-function hillGround(hill: Hill): THREE.Mesh {
+function hillGround(hill: Hill, grass: THREE.Texture): THREE.Mesh[] {
   const { vertices, indices } = hillMesh(hill);
   const indexed = new THREE.BufferGeometry();
   indexed.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
   indexed.setIndex(new THREE.BufferAttribute(indices, 1));
   const geometry = indexed.toNonIndexed();
   const position = geometry.getAttribute('position');
-  const colours = new Float32Array(position.count * 3);
+  const lawn: number[] = [];
+  const bare: number[] = [];
+  const bareColours: number[] = [];
   const colour = new THREE.Color();
   for (let i = 0; i < position.count; i += 3) {
     const centre = [0, 1, 2].reduce(
       (sum, k) => ({ x: sum.x + position.getX(i + k) / 3, y: sum.y + position.getY(i + k) / 3, z: sum.z + position.getZ(i + k) / 3 }),
       { x: 0, y: 0, z: 0 },
     );
-    // A fixed scatter, so the same patches of rock and darker grass are always in the same places.
+    // A fixed scatter, so the cliffs' shades are always in the same places.
     const scatter = Math.abs(Math.sin(centre.x * 12.9898 + centre.z * 78.233) * 43758.5453) % 1;
     // How steep the triangle is: its normal's upward share (1 flat, 0 a sheer wall).
     const [a, b, c] = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(position, i + k));
     const flatness = Math.abs(new THREE.Vector3().crossVectors(b!.clone().sub(a!), c!.clone().sub(a!)).normalize().y);
+    const corners = [a!, b!, c!].flatMap(({ x, y, z }) => [x, y, z]);
+    if (flatness >= SHORE.cliff && centre.y >= SHORE.dry) {
+      lawn.push(...corners);
+      continue;
+    }
     colour.set(
       flatness < SHORE.cliff
         ? scatter < 0.5
@@ -99,19 +108,28 @@ function hillGround(hill: Hill): THREE.Mesh {
           : PALETTE.rock.cliffDark
         : centre.y < SHORE.wet
           ? PALETTE.island.wetSand
-          : centre.y < SHORE.dry
-            ? PALETTE.island.sand
-            : scatter < SHORE.rocky
-              ? PALETTE.island.rock
-              : scatter < 0.55
-                ? PALETTE.island.grass
-                : PALETTE.island.grassDark,
+          : PALETTE.island.sand,
     );
-    for (let k = 0; k < 3; k++) colour.toArray(colours, (i + k) * 3);
+    bare.push(...corners);
+    for (let k = 0; k < 3; k++) bareColours.push(colour.r, colour.g, colour.b);
   }
-  geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-  geometry.computeVertexNormals();
-  return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 }));
+  const meshes: THREE.Mesh[] = [];
+  if (lawn.length > 0) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(lawn, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute((lawn.length / 3) * 2, 2));
+    geometry.computeVertexNormals();
+    projectUVs(geometry, GRASS_METRES);
+    meshes.push(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map: grass, color: PALETTE.island.grass, roughness: 0.95 })));
+  }
+  if (bare.length > 0) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(bare, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(bareColours, 3));
+    geometry.computeVertexNormals();
+    meshes.push(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 })));
+  }
+  return meshes;
 }
 
 /** The lighthouse on its hill's top: banded tower, gallery, glowing lantern, roof, and the beams sweeping round. */
