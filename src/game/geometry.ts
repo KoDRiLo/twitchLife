@@ -52,3 +52,5 @@ export const along = (from: Vec3, direction: Vec3, distance: number): Vec3 => ({
   y: from.y + direction.y * distance,
   z: from.z + direction.z * distance,
 });
+
+export const scaled = (v: Vec3, factor: number): Vec3 => ({ x: v.x * factor, y: v.y * factor, z: v.z * factor });

@@ -5,7 +5,7 @@ import { WEAPONS, type GameEvent, type InputFrame, type Look, type PlayerSnapsho
 import { createPistol } from './pistol';
 import type { PlayerBody } from './player';
 import { seededRandom } from './random';
-import type { TargetDummies } from './targetDummies';
+import type { Targets } from './targets';
 
 /**
  * The point the Player aims from: over their right shoulder. Shots start here and fly along the look direction; the
@@ -33,9 +33,9 @@ const lookDirection = ({ yaw, pitch }: Look): Vec3 => ({
  * The combat layer, alongside movement: the current Weapon (Fists or Pistol), switching between them, punching,
  * aiming, shooting and Reloads.
  */
-export function createCombat(world: RAPIER.World, player: PlayerBody, dummies: TargetDummies) {
-  const fists = createFists(world, player, dummies);
-  const pistol = createPistol(world, dummies, seededRandom(SPREAD_SEED));
+export function createCombat(world: RAPIER.World, player: PlayerBody, targets: Targets) {
+  const fists = createFists(world, player, targets);
+  const pistol = createPistol(world, targets, seededRandom(SPREAD_SEED));
   let weapon: Weapon = 'fists';
   let attackHeld = false;
   let reloadHeld = false;

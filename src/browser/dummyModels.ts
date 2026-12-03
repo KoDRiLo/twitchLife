@@ -66,6 +66,11 @@ export function createDummyModels(initial: DummySnapshot[]) {
           view.flinch = event.knockback ? KNOCKBACK_FLINCH_ANGLE : FLINCH_ANGLE;
           view.pushed.set(event.direction.x, 0, event.direction.z).normalize();
         }
+        // Knocked down by the Vehicle (or any blow): it falls the way it was pushed.
+        if (event.type === 'dummy-knocked-down') {
+          const view = views.get(event.dummy);
+          if (view && Math.hypot(event.push.x, event.push.z) > 0) view.pushed.set(event.push.x, 0, event.push.z).normalize();
+        }
         if (event.type === 'respawn' && event.subject === 'target-dummy') {
           const view = views.get(event.landmark);
           if (view) view.risen = 0;

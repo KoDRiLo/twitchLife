@@ -15,6 +15,8 @@ export const PALETTE = {
   sea: '#167a8c',
   /** Target Dummies: a sandbag body on a post, with a neon target. */
   dummy: { body: '#d9b98a', post: '#3a2a3a', target: '#ff2e88' },
+  /** Breakable Props. */
+  prop: { crate: '#b07a45', crateBand: '#5a3a24', hydrant: '#ff3d6e', hydrantCap: '#ffd27a', lampGlass: '#ffe9b0' },
   /** Hit sparks and the puff of a missed punch. */
   hitSpark: ['#ffe14d', '#ff2e88', '#22e5ff'],
   missPuff: '#ffffff',

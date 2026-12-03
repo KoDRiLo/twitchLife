@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest';
+import type { PropKind } from './district';
+import { createGame, NO_INPUT, type Game, type GameEvent, type InputFrame } from './game';
+import type { Vec3 } from './geometry';
+import { flatLayout, hold } from './testing';
+
+/** The Player starts at the origin looking towards -Z. */
+const IN_FRONT: Vec3 = { x: 0, y: 0, z: -1.1 };
+/** Far down the road ahead of the Vehicle (parked at the origin, facing -Z). */
+const DOWN_THE_ROAD: Vec3 = { x: 0, y: 0, z: -22 };
+
+const step = (game: Game, input: Partial<InputFrame> = {}) => game.step({ ...NO_INPUT, ...input });
+const types = (events: GameEvent[]) => events.map((event) => event.type);
+
+async function street(options: { props?: { at: Vec3; prop: PropKind }[]; dummies?: Vec3[]; byTheVehicle?: boolean }) {
+  const game = await createGame(
+    flatLayout({
+      size: 120,
+      start: options.byTheVehicle ? { x: -3, y: 0, z: 0 } : { x: 0, y: 0, z: 0 },
+      parking: options.byTheVehicle ? { x: 0, y: 0, z: 0 } : { x: 40, y: 0, z: 40 },
+      props: options.props ?? [],
+      dummies: options.dummies ?? [],
+    }),
+  );
+  hold(game, NO_INPUT, 1);
+  game.drainEvents();
+  return game;
+}
+
+/** Punches until the first Prop is destroyed; returns the number of punches. */
+function punchDown(game: Game) {
+  for (let count = 1; count <= 20; count++) {
+    step(game, { attack: true });
+    hold(game, NO_INPUT, 0.3);
+    if (game.snapshot().props[0]!.state === 'destroyed') return count;
+  }
+  throw new Error('the Prop never broke');
+}
+
+/** Gets in the Vehicle and drives straight ahead, at most at `topSpeed`, for `seconds`. */
+function driveAhead(game: Game, seconds: number, topSpeed = Infinity) {
+  step(game, { interact: true });
+  hold(game, NO_INPUT, 1);
+  expect(game.snapshot().player.mode).toBe('in-vehicle');
+  for (let i = 0; i < seconds * 60; i++) {
+    step(game, { move: { x: 0, z: game.snapshot().vehicle.speed < topSpeed ? 1 : 0 } });
+  }
+}
+
+describe('Breakable Props', () => {
+  it('stand on their Landmarks, intact', async () => {
+    const game = await street({ props: [{ at: IN_FRONT, prop: 'crate' }] });
+    expect(game.snapshot().props).toMatchObject([{ id: 'prop-1', prop: 'crate', state: 'intact' }]);
+  });
+
+  it('enough punches destroy a crate', async () => {
+    const game = await street({ props: [{ at: IN_FRONT, prop: 'crate' }] });
+
+    expect(punchDown(game)).toBeGreaterThan(1);
+
+    expect(game.drainEvents()).toContainEqual(expect.objectContaining({ type: 'prop-destroyed', prop: 'prop-1' }));
+  });
+
+  it('enough shots destroy a hydrant', async () => {
+    const game = await street({ props: [{ at: { x: 0, y: 0, z: -6 }, prop: 'hydrant' }] });
+    step(game, { selectWeapon: 'pistol', look: { yaw: 0.08, pitch: -0.2 } }); // crosshair on the hydrant
+
+    for (let i = 0; i < 6 && game.snapshot().props[0]!.state === 'intact'; i++) {
+      step(game, { aim: true, attack: true });
+      hold(game, { ...NO_INPUT, aim: true }, 0.25);
+    }
+
+    expect(game.snapshot().props[0]!.state).toBe('destroyed');
+    expect(types(game.drainEvents())).toContain('prop-destroyed');
+  });
+
+  it('a destroyed Prop no longer blocks the way', async () => {
+    const game = await street({ props: [{ at: IN_FRONT, prop: 'crate' }] });
+    punchDown(game);
+
+    hold(game, { ...NO_INPUT, move: { x: 0, z: 1 } }, 1);
+
+    expect(game.snapshot().player.position.z).toBeLessThan(IN_FRONT.z - 1);
+  });
+
+  it('the Vehicle at speed smashes through a lamp post and keeps going', async () => {
+    const game = await street({ byTheVehicle: true, props: [{ at: DOWN_THE_ROAD, prop: 'lamp-post' }] });
+
+    driveAhead(game, 4.5);
+
+    expect(game.snapshot().props[0]!.state).toBe('destroyed');
+    expect(game.snapshot().vehicle.position.z).toBeLessThan(DOWN_THE_ROAD.z - 5);
+    expect(types(game.drainEvents())).toContain('prop-destroyed');
+  });
+
+  it('the Vehicle at speed knocks a Target Dummy down', async () => {
+    const game = await street({ byTheVehicle: true, dummies: [DOWN_THE_ROAD] });
+
+    driveAhead(game, 4.5);
+
+    expect(game.snapshot().dummies[0]!.state).toBe('down');
+  });
+
+  it('the Vehicle crawling into a crate just bumps it', async () => {
+    const game = await street({ byTheVehicle: true, props: [{ at: { x: 0, y: 0, z: -5 }, prop: 'crate' }] });
+
+    driveAhead(game, 4, 2);
+
+    expect(game.snapshot().props[0]!.state).toBe('intact');
+    expect(game.snapshot().vehicle.position.z).toBeGreaterThan(-5);
+  });
+
+  it('a destroyed Prop Respawns on its spot about 10 s later', async () => {
+    const game = await street({ props: [{ at: IN_FRONT, prop: 'crate' }] });
+    punchDown(game);
+
+    hold(game, NO_INPUT, 9);
+    expect(game.snapshot().props[0]!.state).toBe('destroyed');
+    hold(game, NO_INPUT, 1.5);
+    expect(game.snapshot().props[0]).toMatchObject({ state: 'intact', position: IN_FRONT });
+  });
+
+  it('a destroyed Prop does not Respawn while the Player stands on its spot', async () => {
+    const game = await street({ props: [{ at: IN_FRONT, prop: 'crate' }] });
+    punchDown(game);
+    hold(game, { ...NO_INPUT, move: { x: 0, z: 1 } }, 0.35); // onto the spot
+
+    hold(game, NO_INPUT, 11);
+    expect(game.snapshot().props[0]!.state).toBe('destroyed');
+
+    hold(game, { ...NO_INPUT, move: { x: 0, z: -1 } }, 1); // step off
+    hold(game, NO_INPUT, 0.5);
+    expect(game.snapshot().props[0]!.state).toBe('intact');
+    expect(game.drainEvents()).toContainEqual(
+      expect.objectContaining({ type: 'respawn', subject: 'breakable-prop', landmark: 'prop-1' }),
+    );
+  });
+});

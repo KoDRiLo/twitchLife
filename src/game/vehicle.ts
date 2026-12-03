@@ -68,6 +68,10 @@ export interface DriverControls {
 export interface VehicleBody {
   /** Advances the Vehicle's drive, brakes and steering; `undefined` controls mean nobody is driving. Call before world.step(). */
   step(controls: DriverControls | undefined): void;
+  /** Calls `visit` with every other collider within `margin` metres of the chassis (roughly: its box, grown). */
+  touching(margin: number, visit: (collider: RAPIER.Collider) => void): void;
+  /** Velocity of the chassis, in m/s. */
+  velocity(): Vec3;
   /** A point given relative to the chassis centre, in world coordinates. */
   toWorld(local: Vec3): Vec3;
   /** Distance on the ground plane from `point` to the Vehicle's outline; 0 when inside it. */
@@ -187,6 +191,16 @@ export function createVehicleBody(world: RAPIER.World, at: Vec3): VehicleBody {
       controller.updateVehicle(STEP_SECONDS);
     },
     toWorld,
+    touching(margin, visit) {
+      const grown = new RAPIER.Cuboid(w + margin, h + margin, l + margin);
+      const found: RAPIER.Collider[] = [];
+      world.intersectionsWithShape(chassis.translation(), rotation(), grown, (collider) => {
+        found.push(collider);
+        return true;
+      }, undefined, undefined, undefined, chassis);
+      found.forEach(visit);
+    },
+    velocity: () => ({ ...chassis.linvel() }),
     distanceTo(point) {
       const centre = chassis.translation();
       const { x, y, z, w: qw } = rotation();

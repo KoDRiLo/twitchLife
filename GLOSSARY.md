@@ -74,5 +74,5 @@ A stationary training figure that reacts to and is knocked down by Fists and Pis
 _Avoid_: NPC, enemy, pedestrian, ped
 
 **Breakable Prop**:
-A street object (crate, lamp post, hydrant) that can be destroyed by hits.
+A street object (crate, lamp post, hydrant) that can be destroyed by Fists and Pistol hits, or by a Vehicle driven into it at speed (which knocks Target Dummies down too). Destroyed, it breaks into pieces and is gone until its Respawn, which waits while its spot is taken.
 _Avoid_: Destructible, object

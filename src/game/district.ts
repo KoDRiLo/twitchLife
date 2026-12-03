@@ -29,6 +29,9 @@ export type LandmarkKind =
   /** A named place (pier, hotel, park) for missions to refer to. */
   | 'place';
 
+/** What a Breakable Prop is. */
+export type PropKind = 'crate' | 'hydrant' | 'lamp-post';
+
 /** Landmarks every District needs, and the ones it may have only one of. */
 const REQUIRED_LANDMARKS: LandmarkKind[] = ['player-start', 'vehicle-parking', 'shore'];
 const SINGLE_LANDMARKS: LandmarkKind[] = ['player-start', 'vehicle-parking'];
@@ -48,6 +51,8 @@ export interface LandmarkDefinition {
   kind: LandmarkKind;
   /** Position in tile units: (0, 0) is the north-west corner of the grid, (0.5, 0.5) the centre of the first tile. */
   at: { col: number; row: number };
+  /** What stands there: required on breakable-prop Landmarks, and only there. */
+  prop?: PropKind;
 }
 
 export interface Landmark {
@@ -55,6 +60,8 @@ export interface Landmark {
   kind: LandmarkKind;
   /** Point on the walkable surface. */
   position: Vec3;
+  /** What stands there, on breakable-prop Landmarks. */
+  prop?: PropKind;
 }
 
 export interface Solid {
@@ -190,6 +197,7 @@ export function buildDistrict(definition: DistrictDefinition): DistrictLayout {
     name: landmark.name,
     kind: landmark.kind,
     position: { x: toX(landmark.at.col), y: SURFACE_TOP[tile.surface], z: toZ(landmark.at.row) },
+    ...(landmark.prop && { prop: landmark.prop }),
   });
 
   return {
@@ -240,6 +248,9 @@ function buildLandmarks(
     if (!tile) return fail(`Landmark "${landmark.name}" is outside the District`);
     if ('building' in tile) return fail(`Landmark "${landmark.name}" is inside a building`);
     if (isWater(tile)) return fail(`Landmark "${landmark.name}" is in the water`);
+    if ((landmark.kind === 'breakable-prop') !== (landmark.prop !== undefined)) {
+      return fail(`Landmark "${landmark.name}": only breakable-prop Landmarks say which prop stands there, and they must`);
+    }
     return { landmark, tile };
   });
 

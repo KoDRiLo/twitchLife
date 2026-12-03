@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { along, cross, unit, type Vec3 } from './geometry';
+import { along, cross, scaled, unit, type Vec3 } from './geometry';
 import { STEP_SECONDS, type GameEvent, type PistolSnapshot } from './model';
-import type { TargetDummies } from './targetDummies';
+import type { Targets } from './targets';
 
 const CAPACITY = 12;
 const RELOAD_SECONDS = 1.5;
@@ -10,6 +10,8 @@ const FIRE_INTERVAL = 0.15;
 const RANGE = 150;
 const DAMAGE = 34;
 /** Largest angle (radians) a shot from the hip strays from where the Player looks. */
+/** How hard (m/s) a bullet pushes what it breaks. */
+const BULLET_PUSH = 3;
 const HIP_SPREAD = 0.06;
 
 /** Two directions at right angles to `forward`, to spread shots around it. */
@@ -22,7 +24,7 @@ function across(forward: Vec3): [Vec3, Vec3] {
  * The Pistol: a 12-round magazine with unlimited reserve; Reloads on R or by itself when empty; fires a ray that stops
  * at the first thing in its way; from the hip, shots stray a little.
  */
-export function createPistol(world: RAPIER.World, dummies: TargetDummies, random: () => number) {
+export function createPistol(world: RAPIER.World, targets: Targets, random: () => number) {
   let magazine = CAPACITY;
   /** Seconds of the current Reload left; null when not reloading. */
   let reloadLeft: number | null = null;
@@ -56,11 +58,11 @@ export function createPistol(world: RAPIER.World, dummies: TargetDummies, random
 
       const hit = world.castRayAndGetNormal(new RAPIER.Ray(from, direction), RANGE, true);
       const impact = hit && { point: along(from, direction, hit.timeOfImpact), normal: { ...hit.normal } };
-      const target = hit ? dummies.at(hit.collider) : undefined;
+      const target = hit ? targets.at(hit.collider) : undefined;
       emit({ type: 'shot', tick, from, direction, ...(impact && { impact }), ...(target && { target }) });
       if (target && impact) {
         emit({ type: 'target-hit', tick, target, weapon: 'pistol', ...impact, direction, knockback: false });
-        dummies.damage(target, DAMAGE, tick, emit);
+        targets.damage(target, { damage: DAMAGE, push: scaled(direction, BULLET_PUSH) }, tick, emit);
       }
 
       magazine--;

@@ -50,6 +50,8 @@ export interface PlayerBody {
   /** Puts the body's feet at `feet`, standing still on the ground there. */
   teleport(feet: Vec3): void;
   feet(): Vec3;
+  /** The body's collider, for queries that should look past the Player. */
+  readonly collider: RAPIER.Collider;
   readonly facing: number;
   readonly onGround: boolean;
   readonly locomotion: Locomotion;
@@ -93,6 +95,7 @@ export function createPlayerBody(world: RAPIER.World, start: Vec3): PlayerBody {
   };
 
   return {
+    collider,
     step(input, lookYaw, turn = true) {
       const wanted = wantedVelocity(input, lookYaw);
       if (wanted.moving && turn) turnTowards(wanted.x, wanted.z);

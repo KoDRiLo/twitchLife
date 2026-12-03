@@ -76,6 +76,16 @@ describe('District', () => {
     );
   });
 
+  it('rejects a breakable-prop Landmark that does not say which prop stands there, and a prop on any other', () => {
+    const add = (landmark: DistrictDefinition['landmarks'][number]) => withLandmarks([...tiny.landmarks, landmark]);
+    const at = tiny.landmarks[0]!.at;
+    expect(() => buildDistrict(add({ name: 'box', kind: 'breakable-prop', at }))).toThrow(/Landmark "box"/);
+    expect(() => buildDistrict(add({ name: 'pier', kind: 'place', prop: 'crate', at }))).toThrow(/Landmark "pier"/);
+    expect(buildDistrict(add({ name: 'box', kind: 'breakable-prop', prop: 'crate', at })).landmarks).toContainEqual(
+      expect.objectContaining({ name: 'box', prop: 'crate' }),
+    );
+  });
+
   it('rejects a Landmark outside the District, in the water or inside a building', () => {
     const at = (col: number, row: number) =>
       withLandmarks([...tiny.landmarks, { name: 'odd', kind: 'place', at: { col, row } }]);

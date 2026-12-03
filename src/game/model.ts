@@ -1,3 +1,4 @@
+import type { PropKind } from './district';
 import type { Quat, Vec3 } from './geometry';
 import type { Locomotion } from './player';
 
@@ -94,6 +95,17 @@ export interface DummySnapshot {
   respawnIn: number;
 }
 
+export interface PropSnapshot {
+  /** The name of the Landmark it stands on. */
+  id: LandmarkName;
+  prop: PropKind;
+  /** Its spot on the ground. */
+  position: Vec3;
+  state: 'intact' | 'destroyed';
+  /** Seconds until it may Respawn while destroyed (it waits longer if its spot is taken); 0 when intact. */
+  respawnIn: number;
+}
+
 export interface PlayerSnapshot {
   /** Position of the Player's feet. */
   position: Vec3;
@@ -137,6 +149,7 @@ export interface GameSnapshot {
   player: PlayerSnapshot;
   vehicle: VehicleSnapshot;
   dummies: DummySnapshot[];
+  props: PropSnapshot[];
   /** Where the Player looks. */
   look: Look;
 }
@@ -162,10 +175,13 @@ export type GameEvent =
       direction: Vec3;
       knockback: boolean;
     }
-  | { type: 'dummy-knocked-down'; tick: number; dummy: LandmarkName }
+  /** A Target Dummy was knocked down, pushed along `push` (m/s). */
+  | { type: 'dummy-knocked-down'; tick: number; dummy: LandmarkName; push: Vec3 }
+  /** A Breakable Prop broke; its pieces fly along `push` (m/s). */
+  | { type: 'prop-destroyed'; tick: number; prop: LandmarkName; push: Vec3 }
   /**
    * The Pistol fired from `from` along `direction`; `impact` is where the bullet stopped (nothing within range: none),
-   * `target` the Target Dummy it hit, if any.
+   * `target` the Target Dummy or Breakable Prop it hit, if any.
    */
   | {
       type: 'shot';
@@ -178,6 +194,6 @@ export type GameEvent =
   | { type: 'reload-started'; tick: number }
   | { type: 'reload-finished'; tick: number };
 
-/** What can Respawn; Breakable Props join later. */
-export type RespawnSubject = 'player' | 'vehicle' | 'target-dummy';
+/** What can Respawn. */
+export type RespawnSubject = 'player' | 'vehicle' | 'target-dummy' | 'breakable-prop';
 export type LandmarkName = string;

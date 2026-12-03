@@ -1,8 +1,8 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { groundDistance, type Vec3 } from './geometry';
+import { along, groundDistance, scaled, unit, type Vec3 } from './geometry';
 import { STEP_SECONDS, type CombatSnapshot, type ComboStep, type GameEvent, type LandmarkName } from './model';
-import { PLAYER_SHAPE, type PlayerBody } from './player';
-import type { TargetDummies } from './targetDummies';
+import type { PlayerBody } from './player';
+import type { Targets } from './targets';
 
 /** The punches of a Combo, in order: how long each lasts, its damage and the fist(s) thrown. The last one knocks back. */
 const COMBO = [
@@ -14,10 +14,18 @@ const COMBO = [
 const STRIKE_AT = 0.12;
 /** After a punch, how long the next press still continues the Combo. */
 const COMBO_WINDOW = 0.45;
-/** The strike: a ball this far ahead of the Player, at chest height. */
+/**
+ * The strike: an upright capsule this far ahead of the Player, from the knees to above the head, so low Props are in
+ * reach too; it is thrown from chest height.
+ */
 const STRIKE_REACH = 0.75;
 const STRIKE_RADIUS = 0.45;
-const STRIKE_HEIGHT = 1.2;
+const STRIKE_HALF_HEIGHT = 0.45;
+const STRIKE_CENTRE_HEIGHT = 0.9;
+const CHEST_HEIGHT = 1.2;
+/** How hard (m/s) a punch pushes what it breaks; the Combo's finisher pushes harder. */
+const PUNCH_PUSH = 2;
+const FINISHER_PUSH = 4;
 
 interface Punch {
   step: Exclude<ComboStep, 0>;
@@ -30,51 +38,53 @@ interface Punch {
 /** The Combo's punch for a step. */
 const comboPunch = (step: Punch['step']) => COMBO[step - 1]!;
 
-const move = (from: Vec3, direction: Vec3, distance: number): Vec3 => ({
-  x: from.x + direction.x * distance,
-  y: from.y + direction.y * distance,
-  z: from.z + direction.z * distance,
-});
-
 /**
  * The Fists Weapon: a Combo of up to three punches, continued by pressing again during a punch or soon after;
  * the third knocks back, a pause resets it.
  */
-export function createFists(world: RAPIER.World, player: PlayerBody, dummies: TargetDummies) {
+export function createFists(world: RAPIER.World, player: PlayerBody, targets: Targets) {
   let punch: Punch | undefined;
   /** The last finished punch's step, and how long the Combo can still be continued. */
   let lastStep: ComboStep = 0;
   let windowLeft = 0;
 
-  /** Where the fist meets the target `collider`, if nothing is in the way from the Player's chest. */
-  const landing = (chest: Vec3, collider: RAPIER.Collider) => {
-    const centre = collider.translation();
-    const towards = { x: centre.x - chest.x, y: 0, z: centre.z - chest.z };
-    const length = Math.hypot(towards.x, towards.z);
-    const direction = { x: towards.x / length, y: 0, z: towards.z / length };
-    const origin = move(chest, direction, PLAYER_SHAPE.radius + 0.02); // just outside the Player's own body
-    const hit = world.castRayAndGetNormal(new RAPIER.Ray(origin, direction), length, true);
+  /** Where the fist meets the target `id` (whose body is `collider`), if nothing is in the way from the Player's chest. */
+  const landing = (chest: Vec3, id: LandmarkName, collider: RAPIER.Collider) => {
+    const aim = targets.strikePoint(id, chest);
+    if (!aim) return undefined;
+    const towards = { x: aim.x - chest.x, y: aim.y - chest.y, z: aim.z - chest.z };
+    const length = Math.hypot(towards.x, towards.y, towards.z);
+    const direction = unit(towards);
+    const hit = world.castRayAndGetNormal(
+      new RAPIER.Ray(chest, direction),
+      length,
+      true,
+      undefined,
+      undefined,
+      player.collider, // looking past the Player's own body
+    );
     if (!hit || hit.collider.handle !== collider.handle) return undefined;
-    return { point: move(origin, direction, hit.timeOfImpact), normal: { ...hit.normal }, direction };
+    return { point: along(chest, direction, hit.timeOfImpact), normal: { ...hit.normal }, direction };
   };
 
   const strike = (current: Punch, tick: number, emit: (event: GameEvent) => void) => {
     const feet = player.feet();
     const ahead = { x: -Math.sin(player.facing), y: 0, z: -Math.cos(player.facing) };
-    const chest = { x: feet.x, y: feet.y + STRIKE_HEIGHT, z: feet.z };
-    const centre = move(chest, ahead, STRIKE_REACH);
+    const chest = { x: feet.x, y: feet.y + CHEST_HEIGHT, z: feet.z };
+    const centre = along({ ...feet, y: feet.y + STRIKE_CENTRE_HEIGHT }, ahead, STRIKE_REACH);
+    const reach = new RAPIER.Capsule(STRIKE_HALF_HEIGHT, STRIKE_RADIUS);
 
-    // Standing Dummies within the strike, nearest first; the first one not behind a wall takes the hit.
+    // Standing targets within the strike, nearest first; the first one not behind a wall takes the hit.
     const candidates: { id: LandmarkName; collider: RAPIER.Collider; distance: number }[] = [];
-    world.intersectionsWithShape(centre, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Ball(STRIKE_RADIUS), (collider) => {
-      const id = dummies.at(collider);
+    world.intersectionsWithShape(centre, { x: 0, y: 0, z: 0, w: 1 }, reach, (collider) => {
+      const id = targets.at(collider);
       const at = collider.translation();
       if (id) candidates.push({ id, collider, distance: groundDistance(at, feet) });
       return true;
     });
     candidates.sort((a, b) => a.distance - b.distance);
     for (const candidate of candidates) {
-      const landed = landing(chest, candidate.collider);
+      const landed = landing(chest, candidate.id, candidate.collider);
       if (!landed) continue;
       const { damage } = comboPunch(current.step);
       emit({ type: 'punch', tick, comboStep: current.step, hit: true, point: landed.point });
@@ -86,7 +96,8 @@ export function createFists(world: RAPIER.World, player: PlayerBody, dummies: Ta
         ...landed,
         knockback: current.step === COMBO.length,
       });
-      dummies.damage(candidate.id, damage, tick, emit);
+      const push = current.step === COMBO.length ? FINISHER_PUSH : PUNCH_PUSH;
+      targets.damage(candidate.id, { damage, push: scaled(landed.direction, push) }, tick, emit);
       return;
     }
     emit({ type: 'punch', tick, comboStep: current.step, hit: false, point: centre });

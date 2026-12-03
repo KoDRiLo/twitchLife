@@ -1,4 +1,4 @@
-import type { DistrictLayout, SolidKind } from './district';
+import type { DistrictLayout, PropKind, SolidKind } from './district';
 import type { Box, Vec3 } from './geometry';
 import { STEP_SECONDS, type Game, type InputFrame } from './game';
 
@@ -18,6 +18,8 @@ export function flatLayout(options: {
   parking?: Vec3;
   /** Target Dummy spots, named dummy-1, dummy-2… */
   dummies?: Vec3[];
+  /** Breakable Prop spots, named prop-1, prop-2… */
+  props?: { at: Vec3; prop: PropKind }[];
   solids?: (Box & { kind?: SolidKind })[];
 }): DistrictLayout {
   const size = options.size ?? 100;
@@ -40,6 +42,12 @@ export function flatLayout(options: {
         name: `dummy-${index + 1}`,
         kind: 'target-dummy' as const,
         position,
+      })),
+      ...(options.props ?? []).map(({ at, prop }, index) => ({
+        name: `prop-${index + 1}`,
+        kind: 'breakable-prop' as const,
+        position: at,
+        prop,
       })),
     ],
     grid: { tileSize: size, columns: 1, rows: 1, kinds: [['road']] },

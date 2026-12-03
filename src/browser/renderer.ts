@@ -10,6 +10,7 @@ import { lerpAngle } from '../game/angles';
 import { ON_FOOT_FRAMING, ThirdPersonCamera, type Framing } from './camera';
 import { createVehicleModel } from './vehicleModel';
 import { createDummyModels } from './dummyModels';
+import { createPropModels } from './propModels';
 import { createEffects } from './effects';
 import { createShotEffects } from './shotEffects';
 import type { FrameView } from './loop';
@@ -137,9 +138,10 @@ export function createRenderer(
   const muzzle = new THREE.Vector3();
 
   const dummies = createDummyModels(initial.dummies);
+  const props = createPropModels(initial.props);
   const effects = createEffects();
   const shots = createShotEffects();
-  scene.add(dummies.object, effects.object, shots.object);
+  scene.add(dummies.object, props.object, effects.object, shots.object);
 
   const vehicle = createVehicleModel();
   scene.add(vehicle.object);
@@ -181,6 +183,7 @@ export function createRenderer(
   return {
     handle(events) {
       dummies.handle(events);
+      props.handle(events);
       effects.handle(events);
       shots.handle(events, pistolModel.getWorldPosition(muzzle));
     },
@@ -201,6 +204,7 @@ export function createRenderer(
       const seconds = Math.min(0.1, (now - lastFrame) / 1000);
       lastFrame = now;
       dummies.update(current.dummies, seconds);
+      props.update(current.props, seconds);
       effects.update(seconds);
       shots.update(seconds);
 

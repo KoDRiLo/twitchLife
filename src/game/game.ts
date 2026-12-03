@@ -4,10 +4,10 @@ import { playerStart, vehicleParking, type DistrictLayout } from './district';
 import type { Vec3 } from './geometry';
 import { GRAVITY, NO_INPUT, STEP_SECONDS, type GameEvent, type GameSnapshot, type InputFrame, type Look } from './model';
 import { clamp } from './numbers';
-import { createPlayerBody, PLAYER_SHAPE } from './player';
+import { createPlayerBody } from './player';
 import { createVehicleBody, type DriverControls } from './vehicle';
 import { createVehicleSeat } from './vehicleSeat';
-import { createTargetDummies } from './targetDummies';
+import { createTargets } from './targets';
 import { createCombat } from './combat';
 import { createVehicleRespawn } from './vehicleRespawn';
 import { isOutOfDepth, nearestShore } from './water';
@@ -15,7 +15,8 @@ import { isOutOfDepth, nearestShore } from './water';
 export * from './model';
 export { PLAYER_SHAPE } from './player';
 export { VEHICLE_SHAPE } from './vehicle';
-export { DUMMY_SHAPE } from './targetDummies';
+export { DUMMY_SHAPE, PROP_SHAPES, type PropShape } from './targets';
+export type { PropKind } from './district';
 export type { Vec3 } from './geometry';
 
 const PLAYER_MAX_HEALTH = 100;
@@ -23,6 +24,9 @@ const PITCH_MIN = -1.0;
 const PITCH_MAX = 0.6;
 /** How long Drowning lasts (the screen fades) before the Respawn on the shore, in seconds. */
 const DROWNING_SECONDS = 1.2;
+/** At this speed (m/s) or more the Vehicle smashes through Breakable Props and knocks Target Dummies down. */
+const RAMMING_SPEED = 5;
+
 /** In a Vehicle the look swings back behind it once the mouse has been still this long (s)… */
 const LOOK_RECENTRE_DELAY = 1;
 /** …at this rate (1/s)… */
@@ -86,8 +90,8 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
     emit,
   });
   const standing = () => !drowning && player.onGround;
-  const dummies = createTargetDummies(world, district);
-  const combat = createCombat(world, player, dummies);
+  const targets = createTargets(world, district);
+  const combat = createCombat(world, player, targets);
   const updateLook = (input: InputFrame) => {
     look.yaw = angleBetween(0, look.yaw + input.look.yaw);
     look.pitch = clamp(look.pitch + input.look.pitch, PITCH_MIN, PITCH_MAX);
@@ -124,6 +128,17 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
     }
   };
 
+  /** At speed the Vehicle breaks the targets it is about to hit, so it goes straight through them. */
+  const ram = () => {
+    const velocity = vehicle.velocity();
+    const speed = Math.hypot(velocity.x, velocity.y, velocity.z);
+    if (speed < RAMMING_SPEED) return;
+    vehicle.touching(speed * STEP_SECONDS * 2 + 0.1, (collider) => {
+      const id = targets.at(collider);
+      if (id) targets.damage(id, { damage: Infinity, push: velocity }, tick + 1, emit);
+    });
+  };
+
   /** Only the driver drives; while Exiting (and with nobody in it) the Vehicle brakes. */
   const driving = (input: InputFrame) => (seat.mode === 'in-vehicle' ? driverControls(input) : undefined);
 
@@ -149,15 +164,9 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
       }
       if (!seat.seated()) stepOnFoot(input);
       vehicleRespawn.step(tick + 1, { inVehicle: seat.occupied(), feet: player.feet() }, emit);
-      dummies.step(
-        tick + 1,
-        {
-          player: seat.seated() ? undefined : { feet: player.feet(), radius: PLAYER_SHAPE.radius },
-          vehicleDistanceTo: vehicle.distanceTo,
-        },
-        emit,
-      );
+      targets.step(tick + 1, emit);
       vehicle.step(driving(input));
+      ram();
 
       world.step();
       tick++;
@@ -193,7 +202,8 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
           occupied: seat.occupied(),
           flipped: vehicle.flipped(),
         },
-        dummies: dummies.snapshot(),
+        dummies: targets.dummies(),
+        props: targets.props(),
         look: { ...look },
       };
     },
