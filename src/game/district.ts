@@ -250,6 +250,8 @@ const SHELF_THICKNESS = 1.5;
 const ROPE_BRIDGE_LANDING = 0.5;
 /** A pier: its wooden deck's thickness, and the railings along its sides over the water (m). */
 const PIER = { deck: 0.35, railing: 1, railingThickness: 0.15 };
+/** Where a pier meets the beach its deck runs on down into the sand: this far (m), to this deep under it (m). */
+const PIER_INTO_SAND = { run: 2.5, under: 0.12 };
 /** How high the fountain's basin rim stands over the plaza (m). */
 const FOUNTAIN_RIM = 0.6;
 /** The harbour's warehouses, and one container of a stack (m). */
@@ -722,7 +724,10 @@ function shelfSolids(
   return solids;
 }
 
-/** Each pier's wooden deck over the water, and its railings along every side that looks out over the water. */
+/**
+ * Each pier's wooden deck over the water, and its railings along every side that looks out over the water; where it
+ * meets the beach, its deck slopes on down into the sand, so it has no end to see or step up.
+ */
 function pierSolids(
   tiles: Tile[][],
   { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
@@ -735,6 +740,7 @@ function pierSolids(
   });
   const isPier = (tile: Tile | undefined) => tile !== undefined && 'surface' in tile && tile.surface === 'pier';
   const overWater = (tile: Tile | undefined) => tile === undefined || isWater(tile);
+  const isBeach = (tile: Tile | undefined) => tile !== undefined && 'surface' in tile && tile.surface === 'beach';
   return tiles.flatMap((row, r) =>
     row.flatMap((tile, c): Solid[] => {
       if (!isPier(tile)) return [];
@@ -746,6 +752,16 @@ function pierSolids(
       if (overWater(tiles[r + 1]?.[c])) rail([x0, x1, z1 - thick, z1]);
       if (overWater(row[c - 1])) rail([x0, x0 + thick, z0, z1]);
       if (overWater(row[c + 1])) rail([x1 - thick, x1, z0, z1]);
+      const into = (edge: Vec3, along: Vec3, width: number) => {
+        const { run, under } = PIER_INTO_SAND;
+        const end = { x: edge.x + along.x * run, y: SURFACE_TOP.beach - under, z: edge.z + along.z * run };
+        solids.push({ kind: 'pier', ...slabBetween(edge, end, width, deck) });
+      };
+      const [mx, mz] = [(x0 + x1) / 2, (z0 + z1) / 2];
+      if (isBeach(tiles[r - 1]?.[c])) into({ x: mx, y: top, z: z0 }, { x: 0, y: 0, z: -1 }, x1 - x0);
+      if (isBeach(tiles[r + 1]?.[c])) into({ x: mx, y: top, z: z1 }, { x: 0, y: 0, z: 1 }, x1 - x0);
+      if (isBeach(row[c - 1])) into({ x: x0, y: top, z: mz }, { x: -1, y: 0, z: 0 }, z1 - z0);
+      if (isBeach(row[c + 1])) into({ x: x1, y: top, z: mz }, { x: 1, y: 0, z: 0 }, z1 - z0);
       return solids;
     }),
   );

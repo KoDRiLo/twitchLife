@@ -4,7 +4,7 @@ import { buildCity } from './district';
 import { coralHeights as coralHeightsDefinition } from './districts/coralHeights';
 import { createGame, NO_INPUT } from './game';
 import { groundDistance } from './geometry';
-import { hillHeight, LIGHTHOUSE } from './island';
+import { hillHeight, LIGHTHOUSE, ROPE_BRIDGE, ropeBridgeShape } from './island';
 import { EAST, hold, NORTH, SOUTH, startingIn, tilePoint, travel, walking, where } from './testing';
 
 const city = buildCity(coralBay);
@@ -107,5 +107,13 @@ describe('The rocky shore', () => {
       return kind === 'boulder' && col >= 27 && col <= 30 && position.z > tilePoint(coralHeights, 0, rows[0]!).z;
     });
     expect(onRocks.length).toBeGreaterThan(15);
+  });
+
+  it("the rope bridge's stairs come down onto the rocks, well clear of the promenade, its platform out over the water", () => {
+    const { at, stairsFoot, stairsTop } = ropeBridgeShape(bridge!);
+    const west = tilePoint(coralHeights, 0, 0).x;
+    const kindAt = (x: number) => coralHeights.grid.kinds[32]![Math.floor((x - west) / coralHeights.grid.tileSize)];
+    expect(kindAt(at(stairsFoot - 1.5, 0, 0).x)).toBe('rocks');
+    expect(kindAt(at(stairsTop + ROPE_BRIDGE.platform, 0, 0).x)).toBe('deep-water');
   });
 });

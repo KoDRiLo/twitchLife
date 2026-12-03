@@ -5,7 +5,7 @@ import { slabBetween, type Vec3 } from '../../game/geometry';
 import { hillMesh, LIGHTHOUSE, ROPE_BRIDGE, ropeBridgeShape, type Hill, type RopeBridge } from '../../game/island';
 import { glowMaterial, projectUVs, type SolidScenery } from './helpers';
 import { PALETTE } from './palette';
-import { PLANK_METRES, planksTexture } from './wood';
+import { WOOD_METRES, woodTexture } from './wood';
 
 /**
  * The island's ground (m): up to this high it is wet sand, then dry sand; above it grass, with rock here and there;
@@ -27,10 +27,10 @@ const DOOR = { width: 1.1, height: 2.1 };
  */
 const BEAM = { length: 70, radius: 5, opacity: 0.2, speed: 0.55, fadeSteps: 12 };
 /**
- * The rope bridge's look (m): its boards across (how far apart, how deep), the ropes' thickness, the net's strands,
- * the posts at its ends and how far over the nets they stand, the stairs' treads.
+ * The rope bridge's look (m): its deck, one piece of wood bent along the curve in pieces this long, the ropes'
+ * thickness, the net's strands, the posts at its ends and how far over the nets they stand, the stairs' treads.
  */
-const BOARD = { pitch: 0.32, depth: 0.25, thickness: 0.07 };
+const DECK = { piece: 0.5, thickness: 0.07 };
 const ROPE = { radius: 0.035, strand: 0.012, strandPitch: 0.3 };
 const POST = { size: 0.22, over: 0.45, bottom: -3.6 };
 const TREAD = { rise: 0.24, thickness: 0.07 };
@@ -184,7 +184,7 @@ function createLighthouse(hill: Hill): SolidScenery & { beams: THREE.Object3D } 
   return { group, obstacles: [tower, bands], beams };
 }
 
-/** Each rope bridge: boards on a curve between ropes and nets, posts at its ends, its platform and stairs. */
+/** Each rope bridge: a wooden deck along a curve between ropes and nets, posts at its ends, its platform and stairs. */
 function ropeBridges(bridges: RopeBridge[]): THREE.Group {
   const boards: THREE.BufferGeometry[] = [];
   const posts: THREE.BufferGeometry[] = [];
@@ -218,13 +218,9 @@ function ropeBridges(bridges: RopeBridge[]): THREE.Group {
     const beside = width / 2;
     const half = platform / 2;
 
-    // Boards across the curve, a hand's width apart.
-    const count = Math.floor(span / BOARD.pitch);
-    for (let i = 0; i < count; i++) {
-      const s = (i + 0.5) / count;
-      const ds = BOARD.depth / span / 2;
-      boards.push(slab(plank(s - ds), plank(s + ds), width, BOARD.thickness));
-    }
+    // One deck of solid wood along the curve, end to end.
+    const pieces = Math.ceil(span / DECK.piece);
+    for (let i = 0; i < pieces; i++) boards.push(slab(plank(i / pieces), plank((i + 1) / pieces), width, DECK.thickness));
     // Ropes along the top of the nets and at the deck's edges, the nets between them.
     for (const side of [-1, 1]) {
       const curve = (lift: number) => Array.from({ length: 17 }, (_, i) => {
@@ -271,10 +267,10 @@ function ropeBridges(bridges: RopeBridge[]): THREE.Group {
   }
 
   const deck = mergeGeometries(boards);
-  projectUVs(deck, PLANK_METRES);
+  projectUVs(deck, WOOD_METRES);
   const group = new THREE.Group();
   group.add(
-    new THREE.Mesh(deck, new THREE.MeshStandardMaterial({ map: planksTexture(), roughness: 0.9 })),
+    new THREE.Mesh(deck, new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.85 })),
     new THREE.Mesh(mergeGeometries(posts), new THREE.MeshStandardMaterial({ color: PALETTE.wood.post, roughness: 0.9 })),
     new THREE.Mesh(mergeGeometries(ropes), new THREE.MeshStandardMaterial({ color: PALETTE.rope.rope, roughness: 1 })),
     new THREE.Mesh(mergeGeometries(strands), new THREE.MeshStandardMaterial({ color: PALETTE.rope.net, roughness: 1 })),

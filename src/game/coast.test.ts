@@ -12,6 +12,24 @@ const oceanStrip = city.districts.find(({ name }) => name === 'Ocean Strip')!;
 const startingAt = (col: number, row: number) => createGame(buildCity(startingIn(coralBay, oceanStripDefinition, { col, row })));
 
 describe('The coast', () => {
+  it('the pier runs into the sand: walking from the beach onto it, the Player climbs no step, only a gentle ramp', async () => {
+    const game = await startingAt(41.5, 13.5);
+    hold(game, NO_INPUT, 1);
+    const pierStart = tilePoint(oceanStrip, 44, 13).x;
+    expect(where(game).y).toBeCloseTo(0, 1);
+
+    let steepest = 0;
+    let last = where(game).y;
+    travel(game, EAST, walking, ({ x }) => x > pierStart + 2, 10, ({ y }) => {
+      steepest = Math.max(steepest, y - last);
+      last = y;
+    });
+    expect(where(game).x).toBeGreaterThan(pierStart + 2);
+    expect(where(game).y).toBeCloseTo(0.3, 1);
+    // Up a ramp, a little each step; a step up the deck's edge would lift the Player 0.3 m at once.
+    expect(steepest).toBeLessThan(0.05);
+  });
+
   it('the sand runs on under the water: from the beach the Player wades out some 15 m before it is too deep', async () => {
     const game = await startingAt(42.5, 5.5);
     hold(game, NO_INPUT, 1);

@@ -33,6 +33,7 @@ import { SAND_METRES, sandTexture } from './scenery/sand';
 import { PLANK_METRES, planksTexture } from './scenery/wood';
 import { STONE_METRES, stoneTexture } from './scenery/stone';
 import { createBoulders } from './scenery/boulders';
+import { createBeachLife } from './scenery/beachLife';
 import { PALETTE } from './scenery/palette';
 import { addTo, projectUVs, solidGeometry } from './scenery/helpers';
 
@@ -157,7 +158,7 @@ export function createRenderer(
   const island = createIsland(city);
   const boulders = createBoulders(city);
   const mall = createMall(city);
-  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, boulders.group);
+  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, boulders.group, createBeachLife(city));
   if (mall) scene.add(mall.group);
 
   // The Player: an animated character with its origin at the feet, facing -Z.

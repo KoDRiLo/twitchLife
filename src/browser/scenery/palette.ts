@@ -135,6 +135,13 @@ export const PALETTE = {
   },
   /** Rock: the boulders' shades, and the island's cliffs. */
   rock: { shades: ['#8f857d', '#a0948a', '#7d746e', '#968a7a', '#b0a597'], cliff: '#8a7d72', cliffDark: '#756a62' },
+  /** What lies on the beaches and grows in the shallows. */
+  beachLife: {
+    shells: ['#f6ead8', '#f3c9b8', '#ecd2a8', '#fff4ea', '#e8b4a0', '#d9c2a5'],
+    starfish: ['#ff7a45', '#f2593f', '#ff9f5a', '#e2557a', '#c9603a'],
+    washedUp: ['#6f8a3a', '#5d7d36', '#8a8a3e', '#7a6a38'],
+    growing: ['#4fb35a', '#3ea35f', '#78b84a', '#8fbf3e'],
+  },
   /** The rope bridge's ropes and nets. */
   rope: { rope: '#d9c08a', net: '#c9ae78' },
   /** The low wooden fence between the promenade and the beach: weathered planks and darker posts. */
