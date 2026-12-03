@@ -34,13 +34,14 @@ export const FIXTURE_SHAPES: Record<FixtureKind, { radius: number; height: numbe
 /** How far each kind of palm may lean either way (rad): coconut palms lean, the others grow nearly straight. */
 const LEAN: Record<PalmKind, number> = { 'coconut-palm': 0.22, 'royal-palm': 0.03, 'fan-palm': 0.05, 'date-palm': 0.08 };
 
-/** Which palms grow on which tiles, and how likely each is: the first that comes up wins. */
+/** The row of palms on the sand along the promenade: which, and how likely each is; the first that comes up wins. */
+const SEAFRONT_PALMS: [PalmKind, number][] = [
+  ['coconut-palm', 0.35],
+  ['royal-palm', 0.75],
+  ['fan-palm', 1],
+];
+/** Which palms grow elsewhere, tile by tile, the same way. */
 const PALMS_ON: Partial<Record<TileKind, [PalmKind, number][]>> = {
-  promenade: [
-    ['coconut-palm', 0.35],
-    ['royal-palm', 0.75],
-    ['fan-palm', 1],
-  ],
   beach: [
     ['coconut-palm', 0.85],
     ['fan-palm', 1],
@@ -73,8 +74,8 @@ const NEIGHBOURS = [
 ] as const;
 
 /**
- * Where a District's Fixtures stand, from its tiles: palms along the promenade, on the beach next to it and dotted
- * around parks; street lamps on every other sidewalk tile that faces a road. None stand near a Landmark where
+ * Where a District's Fixtures stand, from its tiles: a row of palms on the sand along the promenade (the promenade
+ * itself stays clear), a few more over the beach and dotted around parks; street lamps on every other sidewalk tile that faces a road. None stand near a Landmark where
  * something stands or appears.
  */
 export function placeFixtures(layout: Omit<DistrictLayout, 'fixtures'>): Fixture[] {
@@ -96,11 +97,11 @@ export function placeFixtures(layout: Omit<DistrictLayout, 'fixtures'>): Fixture
       const jitter = () => (random() - 0.5) * half;
 
       if (isSurface(kind)) {
-        const palmChance =
-          kind === 'promenade' ? 1 : kind === 'park' ? 0.5 : kind === 'beach' && kindAt(r, c - 1) === 'promenade' ? 0.4 : 0;
+        const seafront = kind === 'beach' && kindAt(r, c - 1) === 'promenade';
+        const palmChance = seafront ? 0.9 : kind === 'park' ? 0.5 : kind === 'beach' ? 0.15 : 0;
         if (random() < palmChance) {
           const foot = { x: x + jitter(), y: SURFACE_TOP[kind], z: z + jitter() };
-          const palmKind = pickPalm(PALMS_ON[kind] ?? PALMS_ON.promenade!, random());
+          const palmKind = pickPalm(seafront ? SEAFRONT_PALMS : PALMS_ON[kind]!, random());
           const palm: Fixture = {
             kind: palmKind,
             position: foot,

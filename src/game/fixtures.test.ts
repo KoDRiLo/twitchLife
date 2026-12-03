@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDistrict } from './district';
+import { buildDistrict, tileAt } from './district';
 import { FIXTURE_SHAPES, PALM_KINDS, type FixtureKind } from './fixtures';
 import { oceanStrip } from './districts/oceanStrip';
 import { createGame, NO_INPUT, PLAYER_SHAPE, type InputFrame } from './game';
@@ -59,6 +59,18 @@ describe('Fixtures', () => {
     hold(game, forward, 4);
 
     expect(game.snapshot().vehicles[0]!.position.z).toBeGreaterThan(-12);
+  });
+
+  it('the palms along the seafront grow on the sand beside the promenade, not on the promenade', () => {
+    const layout = buildDistrict(oceanStrip);
+    const palmsOn = PALM_KINDS.flatMap((kind) => layout.fixtures.filter((fixture) => fixture.kind === kind)).map(
+      ({ position }) => {
+        const { row, col } = tileAt(layout, position);
+        return { kind: layout.grid.kinds[row]![col], besidePromenade: layout.grid.kinds[row]![col - 1] === 'promenade' };
+      },
+    );
+    expect(palmsOn.filter(({ kind }) => kind === 'promenade')).toEqual([]);
+    expect(palmsOn.filter(({ kind, besidePromenade }) => kind === 'beach' && besidePromenade).length).toBeGreaterThan(15);
   });
 
   it('Ocean Strip has palms and street lamps, none standing where the Player, the Vehicle or a Target appears', () => {
