@@ -40,6 +40,10 @@ _Avoid_: HP, life
 
 ## Vehicles
 
+**Entering / Exiting**:
+The short moments between On foot and In vehicle while the Player gets into or out of the Vehicle; Exiting waits for the Vehicle to stop.
+_Avoid_: Getting in, getting out
+
 **Vehicle**:
 A drivable car parked in the City that the Player can enter, drive and exit.
 _Avoid_: Car (when meaning the gameplay concept), transport

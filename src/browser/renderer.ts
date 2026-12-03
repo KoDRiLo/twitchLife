@@ -4,7 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PLAYER_SHAPE, type Look } from '../game/game';
+import { isSeated, PLAYER_SHAPE, type Look } from '../game/game';
 import type { DistrictLayout, SurfaceKind } from '../game/district';
 import { lerpAngle } from '../game/angles';
 import { ThirdPersonCamera, type Framing } from './camera';
@@ -23,7 +23,7 @@ const SEE_THROUGH_DISTANCE = 1.2;
 /** Height of the facing marker on the placeholder Player, roughly at the face. */
 const NOSE_HEIGHT = 1.45;
 
-/** In a Vehicle the camera sits further back and higher, behind the car. */
+/** In a Vehicle the camera sits further back, behind it. */
 const VEHICLE_FRAMING: Framing = { pivotHeight: 1.3, distance: 7.5 };
 
 const FOG_NEAR = 70;
@@ -136,7 +136,7 @@ export function createRenderer(canvas: HTMLCanvasElement, district: DistrictLayo
       look.pitch = previous.look.pitch + (current.look.pitch - previous.look.pitch) * alpha;
 
       vehicle.update(previous.vehicle, current.vehicle, alpha);
-      const seated = current.player.mode === 'in-vehicle' || current.player.mode === 'exiting';
+      const seated = isSeated(current.player.mode);
       player.visible = !seated;
 
       const cameraDistance = seated

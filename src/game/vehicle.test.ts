@@ -137,6 +137,21 @@ describe('Vehicle', () => {
     expect(game.drainEvents().map((event) => event.type)).toContain('vehicle-exited');
   });
 
+  it('F at speed: the Vehicle brakes to a stop and the Player Exits on the ground beside it', async () => {
+    const game = await gameInVehicle();
+    hold(game, W, 3);
+    expect(game.snapshot().vehicle.speed).toBeGreaterThan(10);
+
+    press(game, { interact: true });
+    hold(game, NO_INPUT, 3);
+
+    const { player, vehicle } = game.snapshot();
+    expect(player.mode).toBe('on-foot');
+    expect(player.onGround).toBe(true);
+    expect(Math.abs(vehicle.speed)).toBeLessThan(0.5);
+    expect(distance(player.position, vehicle.position)).toBeLessThan(2.5);
+  });
+
   it('with the driver door against a wall, the Player Exits on the other side', async () => {
     const leftWall: Box = { center: { x: PARKING.x - 1.6, y: 1.5, z: 0 }, halfExtents: { x: 0.3, y: 1.5, z: 5 } };
     const game = await gameInVehicle({ solids: [leftWall] });
@@ -171,5 +186,16 @@ describe('Vehicle', () => {
 
     hold(game, NO_INPUT, 2);
     expect(game.snapshot().look.yaw).toBeCloseTo(game.snapshot().vehicle.heading, 1);
+  });
+
+  it('while driving, a look up or down also levels out a second after the mouse stops', async () => {
+    const game = await gameInVehicle();
+    const level = game.snapshot().look.pitch;
+
+    game.step(drive({ look: { yaw: 0, pitch: -0.8 } }));
+    hold(game, NO_INPUT, 3);
+
+    expect(game.snapshot().look.pitch).toBeCloseTo(level, 1);
+    expect(level).toBeLessThan(0); // the chase view looks slightly down at the road
   });
 });

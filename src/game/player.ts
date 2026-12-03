@@ -11,6 +11,8 @@ const CONTROLLER_SKIN = 0.01;
 const MAX_STEP_HEIGHT = 0.35;
 /** Narrowest ledge top the Player can step onto, in metres. */
 const MIN_STEP_WIDTH = 0.2;
+/** How far below a point to look for ground the Player could stand on, in metres. */
+const STAND_SEARCH_DEPTH = 3;
 /** How far down the Player sticks to the ground when walking off small drops, in metres. */
 const SNAP_TO_GROUND_DISTANCE = 0.3;
 
@@ -46,7 +48,8 @@ export interface PlayerBody {
   readonly facing: number;
   readonly onGround: boolean;
   readonly locomotion: Locomotion;
-  readonly collider: RAPIER.Collider;
+  /** Where the Player could stand at `point`: on the ground below it, with room for the body, touching nothing but `ignoring`. */
+  standingSpotAt(point: Vec3, ignoring: RAPIER.RigidBody): Vec3 | undefined;
 }
 
 export function createPlayerBody(world: RAPIER.World, start: Vec3): PlayerBody {
@@ -147,6 +150,29 @@ export function createPlayerBody(world: RAPIER.World, start: Vec3): PlayerBody {
     get locomotion() {
       return locomotion;
     },
-    collider,
+    standingSpotAt(point, ignoring) {
+      const ground = world.castRay(
+        new RAPIER.Ray({ x: point.x, y: point.y + 1, z: point.z }, { x: 0, y: -1, z: 0 }),
+        1 + STAND_SEARCH_DEPTH,
+        true,
+        undefined,
+        undefined,
+        collider,
+        ignoring,
+      );
+      if (!ground) return undefined;
+      const feet = { x: point.x, y: point.y + 1 - ground.timeOfImpact, z: point.z };
+      const lift = CONTROLLER_SKIN * 5; // just clear of the ground
+      const blocked = world.intersectionWithShape(
+        { x: feet.x, y: feet.y + PLAYER_SHAPE.feetToCentre + lift, z: feet.z },
+        { x: 0, y: 0, z: 0, w: 1 },
+        new RAPIER.Capsule(PLAYER_SHAPE.halfHeight, PLAYER_SHAPE.radius),
+        undefined,
+        undefined,
+        collider,
+        ignoring,
+      );
+      return blocked ? undefined : feet;
+    },
   };
 }

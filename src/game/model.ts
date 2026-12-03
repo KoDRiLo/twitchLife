@@ -42,6 +42,9 @@ export type Movement = Locomotion | 'drowning';
 /** On foot ↔ Entering → In vehicle → Exiting → On foot. */
 export type PlayerMode = 'on-foot' | 'entering' | 'in-vehicle' | 'exiting';
 
+/** In the Vehicle's seat: In vehicle, or Exiting (still sitting while the Vehicle stops). */
+export const isSeated = (mode: PlayerMode) => mode === 'in-vehicle' || mode === 'exiting';
+
 export interface PlayerSnapshot {
   /** Position of the Player's feet. */
   position: Vec3;

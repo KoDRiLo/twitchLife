@@ -44,19 +44,17 @@ export function createVehicleModel() {
     spin.add(new THREE.Mesh(tyre, tyreMaterial), new THREE.Mesh(rim, rimMaterial));
     steer.add(spin);
     car.add(steer);
-    return { steer, spin, front: hub.z < 0 };
+    return { steer, spin, front: hub.front };
   });
 
+  const fromPosition = new THREE.Vector3();
+  const toPosition = new THREE.Vector3();
   const from = new THREE.Quaternion();
   const to = new THREE.Quaternion();
   return {
     object: car,
     update(previous: VehicleSnapshot, current: VehicleSnapshot, alpha: number) {
-      car.position.set(
-        previous.position.x + (current.position.x - previous.position.x) * alpha,
-        previous.position.y + (current.position.y - previous.position.y) * alpha,
-        previous.position.z + (current.position.z - previous.position.z) * alpha,
-      );
+      car.position.lerpVectors(fromPosition.copy(previous.position), toPosition.copy(current.position), alpha);
       from.set(previous.rotation.x, previous.rotation.y, previous.rotation.z, previous.rotation.w);
       to.set(current.rotation.x, current.rotation.y, current.rotation.z, current.rotation.w);
       car.quaternion.slerpQuaternions(from, to, alpha);
