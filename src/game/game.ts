@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { angleBetween, lerpAngle } from './angles';
 import { playerStart, vehicleParking, type DistrictLayout } from './district';
-import type { Vec3 } from './geometry';
+import { scaled, type Vec3 } from './geometry';
 import { GRAVITY, NO_INPUT, STEP_SECONDS, type GameEvent, type GameSnapshot, type InputFrame, type Look } from './model';
 import { clamp } from './numbers';
 import { createPlayerBody } from './player';
@@ -24,8 +24,12 @@ const PITCH_MIN = -1.0;
 const PITCH_MAX = 0.6;
 /** How long Drowning lasts (the screen fades) before the Respawn on the shore, in seconds. */
 const DROWNING_SECONDS = 1.2;
-/** At this speed (m/s) or more the Vehicle smashes through Breakable Props and knocks Target Dummies down. */
+/** At this ground speed (m/s) or more the Vehicle rams: it smashes through Breakable Props and knocks Target Dummies down. */
 const RAMMING_SPEED = 5;
+/** Ramming looks this many steps ahead along the Vehicle's way, so it breaks what it hits before bumping into it. */
+const RAMMING_LOOKAHEAD_STEPS = 2;
+/** …and this far (m) around the chassis there. */
+const RAMMING_MARGIN = 0.1;
 
 /** In a Vehicle the look swings back behind it once the mouse has been still this long (s)… */
 const LOOK_RECENTRE_DELAY = 1;
@@ -131,9 +135,8 @@ export async function createGame(district: DistrictLayout): Promise<Game> {
   /** At speed the Vehicle breaks the targets it is about to hit, so it goes straight through them. */
   const ram = () => {
     const velocity = vehicle.velocity();
-    const speed = Math.hypot(velocity.x, velocity.y, velocity.z);
-    if (speed < RAMMING_SPEED) return;
-    vehicle.touching(speed * STEP_SECONDS * 2 + 0.1, (collider) => {
+    if (Math.hypot(velocity.x, velocity.z) < RAMMING_SPEED) return;
+    vehicle.touching(scaled(velocity, STEP_SECONDS * RAMMING_LOOKAHEAD_STEPS), RAMMING_MARGIN, (collider) => {
       const id = targets.at(collider);
       if (id) targets.damage(id, { damage: Infinity, push: velocity }, tick + 1, emit);
     });

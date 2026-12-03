@@ -2,6 +2,12 @@ import type { DistrictLayout, PropKind, SolidKind } from './district';
 import type { Box, Vec3 } from './geometry';
 import { STEP_SECONDS, type Game, type InputFrame } from './game';
 
+/** A Breakable Prop for a test layout: what it is and where it stands. */
+export interface PropSpot {
+  at: Vec3;
+  prop: PropKind;
+}
+
 /** Steps `game` with the same input for (about) `seconds` of simulated time. */
 export function hold(game: Game, input: InputFrame, seconds: number) {
   const ticks = Math.round(seconds / STEP_SECONDS);
@@ -19,7 +25,7 @@ export function flatLayout(options: {
   /** Target Dummy spots, named dummy-1, dummy-2… */
   dummies?: Vec3[];
   /** Breakable Prop spots, named prop-1, prop-2… */
-  props?: { at: Vec3; prop: PropKind }[];
+  props?: PropSpot[];
   solids?: (Box & { kind?: SolidKind })[];
 }): DistrictLayout {
   const size = options.size ?? 100;

@@ -8,6 +8,8 @@ import { glowMaterial } from './helpers';
 const DASH_LENGTH = 2;
 const DASH_SPACING = 4;
 const PALM_HEIGHT = 6.5;
+/** Palms keep this far (m) from Targets, so they never stand in or through one. */
+const PALM_CLEARANCE = 1.5;
 const LAMP_HEIGHT = 5;
 
 const NEIGHBOURS = [
@@ -39,6 +41,9 @@ export function createStreetDressing(district: DistrictLayout): THREE.Group {
   const { grid } = district;
   const random = seededRandom(305);
   const kindAt = (row: number, col: number): TileKind | undefined => grid.kinds[row]?.[col];
+  const targets = district.landmarks.filter(({ kind }) => kind === 'target-dummy' || kind === 'breakable-prop');
+  const clearOfTargets = (x: number, z: number) =>
+    targets.every(({ position }) => Math.hypot(position.x - x, position.z - z) >= PALM_CLEARANCE);
 
   const palms: THREE.Matrix4[] = [];
   const lamps: THREE.Matrix4[] = [];
@@ -55,16 +60,15 @@ export function createStreetDressing(district: DistrictLayout): THREE.Group {
         const palmChance =
           kind === 'promenade' ? 1 : kind === 'park' ? 0.35 : kind === 'beach' && kindAt(r, c - 1) === 'promenade' ? 0.4 : 0;
         if (random() < palmChance) {
-          palms.push(
-            matrixFor({
-              x: x + jitter(),
-              y: SURFACE_TOP[kind],
-              z: z + jitter(),
-              yaw: random() * Math.PI * 2,
-              tilt: (random() - 0.5) * 0.25,
-              scale: 0.85 + random() * 0.35,
-            }),
-          );
+          const at = { x: x + jitter(), z: z + jitter() };
+          const palm = matrixFor({
+            ...at,
+            y: SURFACE_TOP[kind],
+            yaw: random() * Math.PI * 2,
+            tilt: (random() - 0.5) * 0.25,
+            scale: 0.85 + random() * 0.35,
+          });
+          if (clearOfTargets(at.x, at.z)) palms.push(palm);
         }
       }
 

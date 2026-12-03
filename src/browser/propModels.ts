@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PROP_SHAPES, type GameEvent, type LandmarkName, type PropKind, type PropSnapshot } from '../game/game';
+import { PROP_SHAPES, type GameEvent, type LandmarkName, type PropKind, type PropShape, type PropSnapshot } from '../game/game';
 import { PALETTE } from './scenery/palette';
 import { glowMaterial } from './scenery/helpers';
 
@@ -12,10 +12,21 @@ const SCATTER = 2.5;
 /** Pieces of any one Prop at most, and on screen at most. */
 const PIECES = 9;
 const MAX_PIECES = 120;
+/** Extra upward speed (m/s) every piece flies off with. */
+const PIECE_LIFT = 1.5;
+/** How fast (rad/s) pieces tumble at most. */
+const PIECE_SPIN = 6;
+/** On landing a piece keeps this much of its fall as a bounce, of its slide, and of its tumble. */
+const BOUNCE = 0.25;
+const SLIDE = 0.7;
+const TUMBLE = 0.6;
+/** Pieces shrink away over their last this many seconds. */
+const FADE_SECONDS = 0.5;
 
 interface PropView {
   model: THREE.Group;
   prop: PropKind;
+  spot: THREE.Vector3;
   /** 0 just reappeared … 1 fully there. */
   risen: number;
 }
@@ -36,78 +47,93 @@ const hydrantCapMaterial = new THREE.MeshStandardMaterial({ color: PALETTE.prop.
 const poleMaterial = new THREE.MeshStandardMaterial({ color: PALETTE.lampPole, roughness: 0.5 });
 const glassMaterial = glowMaterial(PALETTE.prop.lampGlass, 3);
 
-/** A Prop's model, standing on its spot with the origin at its base. */
-function propModel(prop: PropKind): THREE.Group {
-  const model = new THREE.Group();
-  const shape = PROP_SHAPES[prop];
-  if (prop === 'crate' && shape.form === 'box') {
-    const size = shape.halfWidth * 2;
-    const box = new THREE.Mesh(new THREE.BoxGeometry(size, shape.height, size), crateMaterial);
-    box.position.y = shape.height / 2;
-    model.add(box);
-    for (const y of [0.15, 0.85]) {
-      const band = new THREE.Mesh(new THREE.BoxGeometry(size + 0.02, 0.08, size + 0.02), crateBandMaterial);
-      band.position.y = shape.height * y;
-      model.add(band);
-    }
-  } else if (prop === 'hydrant' && shape.form === 'cylinder') {
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(shape.radius * 0.8, shape.radius, shape.height * 0.8, 10), hydrantMaterial);
-    body.position.y = shape.height * 0.4;
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(shape.radius * 0.85, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), hydrantCapMaterial);
-    cap.position.y = shape.height * 0.8;
-    const nozzles = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, shape.radius * 2.6, 8), hydrantCapMaterial);
-    nozzles.rotation.z = Math.PI / 2;
-    nozzles.position.y = shape.height * 0.55;
-    model.add(body, cap, nozzles);
-  } else if (shape.form === 'cylinder') {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(shape.radius * 0.7, shape.radius, shape.height, 8), poleMaterial);
-    pole.position.y = shape.height / 2;
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.9), poleMaterial);
-    arm.position.set(0, shape.height - 0.1, -0.4);
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.45), glassMaterial);
-    glass.position.set(0, shape.height - 0.2, -0.75);
-    model.add(pole, arm, glass);
-  }
-  return model;
-}
+/** The width (box) or radius (cylinder) of a Prop's body. */
+const across = (shape: PropShape) => (shape.form === 'box' ? shape.halfWidth * 2 : shape.radius);
 
-/** Materials the pieces of a broken Prop are made of. */
-const DEBRIS_MATERIALS: Record<PropKind, THREE.Material[]> = {
-  crate: [crateMaterial, crateMaterial, crateBandMaterial],
-  hydrant: [hydrantMaterial, hydrantMaterial, hydrantCapMaterial],
-  'lamp-post': [poleMaterial, poleMaterial, glassMaterial],
+/**
+ * How each kind of Prop looks: its parts, built around the origin at its base, and the materials its pieces are made of
+ * (and how many of the pieces are long ones, like a lamp post's pole).
+ */
+const PROP_LOOKS: Record<PropKind, { parts(shape: PropShape): THREE.Object3D[]; debris: THREE.Material[]; longPieces: number }> = {
+  crate: {
+    parts: (shape) => {
+      const size = across(shape);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(size, shape.height, size), crateMaterial);
+      box.position.y = shape.height / 2;
+      const bands = [0.15, 0.85].map((y) => {
+        const band = new THREE.Mesh(new THREE.BoxGeometry(size + 0.02, 0.08, size + 0.02), crateBandMaterial);
+        band.position.y = shape.height * y;
+        return band;
+      });
+      return [box, ...bands];
+    },
+    debris: [crateMaterial, crateMaterial, crateBandMaterial],
+    longPieces: 0,
+  },
+  hydrant: {
+    parts: (shape) => {
+      const radius = across(shape);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.8, radius, shape.height * 0.8, 10), hydrantMaterial);
+      body.position.y = shape.height * 0.4;
+      const cap = new THREE.Mesh(
+        new THREE.SphereGeometry(radius * 0.85, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2),
+        hydrantCapMaterial,
+      );
+      cap.position.y = shape.height * 0.8;
+      const nozzles = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, radius * 2.6, 8), hydrantCapMaterial);
+      nozzles.rotation.z = Math.PI / 2;
+      nozzles.position.y = shape.height * 0.55;
+      return [body, cap, nozzles];
+    },
+    debris: [hydrantMaterial, hydrantMaterial, hydrantCapMaterial],
+    longPieces: 0,
+  },
+  'lamp-post': {
+    parts: (shape) => {
+      const radius = across(shape);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.7, radius, shape.height, 8), poleMaterial);
+      pole.position.y = shape.height / 2;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.9), poleMaterial);
+      arm.position.set(0, shape.height - 0.1, -0.4);
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.45), glassMaterial);
+      glass.position.set(0, shape.height - 0.2, -0.75);
+      return [pole, arm, glass];
+    },
+    debris: [poleMaterial, poleMaterial, glassMaterial],
+    longPieces: 3,
+  },
 };
 
 /** Breakable Props: they burst into pieces when destroyed and pop back up on Respawn. Pieces are only for show. */
 export function createPropModels(initial: PropSnapshot[]) {
   const group = new THREE.Group();
   const views = new Map<LandmarkName, PropView>();
-  const spots = new Map<LandmarkName, THREE.Vector3>();
   for (const prop of initial) {
-    const model = propModel(prop.prop);
+    const model = new THREE.Group().add(...PROP_LOOKS[prop.prop].parts(PROP_SHAPES[prop.prop]));
     model.position.set(prop.position.x, prop.position.y, prop.position.z);
     group.add(model);
-    views.set(prop.id, { model, prop: prop.prop, risen: 1 });
-    spots.set(prop.id, model.position.clone());
+    views.set(prop.id, { model, prop: prop.prop, spot: model.position.clone(), risen: 1 });
   }
 
   const pieces: Piece[] = [];
   const pieceGeometry = new THREE.BoxGeometry(1, 1, 1);
 
-  const burst = (view: PropView, spot: THREE.Vector3, push: THREE.Vector3) => {
-    const { height } = PROP_SHAPES[view.prop];
-    const materials = DEBRIS_MATERIALS[view.prop];
+  const burst = ({ prop, spot }: PropView, push: THREE.Vector3) => {
+    const { height } = PROP_SHAPES[prop];
+    const { debris: materials, longPieces } = PROP_LOOKS[prop];
     for (let i = 0; i < PIECES; i++) {
       if (pieces.length >= MAX_PIECES) group.remove(pieces.shift()!.mesh);
-      const long = view.prop === 'lamp-post' && i < 3;
+      const long = i < longPieces;
       const mesh = new THREE.Mesh(pieceGeometry, materials[i % materials.length]);
       mesh.scale.set(long ? 0.18 : 0.12 + Math.random() * 0.2, long ? 1.4 : 0.1 + Math.random() * 0.15, 0.12 + Math.random() * 0.25);
       mesh.position.set(spot.x, spot.y + height * (0.2 + 0.6 * Math.random()), spot.z);
       const velocity = push.clone().multiplyScalar(PUSH_SHARE);
       velocity.x += (Math.random() - 0.5) * 2 * SCATTER;
-      velocity.y += 1.5 + Math.random() * SCATTER;
+      velocity.y += PIECE_LIFT + Math.random() * SCATTER;
       velocity.z += (Math.random() - 0.5) * 2 * SCATTER;
-      const spin = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(12);
+      const spin = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(
+        2 * PIECE_SPIN,
+      );
       group.add(mesh);
       pieces.push({ mesh, velocity, spin, size: mesh.scale.clone(), floor: spot.y, age: 0 });
     }
@@ -121,8 +147,7 @@ export function createPropModels(initial: PropSnapshot[]) {
       for (const event of events) {
         if (event.type === 'prop-destroyed') {
           const view = views.get(event.prop);
-          const spot = spots.get(event.prop);
-          if (view && spot) burst(view, spot, push.set(event.push.x, event.push.y, event.push.z));
+          if (view) burst(view, push.set(event.push.x, event.push.y, event.push.z));
         }
         if (event.type === 'respawn' && event.subject === 'breakable-prop') {
           const view = views.get(event.landmark);
@@ -154,16 +179,15 @@ export function createPropModels(initial: PropSnapshot[]) {
         if (resting) {
           // Lands, bounces a little and slides to a stop.
           mesh.position.y = piece.floor + mesh.scale.y / 2;
-          velocity.y = Math.abs(velocity.y) * 0.25;
-          velocity.x *= 0.7;
-          velocity.z *= 0.7;
-          spin.multiplyScalar(0.6);
+          velocity.y = Math.abs(velocity.y) * BOUNCE;
+          velocity.x *= SLIDE;
+          velocity.z *= SLIDE;
+          spin.multiplyScalar(TUMBLE);
         }
         mesh.rotation.x += spin.x * seconds;
         mesh.rotation.y += spin.y * seconds;
         mesh.rotation.z += spin.z * seconds;
-        // Shrinks away over the last half second.
-        mesh.scale.copy(piece.size).multiplyScalar(Math.min(1, (DEBRIS_SECONDS - piece.age) / 0.5));
+        mesh.scale.copy(piece.size).multiplyScalar(Math.min(1, (DEBRIS_SECONDS - piece.age) / FADE_SECONDS));
       }
     },
   };
