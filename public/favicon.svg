@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe14d"/>
+      <stop offset="1" stop-color="#ff3d8b"/>
+    </linearGradient>
+    <clipPath id="sunClip">
+      <rect x="0" y="0" width="64" height="42"/>
+    </clipPath>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#1a0f2e"/>
+  <!-- Striped synthwave sun setting into the bay -->
+  <g clip-path="url(#sunClip)">
+    <circle cx="32" cy="36" r="20" fill="url(#sun)"/>
+    <rect x="0" y="30" width="64" height="2" fill="#1a0f2e"/>
+    <rect x="0" y="35" width="64" height="2.5" fill="#1a0f2e"/>
+    <rect x="0" y="39.5" width="64" height="3" fill="#1a0f2e"/>
+  </g>
+  <!-- Water -->
+  <rect x="8" y="45" width="48" height="3" rx="1.5" fill="#25d9e6"/>
+  <rect x="16" y="51" width="32" height="2.5" rx="1.25" fill="#25d9e6" opacity="0.6"/>
+  <!-- Palm -->
+  <path d="M47 46 C48 36 47 28 44 20" stroke="#0d0618" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M44 20 C38 14 31 15 27 19 C33 17 38 18 44 20 Z
+           M44 20 C49 13 56 13 59 17 C54 16 49 17 44 20 Z
+           M44 20 C40 22 36 27 35 31 C39 26 42 23 44 20 Z
+           M44 20 C49 22 53 26 54 30 C51 26 48 23 44 20 Z
+           M44 20 C43 14 45 9 49 7 C46 11 45 15 44 20 Z" fill="#0d0618"/>
+</svg>
