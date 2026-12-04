@@ -59,11 +59,17 @@ const SOLE = {
 const STITCH = { radius: 0.0011, standOff: 0.0012 };
 const CAP_SEAMS = [0.77, 0.79];
 const EYESTAY = { from: 0.35, to: 0.62, angle: 0.42 };
+/**
+ * Twice the area (m²) under which a triangle counts as a sliver and is left out. A sliver has no normal: the shader
+ * normalises it to NaN, a 4x MSAA sample can land on it as the foot moves, and the bloom spreads that one NaN pixel
+ * over the whole frame, which then shows black.
+ */
+const SLIVER_AREA = 1e-10;
 /** The laces: rows across the eyestays, cord radius, and the bow on the top row. */
 const LACES = { rows: [0.4, 0.45, 0.5, 0.55], radius: 0.0016, standOff: 0.003, bow: 0.008 };
 
 /** A foot measured along its length: how the shoe goes round it at each station. */
-interface Last {
+export interface Last {
   z: number[];
   centre: number[];
   halfWidth: number[];
@@ -214,10 +220,17 @@ function upperGeometry(last: Last) {
   }
   const index: number[] = [];
   const at = (i: number, j: number) => i * (AROUND + 1) + j;
+  const corner = (k: number) => new THREE.Vector3().fromArray(positions, 3 * k);
+  // Where points meet (the pinched heel and toe, the edge of the opening) a triangle has no area and so no normal.
+  const triangle = (a: number, b: number, c: number) => {
+    const area = corner(b).sub(corner(a)).cross(corner(c).sub(corner(a))).length();
+    if (area > SLIVER_AREA) index.push(a, b, c);
+  };
   for (let i = 0; i < STATIONS; i++) {
     for (let j = 0; j < AROUND; j++) {
       if ([at(i, j), at(i, j + 1), at(i + 1, j), at(i + 1, j + 1)].every((k) => inOpening[k])) continue;
-      index.push(at(i, j), at(i, j + 1), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j));
+      triangle(at(i, j), at(i, j + 1), at(i + 1, j));
+      triangle(at(i, j + 1), at(i + 1, j + 1), at(i + 1, j));
     }
   }
   const geometry = new THREE.BufferGeometry();
@@ -244,7 +257,13 @@ function soleShape(last: Last, grow: number, fromT: number, toT: number) {
     // The ring runs clockwise seen from above, so its outward side is to the left of the tangent.
     return point.clone().add(new THREE.Vector2(-tangent.y, tangent.x).multiplyScalar(grow));
   });
-  return new THREE.Shape(grown);
+  // Where the side runs straight, three points in a row would be cut into a sliver with no normal (see `upperGeometry`).
+  const turning = grown.filter((point, k) => {
+    const before = grown[(k - 1 + grown.length) % grown.length]!;
+    const after = grown[(k + 1) % grown.length]!;
+    return Math.abs(point.clone().sub(before).cross(after.clone().sub(point))) > SLIVER_AREA;
+  });
+  return new THREE.Shape(turning);
 }
 
 /** An outline turned to lie flat, from `bottom` up to `top`. */
@@ -260,7 +279,7 @@ function cord(points: THREE.Vector3[], radius: number) {
 }
 
 /** One shoe round `last`. */
-function createShoe(last: Last, materials: Record<'leather' | 'stitching' | 'sole' | 'laces', THREE.Material>) {
+export function createShoe(last: Last, materials: Record<'leather' | 'stitching' | 'sole' | 'laces', THREE.Material>) {
   const shoe = new THREE.Group();
   shoe.add(new THREE.Mesh(upperGeometry(last), materials.leather));
 
