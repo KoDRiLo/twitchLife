@@ -1,3 +1,9 @@
+## Git workflow
+
+- Do each task on its own local branch off `main`; commit there.
+- When asked to commit and push: merge the branch into `main` locally, then push `main` to GitHub (`git push origin main`).
+- Don't push task branches and don't open pull requests unless asked.
+
 ## Agent skills
 
 ### Issue tracker
