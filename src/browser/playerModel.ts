@@ -66,10 +66,10 @@ function part(clip: THREE.AnimationClip, which: Part) {
 }
 
 /**
- * One part of the body: plays one animation at a time and blends into the next. An animation can loop, play once and
+ * One part of the body (exported for its tests): plays one animation at a time and blends into the next. An animation can loop, play once and
  * hold its last pose, or be posed by hand (`seek`) to follow progress the game reports.
  */
-function createLayer(mixer: THREE.AnimationMixer, clips: Map<string, THREE.AnimationClip>, which: Part) {
+export function createLayer(mixer: THREE.AnimationMixer, clips: Map<string, THREE.AnimationClip>, which: Part) {
   const actions = new Map<string, THREE.AnimationAction>();
   const action = (name: string) => {
     let found = actions.get(name);
@@ -91,7 +91,9 @@ function createLayer(mixer: THREE.AnimationMixer, clips: Map<string, THREE.Anima
     next.setLoop(options.once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
     next.clampWhenFinished = true;
     next.play();
-    if (current) current.action.crossFadeTo(next, options.blend ?? BLEND_SECONDS, false);
+    // Restarting the move already playing (another shot) just starts it over: fading it out into itself would drop it
+    // to no weight for a moment, and the arms would spread into the bind pose.
+    if (current && current.action !== next) current.action.crossFadeTo(next, options.blend ?? BLEND_SECONDS, false);
     current = { name, action: next };
     return next;
   };
