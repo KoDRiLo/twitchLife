@@ -152,7 +152,7 @@ function createFences(pieces: Solid[]): THREE.Object3D[] {
   return parts;
 }
 
-/** "ЗАКРИТО" in white on red, with a white border: the sign on each gate. */
+/** "ЗАЧИНЕНО" in white on red, with a white border: the sign on each gate. */
 function signTexture(): THREE.Texture {
   return canvasTexture(256, 96, (context) => {
     context.fillStyle = PALETTE.yard.sign;
@@ -161,9 +161,10 @@ function signTexture(): THREE.Texture {
     context.lineWidth = 6;
     context.strokeRect(6, 6, 244, 84);
     context.fillStyle = '#ffffff';
-    context.font = '800 46px system-ui, sans-serif';
+    context.font = '800 40px system-ui, sans-serif';
     context.textAlign = 'center';
     context.textBaseline = 'middle';
-    context.fillText('ЗАКРИТО', 128, 50);
+    // Within the border, with a little room either side.
+    context.fillText('ЗАЧИНЕНО', 128, 50, 216);
   });
 }
