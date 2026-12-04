@@ -16,7 +16,7 @@ const startingAt = (col: number, row: number) => createGame(buildCity(startingIn
 /** On the promenade, just west of the stairs up to the rope bridge. */
 const byTheStairs = () => startingAt(26.3, 32.5);
 /** The open water between the rocky shore and the island's cliffs, which the rope bridge spans. */
-const shoreEdge = tilePoint(coralHeights, 30, 0).x;
+const shoreEdge = tilePoint(coralHeights, 44, 0).x;
 const gap = { west: shoreEdge + 2, east: hill.centre.x - hill.foot - 1 };
 
 describe('The lighthouse island', () => {
@@ -111,12 +111,12 @@ describe('The lighthouse island', () => {
 
 describe('The rocky shore', () => {
   it('north of the river, by the island, the shore is rocks strewn with boulders, the sea deep right off them', () => {
-    const rows = coralHeights.grid.kinds.flatMap((kinds, row) => (kinds[28] === 'rocks' ? [row] : []));
+    const rows = coralHeights.grid.kinds.flatMap((kinds, row) => (kinds[42] === 'rocks' ? [row] : []));
     expect(rows.length).toBeGreaterThan(10);
-    for (const row of rows) expect(coralHeights.grid.kinds[row]![30]).toBe('deep-water');
+    for (const row of rows) expect(coralHeights.grid.kinds[row]![44]).toBe('deep-water');
     const onRocks = city.fixtures.filter(({ kind, position }) => {
       const col = Math.floor((position.x - tilePoint(coralHeights, 0, 0).x) / coralHeights.grid.tileSize);
-      return kind === 'boulder' && col >= 27 && col <= 30 && position.z > tilePoint(coralHeights, 0, rows[0]!).z;
+      return kind === 'boulder' && col >= 41 && col <= 44 && position.z > tilePoint(coralHeights, 0, rows[0]!).z;
     });
     expect(onRocks.length).toBeGreaterThan(15);
   });

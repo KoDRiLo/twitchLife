@@ -49,6 +49,11 @@ export function flatLayout(options: {
     hills: [],
     ropeBridges: [],
     ships: [],
+    checkpoints: [],
+    benches: [],
+    flowerBeds: [],
+    fountains: [],
+    hospitals: [],
     landmarks: [
       { name: 'start', kind: 'player-start', position: options.start ?? { x: 0, y: 0, z: 0 } },
       {

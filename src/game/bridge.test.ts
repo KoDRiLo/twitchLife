@@ -44,12 +44,12 @@ const back = { ...NO_INPUT, move: { x: 0, z: -1 } };
 const running = { ...forward, run: true };
 
 describe('Coral Bay', () => {
-  it('holds the Player in along its outer edge, where Coral Heights does not reach and in the south', async () => {
-    // At Ocean Strip's north-west, north of the Mall: Coral Heights only begins at x = -63, so this edge is outer.
-    let game = await gameStartingAt({ col: 5.5, row: 0.5 });
-    look(game, 0);
+  it('holds the Player in along its outer edge, in the west and in the south', async () => {
+    // At Ocean Strip's north-west, north of the Mall, running west.
+    let game = await gameStartingAt({ col: 0.5, row: 0.5 });
+    look(game, Math.PI / 2);
     hold(game, running, 2);
-    expect(where(game).z).toBeGreaterThan(BRIDGE.southEnd);
+    expect(where(game).x).toBeGreaterThan(-147);
 
     game = await gameStartingAt({ col: 5.5, row: 25.5 });
     look(game, Math.PI);

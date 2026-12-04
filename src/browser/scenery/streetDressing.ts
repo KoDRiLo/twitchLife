@@ -4,6 +4,7 @@ import { FIXTURE_SHAPES, PALM_KINDS, fixtureRotation, type Fixture } from '../..
 import { PALETTE } from './palette';
 import { glowMaterial } from './helpers';
 import { PALM_MATERIAL, palmGeometry } from './palms';
+import { shadeTreeGeometry } from './trees';
 
 const DASH_LENGTH = 2;
 const DASH_SPACING = 4;
@@ -42,7 +43,7 @@ function fixtureMatrix(fixture: Fixture) {
 }
 
 /**
- * The City's Fixtures (each kind of palm, street lamps), road markings and the parking bays painted round the
+ * The City's Fixtures (each kind of palm, shade trees, street lamps), road markings and the parking bays painted round the
  * Vehicles parked on a parking lot, each drawn as one instanced mesh.
  */
 export function createStreetDressing(city: CityLayout): THREE.Group {
@@ -96,6 +97,7 @@ export function createStreetDressing(city: CityLayout): THREE.Group {
   const dressing = new THREE.Group();
   dressing.add(
     ...PALM_KINDS.map((kind) => instanced(palmGeometry(kind), PALM_MATERIAL, placed(kind))),
+    instanced(shadeTreeGeometry(), PALM_MATERIAL, placed('shade-tree')),
     instanced(lampPole(), new THREE.MeshStandardMaterial({ color: PALETTE.lampPole, roughness: 0.5 }), lamps),
     instanced(new THREE.SphereGeometry(0.28, 10, 8).translate(0, LAMP_HEIGHT + 0.1, 0), glowMaterial(PALETTE.lampGlobe, 2.2), lamps),
     instanced(

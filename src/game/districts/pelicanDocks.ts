@@ -3,8 +3,11 @@ import type { DistrictDefinition } from '../district';
 /**
  * Pelican Docks: the City's harbour, south of Ocean Strip across a Field of grass and waste ground with roads through
  * it. Long low warehouses, yards of stacked containers, and along the quay the cranes and piers over the sea, and a
- * big container ship moored alongside, being unloaded. Along its southern edge the Hangar Yard closes it off:
- * a row of big hangars on concrete behind a metal fence, its gates shut where the driveways come to them.
+ * big container ship moored alongside, being unloaded. The way in is through the Checkpoints: a chain-link fence
+ * runs where the docks begin, against the road along the Field and the end of the beach, from the west down to the
+ * water, open where the three roads go in, each opening with its barrier raised and a guard booth beside it, inside;
+ * where the beach ends against the quay, the fence ends in a pile of rocks. Along its southern edge the Hangar Yard closes it off: a row of big hangars on concrete behind a metal fence,
+ * its gates shut where the driveways come to them.
  *
  * Tiles: . road, - sidewalk, f Field, q quay, = promenade, s beach, ~ shallow water, W deep water, P pier,
  * w warehouse, c and k containers two and three high, y crane; e concrete, a hangar, g a shut gate in the fence.
@@ -26,10 +29,10 @@ export const pelicanDocks: DistrictDefinition = {
     '..----------..qqqqqqqqqq..qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '..-wwwwwwww-..qcckqcckqq..qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '..-wwwwwwww-..qcckqkccqq..qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
-    '..----------..qqqqqqqqqq..qqqyWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..----------..qqqqqqqqqq..qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '..----------..qkccqqkccq..qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '..-wwwwwwww-..qkccqqckkq..qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
-    '..-wwwwwwww-..qqqqqqqqqq..qqqyWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..-wwwwwwww-..qqqqqqqqqq..qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '..----------..qqqqqqqqqq..qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '..........................qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '..........................qqqqWWWWWWWWWWWWWWWWWWWWWWWWWW',
@@ -76,6 +79,59 @@ export const pelicanDocks: DistrictDefinition = {
   ],
   // Alongside the quay between two piers, a fender's width off it, under four of the cranes; bow to the north.
   ships: [{ name: 'container-ship', at: { col: 32.05, row: 32 }, length: 128, beam: 24, bow: 'north' }],
+  // Where the docks begin, against the road along the Field and the end of the beach, from the District's west edge
+  // to the water: a Checkpoint at each road coming in.
+  chainLinkFences: [{ row: 10, from: 0, to: 30 }],
+  // Piled where the beach and its shallows end against the corner of the quay, over the drop into deep water: one
+  // heap of rocks run into each other and sunk into the sand and the seabed, big ones in a wall across the end of the
+  // beach, so neither its edge nor the shallows' can be seen from the docks.
+  boulders: [
+    // The wall: the biggest, along the end of the beach and out over the shallows.
+    { at: { col: 29.3, row: 9.05 }, scale: 4.2, sunk: 0.6 },
+    { at: { col: 31.3, row: 9.3 }, scale: 5.6, sunk: 0.4 },
+    { at: { col: 33.5, row: 9.55 }, scale: 5 },
+    { at: { col: 35.4, row: 9.9 }, scale: 4.4 },
+    // Behind it, on the sand and in the shallows, sunk deep, filling the gaps.
+    { at: { col: 32.45, row: 8.95 }, scale: 4.8, sunk: 0.6 },
+    { at: { col: 33.2, row: 8.05 }, scale: 4.6, sunk: 0.8 },
+    { at: { col: 31.1, row: 7.75 }, scale: 4.4, sunk: 0.9 },
+    { at: { col: 29.5, row: 7.95 }, scale: 4.2, sunk: 0.9 },
+    { at: { col: 34.6, row: 8.4 }, scale: 4, sunk: 0.7 },
+    { at: { col: 30.55, row: 8.65 }, scale: 4.8, sunk: 0.5 },
+    { at: { col: 33.4, row: 9.95 }, scale: 3.8, sunk: 0.4 },
+    { at: { col: 32.75, row: 9.5 }, scale: 3.8, sunk: 0.2 },
+    // Low ones under the big ones' bulges, at the water, so no sand shows beneath them.
+    { at: { col: 31.85, row: 9.95 }, scale: 3, sunk: 0.8 },
+    { at: { col: 32.3, row: 9.6 }, scale: 2.6, sunk: 0.6 },
+    { at: { col: 31.1, row: 9.85 }, scale: 2.4, sunk: 0.7 },
+    { at: { col: 28.3, row: 9.35 }, scale: 2.6, sunk: 0.8 },
+    { at: { col: 29.1, row: 8.6 }, scale: 3.1, sunk: 1.4 },
+    { at: { col: 30.2, row: 8.55 }, scale: 3.6, sunk: 1.6 },
+    { at: { col: 31.2, row: 8.35 }, scale: 3, sunk: 1.2 },
+    { at: { col: 32.3, row: 8.6 }, scale: 3.8, sunk: 1.4 },
+    { at: { col: 33.4, row: 8.85 }, scale: 3.2, sunk: 0.9 },
+    { at: { col: 34.5, row: 9.15 }, scale: 3.4, sunk: 0.6 },
+    { at: { col: 30.1, row: 9.6 }, scale: 3, sunk: 1 },
+    { at: { col: 32.4, row: 9.85 }, scale: 3.2, sunk: 0.8 },
+    { at: { col: 34.5, row: 9.75 }, scale: 3, sunk: 0.6 },
+    // In front, at the quay's corner and out in the deep water, standing on the seabed.
+    { at: { col: 30.35, row: 9.95 }, scale: 3.6, sunk: 0.3 },
+    { at: { col: 29.75, row: 10.3 }, scale: 2.2, sunk: 0.7 },
+    { at: { col: 30.95, row: 10.55 }, scale: 3.6 },
+    { at: { col: 30.5, row: 10.95 }, scale: 3.9 },
+    { at: { col: 31.6, row: 10.8 }, scale: 3.2 },
+    { at: { col: 32.1, row: 10.35 }, scale: 3.3 },
+    { at: { col: 33, row: 10.5 }, scale: 3.7 },
+    { at: { col: 34.6, row: 10.55 }, scale: 3.5 },
+    { at: { col: 36.2, row: 10.25 }, scale: 3.9 },
+    { at: { col: 36.9, row: 9.65 }, scale: 3.1 },
+    { at: { col: 37.5, row: 10.35 }, scale: 2.6 },
+    // Small ones tumbled off the heap.
+    { at: { col: 28.8, row: 9.7 }, scale: 1.1, sunk: 0.2 },
+    { at: { col: 27.85, row: 9.75 }, scale: 1.3, sunk: 0.4 },
+    { at: { col: 27.5, row: 9.45 }, scale: 0.8, sunk: 0.2 },
+    { at: { col: 29.4, row: 10.55 }, scale: 1.2, sunk: 0.3 },
+  ],
   landmarks: [
     { name: 'docks-beach', kind: 'shore', at: { col: 28.5, row: 4.5 } },
     { name: 'quay-shore', kind: 'shore', at: { col: 27.5, row: 25.5 } },
@@ -83,7 +139,7 @@ export const pelicanDocks: DistrictDefinition = {
     { name: 'docks-ship', kind: 'place', label: 'Контейнеровоз', at: { col: 28.5, row: 31.5 } },
     { name: 'docks-warehouses', kind: 'place', label: 'Склади', at: { col: 6.5, row: 13.5 } },
     { name: 'docks-terminal', kind: 'place', label: 'Контейнерний термінал', at: { col: 18.5, row: 13.5 } },
-    { name: 'docks-cranes', kind: 'place', label: 'Крани', at: { col: 27.5, row: 16.5 } },
+    { name: 'docks-cranes', kind: 'place', label: 'Крани', at: { col: 27.5, row: 24.5 } },
     { name: 'docks-field', kind: 'place', label: 'Пустир', at: { col: 15.5, row: 3.5 } },
     { name: 'docks-truck', kind: 'vehicle-parking', vehicle: 'truck', facing: 'north', at: { col: 12.5, row: 22 } },
     { name: 'docks-truck-flat', kind: 'vehicle-parking', vehicle: 'truck-flat', facing: 'south', at: { col: 13.5, row: 34 } },

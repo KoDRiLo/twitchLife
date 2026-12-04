@@ -8,8 +8,8 @@ import { hillHeight, hillRadiusAt, LIGHTHOUSE, ROPE_BRIDGE, ropeBridgeShape, typ
 export const PALM_KINDS = ['coconut-palm', 'royal-palm', 'fan-palm', 'date-palm'] as const;
 export type PalmKind = (typeof PALM_KINDS)[number];
 
-/** What a Fixture is: a palm, a street lamp, or a boulder on a rocky shore. */
-export type FixtureKind = PalmKind | 'street-lamp' | 'boulder';
+/** What a Fixture is: a palm, a street lamp, a boulder on a rocky shore, or a big broadleaf shade tree. */
+export type FixtureKind = PalmKind | 'street-lamp' | 'boulder' | 'shade-tree';
 
 /** A Fixture standing in the City, as placed. */
 export interface Fixture {
@@ -34,6 +34,8 @@ export const FIXTURE_SHAPES: Record<FixtureKind, { radius: number; height: numbe
   'date-palm': { radius: 0.45, height: 3.8 },
   'street-lamp': { radius: 0.1, height: 5 },
   boulder: { radius: 0.6, height: 1.3 },
+  // Its trunk up to where it branches; the crown spreads far over it.
+  'shade-tree': { radius: 0.38, height: 3.4 },
 };
 
 /**
@@ -91,7 +93,7 @@ const PALMS_ON: Partial<Record<TileKind, [PalmKind, number][]>> = {
 
 /**
  * How likely a tile is to have a palm: most of the sand beside the promenade, half the parks, the sidewalks beside a
- * yard (a park) and less of the rest.
+ * yard (a park beside a house) and less of the rest.
  */
 const PALM_CHANCE = { seafront: 0.9, besideYard: 0.5 } as const;
 const PALM_CHANCE_ON: Partial<Record<TileKind, number>> = { park: 0.5, beach: 0.15, field: 0.06 };
@@ -151,23 +153,28 @@ export function placeFixtures(layout: Omit<DistrictLayout, 'fixtures'>): Fixture
         Math.hypot(position.x - x, position.z - z) >= (kind === 'vehicle-parking' ? PARKING_CLEARANCE : CLEARANCE),
     );
 
+  // A yard is a house's: park beside a building. Other parks (on a plaza, say) keep their palms off the sidewalks.
+  const isYard = (row: number, col: number) =>
+    kindAt(row, col) === 'park' && NEIGHBOURS.some(([dr, dc]) => kindAt(row + dr, col + dc) === 'building');
   const fixtures: Fixture[] = [];
   grid.kinds.forEach((row, r) =>
     row.forEach((kind, c) => {
       const { x, z } = tileCentre(layout, r, c);
       const half = grid.tileSize / 2;
       const jitter = () => (random() - 0.5) * half;
+      // Raised (on a terrace, say) so far over its surface's height.
+      const lift = grid.lifts?.[r]?.[c] ?? 0;
 
       if (isSurface(kind)) {
         const seafront = kind === 'beach' && kindAt(r, c - 1) === 'promenade';
-        const yard = kind === 'sidewalk' ? NEIGHBOURS.find(([dr, dc]) => kindAt(r + dr, c + dc) === 'park') : undefined;
+        const yard = kind === 'sidewalk' ? NEIGHBOURS.find(([dr, dc]) => isYard(r + dr, c + dc)) : undefined;
         const palmChance = seafront ? PALM_CHANCE.seafront : yard ? PALM_CHANCE.besideYard : (PALM_CHANCE_ON[kind] ?? 0);
         if (palmChance > 0 && random() < palmChance) {
           // Beside a yard, at the yard's edge of the sidewalk; elsewhere, anywhere round the tile's middle.
           const toYard = half - YARD_PALM_INSET;
           const foot = yard
-            ? { x: x + (yard[1] === 0 ? jitter() : yard[1] * toYard), y: SURFACE_TOP[kind], z: z + (yard[0] === 0 ? jitter() : yard[0] * toYard) }
-            : { x: x + jitter(), y: SURFACE_TOP[kind], z: z + jitter() };
+            ? { x: x + (yard[1] === 0 ? jitter() : yard[1] * toYard), y: SURFACE_TOP[kind] + lift, z: z + (yard[0] === 0 ? jitter() : yard[0] * toYard) }
+            : { x: x + jitter(), y: SURFACE_TOP[kind] + lift, z: z + jitter() };
           const palm = palmAt(pickPalm(seafront ? SEAFRONT_PALMS : PALMS_ON[yard ? 'park' : kind]!, random()), foot, random);
           if (clear(foot.x, foot.z)) fixtures.push(palm);
         }
@@ -177,7 +184,7 @@ export function placeFixtures(layout: Omit<DistrictLayout, 'fixtures'>): Fixture
         const road = NEIGHBOURS.find(([dr, dc]) => kindAt(r + dr, c + dc) === 'road');
         if (road) {
           const edge = grid.tileSize * LAMP_TOWARDS_ROAD;
-          const foot = { x: x + road[1] * edge, y: SURFACE_TOP.sidewalk, z: z + road[0] * edge };
+          const foot = { x: x + road[1] * edge, y: SURFACE_TOP.sidewalk + lift, z: z + road[0] * edge };
           if (clear(foot.x, foot.z)) fixtures.push({ kind: 'street-lamp', position: foot, yaw: 0, tilt: 0, scale: 1 });
         }
       }

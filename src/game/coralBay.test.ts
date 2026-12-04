@@ -93,8 +93,8 @@ describe('Coral Bay', () => {
 
   it('the Player walks, and a Vehicle drives, over the canal Bridge from Coral Heights into Palm Grove', async () => {
     // On Coral Heights' road along the promenade, near its northern edge, with a sedan parked beside them facing north.
-    const definition = startingIn(coralBay, coralHeightsDefinition, { col: 25.05, row: 2.5 }, [
-      { ...sedan, facing: 'north', at: { col: 24.5, row: 2.5 } },
+    const definition = startingIn(coralBay, coralHeightsDefinition, { col: 39.05, row: 2.5 }, [
+      { ...sedan, facing: 'north', at: { col: 38.5, row: 2.5 } },
     ]);
     // Past the ramp down from the Bridge on Palm Grove's side of the canal.
     const overCanal = southEdge(palmGrove) - 12 * palmGrove!.grid.tileSize;
@@ -136,10 +136,10 @@ describe('Coral Bay', () => {
     }
   });
 
-  it('Coral Heights has its own shores, named places and parked sedans and taxis', () => {
+  it('Coral Heights has its own shores, named places and parked sedans, taxis and an ambulance', () => {
     const kinds = (kind: string) => coralHeights!.landmarks.filter((landmark) => landmark.kind === kind);
     expect(kinds('shore').length).toBeGreaterThan(0);
     expect(kinds('place').map(({ label }) => label)).toContain('Центральна площа');
-    expect(new Set(kinds('vehicle-parking').map(({ vehicle }) => vehicle))).toEqual(new Set(['sedan', 'taxi']));
+    expect(new Set(kinds('vehicle-parking').map(({ vehicle }) => vehicle))).toEqual(new Set(['sedan', 'taxi', 'ambulance']));
   });
 });

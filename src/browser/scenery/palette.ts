@@ -91,6 +91,8 @@ export const PALETTE = {
     crane: '#ffb03b',
     house: '#ffc6d9',
     hangar: '#9aa6b8',
+    booth: '#ece6f2',
+    hospital: '#f4f2ee',
     frame: '#ff2e88',
     glow: '#22e5ff',
     player: '#ffe14d',
@@ -158,6 +160,64 @@ export const PALETTE = {
     gate: '#5e6878',
     sign: '#d3263a',
   },
+  /**
+   * The Checkpoints: the chain-link fence's galvanised steel and mesh; the barrier's post, its arm's stripes and the
+   * lamp on it; the guard booth's walls, trim, roof, glass, the furniture and floor inside, the monitor, the light and
+   * the sign.
+   */
+  checkpoint: {
+    steel: '#a7b0bc',
+    mesh: '#c3cad3',
+    barrierPost: '#3b3f4a',
+    armRed: '#e0283c',
+    armWhite: '#f5f5f5',
+    lamp: '#ff3b3b',
+    booth: '#ece6f2',
+    boothTrim: '#2f5fae',
+    roof: '#3a3348',
+    glass: '#a8dcff',
+    furniture: '#5a4f62',
+    floor: '#6d6478',
+    screen: '#6fe3ff',
+    light: '#ffd9a0',
+    sign: '#2b5fb8',
+  },
+  /**
+   * The hospital: its white walls, window frames, sills and glass, the light in its windows, its teal band, roof and
+   * trim, its doors, the red of its cross and signs, its helipad; and the grey concrete of the fence round its grounds.
+   */
+  hospital: {
+    wall: '#f4f2ee',
+    frame: '#d9dde0',
+    sill: '#c9ced2',
+    glass: '#5f8fa8',
+    windowLight: '#ffe7b8',
+    band: '#2a9d9a',
+    roof: '#8d8a86',
+    trim: '#f7f7f5',
+    ceiling: '#fff4dc',
+    doorGlass: '#24485c',
+    doorLight: '#9fd8e8',
+    doorFrame: '#d9dde0',
+    cross: '#e3262f',
+    helipad: '#3d4146',
+    concrete: '#b9b5ae',
+    post: '#c4c0b9',
+  },
+  /** A broadleaf shade tree: its bark, and the greens of its leaves. */
+  shadeTree: { trunk: '#6b4a33', leaves: ['#4f8a3c', '#5e9a44', '#447a35', '#6aa64c'] },
+  /** The plaza's floor: its tiles' two tones, laid in a checkerboard, and the grout between them. */
+  plazaTiles: { tiles: ['#f1e2e6', '#dcc4cf'], grout: '#f8f1f2' },
+  /** The flower beds round the fountain: their light granite kerbs, the soil, the leaves and the flowers' colours. */
+  flowerBed: {
+    granite: ['#e6ebf0', '#d9dfe6', '#f2f5f8'],
+    specks: ['#9aa1a8', '#6c7178', '#2b2d31', '#b9bec4', '#d9c4c0'],
+    soil: '#4a3426',
+    leaves: ['#3f8f45', '#4fa34f', '#367a3c'],
+    flowers: ['#ff4f7b', '#ffd23f', '#ff8a3d', '#c86bff', '#ffffff', '#ff2e63', '#7fd1ff'],
+  },
+  /** The plaza's furniture: the lawns' railing and the benches' cast-iron ends, their wooden slats, the bins. */
+  park: { iron: '#22312b', slats: '#b0703f', bin: '#2f6b4f', binInside: '#141414' },
   /** What lies on the beaches and grows in the shallows. */
   beachLife: {
     shells: ['#f6ead8', '#f3c9b8', '#ecd2a8', '#fff4ea', '#e8b4a0', '#d9c2a5'],
@@ -189,8 +249,8 @@ export const PALETTE = {
     craneDark: '#4a3a5a',
     craneLight: '#ff2e88',
   },
-  /** The fountain on Coral Heights' plaza: its pale stone basin, the water, and the lit jets. */
-  fountain: { basin: '#eadde6', water: '#3fb6c8', jet: '#bff6ff' },
+  /** The fountain on Coral Heights' plaza: its pale stone sculpture, the water, and the water falling from its bowls. */
+  fountain: { stone: '#eef0f2', water: '#3fb6c8', falling: '#cdf4ff' },
   surfaces: {
     road: '#3d3550',
     'parking-lot': '#4a4160',

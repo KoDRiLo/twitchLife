@@ -21,6 +21,7 @@ import { createOcean } from './scenery/ocean';
 import { seabedHeight } from '../game/water';
 import { createBuildings } from './scenery/buildings';
 import { createMall } from './scenery/mall';
+import { createHospitals } from './scenery/hospital';
 import { createStreetDressing } from './scenery/streetDressing';
 import { createBridgeAndFountains } from './scenery/bridgeAndFountain';
 import { createWoodenFences } from './scenery/woodenFences';
@@ -29,6 +30,7 @@ import { createIsland } from './scenery/island';
 import { createHarbour } from './scenery/harbour';
 import { createHouses } from './scenery/houses';
 import { PAVING_METRES, pavingTexture } from './scenery/paving';
+import { GRANITE_METRES, graniteTexture, PLAZA_TILE_METRES, plazaTilesTexture } from './scenery/plazaTiles';
 import { SAND_METRES, sandTexture } from './scenery/sand';
 import { PLANK_METRES, planksTexture } from './scenery/wood';
 import { STONE_METRES, stoneTexture } from './scenery/stone';
@@ -36,6 +38,8 @@ import { GRASS_METRES, grassTexture } from './scenery/grass';
 import { CONCRETE_METRES, concreteTexture } from './scenery/concrete';
 import { createHangarYard } from './scenery/hangarYard';
 import { createBoulders } from './scenery/boulders';
+import { createCheckpoints } from './scenery/checkpoint';
+import { createParkFurniture } from './scenery/parkFurniture';
 import { createBeachLife } from './scenery/beachLife';
 import { createContainerShips } from './scenery/containerShip';
 import { PALETTE } from './scenery/palette';
@@ -79,11 +83,13 @@ const GROUND_COLOURS: Partial<Record<SolidKind, string>> = {
 
 /**
  * Ground with a texture, each repeat covering so many metres, tinted by its colour (white keeps the texture's own):
- * paving stones on the sidewalks, sand on the beach and the shelf under the shallows, boards on the piers, bare stone
+ * paving stones on the sidewalks, tiles on the plazas, light granite on a terrace's steps, sand on the beach and the shelf under the shallows, boards on the piers, bare stone
  * on the rocky shores, grass on the parks and Fields, concrete in the Hangar Yard.
  */
-const TEXTURED_GROUND: Partial<Record<SolidKind, { texture: 'paving' | 'sand' | 'planks' | 'stone' | 'grass' | 'concrete'; colour: string }>> = {
+const TEXTURED_GROUND: Partial<Record<SolidKind, { texture: 'paving' | 'tiles' | 'granite' | 'sand' | 'planks' | 'stone' | 'grass' | 'concrete'; colour: string }>> = {
   sidewalk: { texture: 'paving', colour: '#ffffff' },
+  plaza: { texture: 'tiles', colour: '#ffffff' },
+  'terrace-steps': { texture: 'granite', colour: PALETTE.flowerBed.granite[0]! },
   'bridge-sidewalk': { texture: 'paving', colour: '#ffffff' },
   beach: { texture: 'sand', colour: PALETTE.surfaces.beach },
   'shallow-water': { texture: 'sand', colour: PALETTE.surfaces['shallow-water'] },
@@ -95,6 +101,8 @@ const TEXTURED_GROUND: Partial<Record<SolidKind, { texture: 'paving' | 'sand' | 
 };
 const TEXTURES = {
   paving: { make: pavingTexture, metres: PAVING_METRES },
+  tiles: { make: plazaTilesTexture, metres: PLAZA_TILE_METRES },
+  granite: { make: graniteTexture, metres: GRANITE_METRES },
   sand: { make: sandTexture, metres: SAND_METRES },
   planks: { make: planksTexture, metres: PLANK_METRES },
   stone: { make: stoneTexture, metres: STONE_METRES },
@@ -168,8 +176,10 @@ export function createRenderer(
   const boulders = createBoulders(city);
   const ships = createContainerShips(city);
   const yard = createHangarYard(city);
+  const checkpoints = createCheckpoints(city);
   const mall = createMall(city);
-  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, boulders.group, ships.group, yard.group, createBeachLife(city));
+  const hospitals = createHospitals(city);
+  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, boulders.group, ships.group, yard.group, checkpoints.group, hospitals.group, createParkFurniture(city), createBeachLife(city));
   if (mall) scene.add(mall.group);
 
   // The Player: an animated character with its origin at the feet, facing -Z.
@@ -200,6 +210,8 @@ export function createRenderer(
     ...boulders.obstacles,
     ...ships.obstacles,
     ...yard.obstacles,
+    ...checkpoints.obstacles,
+    ...hospitals.obstacles,
   ]);
 
   // 4x MSAA on the scene pass keeps edges clean without a separate antialiasing pass.

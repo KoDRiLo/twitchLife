@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BRIDGE_DECK_TOP,
   buildDistrict,
+  FOUNTAIN,
   MALL_HEIGHT,
   playerStart,
   SURFACE_TOP,
@@ -184,8 +185,11 @@ describe('District', () => {
     const heights = layout.solids.filter(({ kind }) => kind === 'building').map(({ box }) => box.halfExtents.y * 2);
     expect(heights).toEqual([40, 80]);
     expect(layout.grid.kinds[2]).toEqual(['sidewalk', 'plaza', 'plaza', 'fountain', 'sidewalk', 'beach', 'beach', 'deep-water']);
-    const [basin] = layout.solids.filter(({ kind }) => kind === 'fountain');
-    expect(basin!.box.center.y - basin!.box.halfExtents.y).toBeCloseTo(SURFACE_TOP.plaza);
+    // Its basin sunk into the plaza, in a kerb, with a sculpture in the middle.
+    const [basin] = layout.fountains;
+    expect(basin!.center.y - basin!.halfExtents.y).toBeCloseTo(SURFACE_TOP.plaza - FOUNTAIN.depth);
+    expect(layout.solids.filter(({ kind }) => kind === 'fountain').length).toBe(4);
+    expect(layout.solids.some(({ kind }) => kind === 'fountain-sculpture')).toBe(true);
   });
 
   it('f is a Field at road level, q a concrete quay; w, c and k are a warehouse and stacks of containers', () => {

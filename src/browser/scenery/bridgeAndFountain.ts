@@ -1,23 +1,16 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { Solid, WorldLayout } from '../../game/district';
+import { FLOWER_BED, FOUNTAIN, type Solid, type WorldLayout } from '../../game/district';
 import type { Box } from '../../game/geometry';
 import { glowMaterial, solidGeometry } from './helpers';
 import { PALETTE } from './palette';
 
 /** The neon strip along the top of each railing: its height (m) and how bright it glows. */
 const RAILING_NEON = { height: 0.08, intensity: 2.4 };
-/** The fountain (m): its basin's wall, the water just below the wall's top, the pedestal and jet, the spray. */
-const FOUNTAIN = {
-  wall: 0.45,
-  waterBelowTop: 0.1,
-  pedestal: { radius: 0.9, topRadius: 0.63, height: 1.3 },
-  jet: { radius: 0.14, tipRadius: 0.06, height: 3.6 },
-  spray: { radius: 1.26, height: 1.2, belowJetTip: 0.9 },
-};
-const JET_INTENSITY = 1.8;
+/** How far under the top of a fountain's kerb its water lies (m). */
+const FOUNTAIN_WATER_BELOW_TOP = 0.16;
 
-/** The Bridge's railings (pale metal with a neon strip along the top) and the fountains, in a few draw calls. */
+/** The Bridge's railings (pale metal with a neon strip along the top) and the fountains' water and sculptures. */
 export function createBridgeAndFountains(world: WorldLayout): THREE.Group {
   const group = new THREE.Group();
   const railings = world.solids.filter(({ kind }) => kind === 'railing');
@@ -30,7 +23,7 @@ export function createBridgeAndFountains(world: WorldLayout): THREE.Group {
       new THREE.Mesh(mergeGeometries(railings.map(neonStrip)), glowMaterial(PALETTE.bridge.railingNeon, RAILING_NEON.intensity)),
     );
   }
-  for (const basin of fountainBasins(world.solids)) group.add(fountain(basin));
+  for (const basin of world.fountains) group.add(fountain(basin));
   return group;
 }
 
@@ -49,66 +42,78 @@ function neonStrip({ box, rotation }: Solid): THREE.BufferGeometry {
   });
 }
 
-/** Each fountain's whole basin: the fountain's solids (one per row of tiles) joined where they touch. */
-function fountainBasins(solids: Solid[]): Box[] {
-  const basins: { min: THREE.Vector3; max: THREE.Vector3 }[] = [];
-  for (const { kind, box } of solids) {
-    if (kind !== 'fountain') continue;
-    const centre = new THREE.Vector3(box.center.x, box.center.y, box.center.z);
-    const half = new THREE.Vector3(box.halfExtents.x, box.halfExtents.y, box.halfExtents.z);
-    const min = centre.clone().sub(half);
-    const max = centre.clone().add(half);
-    const part = new THREE.Box3(min, max);
-    const touching = basins.find((basin) => new THREE.Box3(basin.min, basin.max).expandByScalar(0.01).intersectsBox(part));
-    if (touching) {
-      touching.min.min(min);
-      touching.max.max(max);
-    } else basins.push({ min, max });
-  }
-  return basins.map(({ min, max }) => ({
-    center: { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2, z: (min.z + max.z) / 2 },
-    halfExtents: { x: (max.x - min.x) / 2, y: (max.y - min.y) / 2, z: (max.z - min.z) / 2 },
-  }));
-}
+/**
+ * A fountain's sculpture, turned on a lathe (m over the basin's floor): a profile from its foot on the plinth up past
+ * a tall column, a wide bowl, a slimmer column, a smaller bowl, to a finial at the top.
+ */
+const SCULPTURE_PROFILE: [number, number][] = [
+  [0, 0.5], [0.8, 0.5], [0.8, 0.72], [0.55, 0.88], [0.44, 1.2], [0.4, 1.7], [0.5, 1.88], [0.62, 1.98],
+  [1.3, 2.18], [2.1, 2.36], [2.24, 2.5], [2.22, 2.6], [2.06, 2.6], [1.2, 2.5], [0.42, 2.46],
+  [0.36, 2.7], [0.3, 3.3], [0.38, 3.46], [0.5, 3.56], [1.05, 3.74], [1.24, 3.86], [1.22, 3.96], [1.08, 3.96],
+  [0.5, 3.88], [0.24, 3.9], [0.2, 4.3], [0.32, 4.42], [0.4, 4.62], [0.36, 4.86], [0.22, 5.06], [0.1, 5.26], [0, 5.4],
+];
+/**
+ * The sculpture's look besides (m): its plinth (as wide as its solid), the water in its two bowls (how high, how wide),
+ * the curtains of water falling from their rims (radius at the top), and the small spout over the finial.
+ */
+const SCULPTURE = {
+  bowls: [
+    { water: 2.52, radius: 2.06, rim: 2.6, lip: 2.25 },
+    { water: 3.9, radius: 1.08, rim: 3.96, lip: 1.26 },
+  ],
+  spout: { from: 5.3, height: 0.7, radius: 0.18 },
+};
 
-/** A fountain filling `basin`: a stone wall round water, and a pedestal in the middle with a lit jet. */
+/**
+ * A fountain filling `basin`: water over its floor, just under its kerb's top (the kerb is drawn with the flower
+ * beds'), and in the middle a stone sculpture of two bowls on a plinth, water spilling over their rims.
+ */
 function fountain({ center, halfExtents: half }: Box): THREE.Group {
-  const bottom = center.y - half.y;
+  const floor = center.y - half.y;
   const top = center.y + half.y;
-  const height = top - bottom;
-  const { pedestal, jet, spray } = FOUNTAIN;
-  const wall = FOUNTAIN.wall;
-  const stone = new THREE.MeshStandardMaterial({ color: PALETTE.fountain.basin, roughness: 0.7 });
-  const box = (x: number, z: number, sizeX: number, sizeZ: number) =>
-    new THREE.BoxGeometry(sizeX, height, sizeZ).translate(center.x + x, bottom + height / 2, center.z + z);
-  const walls = mergeGeometries([
-    box(0, -half.z + wall / 2, half.x * 2, wall),
-    box(0, half.z - wall / 2, half.x * 2, wall),
-    box(-half.x + wall / 2, 0, wall, half.z * 2 - wall * 2),
-    box(half.x - wall / 2, 0, wall, half.z * 2 - wall * 2),
-    new THREE.CylinderGeometry(pedestal.topRadius, pedestal.radius, pedestal.height, 12).translate(
-      center.x,
-      bottom + pedestal.height / 2,
-      center.z,
-    ),
-  ]);
-  const water = new THREE.Mesh(
-    new THREE.PlaneGeometry(half.x * 2 - wall * 2, half.z * 2 - wall * 2)
-      .rotateX(-Math.PI / 2)
-      .translate(center.x, top - FOUNTAIN.waterBelowTop, center.z),
-    new THREE.MeshStandardMaterial({ color: PALETTE.fountain.water, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.85 }),
-  );
-  const jetBottom = bottom + pedestal.height;
-  const jetTip = jetBottom + jet.height;
-  const jets = new THREE.Mesh(
+  const { kerb } = FLOWER_BED;
+  const { plinth, plinthHeight } = FOUNTAIN.sculpture;
+  const waterTop = top - FOUNTAIN_WATER_BELOW_TOP;
+  const at = (geometry: THREE.BufferGeometry) => geometry.translate(center.x, floor, center.z);
+
+  const stone = new THREE.Mesh(
     mergeGeometries([
-      new THREE.CylinderGeometry(jet.tipRadius, jet.radius, jet.height, 8).translate(center.x, jetBottom + jet.height / 2, center.z),
-      // A spray falling back round the jet.
-      new THREE.ConeGeometry(spray.radius, spray.height, 12, 1, true).translate(center.x, jetTip - spray.belowJetTip, center.z),
+      at(new THREE.CylinderGeometry(plinth / 2 / Math.cos(Math.PI / 8), plinth / 2 / Math.cos(Math.PI / 8), plinthHeight, 8).rotateY(Math.PI / 8).translate(0, plinthHeight / 2, 0)),
+      at(new THREE.LatheGeometry(SCULPTURE_PROFILE.map(([r, y]) => new THREE.Vector2(r, y)), 28)),
     ]),
-    glowMaterial(PALETTE.fountain.jet, JET_INTENSITY),
+    new THREE.MeshStandardMaterial({ color: PALETTE.fountain.stone, roughness: 0.45, metalness: 0.05 }),
   );
+  const waterMaterial = new THREE.MeshStandardMaterial({
+    color: PALETTE.fountain.water,
+    roughness: 0.08,
+    metalness: 0.2,
+    transparent: true,
+    opacity: 0.8,
+  });
+  const fallingMaterial = new THREE.MeshStandardMaterial({
+    color: PALETTE.fountain.falling,
+    roughness: 0.1,
+    transparent: true,
+    opacity: 0.35,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const pool = new THREE.PlaneGeometry(half.x * 2 - kerb * 2, half.z * 2 - kerb * 2).rotateX(-Math.PI / 2).translate(center.x, waterTop, center.z);
+  const bowls = SCULPTURE.bowls.map(({ water, radius }) => at(new THREE.CircleGeometry(radius, 28).rotateX(-Math.PI / 2).translate(0, water, 0)));
+  // Each bowl spills over its rim down into the one under it; the lowest into the pool.
+  const curtains = SCULPTURE.bowls.map(({ rim, lip }, index) => {
+    const below = index === 0 ? waterTop - floor : SCULPTURE.bowls[index - 1]!.water;
+    const height = rim - below;
+    return at(new THREE.CylinderGeometry(lip, lip + height * 0.12, height, 28, 1, true).translate(0, below + height / 2, 0));
+  });
+  const { spout } = SCULPTURE;
+  curtains.push(at(new THREE.ConeGeometry(spout.radius, spout.height, 12, 1, true).rotateX(Math.PI).translate(0, spout.from + spout.height / 2, 0)));
+
   const group = new THREE.Group();
-  group.add(new THREE.Mesh(walls, stone), water, jets);
+  group.add(
+    stone,
+    new THREE.Mesh(mergeGeometries([pool, ...bowls]), waterMaterial),
+    new THREE.Mesh(mergeGeometries(curtains), fallingMaterial),
+  );
   return group;
 }

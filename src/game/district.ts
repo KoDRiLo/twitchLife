@@ -9,7 +9,7 @@ import {
   type HillDefinition,
   type RopeBridgeDefinition,
 } from './island';
-import { placeFixtures, type Fixture } from './fixtures';
+import { PALM_KINDS, placeFixtures, type Fixture } from './fixtures';
 import { placeShip, shipSolids, type Ship, type ShipDefinition } from './ship';
 import { VEHICLE_KINDS, type VehicleKind } from './vehicleTypes';
 
@@ -52,7 +52,7 @@ export type SurfaceKind = (typeof SURFACE_BY_CODE)[keyof typeof SURFACE_BY_CODE]
 /** What the Bridge is made of: its roadway and sidewalks, the embankment under its ramps, and its railings. */
 export type BridgeKind = 'bridge-road' | 'bridge-sidewalk' | 'embankment' | 'railing';
 /** What stands solid on a tile, filling it: a building of some kind, or a stack of containers. */
-export type BlockKind = 'building' | 'mall' | 'warehouse' | 'containers' | 'house' | 'hangar';
+export type BlockKind = 'building' | 'mall' | 'warehouse' | 'containers' | 'house' | 'hangar' | 'hospital';
 export type SolidKind =
   | SurfaceKind
   | BridgeKind
@@ -62,6 +62,17 @@ export type SolidKind =
   | 'fence'
   | 'metal-fence'
   | 'gate'
+  | 'chain-link-fence'
+  | 'barrier'
+  | 'guard-booth'
+  | 'park-fence'
+  | 'bench'
+  | 'bin'
+  | 'flower-bed'
+  | 'terrace-steps'
+  | 'fountain-sculpture'
+  | 'concrete-fence'
+  | 'hospital-canopy'
   | 'pier-railing'
   | 'lighthouse'
   | 'rope-bridge'
@@ -108,6 +119,108 @@ export interface DistrictDefinition {
   ropeBridges?: RopeBridgeDefinition[];
   /** Ships moored in its deep water. */
   ships?: ShipDefinition[];
+  /** Chain-link fences across it, with a Checkpoint wherever a road comes through one. */
+  chainLinkFences?: ChainLinkFenceDefinition[];
+  /** Boulders set by hand, besides those strewn over its rocky shores. */
+  boulders?: BoulderDefinition[];
+  /** Big broadleaf trees set by hand (a shade tree's size times `scale`): no palms grow where a concrete fence runs round. */
+  trees?: { at: { col: number; row: number }; scale: number }[];
+  /**
+   * Concrete fences, each round a block of tiles from one corner to the other (whole tile units), along its edge just
+   * inside it; open wherever a road or a path (sidewalk) inside meets it.
+   */
+  concreteFences?: { from: { col: number; row: number }; to: { col: number; row: number } }[];
+  /**
+   * Hospitals, each its blocks of hospital tiles (x tall, u middle, v one storey): where on their walls its main
+   * entrance and its emergency entrance are, and which way each faces out; and the passage (whole road tiles, from one
+   * corner to the other) the drive takes right through its one-storey block, under its roof, past the emergency entrance.
+   */
+  hospitals?: { main: DoorwayDefinition; emergency: DoorwayDefinition; passage: { from: { col: number; row: number }; to: { col: number; row: number } } }[];
+  /** Benches on its plazas, each with a bin beside it. */
+  benches?: BenchDefinition[];
+  /**
+   * Terraces: blocks of tiles, from one corner to the other (whole tile units), raised so many steps over the ground
+   * round them, with steps all round them on that ground.
+   */
+  terraces?: { from: { col: number; row: number }; to: { col: number; row: number }; steps: number }[];
+  /** Flower beds on its plazas, from one corner to the other (tile units), each in a low granite kerb. */
+  flowerBeds?: { from: { col: number; row: number }; to: { col: number; row: number } }[];
+}
+
+/** A doorway in a building's wall: the middle of it, on the wall (tile units), and which way it faces out. */
+export interface DoorwayDefinition {
+  at: { col: number; row: number };
+  facing: Facing;
+}
+
+/** A doorway as placed: the middle of its foot, on the wall, and its heading out of the building (see HEADINGS). */
+export interface Doorway {
+  at: Vec3;
+  heading: number;
+}
+
+/**
+ * A hospital as placed: its blocks (each a rectangle of tiles all one height, tallest first), its main entrance, its
+ * emergency entrance, and the passage through it: the room under its roof, from the road up.
+ */
+export interface Hospital {
+  blocks: Box[];
+  main: Doorway;
+  emergency: Doorway;
+  passage: Box;
+}
+
+/** A Bench: where the middle of its seat is (tile units), and which way whoever sits on it looks. */
+export interface BenchDefinition {
+  at: { col: number; row: number };
+  facing: Facing;
+}
+
+/** A Bench as placed: its foot (the middle of the ground under its seat), its heading (see HEADINGS), its bin's foot. */
+export interface Bench {
+  at: Vec3;
+  heading: number;
+  bin: Vec3;
+}
+
+/**
+ * A chain-link fence along the north edge of the tiles of `row`, from the west edge of column `from` to the west edge
+ * of column `to`, closing off what lies south of it: open wherever a road crosses it (a road's tile on both sides),
+ * and there a Checkpoint.
+ */
+export interface ChainLinkFenceDefinition {
+  row: number;
+  from: number;
+  to: number;
+}
+
+/**
+ * A boulder set by hand: where its foot is (tile units), how big it is (see FIXTURE_SHAPES), and how far it is sunk
+ * into the ground or the seabed under it (m), besides the little every boulder is; boulders may run into each other,
+ * to pile up into one heap.
+ */
+export interface BoulderDefinition {
+  at: { col: number; row: number };
+  scale: number;
+  sunk?: number;
+}
+
+/**
+ * A Checkpoint: an opening in a chain-link fence where a road comes through, from `west` to `east` along the fence's
+ * line at `z` (m); on its `side` (east +1, west -1) its barrier's post, the arm raised, and the guard booth beside the
+ * post, inside the fence (south of it), off the road. The booth is hollow, to walk into: `booth` is all of it, from
+ * the ground to the top of its walls; its doorway is in its south wall, from `door.west` to `door.east` (m), its door
+ * standing open; the desk inside runs along its wall to the road.
+ */
+export interface Checkpoint {
+  west: number;
+  east: number;
+  z: number;
+  side: 1 | -1;
+  post: Box;
+  booth: Box;
+  door: { west: number; east: number };
+  desk: Box;
 }
 
 export interface LandmarkDefinition {
@@ -168,6 +281,16 @@ export interface WorldLayout {
   ropeBridges: RopeBridge[];
   /** Ships moored in the water, solid (see shipSolids). */
   ships: Ship[];
+  /** The openings in chain-link fences, each with its barrier and guard booth (see fenceSolids). */
+  checkpoints: Checkpoint[];
+  /** The benches, each with its bin (see benchSolids). */
+  benches: Bench[];
+  /** The flower beds: each the box inside its kerb, from the ground up to the kerb's top (see flowerBedSolids). */
+  flowerBeds: Box[];
+  /** The fountains: each its whole basin, from its floor up to its kerb's top (see fountainSolids). */
+  fountains: Box[];
+  /** The hospitals, with their entrances (see hospitalSolids). */
+  hospitals: Hospital[];
 }
 
 /** A District ready for the simulation and the renderer, in world coordinates. */
@@ -184,6 +307,8 @@ export interface DistrictLayout extends WorldLayout {
     columns: number;
     rows: number;
     kinds: TileKind[][];
+    /** How far each tile is raised over its surface's usual height (m): on a terrace, say; none means none. */
+    lifts?: number[][];
   };
 }
 
@@ -263,14 +388,65 @@ const ROPE_BRIDGE_LANDING = 0.5;
 const PIER = { deck: 0.35, railing: 1, railingThickness: 0.15 };
 /** Where a pier meets the beach its deck runs on down into the sand: this far (m), to this deep under it (m). */
 const PIER_INTO_SAND = { run: 2.5, under: 0.12 };
-/** How high the fountain's basin rim stands over the plaza (m). */
-const FOUNTAIN_RIM = 0.6;
+/**
+ * A fountain (m): its basin's floor this far under the plaza, in a kerb of light granite like a flower bed's; its
+ * sculpture in the middle: a plinth so wide and high, and over it a column so wide up to the sculpture's top.
+ */
+export const FOUNTAIN = {
+  depth: 0.3,
+  sculpture: { plinth: 3.6, plinthHeight: 0.5, column: 1.1, height: 5.4 },
+};
 /** The harbour's warehouses, and one container of a stack (m). */
 const WAREHOUSE_HEIGHT = 7;
+/** The hospital's blocks, each to the top of its walls (m): eight storeys, four, and one tall one. */
+export const HOSPITAL_HEIGHTS = { tall: 29, middle: 15, low: 5 };
 /** A hangar in the Hangar Yard, to the top of its roof (m). */
 export const HANGAR_HEIGHT = 16;
 /** The Hangar Yard's metal fence and its gates (m): too high to climb or jump. */
 export const YARD_FENCE = { height: 3.2, thickness: 0.2 };
+/** The low railing round a plaza's lawns (m): too high to step over, low enough to jump. */
+export const PARK_FENCE = { height: 0.55, thickness: 0.08 };
+/**
+ * A Bench (m): its seat (length, depth, height) and back (height over the ground, thickness), solid; and its bin, a
+ * squat drum this far from the seat's end.
+ */
+export const BENCH = { length: 1.8, depth: 0.55, seat: 0.45, back: 0.9, backThickness: 0.08 };
+export const BIN = { radius: 0.24, height: 0.85, gap: 0.35 };
+/** A flower bed's granite kerb (m): how thick and how high, low enough to jump. */
+export const FLOWER_BED = { kerb: 0.28, height: 0.42 };
+/** How far (m) from a concrete fence no palm grows, inside it or out. */
+const PALM_FREE_ROUND_FENCES = 25;
+/** A concrete fence (m): precast panels too high to jump, between posts. */
+export const CONCRETE_FENCE = { height: 2.4, thickness: 0.2 };
+/**
+ * The canopy over a hospital's main entrance (m): so wide and deep, so high, on two posts at its outer corners; and
+ * how thick the roof over the passage through its one-storey block is, under that block's top.
+ */
+export const HOSPITAL_CANOPY = { width: 7, depth: 3.6, height: 3.4, post: 0.3, roof: 0.35 };
+export const PASSAGE_ROOF = 0.6;
+/** A terrace's steps (m): how high each rises, how deep each is. */
+export const TERRACE = { rise: 0.17, tread: 0.45 };
+/** A chain-link fence (m): too high to climb or jump, standing on the ground (its top's 0). */
+export const CHAIN_LINK_FENCE = { height: 2.8, thickness: 0.2 };
+/**
+ * A Checkpoint (m): its guard booth (footprint, height, how far it stands off the road and south of the fence) and the
+ * post its barrier arm turns on (how thick and tall, how far off the road), between the booth and the road.
+ */
+export const CHECKPOINT = {
+  booth: {
+    width: 2.8,
+    depth: 2.8,
+    height: 2.7,
+    offRoad: 1,
+    offFence: 0.8,
+    /** Its walls' thickness and its roof's; the doorway, how wide and how far in from its back corner. */
+    wall: 0.1,
+    roof: 0.18,
+    door: { width: 1, fromBack: 0.15 },
+    desk: { depth: 0.6, height: 0.78 },
+  },
+  post: { size: 0.4, height: 1.1, offRoad: 0.35 },
+};
 export const CONTAINER_HEIGHT = 2.6;
 /** A crane (m): how tall its legs stand, how thick they are, and how far in from its tile's corners. */
 export const CRANE = { height: 26, leg: 0.8, inset: 0.4 };
@@ -303,9 +479,9 @@ type BridgeTile = (typeof BRIDGE_BY_CODE)[keyof typeof BRIDGE_BY_CODE];
 type WaterKind = 'shallow-water' | 'deep-water';
 type Tile =
   /** A pier's deck stands over water: `under` is which (see piersOverWater). */
-  | { surface: SurfaceKind; under?: WaterKind }
+  | { surface: SurfaceKind; under?: WaterKind; lift?: number }
   | { building: number; block: BlockKind }
-  | { fountain: true }
+  | { fountain: true; lift?: number }
   | { crane: true }
   /** A gate in the Hangar Yard's fence, shut, on the concrete (see yardFences). */
   | { gate: true }
@@ -320,6 +496,9 @@ const BLOCKS_BY_CODE: Record<string, { building: number; block: BlockKind }> = {
   h: { building: HOUSE_STOREY, block: 'house' },
   n: { building: 2 * HOUSE_STOREY, block: 'house' },
   a: { building: HANGAR_HEIGHT, block: 'hangar' },
+  x: { building: HOSPITAL_HEIGHTS.tall, block: 'hospital' },
+  u: { building: HOSPITAL_HEIGHTS.middle, block: 'hospital' },
+  v: { building: HOSPITAL_HEIGHTS.low, block: 'hospital' },
 };
 
 function parseTile(code: string): Tile | undefined {
@@ -360,13 +539,13 @@ interface Ground {
 
 function groundOf(tile: Tile): Ground | undefined {
   if ('surface' in tile && tile.under) return { kind: tile.under, top: SURFACE_TOP[tile.under], water: true };
-  if ('surface' in tile) return { kind: tile.surface, top: SURFACE_TOP[tile.surface], water: isWater(tile) };
+  if ('surface' in tile) return { kind: tile.surface, top: SURFACE_TOP[tile.surface] + (tile.lift ?? 0), water: isWater(tile) };
   if ('building' in tile) {
     return { kind: 'sidewalk', top: 0, on: { kind: tile.block, top: tile.building }, water: false };
   }
   if ('fountain' in tile) {
-    const top = SURFACE_TOP.plaza;
-    return { kind: 'plaza', top, on: { kind: 'fountain', top: top + FOUNTAIN_RIM }, water: false };
+    // Its basin's floor, under the plaza; its kerb and sculpture stand on it (see fountainSolids).
+    return { kind: 'plaza', top: SURFACE_TOP.plaza + (tile.lift ?? 0) - FOUNTAIN.depth, water: false };
   }
   // A crane stands on the quay, on legs at its corners (see craneLegs).
   if ('crane' in tile) return { kind: 'quay', top: SURFACE_TOP.quay, water: false };
@@ -436,6 +615,8 @@ export function buildCity(definition: CityDefinition): CityLayout {
     throw new DistrictError(district, `Landmark "${landmark}": the City may have only one "${extra}" Landmark`);
   }
 
+  // No palms grow near a concrete fence, whichever District they are in: round the hospital only its own trees grow.
+  const fences = districts.flatMap(({ solids }) => solids.filter(({ kind }) => kind === 'concrete-fence').map(({ box }) => box));
   return {
     name: definition.name,
     districts,
@@ -443,10 +624,15 @@ export function buildCity(definition: CityDefinition): CityLayout {
     water: districts.flatMap(({ water }) => water),
     waterLevel: WATER_LEVEL,
     landmarks: districts.flatMap(({ landmarks }) => landmarks),
-    fixtures: districts.flatMap(({ fixtures }) => fixtures),
+    fixtures: districts.flatMap(({ fixtures }) => fixtures).filter(({ kind, position }) => !((PALM_KINDS as readonly string[]).includes(kind) && fences.some((box) => nearBox(box, position, PALM_FREE_ROUND_FENCES)))),
     hills: districts.flatMap(({ hills }) => hills),
     ropeBridges: districts.flatMap(({ ropeBridges }) => ropeBridges),
     ships: districts.flatMap(({ ships }) => ships),
+    checkpoints: districts.flatMap(({ checkpoints }) => checkpoints),
+    benches: districts.flatMap(({ benches }) => benches),
+    flowerBeds: districts.flatMap(({ flowerBeds }) => flowerBeds),
+    fountains: districts.flatMap(({ fountains }) => fountains),
+    hospitals: districts.flatMap(({ hospitals }) => hospitals),
     bounds: {
       west: Math.min(...rectangles.map(({ west }) => west)),
       east: Math.max(...rectangles.map(({ east }) => east)),
@@ -500,6 +686,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
   const toZ = (row: number) => row * tileSize - depth / 2 + centre.z;
 
   const solids: Solid[] = [];
+  solids.push(...(definition.terraces ?? []).flatMap((terrace, index) => raiseTerrace(terrace, index, tiles, { toX, toZ }, fail)));
   const water: Box[] = [];
 
   // Ground and buildings, merging runs of identical tiles within a row.
@@ -535,6 +722,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
   solids.push(...bridgeSolids(tiles, { toX, toZ }, fail));
   solids.push(...beachFences(tiles, { toX, toZ }));
   solids.push(...yardFences(tiles, { toX, toZ }));
+  solids.push(...plazaParkFences(tiles, { toX, toZ }));
   solids.push(...craneLegs(tiles, { toX, toZ }));
 
   const hills: Hill[] = (definition.hills ?? []).map(({ name, at, height, top, foot, lighthouse }) => ({
@@ -594,6 +782,38 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
   });
   solids.push(...ships.flatMap((ship) => shipSolids(ship, WATER_LEVEL)));
 
+  const benches = (definition.benches ?? []).map((bench, index) => placeBench(bench, index, tiles, { toX, toZ }, fail));
+  solids.push(...benches.flatMap(benchSolids));
+  const flowerBeds = (definition.flowerBeds ?? []).map(({ from, to }, index): Box => {
+    const [c0, c1, r0, r1] = [Math.min(from.col, to.col), Math.max(from.col, to.col), Math.min(from.row, to.row), Math.max(from.row, to.row)];
+    const corners = [[r0, c0], [r0, c1 - 1e-6], [r1 - 1e-6, c0], [r1 - 1e-6, c1 - 1e-6]] as const;
+    const grounds = corners.map(([r, c]) => {
+      const tile = tiles[Math.floor(r)]?.[Math.floor(c)];
+      const ground = tile && groundOf(tile);
+      return ground && !ground.water && !ground.on && ground.kind !== 'road' ? ground.top : undefined;
+    });
+    if (grounds.some((top) => top === undefined) || new Set(grounds).size > 1) {
+      fail(`flower bed ${index} must lie on open ground, all at one height, off the road`);
+    }
+    const bottom = grounds[0]!;
+    const [x0, x1, z0, z1] = [toX(c0), toX(c1), toZ(r0), toZ(r1)];
+    return {
+      center: { x: (x0 + x1) / 2, y: bottom + FLOWER_BED.height / 2, z: (z0 + z1) / 2 },
+      halfExtents: { x: (x1 - x0) / 2, y: FLOWER_BED.height / 2, z: (z1 - z0) / 2 },
+    };
+  });
+  solids.push(...flowerBeds.flatMap(flowerBedSolids));
+  const fountains = fountainBasins(tiles, { toX, toZ }, fail);
+  solids.push(...fountains.flatMap(fountainSolids));
+  const fenced = (definition.concreteFences ?? []).map((fence, index) => concreteFence(fence, index, tiles, { toX, toZ }, fail));
+  solids.push(...fenced.flatMap(({ solids }) => solids));
+  const hospitals = (definition.hospitals ?? []).map((hospital, index) => placeHospital(hospital, index, tiles, { toX, toZ }, fail));
+  solids.push(...hospitals.flatMap(hospitalSolids));
+
+  const fences = (definition.chainLinkFences ?? []).map((fence) => chainLinkFence(fence, tiles, { toX, toZ }, fail));
+  const checkpoints = fences.flatMap(({ checkpoints }) => checkpoints);
+  solids.push(...fences.flatMap(({ solids }) => solids));
+
   const landmarks = buildLandmarks(definition.landmarks, fail, (at) => {
     const tile = tiles[Math.floor(at.row)]?.[Math.floor(at.col)];
     return at.row < 0 || at.col < 0 ? undefined : tile;
@@ -619,14 +839,536 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     hills,
     ropeBridges,
     ships,
+    checkpoints,
+    benches,
+    flowerBeds,
+    fountains,
+    hospitals,
     grid: {
       tileSize,
       columns,
       rows: rows.length,
       kinds: tiles.map((row) => row.map(tileKind)),
+      lifts: tiles.map((row) => row.map((tile) => ('lift' in tile ? (tile.lift ?? 0) : 0))),
     },
   };
-  return { ...layout, fixtures: placeFixtures(layout) };
+  // Nothing grows in a guard booth, by a barrier's post or on a bench; the boulders set by hand go where they are put.
+  const inTheWay = [
+    ...checkpoints.flatMap(({ post, booth }) => [post, booth]),
+    ...benches.flatMap((bench) => benchSolids(bench).map(({ box }) => box)),
+    ...flowerBeds,
+    ...solids.filter(({ kind }) => kind === 'terrace-steps' || kind === 'hospital-canopy').map(({ box }) => box),
+  ];
+  // Inside a concrete fence only the trees set by hand grow.
+  const inGrounds = ({ x, z }: GroundPoint) => fenced.some(({ area }) => x > area.west && x < area.east && z > area.north && z < area.south);
+  const fixtures = placeFixtures(layout).filter(
+    ({ kind, position }) =>
+      inTheWay.every((box) => !nearBox(box, position, FIXTURE_CLEARANCE)) && !((PALM_KINDS as readonly string[]).includes(kind) && inGrounds(position)),
+  );
+  const trees = (definition.trees ?? []).map(({ at, scale }, index): Fixture => {
+    const tile = tiles[Math.floor(at.row)]?.[Math.floor(at.col)];
+    const ground = tile && groundOf(tile);
+    if (!ground || ground.on || ground.water || ground.kind !== 'park') return fail(`tree ${index} must stand on a park`);
+    const yaw = ((at.col * 5.7 + at.row * 2.3) % 1) * Math.PI * 2;
+    return { kind: 'shade-tree', position: { x: toX(at.col), y: ground.top, z: toZ(at.row) }, yaw, tilt: 0, scale };
+  });
+  const boulders = (definition.boulders ?? []).map(({ at, scale, sunk = 0 }, index): Fixture => {
+    const tile = tiles[Math.floor(at.row)]?.[Math.floor(at.col)];
+    const ground = tile && groundOf(tile);
+    if (!ground || ground.on || 'bridge' in tile!) return fail(`boulder ${index} must stand on open ground or in the water`);
+    // Turned its own way, the same every time.
+    const yaw = ((at.col * 7.3 + at.row * 3.1) % 1) * Math.PI * 2;
+    return { kind: 'boulder', position: { x: toX(at.col), y: ground.top - sunk, z: toZ(at.row) }, yaw, tilt: 0, scale };
+  });
+  return { ...layout, fixtures: [...fixtures, ...boulders, ...trees] };
+}
+
+/**
+ * A concrete fence round a block of tiles, along its edge just inside it: a run of solid panels along each side, open
+ * wherever the tile inside is a road or a path (a sidewalk). Gives its solids and the area it closes in.
+ */
+function concreteFence(
+  { from, to }: NonNullable<DistrictDefinition['concreteFences']>[number],
+  index: number,
+  tiles: Tile[][],
+  { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
+  fail: (problem: string) => never,
+): { solids: Solid[]; area: { west: number; east: number; north: number; south: number } } {
+  const [c0, c1, r0, r1] = [Math.min(from.col, to.col), Math.max(from.col, to.col), Math.min(from.row, to.row), Math.max(from.row, to.row)];
+  if (![c0, c1, r0, r1].every(Number.isInteger) || c0 < 0 || r0 < 0 || c1 > (tiles[0]?.length ?? 0) || r1 > tiles.length || c1 - c0 < 2 || r1 - r0 < 2) {
+    fail(`concrete fence ${index} must run round whole tiles inside the District`);
+  }
+  const { height, thickness } = CONCRETE_FENCE;
+  const isWay = (row: number, col: number) => {
+    const tile = tiles[row]![col]!;
+    return 'surface' in tile && (tile.surface === 'road' || tile.surface === 'sidewalk');
+  };
+  const solids: Solid[] = [];
+  /** One side: the tiles along it (inside), and how a run of them from `a` to `b` (tile units along it) becomes a box. */
+  const side = (count: number, tileAt: (i: number) => [number, number], box: (a: number, b: number) => Box) => {
+    let start: number | undefined;
+    for (let i = 0; i <= count; i++) {
+      const open = i === count || isWay(...tileAt(i));
+      if (!open && start === undefined) start = i;
+      if (open && start !== undefined) {
+        solids.push({ kind: 'concrete-fence', box: box(start, i) });
+        start = undefined;
+      }
+    }
+  };
+  const bottomAt = (row: number, col: number) => groundOf(tiles[row]![col]!)?.top ?? 0;
+  const panel = (x0: number, x1: number, z0: number, z1: number, bottom: number): Box => ({
+    center: { x: (x0 + x1) / 2, y: bottom + height / 2, z: (z0 + z1) / 2 },
+    halfExtents: { x: (x1 - x0) / 2, y: height / 2, z: (z1 - z0) / 2 },
+  });
+  const [west, east, north, south] = [toX(c0), toX(c1), toZ(r0), toZ(r1)];
+  // North and south sides run the whole width; west and east between them.
+  side(c1 - c0, (i) => [r0, c0 + i], (a, b) => panel(toX(c0 + a), toX(c0 + b), north, north + thickness, bottomAt(r0, c0 + a)));
+  side(c1 - c0, (i) => [r1 - 1, c0 + i], (a, b) => panel(toX(c0 + a), toX(c0 + b), south - thickness, south, bottomAt(r1 - 1, c0 + a)));
+  side(r1 - r0, (i) => [r0 + i, c0], (a, b) =>
+    panel(west, west + thickness, Math.max(north + thickness, toZ(r0 + a)), Math.min(south - thickness, toZ(r0 + b)), bottomAt(r0 + a, c0)),
+  );
+  side(r1 - r0, (i) => [r0 + i, c1 - 1], (a, b) =>
+    panel(east - thickness, east, Math.max(north + thickness, toZ(r0 + a)), Math.min(south - thickness, toZ(r0 + b)), bottomAt(r0 + a, c1 - 1)),
+  );
+  return { solids, area: { west, east, north, south } };
+}
+
+/**
+ * A hospital: its blocks of hospital tiles, its two entrances, each on a wall of a block that faces open ground, and
+ * the passage through it: road, a block along each side of it, all of them one height, its roof that height.
+ */
+function placeHospital(
+  { main, emergency, passage }: NonNullable<DistrictDefinition['hospitals']>[number],
+  index: number,
+  tiles: Tile[][],
+  { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
+  fail: (problem: string) => never,
+): Hospital {
+  const heightAt = (row: number, col: number) => {
+    const tile = tiles[row]?.[col];
+    return tile && 'block' in tile && tile.block === 'hospital' ? tile.building : undefined;
+  };
+  // Its blocks: hospital tiles joined to their neighbours of the same height, each a rectangle.
+  const seen = new Set<string>();
+  const blocks: Box[] = [];
+  tiles.forEach((tileRow, row) =>
+    tileRow.forEach((_, col) => {
+      const height = heightAt(row, col);
+      if (height === undefined || seen.has(`${row},${col}`)) return;
+      const part: [number, number][] = [];
+      const queue: [number, number][] = [[row, col]];
+      while (queue.length > 0) {
+        const [r, c] = queue.pop()!;
+        if (seen.has(`${r},${c}`) || heightAt(r, c) !== height) continue;
+        seen.add(`${r},${c}`);
+        part.push([r, c]);
+        queue.push([r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]);
+      }
+      const [r0, r1] = [Math.min(...part.map(([r]) => r)), Math.max(...part.map(([r]) => r)) + 1];
+      const [c0, c1] = [Math.min(...part.map(([, c]) => c)), Math.max(...part.map(([, c]) => c)) + 1];
+      if (part.length !== (r1 - r0) * (c1 - c0)) fail(`hospital ${index}'s block at row ${row}, column ${col} must be a rectangle of tiles`);
+      const [x0, x1, z0, z1] = [toX(c0), toX(c1), toZ(r0), toZ(r1)];
+      blocks.push({
+        center: { x: (x0 + x1) / 2, y: height / 2, z: (z0 + z1) / 2 },
+        halfExtents: { x: (x1 - x0) / 2, y: height / 2, z: (z1 - z0) / 2 },
+      });
+    }),
+  );
+  if (blocks.length === 0) fail(`hospital ${index} needs a block of hospital tiles`);
+  blocks.sort((a, b) => b.halfExtents.y - a.halfExtents.y);
+
+  const doorway = ({ at, facing }: DoorwayDefinition, which: string): Doorway => {
+    const heading = HEADINGS[facing];
+    const out = { col: -Math.sin(heading), row: -Math.cos(heading) };
+    const inside = heightAt(Math.floor(at.row - out.row * 0.5), Math.floor(at.col - out.col * 0.5));
+    const outside = tiles[Math.floor(at.row + out.row * 0.5)]?.[Math.floor(at.col + out.col * 0.5)];
+    const ground = outside && groundOf(outside);
+    const onWall = Math.abs(out.col) > 0.5 ? Number.isInteger(at.col) : Number.isInteger(at.row);
+    if (!onWall || inside === undefined || !ground || ground.on || ground.water) {
+      fail(`hospital ${index}'s ${which} must be on its wall, facing open ground`);
+    }
+    return { at: { x: toX(at.col), y: ground!.top, z: toZ(at.row) }, heading };
+  };
+
+  // The passage: road all along, a block of one height along both its long sides.
+  const [c0, c1, r0, r1] = [Math.min(passage.from.col, passage.to.col), Math.max(passage.from.col, passage.to.col), Math.min(passage.from.row, passage.to.row), Math.max(passage.from.row, passage.to.row)];
+  const roads: boolean[] = [];
+  for (let row = r0; row < r1; row++) {
+    for (let col = c0; col < c1; col++) {
+      const tile = tiles[row]?.[col];
+      roads.push(!!tile && 'surface' in tile && tile.surface === 'road');
+    }
+  }
+  const alongX = c1 - c0 >= r1 - r0;
+  const sides: (number | undefined)[] = [];
+  for (let i = alongX ? c0 : r0; i < (alongX ? c1 : r1); i++) {
+    sides.push(...(alongX ? [heightAt(r0 - 1, i), heightAt(r1, i)] : [heightAt(i, c0 - 1), heightAt(i, c1)]));
+  }
+  const roof = sides[0];
+  if (![c0, c1, r0, r1].every(Number.isInteger) || roads.length === 0 || roads.some((road) => !road) || roof === undefined || sides.some((height) => height !== roof)) {
+    fail(`hospital ${index}'s passage must be road, with one block of the hospital along each side of it, all one height`);
+  }
+  const [x0, x1, z0, z1] = [toX(c0), toX(c1), toZ(r0), toZ(r1)];
+  const floor = SURFACE_TOP.road;
+  const ceiling = roof! - PASSAGE_ROOF;
+  return {
+    blocks,
+    main: doorway(main, 'main entrance'),
+    emergency: doorway(emergency, 'emergency entrance'),
+    passage: {
+      center: { x: (x0 + x1) / 2, y: (floor + ceiling) / 2, z: (z0 + z1) / 2 },
+      halfExtents: { x: (x1 - x0) / 2, y: (ceiling - floor) / 2, z: (z1 - z0) / 2 },
+    },
+  };
+}
+
+/** A hospital's solids besides its blocks: the canopy over its main entrance, on two posts; its passage's roof. */
+export function hospitalSolids({ main, passage }: Hospital): Solid[] {
+  const { width, depth, height, post, roof } = HOSPITAL_CANOPY;
+  const { at, heading } = main;
+  const out = { x: -Math.sin(heading), z: -Math.cos(heading) };
+  const along = { x: -out.z, z: out.x };
+  const alongX = Math.abs(along.x) > 0.5;
+  const box = (u: number, v: number, w: number, d: number, bottom: number, top: number): Solid => {
+    // u along the wall, v out from it; w and d the sizes along and out.
+    const centre = { x: at.x + along.x * u + out.x * v, z: at.z + along.z * u + out.z * v };
+    return {
+      kind: 'hospital-canopy',
+      box: {
+        center: { x: centre.x, y: (bottom + top) / 2, z: centre.z },
+        halfExtents: alongX ? { x: w / 2, y: (top - bottom) / 2, z: d / 2 } : { x: d / 2, y: (top - bottom) / 2, z: w / 2 },
+      },
+    };
+  };
+  const top = at.y + height;
+  const ceiling = passage.center.y + passage.halfExtents.y;
+  return [
+    box(0, depth / 2, width, depth, top, top + roof),
+    ...[-1, 1].map((side) => box(side * (width / 2 - post), depth - post, post, post, at.y, top)),
+    {
+      kind: 'hospital-canopy',
+      box: {
+        center: { x: passage.center.x, y: ceiling + PASSAGE_ROOF / 2, z: passage.center.z },
+        halfExtents: { x: passage.halfExtents.x, y: PASSAGE_ROOF / 2, z: passage.halfExtents.z },
+      },
+    },
+  ];
+}
+
+/**
+ * A Bench on a plaza (or other open ground) at its place, turned its way, with its bin beside the end of its seat on
+ * the sitter's left.
+ */
+function placeBench(
+  { at, facing }: BenchDefinition,
+  index: number,
+  tiles: Tile[][],
+  { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
+  fail: (problem: string) => never,
+): Bench {
+  const tile = tiles[Math.floor(at.row)]?.[Math.floor(at.col)];
+  const ground = tile && groundOf(tile);
+  if (!ground || ground.water || ground.on || ground.kind === 'road' || !('surface' in tile!)) {
+    fail(`bench ${index} must stand on open ground, off the road`);
+  }
+  const heading = HEADINGS[facing];
+  const foot = { x: toX(at.col), y: ground!.top, z: toZ(at.row) };
+  // Facing -Z at heading 0, the sitter's left is -X; turned by the heading (positive turns left).
+  const left = { x: -Math.cos(heading), z: Math.sin(heading) };
+  const out = BENCH.length / 2 + BIN.gap + BIN.radius;
+  return { at: foot, heading, bin: { x: foot.x + left.x * out, y: foot.y, z: foot.z + left.z * out } };
+}
+
+/**
+ * Raises a terrace's tiles (marking each with its lift) and lays its steps on the ground round it: bands, each a tread
+ * deep and a rise higher than the one outside it, the topmost a rise under the terrace.
+ */
+function raiseTerrace(
+  { from, to, steps }: NonNullable<DistrictDefinition['terraces']>[number],
+  index: number,
+  tiles: Tile[][],
+  { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
+  fail: (problem: string) => never,
+): Solid[] {
+  const { rise, tread } = TERRACE;
+  const [c0, c1, r0, r1] = [Math.min(from.col, to.col), Math.max(from.col, to.col), Math.min(from.row, to.row), Math.max(from.row, to.row)];
+  const columns = tiles[0]?.length ?? 0;
+  if (![c0, c1, r0, r1].every(Number.isInteger) || c0 < 1 || r0 < 1 || c1 >= columns || r1 >= tiles.length || c0 === c1 || r0 === r1) {
+    fail(`terrace ${index} must run along whole tiles, with a tile of ground all round it inside the District`);
+  }
+  if (!(Number.isInteger(steps) && steps >= 1) || (steps - 1) * tread > (toX(1) - toX(0)) / 2) {
+    fail(`terrace ${index} must have a whole number of steps, fitting on the ground round it`);
+  }
+  // The ground round it, where the steps go: open, dry, off the road, all at one height.
+  const ring: number[] = [];
+  for (let row = r0 - 1; row <= r1; row++) {
+    for (let col = c0 - 1; col <= c1; col++) {
+      const tile = tiles[row]![col]!;
+      const inside = row >= r0 && row < r1 && col >= c0 && col < c1;
+      if (inside) {
+        if (!('surface' in tile || 'fountain' in tile) || isWater(tile)) fail(`terrace ${index} can raise only open ground and fountains`);
+        (tile as { lift?: number }).lift = steps * rise;
+        continue;
+      }
+      const ground = groundOf(tile);
+      if (!ground || ground.water || ground.on || ground.kind === 'road') fail(`terrace ${index}'s steps must lie on open ground, off the road`);
+      ring.push(ground!.top);
+    }
+  }
+  if (new Set(ring).size > 1) fail(`terrace ${index}'s steps must lie on ground all at one height`);
+  const base = ring[0]!;
+  const [x0, x1, z0, z1] = [toX(c0), toX(c1), toZ(r0), toZ(r1)];
+  const box = (west: number, east: number, north: number, south: number, top: number): Solid => ({
+    kind: 'terrace-steps',
+    box: {
+      center: { x: (west + east) / 2, y: (base + top) / 2, z: (north + south) / 2 },
+      halfExtents: { x: (east - west) / 2, y: (top - base) / 2, z: (south - north) / 2 },
+    },
+  });
+  const solids: Solid[] = [];
+  for (let step = 1; step < steps; step++) {
+    // From the terrace's edge out: the topmost step first.
+    const inner = (steps - 1 - step) * tread;
+    const outer = inner + tread;
+    const top = base + step * rise;
+    solids.push(
+      box(x0 - outer, x1 + outer, z0 - outer, z0 - inner, top),
+      box(x0 - outer, x1 + outer, z1 + inner, z1 + outer, top),
+      box(x0 - outer, x0 - inner, z0 - inner, z1 + inner, top),
+      box(x1 + inner, x1 + outer, z0 - inner, z1 + inner, top),
+    );
+  }
+  return solids;
+}
+
+/**
+ * Each fountain's basin: its tiles, joined where they touch, from its floor (under the plaza) up to its kerb's top, a
+ * flower bed's height over the plaza. Its tiles must make a rectangle.
+ */
+function fountainBasins(
+  tiles: Tile[][],
+  { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
+  fail: (problem: string) => never,
+): Box[] {
+  const seen = new Set<string>();
+  const basins: Box[] = [];
+  tiles.forEach((tileRow, row) =>
+    tileRow.forEach((tile, col) => {
+      if (!('fountain' in tile) || seen.has(`${row},${col}`)) return;
+      const part: [number, number][] = [];
+      const queue: [number, number][] = [[row, col]];
+      while (queue.length > 0) {
+        const [r, c] = queue.pop()!;
+        if (seen.has(`${r},${c}`) || !(tiles[r]?.[c] && 'fountain' in tiles[r]![c]!)) continue;
+        seen.add(`${r},${c}`);
+        part.push([r, c]);
+        queue.push([r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]);
+      }
+      const rows = part.map(([r]) => r);
+      const cols = part.map(([, c]) => c);
+      const [r0, r1, c0, c1] = [Math.min(...rows), Math.max(...rows) + 1, Math.min(...cols), Math.max(...cols) + 1];
+      if (part.length !== (r1 - r0) * (c1 - c0)) fail(`the fountain at row ${row}, column ${col} must be a rectangle of tiles`);
+      const floor = groundOf(tile)!.top;
+      const top = floor + FOUNTAIN.depth + FLOWER_BED.height;
+      const [x0, x1, z0, z1] = [toX(c0), toX(c1), toZ(r0), toZ(r1)];
+      basins.push({
+        center: { x: (x0 + x1) / 2, y: (floor + top) / 2, z: (z0 + z1) / 2 },
+        halfExtents: { x: (x1 - x0) / 2, y: (top - floor) / 2, z: (z1 - z0) / 2 },
+      });
+    }),
+  );
+  return basins;
+}
+
+/** A fountain's solids: its kerb, down to its floor inside; and its sculpture in the middle: a plinth, a column on it. */
+export function fountainSolids(basin: Box): Solid[] {
+  const { center, halfExtents: half } = basin;
+  const floor = center.y - half.y;
+  const { plinth, plinthHeight, column, height } = FOUNTAIN.sculpture;
+  const upright = (size: number, bottom: number, top: number): Solid => ({
+    kind: 'fountain-sculpture',
+    box: { center: { x: center.x, y: (bottom + top) / 2, z: center.z }, halfExtents: { x: size / 2, y: (top - bottom) / 2, z: size / 2 } },
+  });
+  return [
+    ...kerbSolids(basin, 'fountain'),
+    upright(plinth, floor, floor + plinthHeight),
+    upright(column, floor + plinthHeight, floor + height),
+  ];
+}
+
+/** A flower bed's kerb: four low granite sides round it; the soil and flowers inside can be walked through. */
+export function flowerBedSolids(bed: Box): Solid[] {
+  return kerbSolids(bed, 'flower-bed');
+}
+
+/** A kerb of light granite round `box`: four sides, its full height, a flower bed's kerb thick. */
+export function kerbSolids({ center, halfExtents: half }: Box, kind: SolidKind): Solid[] {
+  const { kerb } = FLOWER_BED;
+  const side = (x: number, z: number, hx: number, hz: number): Solid => ({
+    kind,
+    box: { center: { x, y: center.y, z }, halfExtents: { x: hx, y: half.y, z: hz } },
+  });
+  return [
+    side(center.x, center.z - half.z + kerb / 2, half.x, kerb / 2),
+    side(center.x, center.z + half.z - kerb / 2, half.x, kerb / 2),
+    side(center.x - half.x + kerb / 2, center.z, kerb / 2, half.z - kerb),
+    side(center.x + half.x - kerb / 2, center.z, kerb / 2, half.z - kerb),
+  ];
+}
+
+/** A Bench's solids: its seat and its back, behind it; and its bin. */
+export function benchSolids({ at, heading, bin }: Bench): Solid[] {
+  const alongX = Math.abs(Math.sin(heading)) < 0.5;
+  const back = { x: Math.sin(heading), z: Math.cos(heading) };
+  const box = (x: number, z: number, along: number, across: number, bottom: number, top: number): Box => ({
+    center: { x, y: (bottom + top) / 2, z },
+    halfExtents: alongX ? { x: along / 2, y: (top - bottom) / 2, z: across / 2 } : { x: across / 2, y: (top - bottom) / 2, z: along / 2 },
+  });
+  const behind = (BENCH.depth - BENCH.backThickness) / 2;
+  return [
+    { kind: 'bench', box: box(at.x, at.z, BENCH.length, BENCH.depth, at.y, at.y + BENCH.seat) },
+    { kind: 'bench', box: box(at.x + back.x * behind, at.z + back.z * behind, BENCH.length, BENCH.backThickness, at.y + BENCH.seat, at.y + BENCH.back) },
+    { kind: 'bin', box: box(bin.x, bin.z, BIN.radius * 2, BIN.radius * 2, bin.y, bin.y + BIN.height) },
+  ];
+}
+
+/**
+ * The railing round a plaza's lawns: every park that touches a plaza (and the park joined to it) is railed in along
+ * each edge where it meets the plaza or a sidewalk, just inside the park.
+ */
+function plazaParkFences(
+  tiles: Tile[][],
+  { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
+): Solid[] {
+  const surfaceAt = (row: number, col: number) => {
+    const tile = tiles[row]?.[col];
+    return tile && 'surface' in tile ? tile.surface : undefined;
+  };
+  const sides = [[-1, 0], [1, 0], [0, -1], [0, 1]] as const;
+  // The lawns: park tiles beside the plaza, and the park tiles joined to them.
+  const lawn = new Set<string>();
+  const queue: [number, number][] = [];
+  tiles.forEach((tileRow, row) =>
+    tileRow.forEach((_, col) => {
+      if (surfaceAt(row, col) === 'park' && sides.some(([dr, dc]) => surfaceAt(row + dr, col + dc) === 'plaza')) queue.push([row, col]);
+    }),
+  );
+  while (queue.length > 0) {
+    const [row, col] = queue.pop()!;
+    if (lawn.has(`${row},${col}`)) continue;
+    lawn.add(`${row},${col}`);
+    for (const [dr, dc] of sides) if (surfaceAt(row + dr, col + dc) === 'park') queue.push([row + dr, col + dc]);
+  }
+  const { height, thickness } = PARK_FENCE;
+  const fences: Solid[] = [];
+  for (const key of lawn) {
+    const [row, col] = key.split(',').map(Number) as [number, number];
+    const bottom = groundOf(tiles[row]![col]!)!.top;
+    for (const [dr, dc] of sides) {
+      const beside = surfaceAt(row + dr, col + dc);
+      if (beside !== 'plaza' && beside !== 'sidewalk') continue;
+      // A north or south edge runs along x; an east or west edge along z.
+      const alongX = dr !== 0;
+      const [from, to] = alongX ? [toX(col), toX(col + 1)] : [toZ(row), toZ(row + 1)];
+      const edge = alongX ? (dr < 0 ? toZ(row) : toZ(row + 1)) : dc < 0 ? toX(col) : toX(col + 1);
+      const across = edge - (Math.sign(dr + dc) * thickness) / 2;
+      const middle = (from + to) / 2;
+      const half = { along: (to - from) / 2, across: thickness / 2, up: height / 2 };
+      fences.push({
+        kind: 'park-fence',
+        box: {
+          center: alongX ? { x: middle, y: bottom + half.up, z: across } : { x: across, y: bottom + half.up, z: middle },
+          halfExtents: alongX ? { x: half.along, y: half.up, z: half.across } : { x: half.across, y: half.up, z: half.along },
+        },
+      });
+    }
+  }
+  return fences;
+}
+
+/** How far (m) a Fixture's foot keeps from a guard booth or a barrier's post. */
+const FIXTURE_CLEARANCE = 1.5;
+
+/** Whether `point` is within `margin` of `box`, on the ground. */
+const nearBox = ({ center, halfExtents: half }: Box, point: GroundPoint, margin: number) =>
+  Math.abs(point.x - center.x) < half.x + margin && Math.abs(point.z - center.z) < half.z + margin;
+
+/**
+ * A chain-link fence: its pieces along the north edge of its row, just inside it, and wherever a road comes through, a
+ * Checkpoint in the opening: its barrier's post on one side of the road, a guard booth beside it on open ground inside.
+ */
+function chainLinkFence(
+  { row, from, to }: ChainLinkFenceDefinition,
+  tiles: Tile[][],
+  { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
+  fail: (problem: string) => never,
+): { solids: Solid[]; checkpoints: Checkpoint[] } {
+  const columns = tiles[0]?.length ?? 0;
+  if (!(row >= 1 && row < tiles.length && from >= 0 && from < to && to <= columns)) {
+    fail(`the chain-link fence along row ${row}, from column ${from} to ${to}, must lie inside the District`);
+  }
+  const isRoad = (r: number, c: number) => {
+    const tile = tiles[r]?.[c];
+    return tile !== undefined && 'surface' in tile && tile.surface === 'road';
+  };
+  const open = (col: number) => isRoad(row - 1, col) && isRoad(row, col);
+  const z = toZ(row);
+  const { height, thickness } = CHAIN_LINK_FENCE;
+  const solids: Solid[] = [];
+  const checkpoints: Checkpoint[] = [];
+  const box = (x0: number, x1: number, z0: number, z1: number, bottom: number, top: number): Box => ({
+    center: { x: (x0 + x1) / 2, y: (bottom + top) / 2, z: (z0 + z1) / 2 },
+    halfExtents: { x: (x1 - x0) / 2, y: (top - bottom) / 2, z: (z1 - z0) / 2 },
+  });
+  for (let start = from; start < to; ) {
+    let end = start + 1;
+    while (end < to && open(end) === open(start)) end++;
+    const [west, east] = [toX(start), toX(end)];
+    if (!open(start)) {
+      solids.push({ kind: 'chain-link-fence', box: box(west, east, z, z + thickness, 0, height) });
+    } else {
+      // The booth stands inside the fence, on the tile east of the road if that is open ground, else west of it.
+      const openGround = (col: number) => {
+        const tile = tiles[row]![col];
+        const ground = tile && groundOf(tile);
+        return ground && !ground.water && !ground.on && ground.kind !== 'road' ? ground : undefined;
+      };
+      const side: 1 | -1 = openGround(end) ? 1 : -1;
+      const ground = openGround(side > 0 ? end : start - 1);
+      if (!ground) {
+        fail(`the guard booth at the opening in the chain-link fence at row ${row}, column ${start} must stand on open ground beside the road`);
+      }
+      const { booth: b, post: p } = CHECKPOINT;
+      const roadEdge = side > 0 ? east : west;
+      const [near, far] = [roadEdge + side * b.offRoad, roadEdge + side * (b.offRoad + b.width)];
+      const [bottom, top] = [ground!.top, ground!.top + b.height];
+      const booth = box(Math.min(near, far), Math.max(near, far), z + b.offFence, z + b.offFence + b.depth, bottom, top);
+      const postX = roadEdge + side * p.offRoad;
+      const post = box(postX - p.size / 2, postX + p.size / 2, booth.center.z - p.size / 2, booth.center.z + p.size / 2, bottom, bottom + p.height);
+      // Hollow: four walls, the doorway in the south one at the back (away from the road), a roof, a desk inside.
+      const [bx0, bx1, bz0, bz1] = [booth.center.x - booth.halfExtents.x, booth.center.x + booth.halfExtents.x, z + b.offFence, z + b.offFence + b.depth];
+      const back = side > 0 ? bx1 : bx0;
+      const doorNear = back - side * (b.wall + b.door.fromBack);
+      const door = { west: Math.min(doorNear, doorNear - side * b.door.width), east: Math.max(doorNear, doorNear - side * b.door.width) };
+      const roadWall = side > 0 ? bx0 : bx1;
+      const deskFar = roadWall + side * (b.wall + b.desk.depth);
+      const desk = box(Math.min(roadWall, deskFar), Math.max(roadWall, deskFar), bz0 + b.wall, bz1 - b.wall, bottom, bottom + b.desk.height);
+      const walls: Box[] = [
+        box(bx0, bx1, bz0, bz0 + b.wall, bottom, top),
+        box(bx0, bx0 + b.wall, bz0, bz1, bottom, top),
+        box(bx1 - b.wall, bx1, bz0, bz1, bottom, top),
+        box(bx0, door.west, bz1 - b.wall, bz1, bottom, top),
+        box(door.east, bx1, bz1 - b.wall, bz1, bottom, top),
+        box(bx0, bx1, bz0, bz1, top, top + b.roof),
+        desk,
+      ];
+      solids.push(...walls.map((wall): Solid => ({ kind: 'guard-booth', box: wall })), { kind: 'barrier', box: post });
+      checkpoints.push({ west, east, z, side, post, booth, door, desk });
+    }
+    start = end;
+  }
+  return { solids, checkpoints };
 }
 
 /**
@@ -1020,7 +1762,8 @@ function buildLandmarks(
     if (landmark.facing && landmark.kind !== 'vehicle-parking') {
       return fail(`Landmark "${landmark.name}": only a parked Vehicle faces a way`);
     }
-    return { landmark, top: onHill ?? SURFACE_TOP[(tile as { surface: SurfaceKind }).surface] };
+    const { surface, lift } = tile as { surface: SurfaceKind; lift?: number };
+    return { landmark, top: onHill ?? SURFACE_TOP[surface] + (lift ?? 0) };
   });
 
   for (const kind of DISTRICT_LANDMARKS) {

@@ -17,8 +17,12 @@ The City's quiet homes, north of Coral Heights across a canal: low pastel houses
 _Avoid_: Suburb, residential zone
 
 **Pelican Docks**:
-The City's harbour, south of Ocean Strip across a Field: long warehouses, yards of stacked containers, and cranes and piers along the quay, with the Container Ship moored alongside it.
+The City's harbour, south of Ocean Strip across a Field: long warehouses, yards of stacked containers, and cranes and piers along the quay, with the Container Ship moored alongside it. The way into its docks is through its Checkpoints; where its beach ends against the quay, rocks are piled.
 _Avoid_: Port district, harbour zone
+
+**Checkpoint**:
+An opening in the chain-link fence where the docks of Pelican Docks begin (against the road along the Field and the end of the beach), where a road goes in: its barrier stands raised, and a guard booth stands beside it inside the docks, its door open so the Player can walk in, empty for now. The fence runs from the District's west edge down to the water and ends in a wall of big rocks across the end of the beach; it is too high to climb or jump, so the way in is through a Checkpoint.
+_Avoid_: Gate (that is the Hangar Yard's, shut), entrance, guard post
 
 **Hangar Yard**:
 The southern edge of Pelican Docks, closed off: a row of big hangars on a concrete yard behind a metal fence, its gates shut. Nobody can get in; it is there so the City has no visible edge.
@@ -29,7 +33,7 @@ A big ship moored alongside the quay in Pelican Docks, its deck stacked with con
 _Avoid_: Boat, vessel, freighter
 
 **Coral Heights**:
-The City's business heart, north of Ocean Strip across the river: blocks of glowing towers round a central plaza with a fountain, joined to Ocean Strip by the Bridge.
+The City's business heart, north of Ocean Strip across the river: blocks of glowing towers round a central plaza with a fountain, joined to Ocean Strip by the Bridge; at the west end of the road from the plaza, the Hospital.
 _Avoid_: Downtown, CBD
 
 **Bridge**:
@@ -52,6 +56,18 @@ _Avoid_: Cliffs (those are the island's), breakwater
 Open land without buildings (grass, waste ground, a few palms) with a road across it, joining one District to the next; like a Bridge, it belongs to one of the two Districts.
 _Avoid_: Countryside, wasteland, outskirts
 
+**Hospital**:
+A hospital in its own big grounds in western Coral Heights, closed in by a Concrete Fence, built of blocks: a tall one (eight storeys, a red cross and its name at the top, a helipad on its roof), a lower one in front with the main entrance at the end of a path from the street, and the one-storey emergency department (приймальне відділення) the drive runs right through: a vehicle pulls in under its roof, stops at the emergency entrance and drives on, round past the small car park (an ambulance in it) and out again. Shade Trees on its lawns; no palms round it. The Player cannot go inside.
+_Avoid_: Clinic, medical centre
+
+**Concrete Fence**:
+A fence of precast concrete panels round a block of tiles (the Hospital's grounds): too high to jump, open only where a road or path goes in. No palms grow inside one; its trees are set by hand.
+_Avoid_: Wall, barrier
+
+**Shade Tree**:
+A big broadleaf tree (not a palm), set by hand: a Fixture, its trunk solid, its crown spreading over it. Grows on the Hospital's lawns.
+_Avoid_: Oak, deciduous tree
+
 **Mall**:
 Coral Bay Mall, the big shopping centre at the west end of Ocean Strip: one solid block of glass and concrete with its entrance on the south side, facing its parking lot, where one of every kind of Vehicle stands in a painted bay.
 _Avoid_: Shopping centre, plaza (for the building)
@@ -60,8 +76,16 @@ _Avoid_: Shopping centre, plaza (for the building)
 A named, stable point in a District (e.g. "the pier", "beach hotel") that future missions and respawns refer to by name.
 _Avoid_: Waypoint, marker, POI
 
+**Bench**:
+A park bench on a plaza (in the corners of the plaza in Coral Heights, a terrace four steps up, in the nooks of its lawns), with a bin beside it: solid, low enough to jump up on; nothing breaks or moves it. The plaza's lawns are railed in by a low iron railing; round its fountain are four Flower Beds.
+_Avoid_: Seat, furniture
+
+**Flower Bed**:
+A bed of flowers on a plaza, in a low kerb of light granite, with a way between the beds: the kerb is solid, low enough to jump; the flowers inside can be walked through. Four stand round the fountain in Coral Heights. The fountain itself has the same kerb round its pool, whose floor lies under the plaza: the Player can jump in and run about in the water round its stone sculpture.
+_Avoid_: Planter, flowerbox
+
 **Fixture**:
-A palm, street lamp or boulder standing in a District: solid, so the Player and the Vehicle cannot pass through it, but nothing breaks, moves or knocks it down. Not a Breakable Prop (a lamp post on a Landmark is one).
+A palm, Shade Tree, street lamp or boulder standing in a District: solid, so the Player and the Vehicle cannot pass through it, but nothing breaks, moves or knocks it down. Not a Breakable Prop (a lamp post on a Landmark is one).
 _Avoid_: Obstacle, decoration, scenery (for the solid ones)
 
 **Minimap**:
@@ -128,6 +152,10 @@ _Avoid_: Gun, handgun
 **Target Dummy**:
 A stationary training figure that reacts to and is knocked down by Fists and Pistol hits; the only "body" in the demo City. Knocked down, it lies there until its Respawn, which waits while its spot is taken.
 _Avoid_: NPC, enemy, pedestrian, ped
+
+**Terrace**:
+A block of tiles raised a few steps over the ground round it, with steps all round it on that ground: the plaza in Coral Heights stands on one, four steps up, its lawns, benches, Flower Beds and fountain with it.
+_Avoid_: Platform, podium
 
 **Target**:
 Anything on a Landmark that Fists and Pistol hits wear down and break: a Target Dummy or a Breakable Prop. Not a person; there are none in the demo City.
