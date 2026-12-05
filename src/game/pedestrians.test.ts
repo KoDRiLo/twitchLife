@@ -129,6 +129,38 @@ describe('Pedestrians', () => {
     expect(closest).toBeGreaterThan(PEDESTRIAN_SHAPE.radius * 2 - 0.05);
   });
 
+  it('never appear on top of each other, even where there are few corners to appear on', async () => {
+    const rows = ['........', '-----ssW', '.......W', '-----ssW', '........'];
+    const tiny = buildCity({
+      name: 'Tiny',
+      districts: [
+        {
+          district: {
+            name: 'South',
+            tileSize: 4,
+            rows,
+            landmarks: [
+              { name: 'start', kind: 'player-start', at: { col: 0.5, row: 2.5 } },
+              { name: 'parking', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 3.5, row: 2.5 } },
+            ],
+          },
+          centre: { x: 0, z: 0 },
+        },
+        { district: { name: 'North', tileSize: 4, rows, landmarks: [] }, centre: { x: 0, z: -20 } },
+      ],
+    });
+    const game = await createGame(tiny);
+    // Up north, so the corners down south are far enough off to appear on.
+    hold(game, { ...NO_INPUT, move: { x: 0, z: 1 }, run: true }, 4);
+    const pedestrians = game.snapshot().pedestrians;
+    expect(pedestrians.length).toBeGreaterThan(1);
+    for (let i = 0; i < pedestrians.length; i++) {
+      for (let j = i + 1; j < pedestrians.length; j++) {
+        expect(ground(pedestrians[i]!.position, pedestrians[j]!.position)).toBeGreaterThan(PEDESTRIAN_SHAPE.radius * 2 - 0.05);
+      }
+    }
+  });
+
   it('the Player walking straight at a Pedestrian stops against them', async () => {
     const game = await onOceanStrip();
     hold(game, NO_INPUT, 1);

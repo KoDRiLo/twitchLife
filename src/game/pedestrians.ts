@@ -44,6 +44,8 @@ const VIEW_HALF_ANGLE = (70 * Math.PI) / 180;
 const EYE_HEIGHT = 1.6;
 /** How many places a step tries to put a new Pedestrian at, at most. */
 const SPAWN_TRIES = 6;
+/** Room kept between a new Pedestrian and the others where it appears (m). */
+const SPAWN_GAP = 0.3;
 const SEED = 1301;
 const CONTROLLER_SKIN = 0.01;
 
@@ -191,7 +193,9 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
       const node = nodes[from]!;
       if (!unseen(node.position, onlooker)) continue;
       const centre = { x: node.position.x, y: node.position.y + PEDESTRIAN_SHAPE.feetToCentre + 0.05, z: node.position.z };
+      // Free of everything solid, and of the others (one put there this step is not in the world's queries yet).
       if (world.intersectionWithShape(centre, { x: 0, y: 0, z: 0, w: 1 }, shape)) continue;
+      if (pedestrians.some((other) => between(feetOf(other), node.position) < PEDESTRIAN_SHAPE.radius * 2 + SPAWN_GAP)) continue;
       const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(centre.x, centre.y, centre.z));
       const collider = world.createCollider(RAPIER.ColliderDesc.capsule(PEDESTRIAN_SHAPE.halfHeight, PEDESTRIAN_SHAPE.radius), body);
       const way = node.next[Math.floor(random() * node.next.length)]!;
