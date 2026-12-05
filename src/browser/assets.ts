@@ -10,7 +10,9 @@ const MODELS = {
   playerMoves: 'models/player/animations.glb',
   /** Each kind of Vehicle's body and wheels, named after it. */
   ...Object.fromEntries(VEHICLE_KINDS.map((kind) => [kind, `models/car/${kind}.glb`])),
-} as Record<'player' | 'playerMoves' | VehicleKind, string>;
+  /** The Sea Rocks round Lighthouse Island, one rock for each kind. */
+  seaRocks: 'models/rocks/sea-rocks.glb',
+} as Record<'player' | 'playerMoves' | 'seaRocks' | VehicleKind, string>;
 
 export type Assets = Record<keyof typeof MODELS, GLTF>;
 

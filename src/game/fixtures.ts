@@ -1,15 +1,31 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { isSurface, SURFACE_TOP, tileCentre, type DistrictLayout, type GroundPoint, type TileKind, type WorldLayout } from './district';
+import { isSurface, SURFACE_TOP, tileAt, tileCentre, type DistrictLayout, type GroundPoint, type TileKind, type WorldLayout } from './district';
 import { rotate, type Quat, type Vec3 } from './geometry';
 import { seededRandom } from './random';
+import { SEA_ROCK_SHAPES } from './seaRockShapes';
 import { hillHeight, hillRadiusAt, LIGHTHOUSE, ROPE_BRIDGE, ropeBridgeShape, type Hill, type RopeBridge } from './island';
 
 /** The kinds of palm: tall leaning coconut, straight royal, shaggy fan, and short thick date palm. */
 export const PALM_KINDS = ['coconut-palm', 'royal-palm', 'fan-palm', 'date-palm'] as const;
 export type PalmKind = (typeof PALM_KINDS)[number];
 
-/** What a Fixture is: a palm, a street lamp, a boulder on a rocky shore, or a big broadleaf shade tree. */
-export type FixtureKind = PalmKind | 'street-lamp' | 'boulder' | 'shade-tree';
+/**
+ * The kinds of Sea Rock, standing out of the sea round Lighthouse Island: a tall leaning stack, a wide low shelf, a
+ * twin peak, a small knobbly rock; each is one of the rocks in public/models/rocks/sea-rocks.glb.
+ */
+export const SEA_ROCK_KINDS = ['sea-rock-tall', 'sea-rock-shelf', 'sea-rock-twin', 'sea-rock-knob'] as const;
+export type SeaRockKind = (typeof SEA_ROCK_KINDS)[number];
+/** Which rock in the model each kind of Sea Rock is. */
+export const SEA_ROCK_MODEL: Record<SeaRockKind, keyof typeof SEA_ROCK_SHAPES> = {
+  'sea-rock-tall': 'rock_a',
+  'sea-rock-shelf': 'rock_b',
+  'sea-rock-twin': 'rock_c',
+  'sea-rock-knob': 'rock_d',
+};
+export const isSeaRock = (kind: FixtureKind): kind is SeaRockKind => (SEA_ROCK_KINDS as readonly string[]).includes(kind);
+
+/** What a Fixture is: a palm, a street lamp, a boulder on a rocky shore, a big broadleaf shade tree, or a Sea Rock. */
+export type FixtureKind = PalmKind | 'street-lamp' | 'boulder' | 'shade-tree' | SeaRockKind;
 
 /** A Fixture standing in the City, as placed. */
 export interface Fixture {
@@ -36,7 +52,25 @@ export const FIXTURE_SHAPES: Record<FixtureKind, { radius: number; height: numbe
   boulder: { radius: 0.6, height: 1.3 },
   // Its trunk up to where it branches; the crown spreads far over it.
   'shade-tree': { radius: 0.38, height: 3.4 },
+  // A Sea Rock: about the least it reaches out from its middle at its foot, and its top (see SEA_ROCK_SHAPES).
+  'sea-rock-tall': { radius: 1.6, height: 7 },
+  'sea-rock-shelf': { radius: 2.2, height: 3.1 },
+  'sea-rock-twin': { radius: 1.3, height: 5.2 },
+  'sea-rock-knob': { radius: 1.3, height: 2.9 },
 };
+
+/**
+ * The points a Sea Rock is the hull of, relative to its foot: its model's vertices, turned by its yaw and sized by
+ * its scale.
+ */
+export function seaRockPoints(fixture: Fixture & { kind: SeaRockKind }): Vec3[] {
+  const shape = SEA_ROCK_SHAPES[SEA_ROCK_MODEL[fixture.kind]];
+  const rotation = fixtureRotation(fixture);
+  return Array.from({ length: shape.length / 3 }, (_, i) => {
+    const { x, y, z } = rotate(rotation, { x: shape[i * 3]!, y: shape[i * 3 + 1]!, z: shape[i * 3 + 2]! });
+    return { x: x * fixture.scale, y: y * fixture.scale, z: z * fixture.scale };
+  });
+}
 
 /**
  * A boulder's shape at scale 1 (m): points round its middle, each this far out at most and at least, and how far its
@@ -123,6 +157,18 @@ const SHORE_BOULDERS = {
 } as const;
 const CLIFF_BOULDERS = { tries: 22, out: 5, scale: [2.6, 3.6] } as const;
 const CLIFF_STEEPNESS = 1.5;
+/**
+ * Sea Rocks round a hill with a lighthouse: how many places to try, how far out beyond its foot they stand (m), how far
+ * apart (m, between their reaches), how deep their feet are sunk into the seabed (m), and each kind's size (scale) and
+ * how far it reaches out from its middle at scale 1 (m). They stand only in deep water, clear of rope bridges.
+ */
+const SEA_ROCKS = { tries: 40, out: [3, 13], apart: 1.5, sunk: 0.3 } as const;
+const SEA_ROCK_SIZES: Record<SeaRockKind, { scale: readonly [number, number]; reach: number }> = {
+  'sea-rock-tall': { scale: [1.1, 1.4], reach: 2.9 },
+  'sea-rock-shelf': { scale: [1.4, 1.8], reach: 3.8 },
+  'sea-rock-twin': { scale: [1.2, 1.6], reach: 3.2 },
+  'sea-rock-knob': { scale: [1.5, 1.9], reach: 1.8 },
+};
 
 /** The seed of the Fixtures' placement: the same District always gets the same palms. */
 const PLACEMENT_SEED = 305;
@@ -198,6 +244,7 @@ export function placeFixtures(layout: Omit<DistrictLayout, 'fixtures'>): Fixture
   for (const hill of layout.hills) fixtures.push(...islandPalms(hill, layout.ropeBridges, random));
   fixtures.push(...shoreBoulders(layout, random).filter(({ position }) => clear(position.x, position.z)));
   for (const hill of layout.hills) fixtures.push(...cliffBoulders(hill, layout.ropeBridges, random));
+  for (const hill of layout.hills) fixtures.push(...seaRocks(hill, layout, random));
   return fixtures;
 }
 
@@ -229,7 +276,7 @@ function shoreBoulders(layout: Omit<DistrictLayout, 'fixtures'>, random: () => n
           y: SURFACE_TOP.rocks + between(floor.above) - topAt * size,
           z: z + (random() - 0.5) * grid.tileSize * 0.9,
         };
-        if (clearOfRopeBridges(foot, layout.ropeBridges, size)) {
+        if (clearOfRopeBridges(foot, layout.ropeBridges, boulderReach(size))) {
           boulders.push({ kind: 'boulder', position: foot, yaw: random() * Math.PI * 2, tilt: 0, scale: size });
         }
       }
@@ -238,7 +285,7 @@ function shoreBoulders(layout: Omit<DistrictLayout, 'fixtures'>, random: () => n
         const across = sea ? sea * (half - random() * half * 0.8) : (random() - 0.5) * half * 1.6;
         const foot = { x: x + across, y: SURFACE_TOP.rocks, z: z + (random() - 0.5) * grid.tileSize * 0.9 };
         const size = scale[0] + random() * (scale[1] - scale[0]);
-        if (clearOfRopeBridges(foot, layout.ropeBridges, size)) {
+        if (clearOfRopeBridges(foot, layout.ropeBridges, boulderReach(size))) {
           boulders.push({ kind: 'boulder', position: foot, yaw: random() * Math.PI * 2, tilt: 0, scale: size });
         }
       }
@@ -251,7 +298,7 @@ function shoreBoulders(layout: Omit<DistrictLayout, 'fixtures'>, random: () => n
           z: z + (random() - 0.5) * grid.tileSize,
         };
         const size = between(offshore.scale);
-        if (clearOfRopeBridges(foot, layout.ropeBridges, size)) {
+        if (clearOfRopeBridges(foot, layout.ropeBridges, boulderReach(size))) {
           boulders.push({ kind: 'boulder', position: foot, yaw: random() * Math.PI * 2, tilt: 0, scale: size });
         }
       }
@@ -272,18 +319,46 @@ function cliffBoulders(hill: Hill, bridges: RopeBridge[], random: () => number):
     const point = { x: hill.centre.x + r * Math.cos(angle), z: hill.centre.z + r * Math.sin(angle) };
     const foot = { ...point, y: Math.max(hill.base, hillHeight(hill, point) ?? hill.base) };
     const size = scale[0] + random() * (scale[1] - scale[0]);
-    if (clearOfRopeBridges(foot, bridges, size)) {
+    if (clearOfRopeBridges(foot, bridges, boulderReach(size))) {
       boulders.push({ kind: 'boulder', position: foot, yaw: random() * Math.PI * 2, tilt: 0, scale: size });
     }
   }
   return boulders;
 }
 
-/** Whether a boulder of `size` at `foot` keeps clear of every rope bridge: its stairs, platform and planks. */
-function clearOfRopeBridges(foot: GroundPoint, bridges: RopeBridge[], size: number): boolean {
+/**
+ * Sea Rocks rising out of the deep water round a hill with a lighthouse, a ring of them a little way off its foot, each
+ * clear of the others and of the rope bridges.
+ */
+function seaRocks(hill: Hill, layout: Omit<DistrictLayout, 'fixtures'>, random: () => number): Fixture[] {
+  if (!hill.lighthouse) return [];
+  const { tries, out, apart, sunk } = SEA_ROCKS;
+  const rocks: (Fixture & { reach: number })[] = [];
+  for (let i = 0; i < tries; i++) {
+    const kind = SEA_ROCK_KINDS[i % SEA_ROCK_KINDS.length]!;
+    const { scale, reach } = SEA_ROCK_SIZES[kind];
+    const size = scale[0] + random() * (scale[1] - scale[0]);
+    const angle = random() * Math.PI * 2;
+    const r = hill.foot + out[0] + random() * (out[1] - out[0]);
+    const point = { x: hill.centre.x + r * Math.cos(angle), z: hill.centre.z + r * Math.sin(angle) };
+    const { row, col } = tileAt(layout, point);
+    if (layout.grid.kinds[row]?.[col] !== 'deep-water') continue;
+    const room = reach * size;
+    if (rocks.some((rock) => Math.hypot(rock.position.x - point.x, rock.position.z - point.z) < rock.reach + room + apart)) continue;
+    if (!clearOfRopeBridges(point, layout.ropeBridges, room)) continue;
+    rocks.push({ kind, position: { ...point, y: hill.base - sunk }, yaw: random() * Math.PI * 2, tilt: 0, scale: size, reach: room });
+  }
+  return rocks.map(({ reach: _, ...rock }) => rock);
+}
+
+/** How far out from its middle a boulder of `size` may reach (m), for keeping it clear of things. */
+const boulderReach = (size: number) => FIXTURE_SHAPES.boulder.radius * size * 1.8;
+
+/** Whether a rock reaching `reach` (m) out from `foot` keeps clear of every rope bridge: its stairs, platform and planks. */
+function clearOfRopeBridges(foot: GroundPoint, bridges: RopeBridge[], reach: number): boolean {
   return bridges.every((bridge) => {
     const { at, stairsFoot } = ropeBridgeShape(bridge);
-    const room = ROPE_BRIDGE.platform / 2 + FIXTURE_SHAPES.boulder.radius * size * 1.8 + 0.5;
+    const room = ROPE_BRIDGE.platform / 2 + reach + 0.5;
     return distanceToSegment(foot, at(stairsFoot - 1, 0, 0), bridge.to) > room;
   });
 }
@@ -357,6 +432,13 @@ export function addFixtures(world: RAPIER.World, layout: WorldLayout) {
     if (fixture.kind === 'boulder') {
       const { x, y, z } = fixture.position;
       const hull = RAPIER.ColliderDesc.convexHull(new Float32Array(boulderPoints(fixture).flatMap((p) => [p.x, p.y, p.z])));
+      if (hull) world.createCollider(hull.setTranslation(x, y, z));
+      continue;
+    }
+    if (isSeaRock(fixture.kind)) {
+      const { x, y, z } = fixture.position;
+      const points = seaRockPoints({ ...fixture, kind: fixture.kind });
+      const hull = RAPIER.ColliderDesc.convexHull(new Float32Array(points.flatMap((p) => [p.x, p.y, p.z])));
       if (hull) world.createCollider(hull.setTranslation(x, y, z));
       continue;
     }

@@ -3,7 +3,7 @@ import { coralBay } from './coralBay';
 import { buildCity, SURFACE_TOP } from './district';
 import { coralHeights as coralHeightsDefinition } from './districts/coralHeights';
 import { createGame, NO_INPUT } from './game';
-import { boulderPoints } from './fixtures';
+import { boulderPoints, FIXTURE_SHAPES, isSeaRock, SEA_ROCK_KINDS, seaRockPoints } from './fixtures';
 import { groundDistance } from './geometry';
 import { hillHeight, LIGHTHOUSE, ROPE_BRIDGE, ropeBridgeShape } from './island';
 import { EAST, hold, NORTH, SOUTH, startingIn, tilePoint, travel, walking, where } from './testing';
@@ -49,6 +49,41 @@ describe('The lighthouse island', () => {
       return kind === 'boulder' && r > hill.top && r < hill.foot + 4;
     });
     expect(boulders.length).toBeGreaterThan(8);
+  });
+
+  it('Sea Rocks of every kind rise out of the deep water all round it, off its foot', () => {
+    const rocks = city.fixtures.filter(({ kind }) => isSeaRock(kind));
+    expect(rocks.length).toBeGreaterThanOrEqual(8);
+    expect(new Set(rocks.map(({ kind }) => kind))).toEqual(new Set(SEA_ROCK_KINDS));
+    const quarters = new Set<number>();
+    for (const rock of rocks) {
+      const { position } = rock;
+      const r = groundDistance(position, { ...hill.centre, y: 0 });
+      expect(r).toBeGreaterThan(hill.foot);
+      expect(r).toBeLessThan(hill.foot + 20);
+      // Standing on the seabed, their tops well out of the water.
+      expect(position.y).toBeLessThan(hill.base);
+      expect(position.y + FIXTURE_SHAPES[rock.kind].height * rock.scale).toBeGreaterThan(city.waterLevel + 0.5);
+      quarters.add(Math.floor(((Math.atan2(position.z - hill.centre.z, position.x - hill.centre.x) + Math.PI) / (Math.PI * 2)) * 4) % 4);
+    }
+    expect(quarters.size).toBe(4);
+  });
+
+  it('no Sea Rock stands in the way of the rope bridge or in another', () => {
+    const rocks = city.fixtures.filter(({ kind }) => isSeaRock(kind));
+    const reaches = rocks.map((rock) => ({
+      rock,
+      reach: Math.max(...seaRockPoints({ ...rock, kind: rock.kind as (typeof SEA_ROCK_KINDS)[number] }).map(({ x, z }) => Math.hypot(x, z))),
+    }));
+    for (const { rock, reach } of reaches) {
+      // Not under the bridge's span: between the shore and the island, close to its line.
+      const underTheBridge = rock.position.x > bridge!.from.x && rock.position.x < bridge!.to.x && Math.abs(rock.position.z - bridge!.from.z) < reach + 1;
+      expect(underTheBridge).toBe(false);
+      for (const other of reaches) {
+        if (other.rock === rock) continue;
+        expect(groundDistance(rock.position, other.rock.position)).toBeGreaterThan(Math.min(reach, other.reach));
+      }
+    }
   });
 
   it('from the promenade the Player climbs the stairs, crosses the rope bridge and walks to the lighthouse', async () => {

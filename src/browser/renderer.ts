@@ -41,6 +41,7 @@ import { GRASS_METRES, grassTexture } from './scenery/grass';
 import { CONCRETE_METRES, concreteTexture } from './scenery/concrete';
 import { createHangarYard } from './scenery/hangarYard';
 import { createBoulders } from './scenery/boulders';
+import { createSeaRocks } from './scenery/seaRocks';
 import { createCheckpoints } from './scenery/checkpoint';
 import { createParkFurniture } from './scenery/parkFurniture';
 import { createBeachLife } from './scenery/beachLife';
@@ -187,6 +188,7 @@ export function createRenderer(
   const houses = createHouses(city);
   const island = createIsland(city);
   const boulders = createBoulders(city);
+  const seaRocks = createSeaRocks(city, assets.seaRocks);
   const ships = createContainerShips(city);
   const yard = createHangarYard(city);
   const checkpoints = createCheckpoints(city);
@@ -195,7 +197,7 @@ export function createRenderer(
   const homes = createHomes(city);
   const parkingGarages = createParkingGarages(city);
   const streetDressing = createStreetDressing(city);
-  scene.add(ground, buildings.group, ocean.object, streetDressing.group, createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, boulders.group, ships.group, yard.group, checkpoints.group, hospitals.group, homes.group, parkingGarages.group, createParkFurniture(city), createBeachLife(city), createCornfields(city));
+  scene.add(ground, buildings.group, ocean.object, streetDressing.group, createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, boulders.group, seaRocks.group, ships.group, yard.group, checkpoints.group, hospitals.group, homes.group, parkingGarages.group, createParkFurniture(city), createBeachLife(city), createCornfields(city));
   if (mall) scene.add(mall.group);
 
   // The Player: an animated character with its origin at the feet, facing -Z.
@@ -226,6 +228,7 @@ export function createRenderer(
     ...houses.obstacles,
     ...island.obstacles,
     ...boulders.obstacles,
+    ...seaRocks.obstacles,
     ...ships.obstacles,
     ...yard.obstacles,
     ...checkpoints.obstacles,

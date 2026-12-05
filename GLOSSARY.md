@@ -56,6 +56,10 @@ _Avoid_: Suspension bridge, footbridge
 A small island rising out of the sea off the Rocky Shore of Coral Heights, north of the river: cliffs all round with boulders at their foot, a lighthouse on its top and palms around it; the Rope Bridge reaches it from the shore.
 _Avoid_: Islet, rock
 
+**Sea Rock**:
+One of the great stacks of stone rising out of the deep water round Lighthouse Island, a little way off its foot: a tall leaning stack, a wide low shelf, a twin peak or a small knobbly rock, each modelled once and placed many times; none under the Rope Bridge.
+_Avoid_: Boulder (those are the rounded rocks on the Rocky Shore and at the cliffs' foot), reef
+
 **Rocky Shore**:
 The stretch of the coast in Coral Heights, along the promenade south of its beach down to the river, where rocks thick with boulders take the beach's place, their floor broken by humps of rock, and the sea is deep right off them, great rocks rising out of it along the edge; nobody can wade in there.
 _Avoid_: Cliffs (those are the island's), breakwater
