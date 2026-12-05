@@ -56,19 +56,71 @@ const LOOSE = {
 const DIRECTIONS = 48;
 const SMOOTHING_PASSES = 10;
 
+/**
+ * How a set of clothes is cut on one body (m, in its bind pose): where the sleeves end, the shirt's hem, where the
+ * trousers end, the collar's V and top, and the heights and reach the cloth hangs from (see LOOSE). The Player's are
+ * the constants above; another body's are those scaled to its height.
+ */
+interface Cut {
+  sleeveEnd: number;
+  hem: number;
+  legEnd: number;
+  neckline: number;
+  collarTop: number;
+  chestLine: number;
+  yoke: number;
+  crotch: number;
+  shoulder: number;
+}
+
+/**
+ * What one set of clothes is: the shirt's and the trousers' materials, how far out along the arm the sleeves reach
+ * and down to what height the trousers do (m, on the Player's body: over the shoes, or at the knee for shorts).
+ */
+export interface OutfitStyle {
+  shirt: THREE.Material;
+  trousers: THREE.Material;
+  sleeveEnd: number;
+  legEnd: number;
+}
+
+/** The Player's own: the Hawaiian shirt and loose light-blue trousers. */
+export const playerOutfit = (): OutfitStyle => ({
+  shirt: shirtMaterial(),
+  trousers: new THREE.MeshStandardMaterial({ color: PALETTE.outfit.trousers, roughness: 0.9, side: THREE.DoubleSide }),
+  sleeveEnd: SLEEVE_END,
+  legEnd: ANKLE,
+});
+
+/** The knee's height on the Player's body (m): where shorts end. */
+export const KNEE = 0.52;
+
+/** `style` cut for a body `scale` times as tall as the Player's. */
+const cutFor = (style: OutfitStyle, scale: number): Cut => ({
+  sleeveEnd: style.sleeveEnd * scale,
+  hem: HEM * scale,
+  legEnd: style.legEnd * scale,
+  neckline: NECKLINE * scale,
+  collarTop: COLLAR_TOP * scale,
+  chestLine: LOOSE.chestLine * scale,
+  yoke: LOOSE.yoke * scale,
+  crotch: LOOSE.crotch * scale,
+  shoulder: LOOSE.shoulder * scale,
+});
+
 /** What covers the skin a bone moves (named as in the character's skeleton), if anything. */
-function coverAt(bone: string, position: THREE.Vector3): Cover | undefined {
+function coverAt(bone: string, position: THREE.Vector3, cut: Cut): Cover | undefined {
   const torso = /^(spine_0[123]|clavicle_)/.test(bone);
   const upperArm = bone.startsWith('upperarm_');
   const hips = bone === 'pelvis' || bone.startsWith('thigh_');
   const lowerLeg = /^(calf_|foot_|ball_)/.test(bone);
   if (bone.startsWith('ball_') || (bone.startsWith('foot_') && position.y < INSIDE_SHOE)) return 'shoe';
-  if (torso || (upperArm && Math.abs(position.x) < SLEEVE_END) || (hips && position.y > HEM)) {
+  if (torso || (upperArm && Math.abs(position.x) < cut.sleeveEnd) || (hips && position.y > cut.hem)) {
     const inCollar =
-      position.z > 0 && position.y > NECKLINE && Math.abs(position.x) < (position.y - NECKLINE) * COLLAR_OPENING;
+      position.z > 0 && position.y > cut.neckline && Math.abs(position.x) < (position.y - cut.neckline) * COLLAR_OPENING;
     return inCollar ? undefined : 'shirt';
   }
-  if (hips || (lowerLeg && position.y >= ANKLE)) return 'trousers';
+  if (hips || (lowerLeg && position.y >= cut.legEnd)) return 'trousers';
   return undefined;
 }
 
@@ -242,8 +294,8 @@ function hullReach(hull: { x: number; z: number }[], centre: { x: number; z: num
  * slice's outline takes in every slice above it too, so the shirt falls straight from the widest of the chest, over
  * the belly and the seat alike, flaring a little: its hem a smooth round, not the body's shape.
  */
-function envelop(points: THREE.Vector3[], centre: { x: number; z: number }) {
-  const { chestLine, shirtFlare, yoke, slice } = LOOSE;
+function envelop(points: THREE.Vector3[], centre: { x: number; z: number }, { chestLine, yoke }: Cut) {
+  const { shirtFlare, slice } = LOOSE;
   const sliceOf = (y: number) => Math.floor(y / slice);
   // Where each point is on the body, before any is moved: the outlines are the body's, not the cloth's.
   const body = new Map(points.map((point) => [point, { x: point.x, z: point.z }] as const));
@@ -294,53 +346,49 @@ const GARMENTS: Record<
   Garment,
   {
     thickness: number;
-    material: () => THREE.Material;
-    hem: (point: THREE.Vector3) => void;
-    drape: (points: THREE.Vector3[], body: Landmarks) => void;
+    material: (style: OutfitStyle) => THREE.Material;
+    hem: (point: THREE.Vector3, cut: Cut) => void;
+    drape: (points: THREE.Vector3[], body: Landmarks, cut: Cut) => void;
   }
 > = {
   shirt: {
     thickness: 0.012,
-    material: shirtMaterial,
-    hem(point) {
-      if (Math.abs(point.x) > SLEEVE_END) point.x = Math.sign(point.x) * SLEEVE_END;
-      else if (point.y < HEM) point.y = HEM;
-      else if (point.z > 0 && point.y > NECKLINE && Math.abs(point.x) < (point.y - NECKLINE) * COLLAR_OPENING) {
+    material: (style) => style.shirt,
+    hem(point, { sleeveEnd, hem, neckline, collarTop }) {
+      if (Math.abs(point.x) > sleeveEnd) point.x = Math.sign(point.x) * sleeveEnd;
+      else if (point.y < hem) point.y = hem;
+      else if (point.z > 0 && point.y > neckline && Math.abs(point.x) < (point.y - neckline) * COLLAR_OPENING) {
         // Into the open collar: onto the nearer side of its V.
         const side = point.x < 0 ? -1 : 1;
         const k = COLLAR_OPENING;
-        const along = (side * point.x * k + (point.y - NECKLINE)) / (k * k + 1);
+        const along = (side * point.x * k + (point.y - neckline)) / (k * k + 1);
         point.x = side * k * along;
-        point.y = Math.min(NECKLINE + along, COLLAR_TOP);
-      } else point.y = Math.min(point.y, COLLAR_TOP);
+        point.y = Math.min(neckline + along, collarTop);
+      } else point.y = Math.min(point.y, collarTop);
     },
-    drape(points, body) {
+    drape(points, body, cut) {
       envelop(
-        points.filter((point) => Math.abs(point.x) <= LOOSE.shoulder),
+        points.filter((point) => Math.abs(point.x) <= cut.shoulder),
         body.torso,
+        cut,
       );
       widenSleeves(
-        points.filter((point) => Math.abs(point.x) > LOOSE.shoulder),
+        points.filter((point) => Math.abs(point.x) > cut.shoulder),
         body.arm,
-        (point) => LOOSE.sleeveRadius + LOOSE.sleeveFlare * (Math.abs(point.x) - LOOSE.shoulder),
+        (point) => LOOSE.sleeveRadius + LOOSE.sleeveFlare * (Math.abs(point.x) - cut.shoulder),
       );
     },
   },
   trousers: {
     thickness: 0.01,
-    material: () =>
-      new THREE.MeshStandardMaterial({
-        color: PALETTE.outfit.trousers,
-        roughness: 0.9,
-        side: THREE.DoubleSide,
-      }),
-    hem(point) {
-      point.y = Math.max(point.y, ANKLE);
+    material: (style) => style.trousers,
+    hem(point, cut) {
+      point.y = Math.max(point.y, cut.legEnd);
     },
-    drape(points, body) {
+    drape(points, body, cut) {
       for (const side of [-1, 1]) {
-        const leg = points.filter((point) => Math.sign(point.x) === side && point.y < LOOSE.crotch);
-        hang(leg, (y) => body.leg(side, y), LOOSE.crotch, LOOSE.legTaper);
+        const leg = points.filter((point) => Math.sign(point.x) === side && point.y < cut.crotch);
+        hang(leg, (y) => body.leg(side, y), cut.crotch, LOOSE.legTaper);
       }
     },
   },
@@ -457,7 +505,8 @@ function offTheLegs(body: THREE.SkinnedMesh, geometry: THREE.BufferGeometry) {
  * Dresses `body`: adds the shirt and trousers as skinned meshes beside it, and takes away the skin they or the shoes
  * wholly cover (so it cannot poke through), but for the arms, which go on into the open sleeves.
  */
-export function dress(body: THREE.SkinnedMesh) {
+export function dress(body: THREE.SkinnedMesh, style: OutfitStyle = playerOutfit(), scale = 1) {
+  const cut = cutFor(style, scale);
   const geometry = body.geometry.clone();
   const index = geometry.getIndex()!;
   const position = geometry.getAttribute('position');
@@ -486,13 +535,13 @@ export function dress(body: THREE.SkinnedMesh) {
 
   const point = new THREE.Vector3();
   const bones = Array.from({ length: position.count }, (_, i) => strongestBone(body, i).name);
-  const covers = bones.map((bone, i) => coverAt(bone, point.fromBufferAttribute(position, i)));
+  const covers = bones.map((bone, i) => coverAt(bone, point.fromBufferAttribute(position, i), cut));
   // The arms go on into the sleeves as far as anyone can see into them: a sleeve is open. Further in, by the shoulder
   // (which bends unlike the sleeve over it), the skin is taken away as under the rest of the shirt.
   const hidden = covers.map(
     (cover, i) =>
       cover !== undefined &&
-      !(bones[i]!.startsWith('upperarm_') && Math.abs(point.fromBufferAttribute(position, i).x) > SLEEVE_END - ARM_IN_SLEEVE),
+      !(bones[i]!.startsWith('upperarm_') && Math.abs(point.fromBufferAttribute(position, i).x) > cut.sleeveEnd - ARM_IN_SLEEVE),
   );
 
   // A garment takes every triangle that touches it; the skin keeps every triangle not wholly hidden.
@@ -518,10 +567,10 @@ export function dress(body: THREE.SkinnedMesh) {
     for (const id of new Set(welded.flat())) {
       const first = firsts[id]!;
       const at = new THREE.Vector3().fromBufferAttribute(position, first);
-      if (covers[first] !== garment) hem(at);
+      if (covers[first] !== garment) hem(at, cut);
       points.set(id, at);
     }
-    drape([...points.values()], landmarks);
+    drape([...points.values()], landmarks, cut);
     smooth(points, welded);
     const normals = normalsOf(points, welded);
     for (const [id, at] of points) at.addScaledVector(normals.get(id)!, thickness);
@@ -539,7 +588,7 @@ export function dress(body: THREE.SkinnedMesh) {
     shell.setAttribute('skinIndex', skin.index);
     shell.setAttribute('skinWeight', skin.weight);
     shell.setIndex(triangles[garment]);
-    const mesh = new THREE.SkinnedMesh(shell, material());
+    const mesh = new THREE.SkinnedMesh(shell, material(style));
     mesh.name = garment;
     mesh.frustumCulled = false;
     mesh.bind(body.skeleton, body.bindMatrix);

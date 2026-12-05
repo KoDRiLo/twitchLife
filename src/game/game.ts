@@ -18,6 +18,7 @@ import { isOutOfDepth } from './water';
 import { crashDamage, DROWNING_DAMAGE_PER_SECOND, fallDamage } from './damage';
 import { createTimeOfDay, TIME_OF_DAY } from './timeOfDay';
 import { DESTINATION_REACHED } from './destination';
+import { createPedestrians } from './pedestrians';
 
 export * from './model';
 export { PLAYER_SHAPE, RUN_SPEED, WALK_SPEED } from './player';
@@ -26,6 +27,7 @@ export { DUMMY_SHAPE, PROP_SHAPES, type PropShape } from './targets';
 export type { PropKind } from './district';
 export { FIXTURE_SHAPES, fixtureRotation, type Fixture, type FixtureKind } from './fixtures';
 export type { Vec3 } from './geometry';
+export { PEDESTRIAN_SHAPE, WALKING as PEDESTRIAN_WALKING, type PedestrianSnapshot, type PedestrianState } from './pedestrians';
 
 const PLAYER_MAX_HEALTH = 100;
 /**
@@ -185,6 +187,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   });
   const standing = () => !drowning && player.onGround;
   const targets = createTargets(world, layout);
+  const pedestrians = createPedestrians(world, layout);
   const combat = createCombat(world, player, targets);
   const updateLook = (input: InputFrame) => {
     look.yaw = angleBetween(0, look.yaw + input.look.yaw);
@@ -277,6 +280,10 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         vehicle.respawn.step(tick + 1, { inVehicle: seat.vehicle === vehicle, feet: player.feet() }, emit);
       }
       targets.step(tick + 1, emit);
+      pedestrians.step(
+        { feet: seat.seated() ? seat.seatPosition() : player.feet(), look, ...(!seat.seated() && { collider: player.collider }) },
+        timeOfDay.minutes,
+      );
       for (const vehicle of vehicles) {
         vehicle.body.step(driving(input, vehicle));
         ram(vehicle.body);
@@ -336,6 +343,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         })),
         dummies: targets.dummies(),
         props: targets.props(),
+        pedestrians: pedestrians.snapshot(),
         look: { ...look },
         timeOfDay: timeOfDay.minutes,
         ...(destination && { destination }),

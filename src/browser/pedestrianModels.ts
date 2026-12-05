@@ -1,0 +1,215 @@
+import * as THREE from 'three';
+import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { lerpAngle } from '../game/angles';
+import { PEDESTRIAN_WALKING, type PedestrianSnapshot } from '../game/game';
+import { childNamed } from './assets';
+import { bonePosition } from './bindPose';
+import { dress, KNEE, type OutfitStyle } from './outfit';
+import { fittedClips } from './playerModel';
+import { PALETTE } from './scenery/palette';
+import { putOnShoes } from './shoes';
+import { seededRandom, pick } from '../game/random';
+
+const COLOURS = PALETTE.pedestrians;
+
+/** A hairstyle (none: bald), and whether a beard may go with it. */
+interface HairStyle {
+  hair: string | undefined;
+  beard: boolean;
+}
+
+/**
+ * Each body a Pedestrian may have: its mesh, the material its hair and eyebrows share, and the hairstyles it may wear,
+ * each with whether a beard may go with it (none goes with the parting: that is the Player's look).
+ */
+const BODIES = {
+  male: {
+    body: 'SuperHero_Male',
+    hairMaterial: 'MI_Hair_1',
+    styles: [
+      { hair: 'Hair_SimpleParted', beard: false },
+      { hair: 'Hair_Buzzed', beard: true },
+      { hair: 'Hair_Long', beard: true },
+      { hair: undefined, beard: true },
+    ],
+    beard: 'Hair_Beard',
+  },
+  female: {
+    body: 'Superhero_Female',
+    hairMaterial: 'MI_Hair_2',
+    styles: [
+      { hair: 'Hair_Buns', beard: false },
+      { hair: 'Hair_BuzzedFemale', beard: false },
+      { hair: 'Hair_Long', beard: false },
+    ],
+    beard: undefined,
+  },
+} as const satisfies Record<string, { body: string; hairMaterial: string; styles: readonly HairStyle[]; beard: string | undefined }>;
+type Sex = keyof typeof BODIES;
+/** Every hairstyle mesh in the models: a Pedestrian shows one of them (and a beard, maybe), the rest stay hidden. */
+const HAIR = /^Hair_/;
+
+/** The clothes: short sleeves this far out along the arm (m, on the Player's body), and trousers or shorts. */
+const SLEEVE_END = 0.3;
+const LEG_ENDS = { trousers: 0.1, shorts: KNEE } as const;
+type Legs = keyof typeof LEG_ENDS;
+/** How likely a Pedestrian is to wear shorts, and a man a beard (where his hair allows one). */
+const SHORTS_CHANCE = 0.45;
+const BEARD_CHANCE = 0.35;
+
+/** The moves they play (kept by tools/build_player_assets.py), and the ground speed Walk_Loop covers (m/s, from its root motion). */
+const MOVES = { walk: 'Walk_Loop', idle: 'Idle_Loop' } as const;
+const WALK_ANIMATION_SPEED = 0.975;
+/** How fast a Pedestrian blends between standing and walking (1/s); below this speed (m/s) it stands. */
+const BLEND_RATE = 6;
+const STANDING_SPEED = 0.2;
+
+/** One body dressed in one cut of clothes, to copy for each Pedestrian: its figure, and its moves fitted to it. */
+interface Template {
+  figure: THREE.Object3D;
+  clips: Map<string, THREE.AnimationClip>;
+  stride: number;
+}
+
+interface PedestrianView {
+  object: THREE.Group;
+  mixer: THREE.AnimationMixer;
+  walk: THREE.AnimationAction;
+  idle: THREE.AnimationAction;
+  stride: number;
+  /** 0 standing … 1 walking. */
+  walking: number;
+  materials: THREE.Material[];
+}
+
+/** The figure of `model`, its materials its own, the body drawn from the front only (as the Player's). */
+function figureOf(model: GLTF) {
+  const figure = clone(model.scene);
+  figure.rotation.y = Math.PI; // the model faces +Z
+  return figure;
+}
+
+/**
+ * The Pedestrians as the snapshot has them: each a man or a woman out of the two models, dressed in a T-shirt and
+ * trousers or shorts, with their own skin tone, hairstyle and colours (all picked from their id, so the same every
+ * time), walking or standing as the game says.
+ */
+export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
+  const group = new THREE.Group();
+  // How tall each body is against the Player's (the male body): the clothes are cut to it.
+  const headHeight = (figure: THREE.Object3D, sex: Sex) => {
+    const body = childNamed(figure, BODIES[sex].body, 'A Pedestrian model') as THREE.SkinnedMesh;
+    return bonePosition(body, body.skeleton.getBoneByName('Head')!).y;
+  };
+  const maleHead = headHeight(figureOf(models.male), 'male');
+  const placeholder = () => new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide });
+
+  const templates = new Map<string, Template>();
+  for (const sex of Object.keys(BODIES) as Sex[]) {
+    for (const legs of Object.keys(LEG_ENDS) as Legs[]) {
+      const figure = figureOf(models[sex]);
+      const body = childNamed(figure, BODIES[sex].body, 'A Pedestrian model') as THREE.SkinnedMesh;
+      const style: OutfitStyle = { shirt: placeholder(), trousers: placeholder(), sleeveEnd: SLEEVE_END, legEnd: LEG_ENDS[legs] };
+      putOnShoes(body);
+      dress(body, style, headHeight(figure, sex) / maleHead);
+      const { clips, stride } = fittedClips(moves, figure);
+      templates.set(`${sex} ${legs}`, { figure, clips, stride });
+    }
+  }
+
+  /** A new Pedestrian's figure, dressed and coloured for `id`. */
+  const create = (id: number): PedestrianView => {
+    const random = seededRandom(id * 7919 + 17);
+    const sex: Sex = random() < 0.5 ? 'male' : 'female';
+    const legs: Legs = random() < SHORTS_CHANCE ? 'shorts' : 'trousers';
+    const template = templates.get(`${sex} ${legs}`)!;
+    const kind = BODIES[sex];
+    const style: HairStyle = pick<HairStyle>(random, kind.styles);
+    const beard = style.beard && kind.beard !== undefined && random() < BEARD_CHANCE;
+    const colours = {
+      skin: pick(random, COLOURS.skins),
+      hair: pick(random, COLOURS.hair),
+      shirt: pick(random, COLOURS.shirts),
+      trousers: pick(random, COLOURS.trousers),
+    };
+
+    const figure = clone(template.figure);
+    const materials: THREE.Material[] = [];
+    figure.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return;
+      if (HAIR.test(node.name)) node.visible = node.name === style.hair || (beard && node.name === (kind.beard as string | undefined));
+      const original = node.material as THREE.MeshStandardMaterial;
+      const colour =
+        original.name === kind.hairMaterial
+          ? colours.hair
+          : node.name === kind.body
+            ? colours.skin
+            : node.name === 'shirt'
+              ? colours.shirt
+              : node.name === 'trousers'
+                ? colours.trousers
+                : undefined;
+      if (colour === undefined) return;
+      const material = original.clone();
+      if (typeof colour === 'string') material.color.set(colour);
+      else material.color.setRGB(...colour);
+      if (node.name === kind.body) material.side = THREE.FrontSide;
+      node.material = material;
+      materials.push(material);
+    });
+    const object = new THREE.Group();
+    object.add(figure);
+    group.add(object);
+
+    const mixer = new THREE.AnimationMixer(figure);
+    const walk = mixer.clipAction(template.clips.get(MOVES.walk)!);
+    const idle = mixer.clipAction(template.clips.get(MOVES.idle)!);
+    // Not all in step: each starts its walk somewhere else in it.
+    walk.time = random() * walk.getClip().duration;
+    idle.time = random() * idle.getClip().duration;
+    walk.play();
+    idle.play();
+    return { object, mixer, walk, idle, stride: template.stride, walking: 1, materials };
+  };
+
+  const views = new Map<number, PedestrianView>();
+  const from = new THREE.Vector3();
+  const to = new THREE.Vector3();
+
+  return {
+    object: group,
+
+    update(previous: PedestrianSnapshot[], current: PedestrianSnapshot[], alpha: number, seconds: number) {
+      const before = new Map(previous.map((pedestrian) => [pedestrian.id, pedestrian]));
+      const here = new Set<number>();
+      for (const pedestrian of current) {
+        here.add(pedestrian.id);
+        let view = views.get(pedestrian.id);
+        if (!view) {
+          view = create(pedestrian.id);
+          views.set(pedestrian.id, view);
+        }
+        const last = before.get(pedestrian.id) ?? pedestrian;
+        to.set(pedestrian.position.x, pedestrian.position.y, pedestrian.position.z);
+        view.object.position.lerpVectors(from.set(last.position.x, last.position.y, last.position.z), to, alpha);
+        view.object.rotation.y = lerpAngle(last.facing, pedestrian.facing, alpha);
+
+        const walking = pedestrian.state === 'walking' && pedestrian.speed > STANDING_SPEED ? 1 : 0;
+        view.walking += (walking - view.walking) * Math.min(1, BLEND_RATE * seconds);
+        view.walk.setEffectiveWeight(view.walking);
+        view.idle.setEffectiveWeight(1 - view.walking);
+        // The walk plays as fast as they go, so the feet keep to the ground.
+        view.walk.setEffectiveTimeScale(Math.max(pedestrian.speed, PEDESTRIAN_WALKING.speed * 0.5) / (WALK_ANIMATION_SPEED * view.stride));
+        view.mixer.update(seconds);
+      }
+      for (const [id, view] of views) {
+        if (here.has(id)) continue;
+        group.remove(view.object);
+        view.mixer.stopAllAction();
+        for (const material of view.materials) material.dispose();
+        views.delete(id);
+      }
+    },
+  };
+}

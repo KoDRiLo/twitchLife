@@ -7,7 +7,8 @@ Every third-party asset in the game is CC0 (public domain): free to use, credit 
 | Asset | Used for | Author | Source | Licence |
 |---|---|---|---|---|
 | Universal Base Characters (Standard, free part) — `Superhero_Male_FullBody` (dark skin texture, with its eyes and eyebrows), hairstyle `Hair_SimpleParted`, `Hair_Beard` | The Player's character (`public/models/player/character.glb`) | Quaternius | https://quaternius.itch.io/universal-base-characters | CC0 1.0 (`public/models/player/LICENSE-characters.txt`) |
-| Universal Animation Library (Standard, free part) | The Player's moves (`public/models/player/animations.glb`) | Quaternius | https://quaternius.itch.io/universal-animation-library | CC0 1.0 (`public/models/player/LICENSE-animations.txt`) |
+| Universal Base Characters (Standard, free part) — `Superhero_Male_FullBody` and `Superhero_Female_FullBody` (dark textures, with their eyes and eyebrows), hairstyles `Hair_SimpleParted`, `Hair_Buzzed`, `Hair_BuzzedFemale`, `Hair_Long`, `Hair_Buns`, `Hair_Beard` | The Pedestrians (`public/models/pedestrians/`) | Quaternius | https://quaternius.itch.io/universal-base-characters | CC0 1.0 (`public/models/pedestrians/LICENSE-characters.txt`) |
+| Universal Animation Library (Standard, free part) | The Player's and the Pedestrians' moves (`public/models/player/animations.glb`) | Quaternius | https://quaternius.itch.io/universal-animation-library | CC0 1.0 (`public/models/player/LICENSE-animations.txt`) |
 | Car Kit 3.1 — every car model (25) | The Vehicles (`public/models/car/`) | Kenney (www.kenney.nl) | https://kenney.nl/assets/car-kit | CC0 1.0 (`public/models/car/LICENSE.txt`) |
 
 The Player's two files are built from the packs by `tools/build_player_assets.py`: the body, hair and beard are put on

@@ -39,6 +39,24 @@ export const PALETTE = {
     lensTop: '#ff4fb4',
     lensBottom: '#8a4dff',
   },
+  /**
+   * The Pedestrians: tints laid over the skin (linear RGB multipliers on the pack's own: over 1 lightens it), hair colours, and the colours of their
+   * shirts and trousers or shorts. None is the Player's: no Hawaiian print, no light-blue trousers, no dark brown hair
+   * with a parting and a beard.
+   */
+  pedestrians: {
+    skins: [
+      [1.6, 1.5, 1.42],
+      [1.42, 1.3, 1.2],
+      [1.2, 1.1, 1.02],
+      [1, 1, 1],
+      [0.78, 0.7, 0.66],
+      [0.58, 0.5, 0.47],
+    ] as [number, number, number][],
+    hair: ['#1c1714', '#2e221c', '#5a3a26', '#8a5a34', '#c9a066', '#e3c98f', '#9a9590', '#7a2e1c'],
+    shirts: ['#f4f1ea', '#1f2433', '#d9435a', '#2f7d6d', '#e8b730', '#5b4fc4', '#ff8fb1', '#3d8fd1', '#e86f2c', '#7c8a3a', '#2b2b2b', '#c7e0f0'],
+    trousers: ['#2a2f45', '#3b3530', '#d6c9a8', '#5c6b4a', '#1b1b1f', '#7a5a43', '#e9e4da', '#4a5568'],
+  },
   /** Target Dummies: a sandbag body on a post, with a neon target. */
   dummy: { body: '#d9b98a', post: '#3a2a3a', target: '#ff2e88' },
   /** Breakable Props. */

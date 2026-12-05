@@ -124,7 +124,7 @@ export function createLayer(mixer: THREE.AnimationMixer, clips: Map<string, THRE
  * The moves, fitted to the character: they were made on a figure with shorter legs, so the pelvis' movement is scaled
  * to the character's own hip height (bones otherwise only turn, keeping the character's proportions).
  */
-function fittedClips(moves: GLTF, figure: THREE.Object3D) {
+export function fittedClips(moves: GLTF, figure: THREE.Object3D) {
   const hips = childNamed(figure, PELVIS, 'The Player model').position.length();
   const scale = hips / childNamed(moves.scene, PELVIS, 'The Player moves').position.length();
   const clips = new Map(

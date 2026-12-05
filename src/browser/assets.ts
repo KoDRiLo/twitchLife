@@ -8,13 +8,16 @@ const MODELS = {
   player: 'models/player/character.glb',
   /** …and the moves it plays, made for the same skeleton. */
   playerMoves: 'models/player/animations.glb',
+  /** The Pedestrians: a man and a woman, each with every hairstyle they may wear; they play the Player's moves. */
+  pedestrianMale: 'models/pedestrians/male.glb',
+  pedestrianFemale: 'models/pedestrians/female.glb',
   /** Each kind of Vehicle's body and wheels, named after it. */
   ...Object.fromEntries(VEHICLE_KINDS.map((kind) => [kind, `models/car/${kind}.glb`])),
   /** The Sea Rocks round Lighthouse Island, one rock for each kind. */
   seaRocks: 'models/rocks/sea-rocks.glb',
   /** The anchors at a container ship's bow. */
   anchor: 'models/ship/anchor.glb',
-} as Record<'player' | 'playerMoves' | 'seaRocks' | 'anchor' | VehicleKind, string>;
+} as Record<'player' | 'playerMoves' | 'pedestrianMale' | 'pedestrianFemale' | 'seaRocks' | 'anchor' | VehicleKind, string>;
 
 export type Assets = Record<keyof typeof MODELS, GLTF>;
 

@@ -1,11 +1,16 @@
-"""Builds the Player's character and animation files from Quaternius' CC0 packs.
+"""Builds the Player's and the Pedestrians' character and animation files from Quaternius' CC0 packs.
 
-character.glb: the Universal Base Characters male body with a hairstyle and beard (one skeleton), textures shrunk
-to 1024 px (colour as JPEG), the roughness map and unused vertex attributes dropped.
-animations.glb: the Universal Animation Library skeleton and only the clips the game plays; tracks reduced to bone
-rotations and the pelvis' movement, so the clips keep the character's own proportions.
+player/character.glb: the Universal Base Characters male body with a hairstyle and beard (one skeleton), textures
+shrunk to 1024 px (colour as JPEG), the roughness map and unused vertex attributes dropped.
+pedestrians/male.glb, pedestrians/female.glb: each body the same way, with every hairstyle a Pedestrian of it may
+wear (the game shows one of them).
+player/animations.glb: the Universal Animation Library skeleton and only the clips the game plays; tracks reduced to
+bone rotations and the pelvis' movement, so the clips keep the character's own proportions. The Pedestrians play them
+too.
 
-usage: python3 -I tools/build_player_assets.py BODY.gltf HAIR.gltf BEARD.gltf UAL.glb OUT_DIR
+usage: python3 -I tools/build_player_assets.py BASE_CHARACTERS_DIR UAL.glb MODELS_DIR
+  BASE_CHARACTERS_DIR: the "Universal Base Characters[Standard]" folder out of its zip; UAL.glb: the Universal
+  Animation Library's "Unreal-Godot/UAL1_Standard.glb"; MODELS_DIR: public/models.
 """
 import io, json, os, struct, sys
 from PIL import Image
@@ -14,11 +19,20 @@ TEXTURE_SIZE = 1024
 # The pack's roughness map is left out; the body takes this roughness instead (materials that set one keep theirs).
 BODY_ROUGHNESS = 0.7
 KEEP_ATTRIBUTES = {'POSITION', 'NORMAL', 'TEXCOORD_0', 'JOINTS_0', 'WEIGHTS_0'}
-# The animations the game plays: keep in step with the clip names in src/browser/playerModel.ts.
+# The animations the game plays: keep in step with the clip names in src/browser/playerModel.ts and
+# src/browser/pedestrianModels.ts.
 CLIPS = {
     'Idle_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Jump_Loop', 'Jump_Land', 'Swim_Idle_Loop', 'Interact',
     'Sitting_Exit', 'Punch_Jab', 'Punch_Cross', 'Push_Loop', 'Pistol_Idle_Loop', 'Pistol_Aim_Neutral',
-    'Pistol_Shoot', 'Pistol_Reload',
+    'Pistol_Shoot', 'Pistol_Reload', 'Walk_Loop', 'Hit_Chest', 'Death01',
+}
+# Each character: its body, and the hairstyles it wears (the Player's all at once; a Pedestrian's one or two of them).
+BODIES = 'Base Characters/Godot - UE'
+HAIR = 'Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)'
+CHARACTERS = {
+    'player/character.glb': ('Superhero_Male_FullBody', ['Hair_SimpleParted', 'Hair_Beard']),
+    'pedestrians/male.glb': ('Superhero_Male_FullBody', ['Hair_SimpleParted', 'Hair_Buzzed', 'Hair_Long', 'Hair_Beard']),
+    'pedestrians/female.glb': ('Superhero_Female_FullBody', ['Hair_Buns', 'Hair_BuzzedFemale', 'Hair_Long']),
 }
 # glTF and GLB numbers.
 ARRAY_BUFFER, ELEMENT_ARRAY_BUFFER = 34962, 34963
@@ -204,6 +218,9 @@ def animations(ual_path, out_path):
 
 
 if __name__ == '__main__':
-    body, hair, beard, ual, out_dir = sys.argv[1:]
-    character(body, [hair, beard], os.path.join(out_dir, 'character.glb'))
-    animations(ual, os.path.join(out_dir, 'animations.glb'))
+    pack, ual, models = sys.argv[1:]
+    for out, (body, hairs) in CHARACTERS.items():
+        os.makedirs(os.path.dirname(os.path.join(models, out)), exist_ok=True)
+        character(os.path.join(pack, BODIES, body + '.gltf'), [os.path.join(pack, HAIR, hair + '.gltf') for hair in hairs],
+                  os.path.join(models, out))
+    animations(ual, os.path.join(models, 'player/animations.glb'))

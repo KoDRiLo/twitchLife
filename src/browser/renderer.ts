@@ -12,6 +12,7 @@ import { createVehicleModel } from './vehicleModel';
 import { createPlayerModel } from './playerModel';
 import type { Assets } from './assets';
 import { createDummyModels } from './dummyModels';
+import { createPedestrianModels } from './pedestrianModels';
 import { createPropModels } from './propModels';
 import { createEffects } from './effects';
 import { createShotEffects } from './shotEffects';
@@ -217,6 +218,9 @@ export function createRenderer(
 
   const muzzle = new THREE.Vector3();
 
+  const pedestrians = createPedestrianModels({ male: assets.pedestrianMale, female: assets.pedestrianFemale }, assets.playerMoves);
+  scene.add(pedestrians.object);
+
   const dummies = createDummyModels(initial.dummies);
   const props = createPropModels(initial.props);
   const effects = createEffects();
@@ -303,6 +307,7 @@ export function createRenderer(
       const seconds = Math.min(0.1, (now - lastFrame) / 1000);
       lastFrame = now;
       dummies.update(current.dummies, seconds);
+      pedestrians.update(previous.pedestrians, current.pedestrians, alpha, seconds);
       props.update(current.props, seconds);
       effects.update(seconds);
       shots.update(seconds);

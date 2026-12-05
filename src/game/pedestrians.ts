@@ -1,0 +1,344 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { angleBetween } from './angles';
+import { SURFACE_TOP, type CityLayout, type DistrictLayout, type WorldLayout } from './district';
+import { tileCentre } from './district';
+import type { Vec3 } from './geometry';
+import { GRAVITY, STEP_SECONDS, type Look } from './model';
+import { clamp } from './numbers';
+import { seededRandom } from './random';
+
+/**
+ * How many Pedestrians there are about the Player: so many by day, so many at night (from `nightFrom` to `nightTo`,
+ * minutes since midnight); none nearer the Player than `nearest` when they appear, nor further than `radius`; and
+ * further than `gone` from the Player, they go.
+ */
+export const PEDESTRIANS = { day: 14, night: 7, nightFrom: 21 * 60, nightTo: 5 * 60, nearest: 30, radius: 80, gone: 92 };
+
+/**
+ * How a Pedestrian walks (m, m/s, s): at so much speed; keeping to the right of its way by between `laneFrom` and
+ * `laneTo` (the street lamps stand further out); taken to have got to a corner within `arrive` of it; stopping a while
+ * (`pause` seconds) at a corner so often (`pauseChance`); turning so fast (rad/s). Something or someone within `ahead`
+ * in its way, it steps aside (by `aside` of its speed); held up for `stuck` seconds, it turns back.
+ */
+export const WALKING = {
+  speed: 1.3,
+  laneFrom: 0.3,
+  laneTo: 1.3,
+  arrive: 0.7,
+  pause: [2, 5] as const,
+  pauseChance: 0.12,
+  turn: 6,
+  ahead: 1.8,
+  aside: 0.8,
+  stuck: 1.2,
+};
+
+/** A Pedestrian's body: a capsule like the Player's, a little slimmer. */
+export const PEDESTRIAN_SHAPE = { radius: 0.3, halfHeight: 0.55, feetToCentre: 0.85 } as const;
+
+/** How far across a road a crossing may reach, in tiles (a road is two tiles wide). */
+const CROSSING_TILES = 4;
+/** How wide the Player's view is taken to be either side of where they look (rad): nobody appears inside it. */
+const VIEW_HALF_ANGLE = (70 * Math.PI) / 180;
+/** The eye height a Pedestrian is seen from, and looked at (m over the feet). */
+const EYE_HEIGHT = 1.6;
+/** How many places a step tries to put a new Pedestrian at, at most. */
+const SPAWN_TRIES = 6;
+const SEED = 1301;
+const CONTROLLER_SKIN = 0.01;
+
+/** A corner of the sidewalks: the middle of a sidewalk tile, and the corners a Pedestrian can walk on to from it. */
+export interface SidewalkNode {
+  position: Vec3;
+  /** The corners next to it along the sidewalk, and over the road at a junction (`crossing`). */
+  next: { node: number; crossing: boolean }[];
+}
+
+const DIRECTIONS = [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+] as const;
+
+/** The Districts of a layout: the City's, or the one District a layout on its own is. */
+const districtsOf = (layout: WorldLayout): DistrictLayout[] =>
+  'districts' in layout ? (layout as CityLayout).districts : 'grid' in layout ? [layout as DistrictLayout] : [];
+
+/**
+ * Where Pedestrians may walk: every sidewalk tile, joined to its neighbours along the sidewalk, and at junctions straight
+ * over the road to the sidewalk opposite: from a tile at the end of its run of sidewalk that way (a block's corner),
+ * never from the middle of a run.
+ */
+export function sidewalkGraph(layout: WorldLayout): SidewalkNode[] {
+  const nodes: SidewalkNode[] = [];
+  for (const district of districtsOf(layout)) {
+    const { kinds, lifts } = district.grid;
+    const at = (row: number, col: number) => kinds[row]?.[col];
+    const sidewalk = (row: number, col: number) => at(row, col) === 'sidewalk';
+    const ids = new Map<string, number>();
+    kinds.forEach((line, row) =>
+      line.forEach((kind, col) => {
+        if (kind !== 'sidewalk') return;
+        const { x, z } = tileCentre(district, row, col);
+        ids.set(`${row},${col}`, nodes.length);
+        nodes.push({ position: { x, y: SURFACE_TOP.sidewalk + (lifts?.[row]?.[col] ?? 0), z }, next: [] });
+      }),
+    );
+    /** A run of sidewalk goes on through (row, col) across the way (dr, dc): it may not be crossed from there. */
+    const midRun = (row: number, col: number, dr: number, dc: number) => sidewalk(row + dc, col + dr) && sidewalk(row - dc, col - dr);
+    for (const [key, id] of ids) {
+      const [row, col] = key.split(',').map(Number) as [number, number];
+      for (const [dr, dc] of DIRECTIONS) {
+        if (sidewalk(row + dr, col + dc)) {
+          nodes[id]!.next.push({ node: ids.get(`${row + dr},${col + dc}`)!, crossing: false });
+          continue;
+        }
+        if (midRun(row, col, dr, dc)) continue;
+        for (let k = 1; k <= CROSSING_TILES; k++) {
+          const [r, c] = [row + dr * k, col + dc * k];
+          if (at(r, c) === 'road') continue;
+          if (k > 1 && sidewalk(r, c) && !midRun(r, c, dr, dc)) nodes[id]!.next.push({ node: ids.get(`${r},${c}`)!, crossing: true });
+          break;
+        }
+      }
+    }
+  }
+  return nodes;
+}
+
+/** What a Pedestrian is doing. */
+export type PedestrianState = 'walking' | 'standing';
+
+export interface PedestrianSnapshot {
+  /** Its own number, never reused: the same one from when it appears until it goes. */
+  id: number;
+  /** Where its feet are. */
+  position: Vec3;
+  /** The way it faces (rad; 0 faces -Z, positive turns left). */
+  facing: number;
+  state: PedestrianState;
+  /** How fast it is going over the ground (m/s). */
+  speed: number;
+}
+
+interface Pedestrian {
+  id: number;
+  body: RAPIER.RigidBody;
+  collider: RAPIER.Collider;
+  /** The corner it came from and the one it is walking to. */
+  from: number;
+  to: number;
+  /** How far right of its way it keeps (m). */
+  lane: number;
+  facing: number;
+  /** Falling (m/s, down negative), and whether it stood on the ground after its last step. */
+  fall: number;
+  grounded: boolean;
+  speed: number;
+  /** Standing still until this many seconds have passed. */
+  standing: number;
+  /** How long it has been held up. */
+  stuck: number;
+}
+
+/** The Player as the Pedestrians see them: where their feet are, where they look, and their body (to look past). */
+export interface Onlooker {
+  feet: Vec3;
+  look: Look;
+  collider?: RAPIER.Collider;
+}
+
+/** The Pedestrians about the Player: they appear out of the Player's sight, walk the sidewalks, and go far away. */
+export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
+  const nodes = sidewalkGraph(layout);
+  const random = seededRandom(SEED);
+  const controller = world.createCharacterController(CONTROLLER_SKIN);
+  controller.enableSnapToGround(0.3);
+  controller.enableAutostep(0.35, 0.2, false);
+  const shape = new RAPIER.Capsule(PEDESTRIAN_SHAPE.halfHeight, PEDESTRIAN_SHAPE.radius);
+  const pedestrians: Pedestrian[] = [];
+  let nextId = 1;
+
+  const feetOf = (pedestrian: Pedestrian): Vec3 => {
+    const centre = pedestrian.body.translation();
+    return { x: centre.x, y: centre.y - PEDESTRIAN_SHAPE.feetToCentre, z: centre.z };
+  };
+  const between = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.z - b.z);
+
+  /** Whether `point` is out of the Player's sight: behind them, or hidden from their eyes by something solid. */
+  const unseen = (point: Vec3, { feet, look, collider }: Onlooker) => {
+    const dx = point.x - feet.x;
+    const dz = point.z - feet.z;
+    const ahead = { x: -Math.sin(look.yaw), z: -Math.cos(look.yaw) };
+    const angle = Math.acos(clamp((dx * ahead.x + dz * ahead.z) / Math.hypot(dx, dz), -1, 1));
+    if (angle > VIEW_HALF_ANGLE) return true;
+    const eye = { x: feet.x, y: feet.y + EYE_HEIGHT, z: feet.z };
+    const target = { x: point.x, y: point.y + EYE_HEIGHT, z: point.z };
+    const length = Math.hypot(target.x - eye.x, target.y - eye.y, target.z - eye.z);
+    const direction = { x: (target.x - eye.x) / length, y: (target.y - eye.y) / length, z: (target.z - eye.z) / length };
+    return world.castRay(new RAPIER.Ray(eye, direction), length, true, undefined, undefined, collider) !== null;
+  };
+
+  /** Puts a new Pedestrian on a corner of the sidewalks that the Player cannot see, if one is free. */
+  const appear = (onlooker: Onlooker) => {
+    const near = nodes.flatMap((node, index) => {
+      const distance = between(node.position, onlooker.feet);
+      return distance >= PEDESTRIANS.nearest && distance <= PEDESTRIANS.radius && node.next.length > 0 ? [index] : [];
+    });
+    for (let tries = 0; tries < SPAWN_TRIES && near.length > 0; tries++) {
+      const from = near[Math.floor(random() * near.length)]!;
+      const node = nodes[from]!;
+      if (!unseen(node.position, onlooker)) continue;
+      const centre = { x: node.position.x, y: node.position.y + PEDESTRIAN_SHAPE.feetToCentre + 0.05, z: node.position.z };
+      if (world.intersectionWithShape(centre, { x: 0, y: 0, z: 0, w: 1 }, shape)) continue;
+      const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(centre.x, centre.y, centre.z));
+      const collider = world.createCollider(RAPIER.ColliderDesc.capsule(PEDESTRIAN_SHAPE.halfHeight, PEDESTRIAN_SHAPE.radius), body);
+      const way = node.next[Math.floor(random() * node.next.length)]!;
+      const to = nodes[way.node]!.position;
+      pedestrians.push({
+        id: nextId++,
+        body,
+        collider,
+        from,
+        to: way.node,
+        lane: WALKING.laneFrom + random() * (WALKING.laneTo - WALKING.laneFrom),
+        facing: Math.atan2(-(to.x - node.position.x), -(to.z - node.position.z)),
+        fall: 0,
+        grounded: false,
+        speed: 0,
+        standing: 0,
+        stuck: 0,
+      });
+      return true;
+    }
+    return false;
+  };
+
+  const go = (pedestrian: Pedestrian) => {
+    world.removeRigidBody(pedestrian.body);
+    pedestrians.splice(pedestrians.indexOf(pedestrian), 1);
+  };
+
+  /** Where `pedestrian` heads for: the corner it walks to, kept to the right of its way by its lane. */
+  const aim = (pedestrian: Pedestrian) => {
+    const a = nodes[pedestrian.from]!.position;
+    const b = nodes[pedestrian.to]!.position;
+    const length = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    // Right of the way from a to b (yaw 0 faces -Z): (-dz, dx) turned.
+    const right = { x: -(b.z - a.z) / length, z: (b.x - a.x) / length };
+    return { x: b.x + right.x * pedestrian.lane, y: b.y, z: b.z + right.z * pedestrian.lane };
+  };
+
+  /** On at a corner: on along the sidewalk or over the road, any way but back (unless there is no other). */
+  const onwards = (pedestrian: Pedestrian) => {
+    const node = nodes[pedestrian.to]!;
+    const ways = node.next.filter(({ node: next }) => next !== pedestrian.from);
+    const way = ways.length > 0 ? ways[Math.floor(random() * ways.length)]! : { node: pedestrian.from };
+    pedestrian.from = pedestrian.to;
+    pedestrian.to = way.node;
+    if (random() < WALKING.pauseChance) pedestrian.standing = WALKING.pause[0] + random() * (WALKING.pause[1] - WALKING.pause[0]);
+  };
+
+  /** Others (the Player too) in the way from `feet` along `heading`, within reach ahead: which side to step to (+1 right), or 0. */
+  const sidestep = (feet: Vec3, heading: { x: number; z: number }, others: Vec3[]) => {
+    for (const other of others) {
+      const dx = other.x - feet.x;
+      const dz = other.z - feet.z;
+      const forward = dx * heading.x + dz * heading.z;
+      if (forward <= 0.05 || forward > WALKING.ahead) continue;
+      const across = dx * -heading.z + dz * heading.x;
+      if (Math.abs(across) < PEDESTRIAN_SHAPE.radius * 2 + 0.25) return 1;
+    }
+    return 0;
+  };
+
+  const walk = (pedestrian: Pedestrian, others: Vec3[]) => {
+    const feet = feetOf(pedestrian);
+    let wanted = { x: 0, z: 0 };
+    if (pedestrian.standing > 0) {
+      pedestrian.standing -= STEP_SECONDS;
+    } else {
+      let target = aim(pedestrian);
+      if (between(feet, target) < WALKING.arrive) {
+        onwards(pedestrian);
+        target = aim(pedestrian);
+      }
+      if (pedestrian.standing <= 0) {
+        const dx = target.x - feet.x;
+        const dz = target.z - feet.z;
+        const length = Math.hypot(dx, dz) || 1;
+        const heading = { x: dx / length, z: dz / length };
+        const aside = sidestep(feet, heading, others) * WALKING.aside;
+        // Right of the heading: (-z, x).
+        const x = heading.x + -heading.z * aside;
+        const z = heading.z + heading.x * aside;
+        const norm = Math.hypot(x, z);
+        wanted = { x: (x / norm) * WALKING.speed, z: (z / norm) * WALKING.speed };
+      }
+    }
+
+    pedestrian.fall = pedestrian.grounded ? 0 : pedestrian.fall + GRAVITY * STEP_SECONDS;
+    controller.computeColliderMovement(pedestrian.collider, {
+      x: wanted.x * STEP_SECONDS,
+      y: pedestrian.fall * STEP_SECONDS,
+      z: wanted.z * STEP_SECONDS,
+    });
+    const moved = controller.computedMovement();
+    pedestrian.grounded = controller.computedGrounded();
+    const centre = pedestrian.body.translation();
+    pedestrian.body.setNextKinematicTranslation({ x: centre.x + moved.x, y: centre.y + moved.y, z: centre.z + moved.z });
+
+    const going = Math.hypot(moved.x, moved.z) / STEP_SECONDS;
+    pedestrian.speed = going;
+    if (wanted.x !== 0 || wanted.z !== 0) {
+      const turn = angleBetween(pedestrian.facing, Math.atan2(-wanted.x, -wanted.z));
+      const most = WALKING.turn * STEP_SECONDS;
+      pedestrian.facing = angleBetween(0, pedestrian.facing + clamp(turn, -most, most));
+      // Held up (a lamp, a hydrant, someone who will not give way): after a while, back the way it came.
+      pedestrian.stuck = going < WALKING.speed * 0.3 ? pedestrian.stuck + STEP_SECONDS : 0;
+      if (pedestrian.stuck > WALKING.stuck) {
+        [pedestrian.from, pedestrian.to] = [pedestrian.to, pedestrian.from];
+        pedestrian.lane = WALKING.laneFrom + random() * (WALKING.laneTo - WALKING.laneFrom);
+        pedestrian.stuck = 0;
+      }
+    } else {
+      pedestrian.stuck = 0;
+    }
+  };
+
+  return {
+    /** How many Pedestrians there should be about the Player at the Time of Day `minutes`. */
+    wanted(minutes: number) {
+      const night = minutes >= PEDESTRIANS.nightFrom || minutes < PEDESTRIANS.nightTo;
+      return night ? PEDESTRIANS.night : PEDESTRIANS.day;
+    },
+
+    /** One step: those too far away go, new ones appear out of sight (up to as many as are wanted), and all walk on. */
+    step(onlooker: Onlooker, minutes: number) {
+      for (const pedestrian of [...pedestrians]) {
+        if (between(feetOf(pedestrian), onlooker.feet) > PEDESTRIANS.gone) go(pedestrian);
+      }
+      const wanted = this.wanted(minutes);
+      while (pedestrians.length < wanted && appear(onlooker));
+      const everyone = [...pedestrians.map(feetOf), onlooker.feet];
+      for (const pedestrian of pedestrians) {
+        const mine = feetOf(pedestrian);
+        walk(
+          pedestrian,
+          everyone.filter((other) => other.x !== mine.x || other.z !== mine.z),
+        );
+      }
+    },
+
+    snapshot(): PedestrianSnapshot[] {
+      return pedestrians.map((pedestrian) => ({
+        id: pedestrian.id,
+        position: feetOf(pedestrian),
+        facing: pedestrian.facing,
+        state: pedestrian.standing > 0 ? 'standing' : 'walking',
+        speed: pedestrian.speed,
+      }));
+    },
+  };
+}

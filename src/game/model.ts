@@ -2,6 +2,7 @@ import type { PropKind } from './district';
 import type { Quat, Vec3 } from './geometry';
 import type { Locomotion } from './player';
 import type { VehicleKind } from './vehicleTypes';
+import type { PedestrianSnapshot } from './pedestrians';
 
 /** Fixed simulation step: every `step` advances the world by exactly this many seconds. */
 export const STEP_SECONDS = 1 / 60;
@@ -163,6 +164,8 @@ export interface GameSnapshot {
   vehicles: VehicleSnapshot[];
   dummies: DummySnapshot[];
   props: PropSnapshot[];
+  /** The Pedestrians about the Player. */
+  pedestrians: PedestrianSnapshot[];
   /** Where the Player looks. */
   look: Look;
   /** The Time of Day: minutes since midnight, 0 up to 1440 (see timeOfDay.ts). */
