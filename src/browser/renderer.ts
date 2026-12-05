@@ -16,12 +16,12 @@ import { createPropModels } from './propModels';
 import { createEffects } from './effects';
 import { createShotEffects } from './shotEffects';
 import type { FrameView } from './loop';
-import { createSky, SUN_DIRECTION } from './scenery/sky';
 import { createOcean } from './scenery/ocean';
 import { seabedHeight } from '../game/water';
 import { createBuildings } from './scenery/buildings';
 import { createMall } from './scenery/mall';
 import { createHomes } from './scenery/home';
+import { createDayAndNight } from './dayAndNight';
 import { createParkingGarages } from './scenery/parkingGarage';
 import { createHospitals } from './scenery/hospital';
 import { createStreetDressing } from './scenery/streetDressing';
@@ -154,22 +154,10 @@ export function createRenderer(
   webgl.toneMappingExposure = 1.05;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(PALETTE.fog, FOG_NEAR, FOG_FAR);
-
-  const sky = createSky();
-  scene.add(sky);
-  // Reflections (water, glass) come from the sky itself.
-  const pmrem = new THREE.PMREMGenerator(webgl);
-  const skyOnly = new THREE.Scene();
-  skyOnly.add(createSky());
-  scene.environment = pmrem.fromScene(skyOnly, 0.02).texture;
-  scene.environmentIntensity = 0.6;
-  pmrem.dispose();
-
-  scene.add(new THREE.HemisphereLight(PALETTE.skyLight, PALETTE.groundLight, 1.1));
-  const sunLight = new THREE.DirectionalLight(PALETTE.sunLight, 2.4);
-  sunLight.position.copy(SUN_DIRECTION).multiplyScalar(100).setY(45);
-  scene.add(sunLight);
+  const fog = new THREE.Fog('#000000', FOG_NEAR, FOG_FAR);
+  scene.fog = fog;
+  // The sky, its light and the City's lights, all as the Time of Day has them.
+  const dayAndNight = createDayAndNight(scene, webgl, fog);
 
   const ground = createGround(city);
   const buildings = createBuildings(city);
@@ -205,6 +193,8 @@ export function createRenderer(
   // Every Vehicle, in the snapshot's order (it never changes).
   const vehicles = initial.vehicles.map(({ kind }) => createVehicleModel(assets[kind], VEHICLE_TYPES[kind]));
   for (const vehicle of vehicles) scene.add(vehicle.object);
+  dayAndNight.collectCityLights();
+  dayAndNight.update(initial.timeOfDay, new THREE.Vector3());
 
   const thirdPerson = new ThirdPersonCamera(new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 1000), [
     ...ground.children,
@@ -308,8 +298,7 @@ export function createRenderer(
       const opacity = cameraDistance < SEE_THROUGH_DISTANCE ? 0.25 : 1;
       character.setOpacity(opacity);
 
-      // The sky follows the camera so its horizon never comes closer.
-      sky.position.copy(thirdPerson.camera.position);
+      dayAndNight.update(current.timeOfDay, thirdPerson.camera.position);
       const sinceStart = (performance.now() - startTime) / 1000;
       ocean.update(sinceStart);
       island.update(sinceStart);

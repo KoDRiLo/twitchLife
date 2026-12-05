@@ -14,6 +14,10 @@ export interface DebugHandle {
   pause(): void;
   resume(): void;
   step(input?: InputFrame): GameSnapshot;
+  /** Sets the Time of Day: "HH:MM", or minutes since midnight. */
+  setTimeOfDay(time: string | number): void;
+  /** Stops the Time of Day where it is (true), or lets it run on (false). */
+  freezeTimeOfDay(frozen?: boolean): void;
 }
 
 declare global {
@@ -56,6 +60,12 @@ export function installDebugHandle(game: Game): DebugBridge {
       requireLoop().stepOnce(input);
       return game.snapshot();
     },
+    setTimeOfDay(time) {
+      if (typeof time === 'number') return game.setTimeOfDay(time);
+      const [hours, minutes] = time.split(':').map(Number);
+      game.setTimeOfDay((hours ?? 0) * 60 + (minutes ?? 0));
+    },
+    freezeTimeOfDay: (frozen = true) => game.freezeTimeOfDay(frozen),
   };
 
   return {

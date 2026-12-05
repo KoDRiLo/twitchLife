@@ -1,13 +1,31 @@
 import * as THREE from 'three';
 import type { Solid } from '../../game/district';
 
-/** Unlit material bright enough to bloom: neon tubes, lamp globes, the sun. */
-export function glowMaterial(color: string, intensity: number, options: { fog?: boolean } = {}) {
-  return new THREE.MeshBasicMaterial({
+/**
+ * Unlit material bright enough to bloom: neon tubes, lamp globes, lit windows. Unless `cityLight` is false (a muzzle
+ * flash, a Target Dummy's target), it is one of the City's lights, which dim by day: see `cityLightOf`.
+ */
+export function glowMaterial(color: string, intensity: number, options: { fog?: boolean; cityLight?: boolean } = {}) {
+  const material = new THREE.MeshBasicMaterial({
     color: new THREE.Color(color).multiplyScalar(intensity),
     toneMapped: false,
     fog: options.fog ?? true,
   });
+  // Plain numbers: a cloned material copies its userData through JSON.
+  if (options.cityLight ?? true) material.userData.cityLight = { color: material.color.toArray() };
+  return material;
+}
+
+/**
+ * The City's light `material` is, as it is at full brightness: a glowMaterial (its colour), or a material lit by its
+ * `emissiveMap` (a facade's lit windows, a sign: its emissive intensity); undefined if it is not one.
+ */
+export function cityLightOf(material: THREE.Material): { color?: number[]; emissiveIntensity?: number } | undefined {
+  if (material.userData.cityLight) return material.userData.cityLight;
+  if (material instanceof THREE.MeshStandardMaterial && material.emissiveMap) {
+    return (material.userData.cityLight = { emissiveIntensity: material.emissiveIntensity });
+  }
+  return undefined;
 }
 
 /** A box geometry occupying a solid's box, turned with it (the Bridge's ramps are). */

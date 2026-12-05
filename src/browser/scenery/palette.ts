@@ -1,17 +1,30 @@
 import type { SurfaceKind } from '../../game/district';
 
-/** Coral Bay's sunset palette: our own synthwave colours (see ADR 0001). Every scenery colour lives here. */
+/** Coral Bay's palette: our own synthwave colours (see ADR 0001). Every scenery colour lives here. */
 export const PALETTE = {
-  skyTop: '#1d0b3a',
-  skyMiddle: '#7b2a7a',
-  skyLow: '#ff6f61',
-  horizon: '#ffb26b',
-  sun: '#ffd27a',
-  /** Close to the horizon colour, so distant ground fades into the sky without a seam. */
-  fog: '#f39a78',
-  sunLight: '#ffad73',
-  skyLight: '#ffc2e0',
-  groundLight: '#3a2050',
+  /**
+   * The sky and the light over the City at each turn of the Time of Day (see daylight.ts for when): `sun` is the glow
+   * round the sun (the moon's, at night); `fog` is close to `horizon`, so distant ground fades into the sky without a
+   * seam; `sunLight` is the moon's light at night.
+   */
+  sky: {
+    sunset: {
+      skyTop: '#1d0b3a', skyMiddle: '#7b2a7a', skyLow: '#ff6f61', horizon: '#ffb26b', sun: '#ffd27a',
+      fog: '#f39a78', sunLight: '#ffad73', skyLight: '#ffc2e0', groundLight: '#3a2050',
+    },
+    night: {
+      skyTop: '#05031a', skyMiddle: '#170c3c', skyLow: '#2f1757', horizon: '#4a2266', sun: '#9fb8ff',
+      fog: '#2a1745', sunLight: '#8ea6ff', skyLight: '#5a4c9e', groundLight: '#120a22',
+    },
+    dawn: {
+      skyTop: '#232466', skyMiddle: '#7d56a8', skyLow: '#ff98b0', horizon: '#ffc79e', sun: '#ffe2a8',
+      fog: '#e9aaa6', sunLight: '#ffc6a0', skyLight: '#e2c8f0', groundLight: '#3a2a55',
+    },
+    day: {
+      skyTop: '#1f74d1', skyMiddle: '#4fc0ea', skyLow: '#9fe6f2', horizon: '#ffd6e6', sun: '#fff3d4',
+      fog: '#f2d6e6', sunLight: '#fff0da', skyLight: '#cdeeff', groundLight: '#6a5878',
+    },
+  },
   sea: '#167a8c',
   /** The sea over the shallows, where the sand shows through. */
   seaShallow: '#4fd6cf',

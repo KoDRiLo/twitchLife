@@ -67,6 +67,8 @@
         font-weight: 800; letter-spacing: 0.06em; color: #fff; text-shadow: 0 0 12px #ff3d8b, 0 0 28px #ff3d8b; }
       #map-hint { position: absolute; bottom: 2.5%; left: 0; right: 0; text-align: center; font-weight: 700;
         color: #ffe3f3; text-shadow: 0 0 8px #25d9e6; }
+      #hud-clock { margin-bottom: 4px; font-size: 20px; font-weight: 800; color: #9ff4ff; text-shadow: 0 0 8px #22e5ff;
+        text-align: right; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
       #hud-health { font-size: 24px; font-weight: 800; color: #ff7aa8; text-shadow: 0 0 8px #ff3d8b; text-align: right; }
       #hud-heart { display: inline-block; }
       /* A blow: the heart jumps. Little Health left: it is red and beats slowly. */
@@ -83,7 +85,7 @@
     <div id="fade"></div>
     <div id="death">ВІДКИНУВСЯ</div>
     <canvas id="minimap" hidden></canvas>
-    <div id="hud"><div id="hud-health"><span id="hud-heart">♥</span> <span id="hud-health-value"></span></div><div id="hud-weapon"></div><div id="hud-ammo"></div></div>
+    <div id="hud"><div id="hud-clock"></div><div id="hud-health"><span id="hud-heart">♥</span> <span id="hud-health-value"></span></div><div id="hud-weapon"></div><div id="hud-ammo"></div></div>
     <div id="crosshair" hidden></div>
     <div id="hud-hint" hidden></div>
     <div id="map-screen" hidden>

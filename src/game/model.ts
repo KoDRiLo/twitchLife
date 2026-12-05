@@ -165,6 +165,8 @@ export interface GameSnapshot {
   props: PropSnapshot[];
   /** Where the Player looks. */
   look: Look;
+  /** The Time of Day: minutes since midnight, 0 up to 1440 (see timeOfDay.ts). */
+  timeOfDay: number;
 }
 
 /** What a Player's Damage came from. */

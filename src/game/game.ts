@@ -15,6 +15,7 @@ import { createCombat } from './combat';
 import { createVehicleRespawn } from './vehicleRespawn';
 import { isOutOfDepth } from './water';
 import { crashDamage, DROWNING_DAMAGE_PER_SECOND, fallDamage } from './damage';
+import { createTimeOfDay, TIME_OF_DAY } from './timeOfDay';
 
 export * from './model';
 export { PLAYER_SHAPE, RUN_SPEED, WALK_SPEED } from './player';
@@ -53,6 +54,10 @@ export interface Game {
   snapshot(): GameSnapshot;
   /** Returns every event since the last call, oldest first, and forgets them. */
   drainEvents(): GameEvent[];
+  /** Sets the Time of Day, in minutes since midnight (for checks and the dev handle, not for the Player). */
+  setTimeOfDay(minutes: number): void;
+  /** Stops the Time of Day where it is, or lets it run on again. */
+  freezeTimeOfDay(frozen: boolean): void;
 }
 
 let rapierReady: Promise<void> | undefined;
@@ -129,6 +134,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
       emit({ type: 'player-died', tick: tick + 1, cause });
     }
   };
+  const timeOfDay = createTimeOfDay();
   /** After Death: the Player stands up again at the nearest player-respawn Landmark, with full Health. */
   const respawn = () => {
     // Out of the Vehicle they died in, which stays where it is.
@@ -143,6 +149,8 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     drowningFeetY = undefined;
     death = undefined;
     fallingFrom = undefined;
+    // Time has passed while they were away: the Time of Day jumps on.
+    timeOfDay.jump(TIME_OF_DAY.afterDeath);
     emit({ type: 'respawn', tick: tick + 1, subject: 'player', landmark: spot.name });
   };
   /** The highest the Player's feet have been since they last stood on the ground (where they stood, if higher). */
@@ -220,6 +228,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
 
   return {
     step(input) {
+      timeOfDay.pass(STEP_SECONDS);
       if (death) {
         death.secondsLeft -= STEP_SECONDS;
         if (death.secondsLeft <= 0) respawn();
@@ -305,7 +314,11 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         dummies: targets.dummies(),
         props: targets.props(),
         look: { ...look },
+        timeOfDay: timeOfDay.minutes,
       };
     },
+
+    setTimeOfDay: (minutes) => timeOfDay.set(minutes),
+    freezeTimeOfDay: (frozen) => timeOfDay.freeze(frozen),
   };
 }

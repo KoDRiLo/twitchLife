@@ -17,7 +17,7 @@ const MAX_TRACERS = 8;
 export function createShotEffects() {
   const object = new THREE.Group();
 
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), glowMaterial(PALETTE.pistol.flash, 6));
+  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), glowMaterial(PALETTE.pistol.flash, 6, { cityLight: false }));
   flash.visible = false;
   const flashLight = new THREE.PointLight(PALETTE.pistol.flash, 0, 6);
   object.add(flash, flashLight);

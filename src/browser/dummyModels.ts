@@ -31,7 +31,7 @@ export function createDummyModels(initial: DummySnapshot[]) {
   const ringGeometry = new THREE.TorusGeometry(DUMMY_SHAPE.radius * 0.55, 0.04, 6, 20);
   const bodyMaterial = new THREE.MeshStandardMaterial({ color: PALETTE.dummy.body, roughness: 0.95, flatShading: true });
   const postMaterial = new THREE.MeshStandardMaterial({ color: PALETTE.dummy.post, roughness: 0.6 });
-  const targetMaterial = glowMaterial(PALETTE.dummy.target, 2.2);
+  const targetMaterial = glowMaterial(PALETTE.dummy.target, 2.2, { cityLight: false });
 
   const views = new Map<LandmarkName, DummyView>();
   for (const dummy of initial) {

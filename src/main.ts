@@ -34,6 +34,7 @@ async function main() {
   const renderer = createRenderer(canvas, city, game.snapshot(), assets);
   const input = createKeyboardMouseInput(canvas);
   const hud = createHud({
+    clock: element('#hud-clock'),
     health: element('#hud-health'),
     heart: element('#hud-heart'),
     healthValue: element('#hud-health-value'),

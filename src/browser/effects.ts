@@ -43,7 +43,7 @@ export function createEffects() {
     const key = `${colour}/${glow}`;
     let found = batches.get(key);
     if (!found) {
-      const mesh = new THREE.InstancedMesh(geometry, glowMaterial(colour, glow), MAX_PARTICLES_PER_COLOUR);
+      const mesh = new THREE.InstancedMesh(geometry, glowMaterial(colour, glow, { cityLight: false }), MAX_PARTICLES_PER_COLOUR);
       mesh.count = 0;
       mesh.frustumCulled = false;
       object.add(mesh);

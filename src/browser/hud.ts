@@ -1,4 +1,5 @@
 import type { GameSnapshot, Weapon } from '../game/game';
+import { clockText } from '../game/timeOfDay';
 
 const WEAPON_LABELS: Record<Weapon, string> = { fists: '✊ Кулаки', pistol: '🔫 Пістолет' };
 /** Below this much Health the heart turns red and beats. */
@@ -25,6 +26,7 @@ function ammoText({ player }: GameSnapshot): string {
 
 /** Heads-up display; only reads snapshots. */
 export function createHud(elements: {
+  clock: HTMLElement;
   health: HTMLElement;
   heart: HTMLElement;
   healthValue: HTMLElement;
@@ -38,8 +40,14 @@ export function createHud(elements: {
   let shownHealth: number | undefined;
   let shownHint: string | undefined;
   let shownWeapon: Weapon | undefined;
+  let shownClock: string | undefined;
   return {
     update(snapshot) {
+      const clock = clockText(snapshot.timeOfDay);
+      if (clock !== shownClock) {
+        shownClock = clock;
+        elements.clock.textContent = clock;
+      }
       const { health, movement } = snapshot.player;
       if (health !== shownHealth) {
         // A blow makes the heart jump (Drowning's steady loss does not).
