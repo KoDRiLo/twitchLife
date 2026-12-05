@@ -93,6 +93,18 @@ describe('The Home', () => {
     expect(where(game).y).toBeCloseTo(home!.upstairs, 1);
   });
 
+  it('a handrail runs up the stairs along their open side: low down, below the upper floor, walking south, the Player stays on them', async () => {
+    const [bottom] = home!.stairs;
+    const game = await startingAt({ x: bottom!.center.x - bottom!.halfExtents.x - 1, z: bottom!.center.z });
+    hold(game, NO_INPUT, 0.5);
+    const foot = bottom!.center.x - bottom!.halfExtents.x;
+    travel(game, EAST, walking, ({ x }) => x > foot + 0.9, 6);
+    const climbed = where(game).y;
+    expect(climbed - home!.floor).toBeGreaterThan(0.4);
+    travel(game, SOUTH, walking, () => false, 1.5);
+    expect(where(game).y).toBeGreaterThan(climbed - 0.4);
+  });
+
   it('the sports car waits in the garage, facing out, and drives out through the open garage door onto the street', async () => {
     const game = await startingAt({ x: split + 1.2, z: garage.center.z });
     hold(game, NO_INPUT, 1);
@@ -116,13 +128,18 @@ describe("The Home's rooms", () => {
   /** Where a piece stands, in metres from the house's north-west corner. */
   const placed = (kind: string) => furniture.filter((piece) => piece.kind === kind).map(({ box }) => ({ x: box.center.x - west, z: box.center.z - north }));
 
-  it('downstairs: a bathroom, a dressing room, and a hall with two sofas round a low table', () => {
-    expect(onFloor(home!.floor).sort()).toEqual(['coffee-table', 'shower', 'sink', 'sofa', 'sofa', 'toilet', 'wardrobe'].sort());
+  it('downstairs: a bathroom, a dressing room with a laundry basket, and a hall with two sofas round a low table, plants in pots', () => {
+    expect(onFloor(home!.floor).sort()).toEqual(
+      ['coffee-table', 'laundry-basket', 'plant', 'plant', 'shower', 'sink', 'sofa', 'sofa', 'toilet', 'wardrobe'].sort(),
+    );
   });
 
   it('upstairs: a hall with a bar and a billiard table, a bedroom with a double bed and a nightstand, one with a single bed and a wardrobe', () => {
     expect(onFloor(home!.upstairs).sort()).toEqual(
-      ['bar', 'bar-shelf', 'bar-stool', 'bar-stool', 'bar-stool', 'billiards', 'double-bed', 'nightstand', 'single-bed', 'wardrobe'].sort(),
+      [
+        'bar', 'bar-shelf', 'bar-stool', 'bar-stool', 'bar-stool', 'billiards', 'desk', 'desk-chair', 'double-bed', 'nightstand', 'plant',
+        'plant', 'plant', 'single-bed', 'wardrobe',
+      ].sort(),
     );
     // The two beds in rooms of their own, along the front, apart.
     const [double] = placed('double-bed');
@@ -130,6 +147,13 @@ describe("The Home's rooms", () => {
     expect(double!.z).toBeGreaterThan(8);
     expect(single!.z).toBeGreaterThan(8);
     expect(Math.abs(double!.x - single!.x)).toBeGreaterThan(4);
+    // The desk and its chair in the second bedroom, with the single bed.
+    for (const kind of ['desk', 'desk-chair']) {
+      const [{ x, z }] = placed(kind) as [{ x: number; z: number }];
+      expect(z, kind).toBeGreaterThan(7.8);
+      expect(x, kind).toBeGreaterThan(6.9);
+      expect(x, kind).toBeLessThan(13.2);
+    }
   });
 
   it('every piece of furniture stands inside the house, clear of every other and of the walls between the rooms', () => {

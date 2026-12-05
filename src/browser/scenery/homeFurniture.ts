@@ -50,6 +50,10 @@ function pieceBuilder(piece: HomeFurniture, into: FurnitureGeometry) {
       if (sideways) geometry.rotateY(Math.PI / 2);
       into.glass.push(place(geometry.translate(x, y, z)));
     },
+    /** Any shape, built in the piece's own frame, in `colour`. */
+    shape(colour: string, geometry: THREE.BufferGeometry) {
+      into.solid.push(tinted(place(geometry), colour));
+    },
     glowBlock(colour: string, sw: number, sh: number, sd: number, x: number, y: number, z: number) {
       addGlow(into, colour, place(new THREE.BoxGeometry(sw, sh, sd).translate(x, y, z)));
     },
@@ -90,7 +94,9 @@ const DRAW: Record<HomeFurniture['kind'], (b: Builder) => void> = {
     block(COLOURS.darkWood, w, 0.05, d, 0, h - 0.025, 0);
     block(COLOURS.darkWood, w - 0.16, 0.03, d - 0.16, 0, 0.12, 0);
     for (const x of [-1, 1]) for (const z of [-1, 1]) block(COLOURS.chrome, 0.04, h - 0.05, 0.04, x * (w / 2 - 0.07), (h - 0.05) / 2, z * (d / 2 - 0.07));
-    block(COLOURS.rug, w + 1.6, 0.01, d + 2.2, 0, 0.015, 0);
+    // The rug, under both sofas and round them, a darker border round it.
+    block(COLOURS.rugBorder, w + 2.8, 0.01, d + 3.6, 0, 0.013, 0);
+    block(COLOURS.rug, w + 2.5, 0.01, d + 3.3, 0, 0.018, 0);
   },
   /** A tall closet: doors a little under a metre wide each, with chrome handles. */
   wardrobe({ w, d, h, block }) {
@@ -177,6 +183,70 @@ const DRAW: Record<HomeFurniture['kind'], (b: Builder) => void> = {
   },
   'single-bed'(b) {
     bed(b, COLOURS.singleBlanket, 1);
+  },
+  /** A desk against the wall: its top on a drawer unit and two legs, a laptop open on it, a lamp. */
+  desk({ w, d, h, block, cylinder, shape }) {
+    block(COLOURS.lightWood, w, 0.04, d, 0, h - 0.02, 0);
+    block(COLOURS.closet, 0.42, h - 0.04, d - 0.06, w / 2 - 0.24, (h - 0.04) / 2, 0);
+    for (const y of [0.22, 0.46]) block(COLOURS.chrome, 0.12, 0.02, 0.02, w / 2 - 0.24, y, d / 2 - 0.02);
+    for (const z of [-1, 1]) block(COLOURS.chrome, 0.04, h - 0.04, 0.04, -w / 2 + 0.05, (h - 0.04) / 2, z * (d / 2 - 0.05));
+    block(COLOURS.laptop, 0.36, 0.02, 0.25, -0.1, h + 0.01, 0.06);
+    shape(COLOURS.laptop, new THREE.BoxGeometry(0.36, 0.24, 0.015).translate(0, 0.12, 0).rotateX(-0.3).translate(-0.1, h + 0.02, -0.07));
+    shape(COLOURS.screen, new THREE.PlaneGeometry(0.32, 0.2).translate(0, 0.12, 0.009).rotateX(-0.3).translate(-0.1, h + 0.02, -0.07));
+    cylinder(COLOURS.chrome, 0.06, 0.02, -w / 2 + 0.18, h + 0.01, -d / 2 + 0.15);
+    cylinder(COLOURS.chrome, 0.012, 0.3, -w / 2 + 0.18, h + 0.16, -d / 2 + 0.15);
+    cylinder(COLOURS.lamp, 0.08, 0.1, -w / 2 + 0.18, h + 0.34, -d / 2 + 0.15, true);
+  },
+  /** An office chair: its seat and back on a post, five feet on castors. */
+  'desk-chair'({ w, d, h, block, cylinder, shape }) {
+    const seat = 0.48;
+    block(COLOURS.chair, w, 0.08, d - 0.05, 0, seat, 0.03);
+    block(COLOURS.chair, w - 0.04, h - seat - 0.05, 0.06, 0, (h + seat) / 2 + 0.02, -d / 2 + 0.05);
+    block(COLOURS.chrome, 0.03, 0.16, 0.03, 0, seat - 0.02, -d / 2 + 0.05);
+    cylinder(COLOURS.chrome, 0.03, seat - 0.1, 0, (seat - 0.1) / 2 + 0.06, 0);
+    for (let i = 0; i < 5; i++) {
+      const turn = (i * 2 * Math.PI) / 5;
+      shape(COLOURS.chrome, new THREE.BoxGeometry(0.03, 0.03, w / 2).translate(0, 0.07, w / 4).rotateY(turn));
+      shape(COLOURS.barBody, new THREE.SphereGeometry(0.03, 8, 6).translate(0, 0.03, w / 2 - 0.02).rotateY(turn));
+    }
+  },
+  /** A big leafy plant in a white pot: earth in the pot, long leaves fanning up and out from its middle. */
+  plant({ w, h, shape }) {
+    const pot = Math.min(w / 2, 0.3);
+    const potHeight = Math.min(0.45, h * 0.35);
+    shape(COLOURS.pot, new THREE.CylinderGeometry(pot, pot * 0.75, potHeight, 16).translate(0, potHeight / 2, 0));
+    shape(COLOURS.earth, new THREE.CylinderGeometry(pot * 0.92, pot * 0.92, 0.02, 16).translate(0, potHeight - 0.03, 0));
+    const leaves = 9;
+    for (let i = 0; i < leaves; i++) {
+      const turn = (i * 2 * Math.PI * 0.382) % (2 * Math.PI) + i * 0.3;
+      const length = (h - potHeight) * (0.65 + 0.35 * ((i * 7) % 5) / 4);
+      const lean = 0.25 + 0.5 * ((i * 3) % 4) / 3;
+      const leaf = new THREE.SphereGeometry(0.5, 8, 6)
+        .scale(0.18, 0.02, 1)
+        .translate(0, 0, 0.5)
+        .scale(1, 1, length)
+        .rotateX(-(Math.PI / 2 - lean))
+        .rotateY(turn)
+        .translate(0, potHeight - 0.02, 0);
+      shape(i % 2 === 0 ? COLOURS.leaf : COLOURS.leafLight, leaf);
+    }
+  },
+  /** A wicker laundry basket, a heap of clothes in it, a sleeve hanging over its rim. */
+  'laundry-basket'({ w, h, shape, sphere, block }) {
+    const r = w / 2 - 0.02;
+    shape(COLOURS.wicker, new THREE.CylinderGeometry(r, r * 0.85, h - 0.08, 16, 1, true).translate(0, (h - 0.08) / 2, 0));
+    shape(COLOURS.wicker, new THREE.CylinderGeometry(r * 0.85, r * 0.85, 0.02, 16).translate(0, 0.01, 0));
+    shape(COLOURS.darkWood, new THREE.TorusGeometry(r, 0.015, 6, 20).rotateX(Math.PI / 2).translate(0, h - 0.08, 0));
+    for (let ring = 1; ring < 4; ring++) {
+      const y = ((h - 0.08) * ring) / 4;
+      const at = r * 0.85 + (r - r * 0.85) * (y / (h - 0.08));
+      shape(COLOURS.darkWood, new THREE.TorusGeometry(at, 0.008, 4, 20).rotateX(Math.PI / 2).translate(0, y, 0));
+    }
+    COLOURS.clothes.forEach((colour, i) => {
+      const turn = i * 2.1;
+      sphere(colour, 0.12, Math.cos(turn) * r * 0.45, h - 0.12 + (i % 2) * 0.05, Math.sin(turn) * r * 0.45);
+    });
+    block(COLOURS.clothes[0]!, 0.08, 0.22, 0.02, r * 0.4, h - 0.18, r + 0.01);
   },
   /** A nightstand with a drawer, a lamp glowing on it. */
   nightstand({ w, d, h, block, cylinder }) {

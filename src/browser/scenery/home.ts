@@ -5,6 +5,7 @@ import type { Box } from '../../game/geometry';
 import { HOME, homeParts, type Home } from '../../game/home';
 import { boxGeometry, glowMaterial, type SolidScenery } from './helpers';
 import { furnitureGeometry } from './homeFurniture';
+import { createPosters } from './homePosters';
 import { PALETTE } from './palette';
 
 const COLOURS = PALETTE.home;
@@ -243,6 +244,29 @@ function createHome(home: Home): SolidScenery {
     glass.push(pane.translate(c.x, (y0 + y1 - 0.05) / 2, c.z));
   }
 
+  // The handrail up the stairs' open side: a glass panel along the slope of the steps under a sloping metal rail, a
+  // post at its foot; level over the top step, where it meets the railing upstairs.
+  {
+    const steps = parts.handrail;
+    const [foot, top] = [steps[0]!, steps[steps.length - 1]!];
+    const z = foot.center.z;
+    const [x0, x1, end] = [foot.center.x - foot.halfExtents.x, top.center.x - top.halfExtents.x, top.center.x + top.halfExtents.x];
+    const [y0, y1] = [foot.center.y - foot.halfExtents.y, top.center.y - top.halfExtents.y];
+    const height = HOME.railing.height;
+    const [run, climb] = [x1 - x0, y1 - y0];
+    const pane = new THREE.PlaneGeometry(run, height - 0.05);
+    const position = pane.getAttribute('position');
+    for (let i = 0; i < position.count; i++) position.setY(i, position.getY(i) + (position.getX(i) / run) * climb);
+    pane.computeVertexNormals();
+    glass.push(pane.translate((x0 + x1) / 2, (y0 + y1 + height - 0.05) / 2, z));
+    const rail = new THREE.BoxGeometry(Math.hypot(run, climb) + 0.04, 0.05, HOME.railing.thickness + 0.04)
+      .rotateZ(Math.atan2(climb, run))
+      .translate((x0 + x1) / 2, (y0 + y1) / 2 + height - 0.025, z);
+    metal.push(rail);
+    cuboid(metal, x1, end + 0.02, y1 + height - 0.05, y1 + height, z - HOME.railing.thickness / 2 - 0.02, z + HOME.railing.thickness / 2 + 0.02);
+    cuboid(metal, x0 - 0.02, x0 + 0.03, floor, y0 + height, z - 0.025, z + 0.025);
+  }
+
   // The front door, open into the house off its hinge at the doorway's west side; the garage door rolled up.
   const leafWidth = door.to - door.from - 0.02;
   const leaf = new THREE.BoxGeometry(leafWidth, door.height - 0.02, DOOR.thickness)
@@ -295,6 +319,7 @@ function createHome(home: Home): SolidScenery {
     mesh(furniture.solid, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 })),
     ...[...furniture.glows].map(([colour, geometries]) => mesh(geometries, glowMaterial(colour, FURNITURE_GLOW))),
   );
+  group.add(createPosters(home));
   // The camera stays on the Player's side of the glass, as of the walls.
   return { group, obstacles: [shell, panes] };
 }
