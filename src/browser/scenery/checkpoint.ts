@@ -30,6 +30,8 @@ const BOOTH = {
   monitor: { width: 0.5, height: 0.32 },
   sign: { width: 1.8, height: 0.42, depth: 0.1 },
 };
+/** How far (m) the booth's trim stands out of its walls. */
+const PROUD = 0.012;
 
 /** Each Checkpoint's barrier, raised, and guard booth; and every chain-link fence, the mesh between galvanised posts. */
 export function createCheckpoints(city: CityLayout): SolidScenery {
@@ -172,6 +174,12 @@ function createBooth({ booth, side, door, desk: deskBox }: Checkpoint): SolidSce
     into.push(new THREE.BoxGeometry(xb - xa, y1 - y0, zb - za).translate((xa + xb) / 2, (y0 + y1) / 2, (za + zb) / 2));
   };
   const band = top - 0.22;
+  /**
+   * A piece of trim: as `box`, but standing PROUD out of the walls on every side, so none of its faces lies in the
+   * same plane as a wall's, where the two would flicker through each other in stripes.
+   */
+  const trimBox = (a0: number, a1: number, y0: number, y1: number, za: number, zb: number) =>
+    box(trim, a0 - PROUD, a1 + PROUD, y0, y1, za - PROUD, zb + PROUD);
 
   // The walls under the windows (but the doorway), and the whole of the back wall.
   box(shell, -hx, hx, bottom, bottom + sill, z0, z0 + wall);
@@ -180,15 +188,15 @@ function createBooth({ booth, side, door, desk: deskBox }: Checkpoint): SolidSce
   box(shell, -hx, doorA0, bottom, top, z1 - wall, z1);
   box(shell, doorA1, hx, bottom, bottom + sill, z1 - wall, z1);
   // The band under the roof, round the windows and over the doorway; the pillars; a stripe along the sills.
-  box(trim, -hx, hx, band, top, z0, z0 + wall);
-  box(trim, -hx, hx, band, top, z1 - wall, z1);
-  box(trim, hx - wall, hx, band, top, z0, z1);
-  box(trim, doorA0, doorA1, bottom + BOOTH.door.height, band, z1 - wall, z1);
-  for (const a of [-hx, hx - pillar]) for (const z of [z0, z1 - pillar]) box(trim, a, a + pillar, bottom, top, z, z + pillar);
-  for (const a of [doorA0, doorA1 - pillar]) box(trim, a, a + pillar, bottom, top, z1 - pillar, z1 + 0.01);
-  box(trim, -hx - 0.01, hx + 0.01, bottom + sill - 0.12, bottom + sill, z0 - 0.01, z0 + wall + 0.01);
-  box(trim, hx - wall - 0.01, hx + 0.01, bottom + sill - 0.12, bottom + sill, z0, z1);
-  box(trim, doorA1, hx + 0.01, bottom + sill - 0.12, bottom + sill, z1 - wall - 0.01, z1 + 0.01);
+  trimBox(-hx, hx, band, top, z0, z0 + wall);
+  trimBox(-hx, hx, band, top, z1 - wall, z1);
+  trimBox(hx - wall, hx, band, top, z0, z1);
+  trimBox(doorA0, doorA1, bottom + BOOTH.door.height, band, z1 - wall, z1);
+  for (const a of [-hx, hx - pillar]) for (const z of [z0, z1 - pillar]) trimBox(a, a + pillar, bottom, top, z, z + pillar);
+  for (const a of [doorA0, doorA1 - pillar]) trimBox(a, a + pillar, bottom, top, z1 - pillar, z1);
+  trimBox(-hx, hx, bottom + sill - 0.12, bottom + sill, z0, z0 + wall);
+  trimBox(hx - wall, hx, bottom + sill - 0.12, bottom + sill, z0, z1);
+  trimBox(doorA1, hx, bottom + sill - 0.12, bottom + sill, z1 - wall, z1);
   const roofSlab = new THREE.BoxGeometry(hx * 2 + roof.overhang * 2, CHECKPOINT.booth.roof, z1 - z0 + roof.overhang * 2).translate(
     center.x,
     top + CHECKPOINT.booth.roof / 2,
@@ -225,7 +233,9 @@ function createBooth({ booth, side, door, desk: deskBox }: Checkpoint): SolidSce
   const floor = new THREE.PlaneGeometry(hx * 2 - wall * 2, z1 - z0 - wall * 2).rotateX(-Math.PI / 2).translate(center.x, bottom + 0.012, center.z);
   const furniture: THREE.BufferGeometry[] = [];
   const deskTop = deskBox.center.y + deskBox.halfExtents.y;
-  const [deskA0, deskA1] = [aOf(deskBox.center.x - deskBox.halfExtents.x), aOf(deskBox.center.x + deskBox.halfExtents.x)].sort((p, q) => p - q) as [number, number];
+  const [deskA0, deskOuter] = [aOf(deskBox.center.x - deskBox.halfExtents.x), aOf(deskBox.center.x + deskBox.halfExtents.x)].sort((p, q) => p - q) as [number, number];
+  // Its solid runs into the wall; drawn, it stops at the wall's inside, so it shows on neither face of it.
+  const deskA1 = Math.min(deskOuter, hx - wall);
   const [deskZ0, deskZ1] = [deskBox.center.z - deskBox.halfExtents.z, deskBox.center.z + deskBox.halfExtents.z];
   box(furniture, deskA0, deskA1, deskTop - 0.05, deskTop, deskZ0, deskZ1);
   box(furniture, deskA0 + 0.03, deskA1 - 0.03, bottom, deskTop - 0.05, deskZ0, deskZ0 + 0.5);
