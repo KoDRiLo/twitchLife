@@ -208,6 +208,19 @@ export type GameEvent =
       direction: Vec3;
       knockback: boolean;
     }
+  /** A Pedestrian took a hit at `point` on its body (facing `normal`), struck along `direction`. */
+  | {
+      type: 'pedestrian-hit';
+      tick: number;
+      pedestrian: number;
+      weapon: Weapon;
+      point: Vec3;
+      normal: Vec3;
+      direction: Vec3;
+      knockback: boolean;
+    }
+  /** A Pedestrian was knocked down (its Health gone, or by Ramming), pushed along `push` (m/s). */
+  | { type: 'pedestrian-knocked-down'; tick: number; pedestrian: number; push: Vec3 }
   /** A Target Dummy was knocked down, pushed along `push` (m/s). */
   | { type: 'dummy-knocked-down'; tick: number; dummy: LandmarkName; push: Vec3 }
   /** A Breakable Prop broke; its pieces fly along `push` (m/s). */
@@ -216,7 +229,7 @@ export type GameEvent =
   | { type: 'street-lamp-knocked-down'; tick: number; lamp: string; position: Vec3; push: Vec3 }
   /**
    * The Pistol fired from `from` along `direction`; `impact` is where the bullet stopped (nothing within range: none),
-   * `target` the Target Dummy or Breakable Prop it hit, if any.
+   * `target` the Target Dummy or Breakable Prop it hit, if any, or `pedestrian` the Pedestrian.
    */
   | {
       type: 'shot';
@@ -225,6 +238,7 @@ export type GameEvent =
       direction: Vec3;
       impact?: { point: Vec3; normal: Vec3 };
       target?: LandmarkName;
+      pedestrian?: number;
     }
   | { type: 'reload-started'; tick: number }
   | { type: 'reload-finished'; tick: number };

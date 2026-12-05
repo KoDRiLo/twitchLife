@@ -54,8 +54,8 @@ export function createShotEffects() {
         object.add(line);
         tracers.push({ line, left: TRACER_SECONDS });
 
-        // Target Dummies take their hits as sparks (see the general effects); walls and ground keep a hole.
-        if (event.impact && !event.target) {
+        // Targets and Pedestrians take their hits as sparks (see the general effects); walls and ground keep a hole.
+        if (event.impact && !event.target && event.pedestrian === undefined) {
           if (holes.length >= MAX_BULLET_HOLES) object.remove(holes.shift()!.mesh);
           const hole = new THREE.Mesh(holeGeometry, holeMaterial);
           normal.copy(event.impact.normal);

@@ -19,6 +19,7 @@ import { crashDamage, DROWNING_DAMAGE_PER_SECOND, fallDamage } from './damage';
 import { createTimeOfDay, TIME_OF_DAY } from './timeOfDay';
 import { DESTINATION_REACHED } from './destination';
 import { createPedestrians } from './pedestrians';
+import { hittables } from './hits';
 
 export * from './model';
 export { PLAYER_SHAPE, RUN_SPEED, WALK_SPEED } from './player';
@@ -39,7 +40,7 @@ const DROWNING_DEPTH = 1.5;
 const SINK_SPEED = 1.5;
 const PITCH_MIN = -1.0;
 const PITCH_MAX = 0.6;
-/** At this ground speed (m/s) or more the Vehicle rams: it smashes through Breakable Props and knocks Target Dummies down. */
+/** At this ground speed (m/s) or more the Vehicle rams: it smashes through Breakable Props and knocks Target Dummies and Pedestrians down. */
 const RAMMING_SPEED = 5;
 /** Ramming looks this many steps ahead along the Vehicle's way, so it breaks what it hits before bumping into it. */
 const RAMMING_LOOKAHEAD_STEPS = 2;
@@ -188,7 +189,9 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   const standing = () => !drowning && player.onGround;
   const targets = createTargets(world, layout);
   const pedestrians = createPedestrians(world, layout);
-  const combat = createCombat(world, player, targets);
+  /** What Fists, the Pistol and Ramming hit: the Targets and the Pedestrians. */
+  const struck = hittables(targets, pedestrians);
+  const combat = createCombat(world, player, struck);
   const updateLook = (input: InputFrame) => {
     look.yaw = angleBetween(0, look.yaw + input.look.yaw);
     look.pitch = clamp(look.pitch + input.look.pitch, PITCH_MIN, PITCH_MAX);
@@ -231,13 +234,13 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     }
   };
 
-  /** At speed a Vehicle breaks the targets it is about to hit, so it goes straight through them. */
+  /** At speed a Vehicle breaks the targets and knocks down the Pedestrians it is about to hit, so it goes straight through them. */
   const ram = (vehicle: (typeof vehicles)[number]['body']) => {
     const velocity = vehicle.velocity();
     if (Math.hypot(velocity.x, velocity.z) < RAMMING_SPEED) return;
     vehicle.touching(scaled(velocity, STEP_SECONDS * RAMMING_LOOKAHEAD_STEPS), RAMMING_MARGIN, (collider) => {
-      const id = targets.at(collider);
-      if (id) targets.damage(id, { damage: Infinity, push: velocity, byVehicle: true }, tick + 1, emit);
+      const hit = struck.at(collider);
+      if (hit) struck.damage(hit, { damage: Infinity, push: velocity, byVehicle: true }, tick + 1, emit);
     });
   };
 

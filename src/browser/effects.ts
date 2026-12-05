@@ -74,9 +74,9 @@ export function createEffects() {
 
     handle(events: GameEvent[]) {
       for (const event of events) {
-        if (event.type === 'target-hit') burst(event.point, event.knockback ? KNOCKBACK_SPARKS : HIT_SPARKS);
+        if (event.type === 'target-hit' || event.type === 'pedestrian-hit') burst(event.point, event.knockback ? KNOCKBACK_SPARKS : HIT_SPARKS);
         if (event.type === 'punch' && !event.hit) burst(event.point, MISS_PUFF);
-        if (event.type === 'shot' && event.impact && !event.target) burst(event.impact.point, RICOCHET);
+        if (event.type === 'shot' && event.impact && !event.target && event.pedestrian === undefined) burst(event.impact.point, RICOCHET);
       }
     },
 

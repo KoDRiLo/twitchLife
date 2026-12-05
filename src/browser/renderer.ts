@@ -285,6 +285,7 @@ export function createRenderer(
     handle(events) {
       character.handle(events);
       dummies.handle(events);
+      pedestrians.handle(events);
       props.handle(events);
       for (const event of events) {
         if (event.type === 'street-lamp-knocked-down') {

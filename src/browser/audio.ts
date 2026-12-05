@@ -314,7 +314,7 @@ export function createAudio(layout: WorldLayout): GameAudio {
             play(event.from, (out, at) => EFFECTS.shot(voice, out, at));
             const { impact } = event;
             // Off a wall or the ground (a Target answers with its own hit), heard once the sound gets back.
-            if (impact && !event.target) {
+            if (impact && !event.target && event.pedestrian === undefined) {
               const echo = distance(event.from, impact.point) / SPEED_OF_SOUND;
               play(impact.point, (out, at) => EFFECTS.ricochet(voice, out, at), echo);
             }
@@ -330,12 +330,18 @@ export function createAudio(layout: WorldLayout): GameAudio {
             if (!event.hit) play(event.point, (out, at) => EFFECTS.whoosh(voice, out, at));
             break;
           case 'target-hit':
+          case 'pedestrian-hit':
             play(event.point, (out, at) =>
               event.weapon === 'fists'
                 ? EFFECTS.punchHit(voice, out, at, event.knockback)
                 : EFFECTS.bulletHit(voice, out, at),
             );
             break;
+          case 'pedestrian-knocked-down': {
+            const pedestrian = latest?.pedestrians.find((candidate) => candidate.id === event.pedestrian);
+            play(pedestrian?.position, (out, at) => EFFECTS.knockedDown(voice, out, at));
+            break;
+          }
           case 'dummy-knocked-down': {
             const dummy = latest?.dummies.find((candidate) => candidate.id === event.dummy);
             play(dummy?.position, (out, at) => EFFECTS.knockedDown(voice, out, at));

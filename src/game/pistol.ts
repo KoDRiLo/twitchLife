@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { along, cross, scaled, unit, type Vec3 } from './geometry';
 import { STEP_SECONDS, type GameEvent, type PistolSnapshot } from './model';
-import type { Targets } from './targets';
+import { hitEvent, type Hittables } from './hits';
 
 const CAPACITY = 12;
 const RELOAD_SECONDS = 1.5;
@@ -24,7 +24,7 @@ function across(forward: Vec3): [Vec3, Vec3] {
  * The Pistol: a 12-round magazine with unlimited reserve; Reloads on R or by itself when empty; fires a ray that stops
  * at the first thing in its way; from the hip, shots stray a little.
  */
-export function createPistol(world: RAPIER.World, targets: Targets, random: () => number) {
+export function createPistol(world: RAPIER.World, hittables: Hittables, random: () => number) {
   let magazine = CAPACITY;
   /** Seconds of the current Reload left; null when not reloading. */
   let reloadLeft: number | null = null;
@@ -58,11 +58,11 @@ export function createPistol(world: RAPIER.World, targets: Targets, random: () =
 
       const hit = world.castRayAndGetNormal(new RAPIER.Ray(from, direction), RANGE, true);
       const impact = hit && { point: along(from, direction, hit.timeOfImpact), normal: { ...hit.normal } };
-      const target = hit ? targets.at(hit.collider) : undefined;
-      emit({ type: 'shot', tick, from, direction, ...(impact && { impact }), ...(target && { target }) });
-      if (target && impact) {
-        emit({ type: 'target-hit', tick, target, weapon: 'pistol', ...impact, direction, knockback: false });
-        targets.damage(target, { damage: DAMAGE, push: scaled(direction, BULLET_PUSH) }, tick, emit);
+      const struck = hit ? hittables.at(hit.collider) : undefined;
+      emit({ type: 'shot', tick, from, direction, ...(impact && { impact }), ...struck });
+      if (struck && impact) {
+        emit(hitEvent(struck, { tick, weapon: 'pistol', ...impact, direction, knockback: false }));
+        hittables.damage(struck, { damage: DAMAGE, push: scaled(direction, BULLET_PUSH) }, tick, emit);
       }
 
       magazine--;

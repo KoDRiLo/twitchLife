@@ -3,7 +3,9 @@ import { angleBetween } from './angles';
 import { SURFACE_TOP, type CityLayout, type DistrictLayout, type WorldLayout } from './district';
 import { tileCentre } from './district';
 import type { Vec3 } from './geometry';
-import { GRAVITY, STEP_SECONDS, type Look } from './model';
+import type { HittablePedestrians } from './hits';
+import { GRAVITY, STEP_SECONDS, type GameEvent, type Look } from './model';
+import type { Blow } from './targets';
 import { clamp } from './numbers';
 import { seededRandom } from './random';
 
@@ -34,7 +36,22 @@ export const WALKING = {
 };
 
 /** A Pedestrian's body: a capsule like the Player's, a little slimmer. */
-export const PEDESTRIAN_SHAPE = { radius: 0.3, halfHeight: 0.55, feetToCentre: 0.85 } as const;
+export const PEDESTRIAN_SHAPE = { radius: 0.3, halfHeight: 0.55, feetToCentre: 0.85, height: 1.7 } as const;
+
+/**
+ * Hits on a Pedestrian: its Health (a Combo of Fists or three Pistol shots take it all; two shots do not); hit and still
+ * standing, it reels for `reel` seconds, shoved along the blow by `shove` of its push, the shove dying away at `settle`
+ * (1/s). Knocked down, it lies `lies` seconds, or less once the Player cannot see it and is `outOfSight` metres off.
+ */
+export const PEDESTRIAN_HEALTH = 70;
+export const HIT = { reel: 0.5, shove: 0.5, settle: 5, lies: 20, outOfSight: 20 };
+/**
+ * A Vehicle too slow to ram a Pedestrian pushes it aside instead, once within `reach` of it: away from the Vehicle at
+ * least `least` m/s, or as fast as the Vehicle goes and `more`.
+ */
+const PUSHED = { reach: 0.15, least: 1.5, more: 1 };
+/** How far above its feet and below its head a blow aims at a Pedestrian (m). */
+const STRIKE_INSET = 0.1;
 
 /** How far across a road a crossing may reach, in tiles (a road is two tiles wide). */
 const CROSSING_TILES = 4;
@@ -109,8 +126,8 @@ export function sidewalkGraph(layout: WorldLayout): SidewalkNode[] {
   return nodes;
 }
 
-/** What a Pedestrian is doing. */
-export type PedestrianState = 'walking' | 'standing';
+/** What a Pedestrian is doing: walking, standing a while, reeling from a hit, or lying knocked down. */
+export type PedestrianState = 'walking' | 'standing' | 'reeling' | 'down';
 
 export interface PedestrianSnapshot {
   /** Its own number, never reused: the same one from when it appears until it goes. */
@@ -142,6 +159,13 @@ interface Pedestrian {
   standing: number;
   /** How long it has been held up. */
   stuck: number;
+  health: number;
+  /** Reeling from a hit for this many seconds more. */
+  reeling: number;
+  /** Pushed (by a blow, a Vehicle), m/s over the ground, dying away. */
+  shove: { x: number; z: number };
+  /** Knocked down: for how long it has lain. */
+  down?: number;
 }
 
 /** The Player as the Pedestrians see them: where their feet are, where they look, and their body (to look past). */
@@ -213,6 +237,9 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
         speed: 0,
         standing: 0,
         stuck: 0,
+        health: PEDESTRIAN_HEALTH,
+        reeling: 0,
+        shove: { x: 0, z: 0 },
       });
       return true;
     }
@@ -260,7 +287,9 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
   const walk = (pedestrian: Pedestrian, others: Vec3[]) => {
     const feet = feetOf(pedestrian);
     let wanted = { x: 0, z: 0 };
-    if (pedestrian.standing > 0) {
+    if (pedestrian.reeling > 0) {
+      pedestrian.reeling -= STEP_SECONDS;
+    } else if (pedestrian.standing > 0) {
       pedestrian.standing -= STEP_SECONDS;
     } else {
       let target = aim(pedestrian);
@@ -283,11 +312,15 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
     }
 
     pedestrian.fall = pedestrian.grounded ? 0 : pedestrian.fall + GRAVITY * STEP_SECONDS;
+    const { shove } = pedestrian;
     controller.computeColliderMovement(pedestrian.collider, {
-      x: wanted.x * STEP_SECONDS,
+      x: (wanted.x + shove.x) * STEP_SECONDS,
       y: pedestrian.fall * STEP_SECONDS,
-      z: wanted.z * STEP_SECONDS,
+      z: (wanted.z + shove.z) * STEP_SECONDS,
     });
+    const settled = Math.exp(-HIT.settle * STEP_SECONDS);
+    shove.x *= settled;
+    shove.z *= settled;
     const moved = controller.computedMovement();
     pedestrian.grounded = controller.computedGrounded();
     const centre = pedestrian.body.translation();
@@ -311,22 +344,87 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
     }
   };
 
+  /** A Vehicle (anything that moves of itself) touching `pedestrian`: it is pushed aside, away from it. */
+  const pushedAside = (pedestrian: Pedestrian) => {
+    const centre = pedestrian.body.translation();
+    const room = new RAPIER.Capsule(PEDESTRIAN_SHAPE.halfHeight, PEDESTRIAN_SHAPE.radius + PUSHED.reach);
+    world.intersectionsWithShape(centre, { x: 0, y: 0, z: 0, w: 1 }, room, (collider) => {
+      const body = collider.parent();
+      if (!body?.isDynamic()) return true;
+      const from = body.translation();
+      const velocity = body.linvel();
+      const [dx, dz] = [centre.x - from.x, centre.z - from.z];
+      const length = Math.hypot(dx, dz) || 1;
+      const speed = Math.max(PUSHED.least, Math.hypot(velocity.x, velocity.z) + PUSHED.more);
+      pedestrian.shove = { x: (dx / length) * speed, z: (dz / length) * speed };
+      return false;
+    });
+  };
+
+  const byCollider = (collider: RAPIER.Collider) =>
+    pedestrians.find((pedestrian) => pedestrian.collider.handle === collider.handle && pedestrian.down === undefined);
+  const byId = (id: number) => pedestrians.find((pedestrian) => pedestrian.id === id && pedestrian.down === undefined);
+
+  /** Knocks `pedestrian` down along `push`: it falls facing back the way the blow came, and lies there. */
+  const knockDown = (pedestrian: Pedestrian, push: Vec3, tick: number, emit: (event: GameEvent) => void) => {
+    pedestrian.health = 0;
+    pedestrian.down = 0;
+    pedestrian.reeling = 0;
+    pedestrian.standing = 0;
+    pedestrian.shove = { x: 0, z: 0 };
+    pedestrian.speed = 0;
+    pedestrian.collider.setEnabled(false);
+    if (Math.hypot(push.x, push.z) > 0) pedestrian.facing = Math.atan2(push.x, push.z);
+    emit({ type: 'pedestrian-knocked-down', tick, pedestrian: pedestrian.id, push: { ...push } });
+  };
+
+  const hits: HittablePedestrians = {
+    at: (collider) => byCollider(collider)?.id,
+    strikePoint(id, from) {
+      const pedestrian = byId(id);
+      if (!pedestrian) return undefined;
+      const feet = feetOf(pedestrian);
+      return { x: feet.x, y: clamp(from.y, feet.y + STRIKE_INSET, feet.y + PEDESTRIAN_SHAPE.height - STRIKE_INSET), z: feet.z };
+    },
+    damage(id: number, blow: Blow, tick: number, emit: (event: GameEvent) => void) {
+      const pedestrian = byId(id);
+      if (!pedestrian) return;
+      pedestrian.health -= blow.damage;
+      if (pedestrian.health <= 0) return knockDown(pedestrian, blow.push, tick, emit);
+      pedestrian.reeling = HIT.reel;
+      pedestrian.shove = { x: blow.push.x * HIT.shove, z: blow.push.z * HIT.shove };
+    },
+  };
+
   return {
+    ...hits,
+
     /** How many Pedestrians there should be about the Player at the Time of Day `minutes`. */
     wanted(minutes: number) {
       const night = minutes >= PEDESTRIANS.nightFrom || minutes < PEDESTRIANS.nightTo;
       return night ? PEDESTRIANS.night : PEDESTRIANS.day;
     },
 
-    /** One step: those too far away go, new ones appear out of sight (up to as many as are wanted), and all walk on. */
+    /**
+     * One step: those too far away go, and those that have lain long enough (or out of the Player's sight); new ones
+     * appear out of sight (up to as many as are wanted); Vehicles push aside those they touch, and all walk on.
+     */
     step(onlooker: Onlooker, minutes: number) {
       for (const pedestrian of [...pedestrians]) {
-        if (between(feetOf(pedestrian), onlooker.feet) > PEDESTRIANS.gone) go(pedestrian);
+        const feet = feetOf(pedestrian);
+        if (between(feet, onlooker.feet) > PEDESTRIANS.gone) go(pedestrian);
+        else if (pedestrian.down !== undefined) {
+          pedestrian.down += STEP_SECONDS;
+          const forgotten = between(feet, onlooker.feet) >= HIT.outOfSight && unseen(feet, onlooker);
+          if (pedestrian.down >= HIT.lies || forgotten) go(pedestrian);
+        }
       }
       const wanted = this.wanted(minutes);
       while (pedestrians.length < wanted && appear(onlooker));
       const everyone = [...pedestrians.map(feetOf), onlooker.feet];
       for (const pedestrian of pedestrians) {
+        if (pedestrian.down !== undefined) continue;
+        pushedAside(pedestrian);
         const mine = feetOf(pedestrian);
         walk(
           pedestrian,
@@ -340,7 +438,7 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
         id: pedestrian.id,
         position: feetOf(pedestrian),
         facing: pedestrian.facing,
-        state: pedestrian.standing > 0 ? 'standing' : 'walking',
+        state: pedestrian.down !== undefined ? 'down' : pedestrian.reeling > 0 ? 'reeling' : pedestrian.standing > 0 ? 'standing' : 'walking',
         speed: pedestrian.speed,
       }));
     },

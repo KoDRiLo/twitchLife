@@ -1,8 +1,8 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { along, groundDistance, scaled, unit, type Vec3 } from './geometry';
-import { STEP_SECONDS, type CombatSnapshot, type ComboStep, type GameEvent, type LandmarkName } from './model';
+import { STEP_SECONDS, type CombatSnapshot, type ComboStep, type GameEvent } from './model';
 import type { PlayerBody } from './player';
-import type { Targets } from './targets';
+import { hitEvent, type Hittables, type Struck } from './hits';
 
 /** The punches of a Combo, in order: how long each lasts, its damage and the fist(s) thrown. The last one knocks back. */
 const COMBO = [
@@ -42,15 +42,15 @@ const comboPunch = (step: Punch['step']) => COMBO[step - 1]!;
  * The Fists Weapon: a Combo of up to three punches, continued by pressing again during a punch or soon after;
  * the third knocks back, a pause resets it.
  */
-export function createFists(world: RAPIER.World, player: PlayerBody, targets: Targets) {
+export function createFists(world: RAPIER.World, player: PlayerBody, hittables: Hittables) {
   let punch: Punch | undefined;
   /** The last finished punch's step, and how long the Combo can still be continued. */
   let lastStep: ComboStep = 0;
   let windowLeft = 0;
 
-  /** Where the fist meets the target `id` (whose body is `collider`), if nothing is in the way from the Player's chest. */
-  const landing = (chest: Vec3, id: LandmarkName, collider: RAPIER.Collider) => {
-    const aim = targets.strikePoint(id, chest);
+  /** Where the fist meets `struck` (whose body is `collider`), if nothing is in the way from the Player's chest. */
+  const landing = (chest: Vec3, struck: Struck, collider: RAPIER.Collider) => {
+    const aim = hittables.strikePoint(struck, chest);
     if (!aim) return undefined;
     const towards = { x: aim.x - chest.x, y: aim.y - chest.y, z: aim.z - chest.z };
     const length = Math.hypot(towards.x, towards.y, towards.z);
@@ -74,30 +74,23 @@ export function createFists(world: RAPIER.World, player: PlayerBody, targets: Ta
     const centre = along({ ...feet, y: feet.y + STRIKE_CENTRE_HEIGHT }, ahead, STRIKE_REACH);
     const reach = new RAPIER.Capsule(STRIKE_HALF_HEIGHT, STRIKE_RADIUS);
 
-    // Standing targets within the strike, nearest first; the first one not behind a wall takes the hit.
-    const candidates: { id: LandmarkName; collider: RAPIER.Collider; distance: number }[] = [];
+    // Standing targets and Pedestrians within the strike, nearest first; the first one not behind a wall takes the hit.
+    const candidates: { struck: Struck; collider: RAPIER.Collider; distance: number }[] = [];
     world.intersectionsWithShape(centre, { x: 0, y: 0, z: 0, w: 1 }, reach, (collider) => {
-      const id = targets.at(collider);
+      const struck = hittables.at(collider);
       const at = collider.translation();
-      if (id) candidates.push({ id, collider, distance: groundDistance(at, feet) });
+      if (struck) candidates.push({ struck, collider, distance: groundDistance(at, feet) });
       return true;
     });
     candidates.sort((a, b) => a.distance - b.distance);
     for (const candidate of candidates) {
-      const landed = landing(chest, candidate.id, candidate.collider);
+      const landed = landing(chest, candidate.struck, candidate.collider);
       if (!landed) continue;
       const { damage } = comboPunch(current.step);
       emit({ type: 'punch', tick, comboStep: current.step, hit: true, point: landed.point });
-      emit({
-        type: 'target-hit',
-        tick,
-        target: candidate.id,
-        weapon: 'fists',
-        ...landed,
-        knockback: current.step === COMBO.length,
-      });
+      emit(hitEvent(candidate.struck, { tick, weapon: 'fists', ...landed, knockback: current.step === COMBO.length }));
       const push = current.step === COMBO.length ? FINISHER_PUSH : PUNCH_PUSH;
-      targets.damage(candidate.id, { damage, push: scaled(landed.direction, push) }, tick, emit);
+      hittables.damage(candidate.struck, { damage, push: scaled(landed.direction, push) }, tick, emit);
       return;
     }
     emit({ type: 'punch', tick, comboStep: current.step, hit: false, point: centre });
