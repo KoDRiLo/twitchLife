@@ -75,8 +75,12 @@ const BEARD_CHANCE = 0.35;
  */
 const MOVES = { walk: 'Walk_Loop', idle: 'Idle_Loop', run: 'Sprint_Loop', hit: 'Hit_Chest', death: 'Death01' } as const;
 const RUN_ANIMATION_SPEED = 8.25;
-/** How fast a flinch and a fall fade in (s). */
-const FLINCH_FADE = 0.08;
+/**
+ * A flinch from a hit: Hit_Chest (a third of a second) played at `pace` of its speed, laid at most `strength` over the
+ * walk or the stand, easing in over `rise` seconds; held at its last pose, it eases out over `fall` seconds.
+ */
+const FLINCH = { pace: 0.6, strength: 0.6, rise: 0.12, fall: 0.35 };
+/** How fast a fall fades in (s). */
 const FALL_FADE = 0.15;
 const WALK_ANIMATION_SPEED = 0.975;
 /** How fast a Pedestrian blends between standing and walking (1/s); below this speed (m/s) it stands. */
@@ -101,6 +105,8 @@ interface PedestrianView {
   stride: number;
   /** It has fallen: only the fall plays, held at its end. */
   down: boolean;
+  /** Seconds since its last flinch began, while it flinches. */
+  flinch?: number;
   /** How much of each it does now, blending towards what it does: walking, running (the rest of 1 is standing). */
   walking: number;
   running: number;
@@ -210,8 +216,10 @@ export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
     const death = mixer.clipAction(template.clips.get(MOVES.death)!);
     for (const once of [hit, death]) {
       once.setLoop(THREE.LoopOnce, 1);
-      once.clampWhenFinished = once === death;
+      once.clampWhenFinished = true;
     }
+    hit.setEffectiveTimeScale(FLINCH.pace);
+    hit.setEffectiveWeight(0);
     return { object, mixer, walk, idle, run, hit, death, stride: template.stride, walking: 1, running: 0, down: false, materials };
   };
 
@@ -219,10 +227,26 @@ export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
   const from = new THREE.Vector3();
   const to = new THREE.Vector3();
 
+  /** How much of the flinch shows now (0 when it does not flinch), `seconds` on since the last frame. */
+  const flinchWeight = (view: PedestrianView, seconds: number) => {
+    if (view.flinch === undefined) return 0;
+    view.flinch += seconds;
+    const played = view.hit.getClip().duration / FLINCH.pace;
+    const out = view.flinch - played;
+    if (out >= FLINCH.fall) {
+      view.flinch = undefined;
+      view.hit.stop();
+      return 0;
+    }
+    const ease = (t: number) => THREE.MathUtils.smoothstep(t, 0, 1);
+    return FLINCH.strength * ease(view.flinch / FLINCH.rise) * (1 - ease(out / FLINCH.fall));
+  };
+
   /** Plays the fall, everything else fading out: it lies at the end of it. */
   const fall = (view: PedestrianView) => {
     if (view.down) return;
     view.down = true;
+    view.flinch = undefined;
     for (const action of [view.walk, view.idle, view.run, view.hit]) action.fadeOut(FALL_FADE);
     view.death.reset().setEffectiveWeight(1).fadeIn(FALL_FADE).play();
   };
@@ -236,7 +260,10 @@ export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
         const view = event.type === 'pedestrian-hit' || event.type === 'pedestrian-knocked-down' ? views.get(event.pedestrian) : undefined;
         if (!view || view.down) continue;
         if (event.type === 'pedestrian-knocked-down') fall(view);
-        else view.hit.reset().setEffectiveWeight(1).fadeIn(FLINCH_FADE).play();
+        else {
+          view.hit.reset().setEffectiveTimeScale(FLINCH.pace).play();
+          view.flinch = 0;
+        }
       }
     },
 
@@ -267,8 +294,10 @@ export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
         const blend = Math.min(1, BLEND_RATE * seconds);
         view.walking += (walking - view.walking) * blend;
         view.running += (running - view.running) * blend;
-        // A flinch plays mostly over the walk or the stand while it lasts.
-        const under = view.hit.isRunning() ? 0.25 : 1;
+        // A flinch plays over the walk or the stand, easing in and out of it.
+        const flinch = flinchWeight(view, seconds);
+        view.hit.setEffectiveWeight(flinch);
+        const under = 1 - flinch;
         view.walk.setEffectiveWeight(view.walking * under);
         view.run.setEffectiveWeight(view.running * under);
         view.idle.setEffectiveWeight(Math.max(0, 1 - view.walking - view.running) * under);
