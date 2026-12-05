@@ -5,8 +5,8 @@ import { PALETTE } from './scenery/palette';
 /**
  * The Player's clothes, made in code on the character's own body: a loose Hawaiian shirt and loose light-blue
  * trousers. Each is a shell cut from the body mesh, hung loose (no muscles showing through), smoothed, standing off
- * the skin and skinned to the same skeleton; the skin they wholly cover is taken away. Positions are in the
- * character's bind pose: metres, Y up, facing +Z, arms out along X.
+ * the skin and skinned to the same skeleton; the skin they wholly cover is taken away, but for the arms in the
+ * sleeves. Positions are in the character's bind pose: metres, Y up, facing +Z, arms out along X.
  */
 
 type Garment = 'shirt' | 'trousers';
@@ -15,6 +15,8 @@ type Cover = Garment | 'shoe';
 
 /** Where the short sleeves end: this far out from the body's middle along the arm (the arm reaches about 0.93). */
 const SLEEVE_END = 0.36;
+/** How far into each sleeve, from its end, the arm's skin is kept (m): as far as anyone can see in. */
+const ARM_IN_SLEEVE = 0.09;
 /** The shirt's hem (m): just over the top of the trousers, above the seat. */
 const HEM = 0.98;
 /** The trousers end here (m), just over the shoes (see shoes.ts; the skin goes on down into them). */
@@ -453,7 +455,7 @@ function offTheLegs(body: THREE.SkinnedMesh, geometry: THREE.BufferGeometry) {
 
 /**
  * Dresses `body`: adds the shirt and trousers as skinned meshes beside it, and takes away the skin they or the shoes
- * wholly cover (so it cannot poke through).
+ * wholly cover (so it cannot poke through), but for the arms, which go on into the open sleeves.
  */
 export function dress(body: THREE.SkinnedMesh) {
   const geometry = body.geometry.clone();
@@ -483,11 +485,17 @@ export function dress(body: THREE.SkinnedMesh) {
   };
 
   const point = new THREE.Vector3();
-  const covers = Array.from({ length: position.count }, (_, i) =>
-    coverAt(strongestBone(body, i).name, point.fromBufferAttribute(position, i)),
+  const bones = Array.from({ length: position.count }, (_, i) => strongestBone(body, i).name);
+  const covers = bones.map((bone, i) => coverAt(bone, point.fromBufferAttribute(position, i)));
+  // The arms go on into the sleeves as far as anyone can see into them: a sleeve is open. Further in, by the shoulder
+  // (which bends unlike the sleeve over it), the skin is taken away as under the rest of the shirt.
+  const hidden = covers.map(
+    (cover, i) =>
+      cover !== undefined &&
+      !(bones[i]!.startsWith('upperarm_') && Math.abs(point.fromBufferAttribute(position, i).x) > SLEEVE_END - ARM_IN_SLEEVE),
   );
 
-  // A garment takes every triangle that touches it; the skin keeps every triangle not wholly covered.
+  // A garment takes every triangle that touches it; the skin keeps every triangle not wholly hidden.
   const triangles: Record<Garment | 'skin', number[]> = {
     shirt: [],
     trousers: [],
@@ -497,7 +505,7 @@ export function dress(body: THREE.SkinnedMesh) {
     const corners = [index.getX(t), index.getX(t + 1), index.getX(t + 2)];
     const covered = corners.map((i) => covers[i]);
     for (const cover of new Set(covered)) if (cover && cover !== 'shoe') triangles[cover].push(...corners);
-    if (covered.some((cover) => !cover)) triangles.skin.push(...corners);
+    if (corners.some((i) => !hidden[i])) triangles.skin.push(...corners);
   }
 
   const { ids, firsts } = weld(position);
