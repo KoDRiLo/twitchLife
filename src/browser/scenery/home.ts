@@ -16,6 +16,8 @@ const COLOURS = PALETTE.home;
 const WINDOW = { width: 1.6, height: 1.6, sill: 0.9, spacing: 3.2 };
 const PICTURE_WINDOW = { width: 2.6, height: 2.3, sill: 0.25 };
 const FRAME = 0.07;
+/** How high a doorway's threshold stands over the floor (m). */
+const THRESHOLD = 0.03;
 const CLEAR = 0.6;
 /** The front door, swung open into the house almost flat against the wall (rad), and how thick it is (m). */
 const DOOR = { open: (170 * Math.PI) / 180, thickness: 0.06 };
@@ -178,6 +180,8 @@ function createHome(home: Home): SolidScenery {
       along(frames, d0, d0 + FRAME, floor, y1, t1 - t0 + 0.02);
       along(frames, d1 - FRAME, d1, floor, y1, t1 - t0 + 0.02);
       along(frames, d0 + FRAME, d1 - FRAME, y1 - FRAME, y1, t1 - t0 + 0.02);
+      // The threshold across its foot, between the jambs, over the wall's whole thickness: low enough to step over unseen.
+      along(frames, d0 + FRAME, d1 - FRAME, floor, floor + THRESHOLD, t1 - t0 + 0.04);
     }
   }
   white.push(...parts.roofs.map(boxGeometry));
