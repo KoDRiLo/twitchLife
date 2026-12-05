@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { lerpAngle } from '../game/angles';
-import { PEDESTRIAN_WALKING, type GameEvent, type PedestrianSnapshot } from '../game/game';
+import { PEDESTRIAN_FLEEING, PEDESTRIAN_WALKING, type GameEvent, type PedestrianSnapshot } from '../game/game';
 import { childNamed } from './assets';
 import { bonePosition } from './bindPose';
 import { dress, KNEE, type OutfitStyle } from './outfit';
@@ -60,9 +60,11 @@ const BEARD_CHANCE = 0.35;
 
 /**
  * The moves they play (kept by tools/build_player_assets.py), and the ground speed Walk_Loop covers (m/s, from its root
- * motion): walking, standing, flinching from a hit (over the rest), and falling down (held at its end, lying).
+ * motion): walking, standing, running (Fleeing), flinching from a hit (over the rest), and falling down (held at its
+ * end, lying).
  */
-const MOVES = { walk: 'Walk_Loop', idle: 'Idle_Loop', hit: 'Hit_Chest', death: 'Death01' } as const;
+const MOVES = { walk: 'Walk_Loop', idle: 'Idle_Loop', run: 'Sprint_Loop', hit: 'Hit_Chest', death: 'Death01' } as const;
+const RUN_ANIMATION_SPEED = 8.25;
 /** How fast a flinch and a fall fade in (s). */
 const FLINCH_FADE = 0.08;
 const FALL_FADE = 0.15;
@@ -83,13 +85,15 @@ interface PedestrianView {
   mixer: THREE.AnimationMixer;
   walk: THREE.AnimationAction;
   idle: THREE.AnimationAction;
+  run: THREE.AnimationAction;
   hit: THREE.AnimationAction;
   death: THREE.AnimationAction;
   stride: number;
   /** It has fallen: only the fall plays, held at its end. */
   down: boolean;
-  /** 0 standing … 1 walking. */
+  /** How much of each it does now, blending towards what it does: walking, running (the rest of 1 is standing). */
   walking: number;
+  running: number;
   materials: THREE.Material[];
 }
 
@@ -178,15 +182,19 @@ export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
     // Not all in step: each starts its walk somewhere else in it.
     walk.time = random() * walk.getClip().duration;
     idle.time = random() * idle.getClip().duration;
+    const run = mixer.clipAction(template.clips.get(MOVES.run)!);
+    run.time = random() * run.getClip().duration;
+    run.setEffectiveWeight(0);
     walk.play();
     idle.play();
+    run.play();
     const hit = mixer.clipAction(template.clips.get(MOVES.hit)!);
     const death = mixer.clipAction(template.clips.get(MOVES.death)!);
     for (const once of [hit, death]) {
       once.setLoop(THREE.LoopOnce, 1);
       once.clampWhenFinished = once === death;
     }
-    return { object, mixer, walk, idle, hit, death, stride: template.stride, walking: 1, down: false, materials };
+    return { object, mixer, walk, idle, run, hit, death, stride: template.stride, walking: 1, running: 0, down: false, materials };
   };
 
   const views = new Map<number, PedestrianView>();
@@ -197,7 +205,7 @@ export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
   const fall = (view: PedestrianView) => {
     if (view.down) return;
     view.down = true;
-    for (const action of [view.walk, view.idle, view.hit]) action.fadeOut(FALL_FADE);
+    for (const action of [view.walk, view.idle, view.run, view.hit]) action.fadeOut(FALL_FADE);
     view.death.reset().setEffectiveWeight(1).fadeIn(FALL_FADE).play();
   };
 
@@ -235,14 +243,20 @@ export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
           view.mixer.update(seconds);
           continue;
         }
-        const walking = pedestrian.state === 'walking' && pedestrian.speed > STANDING_SPEED ? 1 : 0;
-        view.walking += (walking - view.walking) * Math.min(1, BLEND_RATE * seconds);
+        const moving = pedestrian.speed > STANDING_SPEED;
+        const walking = pedestrian.state === 'walking' && moving ? 1 : 0;
+        const running = pedestrian.state === 'fleeing' && moving ? 1 : 0;
+        const blend = Math.min(1, BLEND_RATE * seconds);
+        view.walking += (walking - view.walking) * blend;
+        view.running += (running - view.running) * blend;
         // A flinch plays mostly over the walk or the stand while it lasts.
         const under = view.hit.isRunning() ? 0.25 : 1;
         view.walk.setEffectiveWeight(view.walking * under);
-        view.idle.setEffectiveWeight((1 - view.walking) * under);
+        view.run.setEffectiveWeight(view.running * under);
+        view.idle.setEffectiveWeight(Math.max(0, 1 - view.walking - view.running) * under);
         // The walk plays as fast as they go, so the feet keep to the ground.
         view.walk.setEffectiveTimeScale(Math.max(pedestrian.speed, PEDESTRIAN_WALKING.speed * 0.5) / (WALK_ANIMATION_SPEED * view.stride));
+        view.run.setEffectiveTimeScale(Math.max(pedestrian.speed, PEDESTRIAN_FLEEING.speed * 0.5) / (RUN_ANIMATION_SPEED * view.stride));
         view.mixer.update(seconds);
       }
       for (const [id, view] of views) {

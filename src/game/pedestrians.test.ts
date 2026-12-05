@@ -1,10 +1,12 @@
+import RAPIER from '@dimforge/rapier3d-compat';
 import { describe, expect, it } from 'vitest';
 import { coralBay } from './coralBay';
 import { buildCity, tileAt, tileKindAt, type CityLayout } from './district';
 import { oceanStrip as oceanStripDefinition } from './districts/oceanStrip';
 import { palmGrove as palmGroveDefinition } from './districts/palmGrove';
 import { createGame, NO_INPUT, type Game, type PedestrianSnapshot } from './game';
-import { PEDESTRIAN_SHAPE, PEDESTRIANS, sidewalkGraph } from './pedestrians';
+import { GRAVITY, STEP_SECONDS } from './model';
+import { createPedestrians, FLEEING, PEDESTRIAN_SHAPE, PEDESTRIANS, sidewalkGraph } from './pedestrians';
 import { PLAYER_SHAPE } from './player';
 import { hold, startingIn } from './testing';
 
@@ -190,3 +192,143 @@ describe('Pedestrians', () => {
     expect(game.snapshot().pedestrians).toEqual([]);
   });
 });
+
+/** Turns the look to `yaw` and `pitch` (absolute). */
+const lookTo = (game: Game, yaw: number, pitch: number) => {
+  const { look } = game.snapshot();
+  return { yaw: yaw - look.yaw, pitch: pitch - look.pitch };
+};
+
+/** Fires the Pistol once into the air, from where the Player stands. */
+function shootUp(game: Game) {
+  game.step({ ...NO_INPUT, selectWeapon: 'pistol', look: lookTo(game, 0, 1.2) });
+  game.step({ ...NO_INPUT, attack: true, look: { yaw: 0, pitch: 0 } });
+  game.step(NO_INPUT);
+}
+
+describe('Fleeing', () => {
+  it('a shot into the air sends running from the Player everyone within reach of it, and no one further off', async () => {
+    const game = await onOceanStrip(12 * 60, { col: 22.5, row: 9 });
+    // Long enough for them to have walked in close.
+    hold(game, NO_INPUT, 25);
+    const from = game.snapshot().player.position;
+    const before = new Map(game.snapshot().pedestrians.map(({ id, position }) => [id, ground(position, from)]));
+    shootUp(game);
+    const after = game.snapshot().pedestrians;
+    const near = after.filter(({ id }) => before.get(id)! <= FLEEING.shot - 0.5);
+    const far = after.filter(({ id }) => before.get(id)! >= FLEEING.shot + 0.5);
+    expect(near.length).toBeGreaterThan(0);
+    expect(far.length).toBeGreaterThan(0);
+    for (const { id, state } of near) expect(state, `Pedestrian ${id}`).toBe('fleeing');
+    for (const { id, state } of far) expect(state, `Pedestrian ${id}`).not.toBe('fleeing');
+  });
+
+  it('those Fleeing run from the Player along the sidewalks, crossing only at junctions, never stuck, then walk again once far enough off', async () => {
+    const game = await onOceanStrip(12 * 60, { col: 22.5, row: 9 });
+    hold(game, NO_INPUT, 25);
+    shootUp(game);
+    const player = game.snapshot().player.position;
+    const runners = new Map(
+      game.snapshot().pedestrians.filter(({ state }) => state === 'fleeing').map(({ id, position }) => [id, ground(position, player)]),
+    );
+    expect(runners.size).toBeGreaterThan(0);
+    const { tiles, key } = crossingTiles(city);
+    const calmed = new Map<number, number>();
+    const trail = new Map<number, { x: number; z: number }[]>();
+    for (let step = 0; step < 30 * 60; step++) {
+      game.step(NO_INPUT);
+      for (const { id, position, state, speed } of game.snapshot().pedestrians) {
+        if (!runners.has(id) || calmed.has(id)) continue;
+        if (state !== 'fleeing') {
+          calmed.set(id, ground(position, player));
+          continue;
+        }
+        if (step % 10 === 0) {
+          const kind = tileKindAt(city, position);
+          if (kind === 'road') expect(tiles.has(key(position)), `Pedestrian ${id} on the road`).toBe(true);
+          else expect(kind, `Pedestrian ${id}`).toBe('sidewalk');
+          trail.set(id, [...(trail.get(id) ?? []), position]);
+        }
+        // Running, not walking.
+        if (step > 30) expect(speed, `Pedestrian ${id} at step ${step}`).toBeGreaterThan(0.2);
+      }
+    }
+    // Each got away and calmed down there, further than it started: it ran from the Player, not at them.
+    for (const [id, start] of runners) {
+      const end = calmed.get(id);
+      expect(end, `Pedestrian ${id} still running`).toBeDefined();
+      expect(end!).toBeGreaterThanOrEqual(FLEEING.safe - 0.5);
+      expect(end!).toBeGreaterThan(start);
+      // Never held up for long: every 2 s it got somewhere.
+      const points = trail.get(id) ?? [];
+      for (let i = 12; i < points.length; i += 12) expect(ground(points[i]!, points[i - 12]!), `Pedestrian ${id} stuck`).toBeGreaterThan(2);
+    }
+    // And they walk on at a walk.
+    hold(game, NO_INPUT, 1);
+    for (const { id, state } of game.snapshot().pedestrians) if (runners.has(id)) expect(state).not.toBe('fleeing');
+  });
+
+  it('a punch a Pedestrian stands up to sends it running, and those close by too', async () => {
+    const game = await onOceanStrip(12 * 60, { col: 22.5, row: 9 });
+    hold(game, NO_INPUT, 25);
+    const them = game.snapshot().pedestrians[0]!;
+    game.placePlayer({ x: them.position.x - Math.sin(them.facing) * 0.95, y: them.position.y, z: them.position.z - Math.cos(them.facing) * 0.95 });
+    game.step({ ...NO_INPUT, look: lookTo(game, them.facing + Math.PI, 0) });
+    const struckAt = game.snapshot().pedestrians.find(({ id }) => id === them.id)!.position;
+    const close = game.snapshot().pedestrians.filter(({ id, position }) => id !== them.id && ground(position, struckAt) <= FLEEING.hit - 1);
+    const player = game.snapshot().player.position;
+    const away = game.snapshot().pedestrians.filter(
+      ({ position }) => ground(position, struckAt) > FLEEING.hit + 1 && ground(position, player) > FLEEING.shot,
+    );
+    game.drainEvents();
+    game.step({ ...NO_INPUT, attack: true });
+    hold(game, NO_INPUT, 0.3);
+    expect(game.drainEvents().some((event) => event.type === 'pedestrian-hit' && event.pedestrian === them.id)).toBe(true);
+    // Reeling first, then off.
+    hold(game, NO_INPUT, 0.5);
+    const now = (id: number) => game.snapshot().pedestrians.find((p) => p.id === id)!.state;
+    expect(now(them.id)).toBe('fleeing');
+    for (const { id } of close) expect(now(id), `Pedestrian ${id}`).toBe('fleeing');
+    for (const { id } of away) expect(now(id), `Pedestrian ${id}`).not.toBe('fleeing');
+  });
+
+  it('a Vehicle at speed on the sidewalk sends running those within reach of it; on the road, no one', async () => {
+    await RAPIER.init();
+    const world = new RAPIER.World({ x: 0, y: GRAVITY, z: 0 });
+    world.timestep = STEP_SECONDS;
+    // Flat ground, level with the sidewalks.
+    world.createCollider(RAPIER.ColliderDesc.cuboid(5000, 1, 5000).setTranslation(0, 0.15 - 1, 0));
+    const pedestrians = createPedestrians(world, city);
+    const strip = city.districts.find(({ name }) => name === 'Ocean Strip')!;
+    const feet = { x: strip.centre.x - strip.width / 2 + 22.5 * 6, y: 0.15, z: strip.centre.z - strip.depth / 2 + 9 * 6 };
+    // The Player drives the Vehicle: they are where it is.
+    const run = (seconds: number, speeding: { x: number; y: number; z: number }[] = []) => {
+      for (let step = 0; step < seconds * 60; step++) {
+        pedestrians.step({ feet: speeding[0] ?? feet, look: { yaw: 0, pitch: 0 } }, 12 * 60, { speeding });
+        world.step();
+      }
+    };
+    run(2);
+    const someone = pedestrians.snapshot()[0]!;
+    /** A point `metres` from them where the tile is `kind`. */
+    const beside = (kind: string, metres: number) => {
+      for (let i = 0; i < 16; i++) {
+        const angle = (i / 16) * Math.PI * 2;
+        const point = { x: someone.position.x + Math.cos(angle) * metres, y: 0.6, z: someone.position.z + Math.sin(angle) * metres };
+        if (tileKindAt(city, point) === kind) return point;
+      }
+      throw new Error(`no ${kind} ${metres} m from Pedestrian ${someone.id}`);
+    };
+    const road = beside('road', 4);
+    run(STEP_SECONDS, [road]);
+    expect(pedestrians.snapshot().filter(({ state }) => state === 'fleeing')).toEqual([]);
+    const sidewalk = beside('sidewalk', 3);
+    run(STEP_SECONDS, [sidewalk]);
+    const state = (id: number) => pedestrians.snapshot().find((p) => p.id === id)!.state;
+    expect(state(someone.id)).toBe('fleeing');
+    for (const { id, position } of pedestrians.snapshot()) {
+      if (ground(position, sidewalk) > FLEEING.vehicle + 1.5) expect(state(id), `Pedestrian ${id}`).not.toBe('fleeing');
+    }
+  });
+});
+

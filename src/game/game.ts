@@ -28,7 +28,7 @@ export { DUMMY_SHAPE, PROP_SHAPES, type PropShape } from './targets';
 export type { PropKind } from './district';
 export { FIXTURE_SHAPES, fixtureRotation, type Fixture, type FixtureKind } from './fixtures';
 export type { Vec3 } from './geometry';
-export { PEDESTRIAN_SHAPE, WALKING as PEDESTRIAN_WALKING, type PedestrianSnapshot, type PedestrianState } from './pedestrians';
+export { FLEEING as PEDESTRIAN_FLEEING, PEDESTRIAN_SHAPE, WALKING as PEDESTRIAN_WALKING, type PedestrianSnapshot, type PedestrianState } from './pedestrians';
 
 const PLAYER_MAX_HEALTH = 100;
 /**
@@ -132,7 +132,12 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   let health = PLAYER_MAX_HEALTH;
   let tick = 0;
   let events: GameEvent[] = [];
-  const emit = (event: GameEvent) => events.push(event);
+  /** The events since the Pedestrians last heard: what may scare them. */
+  let unheard: GameEvent[] = [];
+  const emit = (event: GameEvent) => {
+    events.push(event);
+    unheard.push(event);
+  };
   /** Set once the Player's Health runs out: how long until their Respawn. */
   let death: { secondsLeft: number } | undefined;
   /** Takes `amount` of the Player's Health away; at none left, Death. */
@@ -286,7 +291,15 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
       pedestrians.step(
         { feet: seat.seated() ? seat.seatPosition() : player.feet(), look, ...(!seat.seated() && { collider: player.collider }) },
         timeOfDay.minutes,
+        {
+          heard: unheard,
+          speeding: vehicles.flatMap(({ body }) => {
+            const { x, z } = body.velocity();
+            return Math.hypot(x, z) >= RAMMING_SPEED ? [body.position()] : [];
+          }),
+        },
       );
+      unheard = [];
       for (const vehicle of vehicles) {
         vehicle.body.step(driving(input, vehicle));
         ram(vehicle.body);

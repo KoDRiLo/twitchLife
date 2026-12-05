@@ -148,6 +148,7 @@ describe('Hits on Pedestrians', () => {
     const id = [...game.snapshot().pedestrians].sort((a, b) => ground(a.position, car().position) - ground(b.position, car().position))[0]!.id;
     let closest = Infinity;
     let fastest = 0;
+    let fled = false;
     const events = collect(game, 12, () => {
       const them = pedestrian(game, id);
       if (!them || them.state === 'down') return game.step(NO_INPUT);
@@ -157,8 +158,9 @@ describe('Hits on Pedestrians', () => {
       game.step({ ...NO_INPUT, move: { x: -Math.sign(turn) * Math.min(1, Math.abs(turn) * 3), z: throttle } });
       closest = Math.min(closest, ground(car().position, pedestrian(game, id)?.position ?? position));
       fastest = Math.max(fastest, pedestrian(game, id)?.speed ?? 0);
+      fled ||= pedestrian(game, id)?.state === 'fleeing';
     });
-    return { game, id, events, closest, fastest };
+    return { game, id, events, closest, fastest, fled };
   }
 
   it('a Vehicle at speed knocks a Pedestrian down (Ramming)', async () => {
@@ -167,8 +169,9 @@ describe('Hits on Pedestrians', () => {
     expect(pedestrian(game, id)?.state ?? 'down').toBe('down');
   });
 
-  it('a Vehicle too slow to ram pushes a Pedestrian aside, and does not knock it down', async () => {
-    const { game, id, events, fastest } = await driveAt(2.5);
+  it('a Vehicle too slow to ram pushes a Pedestrian aside, and does not knock it down; it runs off', async () => {
+    const { game, id, events, fastest, fled } = await driveAt(2.5);
+    expect(fled).toBe(true);
     expect(events.some((event) => event.type === 'pedestrian-knocked-down')).toBe(false);
     expect(pedestrian(game, id)!.state).not.toBe('down');
     // Pushed: for a moment it went faster than it walks.
