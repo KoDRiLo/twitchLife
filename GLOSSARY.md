@@ -80,6 +80,10 @@ _Avoid_: Clinic, medical centre
 The Player's own house in Ocean Strip, by the river, where the Player starts (at its front door, their back to it, looking out over the road): white, two storeys under a flat roof, with a one-storey garage at its east end where a sports car waits. The Player walks in through its open front door, up the stairs to the upper floor and through into the garage; its windows are clear glass.
 _Avoid_: Player house, apartment
 
+**Club**:
+The nightclub «Flamingo» beside the Home in Ocean Strip: a one-storey building in deep violet, its name in neon over its open door. The Player walks in: a dark room lit violet, a dance floor of tiles lighting up in colours under a disco ball, a stage at the back with the DJ's booth between speakers, a bar with stools along one wall, sofas in a lounge along the other. Pedestrians do not go in.
+_Avoid_: Disco, bar
+
 **Concrete Fence**:
 A fence of precast concrete panels round a block of tiles (the Hospital's grounds): too high to jump, open only where a road or path goes in. No palms grow inside one; its trees are set by hand.
 _Avoid_: Wall, barrier

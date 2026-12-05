@@ -17,7 +17,9 @@ const MODELS = {
   seaRocks: 'models/rocks/sea-rocks.glb',
   /** The anchors at a container ship's bow. */
   anchor: 'models/ship/anchor.glb',
-} as Record<'player' | 'playerMoves' | 'pedestrianMale' | 'pedestrianFemale' | 'seaRocks' | 'anchor' | VehicleKind, string>;
+  /** The Club's furnishings, each its own part, named after its kind; and its disco ball. */
+  clubProps: 'models/club/club-props.glb',
+} as Record<'player' | 'playerMoves' | 'pedestrianMale' | 'pedestrianFemale' | 'seaRocks' | 'anchor' | 'clubProps' | VehicleKind, string>;
 
 export type Assets = Record<keyof typeof MODELS, GLTF>;
 

@@ -7,7 +7,7 @@ import type { DistrictDefinition } from '../district';
  * deck and its open roof deck.
  *
  * Tiles: . road, - sidewalk, p park, = promenade, s beach, P pier, ~ shallow water, W deep water,
- * 1-9 building (digit × 4 m tall), M the Mall, L parking lot. The Player's Home stands in the top row of blocks.
+ * 1-9 building (digit × 4 m tall), M the Mall, L parking lot. The Player's Home stands in the top row of blocks, and the Club «Flamingo» beside it.
  */
 export const oceanStrip: DistrictDefinition = {
   name: 'Ocean Strip',
@@ -16,8 +16,8 @@ export const oceanStrip: DistrictDefinition = {
     '........................................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '........................................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..------------..----..----..----------..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..-MMMMMMMMMM-..-34-..-55-..-------44-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..-MMMMMMMMMM-..-24-..-66-..-------45-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '..-MMMMMMMMMM-..-34-..-55-..----------..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '..-MMMMMMMMMM-..-24-..-66-..----------..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..-MMMMMMMMMM-..----..----..----------..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..-MMMMMMMMMM-..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..-MMMMMMMMMM-..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
@@ -41,6 +41,7 @@ export const oceanStrip: DistrictDefinition = {
     '........................................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
   ],
   home: { from: { col: 29, row: 3 }, to: { col: 33, row: 5 } },
+  club: { from: { col: 35, row: 3 }, to: { col: 37, row: 5 } },
   parkingGarage: { from: { col: 2, row: 14 }, to: { col: 14, row: 24 } },
   landmarks: [
     // Fire hydrants on the sidewalks, at the kerb (Breakable Props).
@@ -59,6 +60,7 @@ export const oceanStrip: DistrictDefinition = {
     // In front of the Home's door, looking at it; the sports car in its garage, facing out.
     { name: 'start', kind: 'player-start', facing: 'south', at: { col: 29.78, row: 5.9 } },
     { name: 'home', kind: 'place', label: 'Дім', at: { col: 31, row: 4 } },
+    { name: 'club', kind: 'place', label: 'Клуб «Фламінго»', at: { col: 36, row: 5.4 } },
     { name: 'home-car', kind: 'vehicle-parking', vehicle: 'sedan-sports', facing: 'south', at: { col: 32.42, row: 3.9 } },
     { name: 'parking', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 38.5, row: 10.5 } },
     { name: 'pier', kind: 'place', label: 'Пірс', at: { col: 46.5, row: 13.5 } },
