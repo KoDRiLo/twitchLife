@@ -4,6 +4,7 @@ import type { CityLayout } from '../../game/district';
 import type { Box } from '../../game/geometry';
 import { HOME, homeParts, type Home } from '../../game/home';
 import { boxGeometry, glowMaterial, type SolidScenery } from './helpers';
+import { furnitureGeometry } from './homeFurniture';
 import { PALETTE } from './palette';
 
 const COLOURS = PALETTE.home;
@@ -23,6 +24,8 @@ const CLEAR = 0.6;
 const DOOR = { open: (170 * Math.PI) / 180, thickness: 0.06 };
 /** The neon line under the edge of the house's roof (m): how thick. */
 const NEON = 0.08;
+/** How brightly the lamps and bottles in the Home glow. */
+const FURNITURE_GLOW = 1.6;
 /** How much the white walls light themselves, against the sunset's tint. */
 const WHITE_GLOW = 0.22;
 /** The lights in the ceilings (m), square, one every so many metres along each floor. */
@@ -115,7 +118,7 @@ function createHome(home: Home): SolidScenery {
   // Each wall's doorways and windows.
   const frontDoor: Opening = { a0: door.from, a1: door.to, y0: floor, y1: floor + door.height };
   const pictureWindows = windowsAlong(west, split - wall, floor + PICTURE_WINDOW.sill, PICTURE_WINDOW.height, [[door.from, door.to]], PICTURE_WINDOW.width);
-  const walls: { axis: 'x' | 'z'; a0: number; a1: number; t0: number; t1: number; top: number; doors: Opening[]; windows: Opening[] }[] = [
+  const walls: { axis: 'x' | 'z'; a0: number; a1: number; t0: number; t1: number; bottom?: number; top: number; doors: Opening[]; windows: Opening[] }[] = [
     {
       axis: 'x', a0: west, a1: split, t0: north, t1: north + wall, top: houseTop, doors: [],
       windows: [...windowsAlong(west, split, ground, WINDOW.height), ...windowsAlong(west, split, first, WINDOW.height)],
@@ -147,6 +150,11 @@ function createHome(home: Home): SolidScenery {
       doors: [{ a0: garageDoor.from, a1: garageDoor.to, y0: floor, y1: floor + garageDoor.height }],
       windows: [],
     },
+    // Inside, the walls between the rooms, with their doorways.
+    ...home.partitions.map(({ axis, a0, a1, t0, t1, bottom, top, doors }) => ({
+      axis, a0, a1, t0, t1, bottom, top, windows: [],
+      doors: doors.map(({ from, to, height }) => ({ a0: from, a1: to, y0: bottom, y1: bottom + height })),
+    })),
   ];
 
   const white: THREE.BufferGeometry[] = [];
@@ -155,8 +163,8 @@ function createHome(home: Home): SolidScenery {
   /** A box from (x0, y0, z0) to (x1, y1, z1), into `into`. */
   const cuboid = (into: THREE.BufferGeometry[], x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) =>
     into.push(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
-  for (const { axis, a0, a1, t0, t1, top, doors, windows } of walls) {
-    white.push(...wallAround(axis, a0, a1, t0, t1, floor, top, [...doors, ...windows]));
+  for (const { axis, a0, a1, t0, t1, bottom = floor, top, doors, windows } of walls) {
+    white.push(...wallAround(axis, a0, a1, t0, t1, bottom, top, [...doors, ...windows]));
     const middle = (t0 + t1) / 2;
     /** A box along the wall from `b0` to `b1`, up from `y0` to `y1`, `depth` thick across it. */
     const along = (into: THREE.BufferGeometry[], b0: number, b1: number, y0: number, y1: number, depth: number) =>
@@ -177,11 +185,11 @@ function createHome(home: Home): SolidScenery {
     }
     for (const { a0: d0, a1: d1, y1 } of doors) {
       // The doorway's frame, its jambs and the head, just inside it: no face of it on a face of the wall's.
-      along(frames, d0, d0 + FRAME, floor, y1, t1 - t0 + 0.02);
-      along(frames, d1 - FRAME, d1, floor, y1, t1 - t0 + 0.02);
+      along(frames, d0, d0 + FRAME, bottom, y1, t1 - t0 + 0.02);
+      along(frames, d1 - FRAME, d1, bottom, y1, t1 - t0 + 0.02);
       along(frames, d0 + FRAME, d1 - FRAME, y1 - FRAME, y1, t1 - t0 + 0.02);
       // The threshold across its foot, between the jambs, over the wall's whole thickness: low enough to step over unseen.
-      along(frames, d0 + FRAME, d1 - FRAME, floor, floor + THRESHOLD, t1 - t0 + 0.04);
+      along(frames, d0 + FRAME, d1 - FRAME, bottom, bottom + THRESHOLD, t1 - t0 + 0.04);
     }
   }
   white.push(...parts.roofs.map(boxGeometry));
@@ -259,19 +267,24 @@ function createHome(home: Home): SolidScenery {
   cuboid(neon, split, split + n, houseTop - n, houseTop, north - n, south + n);
   cuboid(neon, west - n, split + n, houseTop - n, houseTop, north - n, north);
 
+  // The furniture in every room.
+  const furniture = furnitureGeometry(home.furniture);
+  glass.push(...furniture.glass);
+
   const material = (color: string, options: THREE.MeshStandardMaterialParameters = {}) =>
     new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...options });
   const mesh = (geometries: THREE.BufferGeometry[], m: THREE.Material) => new THREE.Mesh(mergeGeometries(geometries), m);
   // A touch of its own light, so it reads white under the sunset's pink.
   const shell = mesh(white, material(COLOURS.wall, { emissive: COLOURS.wall, emissiveIntensity: WHITE_GLOW }));
+  const panes = mesh(glass, new THREE.MeshStandardMaterial({
+    color: COLOURS.glass, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false,
+  }));
   const group = new THREE.Group();
   group.add(
     shell,
     mesh(trim, material(COLOURS.trim, { emissive: COLOURS.trim, emissiveIntensity: WHITE_GLOW })),
     mesh(frames, material(COLOURS.frame, { roughness: 0.5, metalness: 0.3 })),
-    mesh(glass, new THREE.MeshStandardMaterial({
-      color: COLOURS.glass, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false,
-    })),
+    panes,
     mesh(wood, material(COLOURS.floor, { roughness: 0.7 })),
     mesh(concrete, material(COLOURS.garageFloor, { roughness: 0.95 })),
     mesh([leaf, handle], material(COLOURS.door, { roughness: 0.6 })),
@@ -279,6 +292,9 @@ function createHome(home: Home): SolidScenery {
     mesh(metal, material(COLOURS.metal, { roughness: 0.4, metalness: 0.6 })),
     mesh(lights, glowMaterial(COLOURS.light, 1.4)),
     mesh(neon, glowMaterial(COLOURS.neon, 2.2)),
+    mesh(furniture.solid, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 })),
+    ...[...furniture.glows].map(([colour, geometries]) => mesh(geometries, glowMaterial(colour, FURNITURE_GLOW))),
   );
-  return { group, obstacles: [shell] };
+  // The camera stays on the Player's side of the glass, as of the walls.
+  return { group, obstacles: [shell, panes] };
 }

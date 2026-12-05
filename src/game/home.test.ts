@@ -109,3 +109,62 @@ describe('The Home', () => {
     expect(flipped).toBe(false);
   });
 });
+
+describe("The Home's rooms", () => {
+  const { furniture } = home!;
+  const onFloor = (y: number) => furniture.filter(({ box }) => Math.abs(box.center.y - box.halfExtents.y - y) < 0.05).map(({ kind }) => kind);
+  /** Where a piece stands, in metres from the house's north-west corner. */
+  const placed = (kind: string) => furniture.filter((piece) => piece.kind === kind).map(({ box }) => ({ x: box.center.x - west, z: box.center.z - north }));
+
+  it('downstairs: a bathroom, a dressing room, and a hall with two sofas round a low table', () => {
+    expect(onFloor(home!.floor).sort()).toEqual(['coffee-table', 'shower', 'sink', 'sofa', 'sofa', 'toilet', 'wardrobe'].sort());
+  });
+
+  it('upstairs: a hall with a bar and a billiard table, a bedroom with a double bed and a nightstand, one with a single bed and a wardrobe', () => {
+    expect(onFloor(home!.upstairs).sort()).toEqual(
+      ['bar', 'bar-shelf', 'bar-stool', 'bar-stool', 'bar-stool', 'billiards', 'double-bed', 'nightstand', 'single-bed', 'wardrobe'].sort(),
+    );
+    // The two beds in rooms of their own, along the front, apart.
+    const [double] = placed('double-bed');
+    const [single] = placed('single-bed');
+    expect(double!.z).toBeGreaterThan(8);
+    expect(single!.z).toBeGreaterThan(8);
+    expect(Math.abs(double!.x - single!.x)).toBeGreaterThan(4);
+  });
+
+  it('every piece of furniture stands inside the house, clear of every other and of the walls between the rooms', () => {
+    const solids = [...furniture.map(({ box }) => box), ...home!.partitions.flatMap(({ pieces }) => pieces)];
+    const overlap = (a: (typeof solids)[number], b: (typeof solids)[number]) =>
+      (['x', 'y', 'z'] as const).every((axis) => Math.abs(a.center[axis] - b.center[axis]) < a.halfExtents[axis] + b.halfExtents[axis] - 1e-6);
+    for (const { kind, box } of furniture) {
+      expect(inside(box.center, house), kind).toBe(true);
+      for (const other of solids) if (other !== box) expect(overlap(box, other), kind).toBe(false);
+    }
+  });
+
+  it('the Player walks from the hall through its doorway into the bathroom', async () => {
+    const bathroom = home!.partitions.find(({ name }) => name === 'bathroom-front')!;
+    const [doorway] = bathroom.doors;
+    const middle = (doorway!.from + doorway!.to) / 2;
+    const game = await startingAt({ x: middle, z: north + 6.5 });
+    hold(game, NO_INPUT, 0.5);
+    travel(game, NORTH, walking, ({ z }) => z < north + 3, 3);
+    expect(where(game).z).toBeLessThan(north + 3);
+  });
+
+  it('upstairs, the Player walks from the top of the stairs through the hall into the second bedroom', async () => {
+    const [bottom] = home!.stairs;
+    const bedrooms = home!.partitions.find(({ name }) => name === 'bedrooms-back')!;
+    const [, doorway] = bedrooms.doors;
+    const middle = (doorway!.from + doorway!.to) / 2;
+    const game = await startingAt({ x: bottom!.center.x - bottom!.halfExtents.x - 1, z: bottom!.center.z });
+    hold(game, NO_INPUT, 0.5);
+    travel(game, EAST, walking, ({ x }) => x > west + 13.5, 6);
+    travel(game, SOUTH, walking, ({ z }) => z > north + 6.5, 4);
+    travel(game, WEST, walking, ({ x }) => x < middle, 4);
+    travel(game, SOUTH, walking, ({ z }) => z > north + 9.5, 3);
+    const { y, z } = where(game);
+    expect(y).toBeCloseTo(home!.upstairs, 1);
+    expect(z).toBeGreaterThan(north + 9.5);
+  });
+});

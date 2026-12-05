@@ -24,13 +24,99 @@ export const HOME = {
   innerDoor: { fromSouth: 2, width: 1.1, height: 2.3 },
   stairs: { fromWest: 6, width: 1.2, steps: 20, tread: 0.3 },
   railing: { height: 1, thickness: 0.06 },
+  partition: { thickness: 0.12, door: { height: 2.1 } },
 };
+
+/** Which way a piece of furniture's front faces: its seat, its doors, the foot of a bed. */
+export type Side = 'north' | 'east' | 'south' | 'west';
+
+export type FurnitureKind =
+  | 'sofa'
+  | 'coffee-table'
+  | 'wardrobe'
+  | 'shower'
+  | 'toilet'
+  | 'sink'
+  | 'billiards'
+  | 'bar'
+  | 'bar-shelf'
+  | 'bar-stool'
+  | 'double-bed'
+  | 'single-bed'
+  | 'nightstand';
+
+/**
+ * The walls between the Home's rooms, all in metres from the house's north-west corner (outside its walls): on which
+ * storey (0 the ground floor), along X or Z, where across, from where to where along, and the doorways through them
+ * (from–to along). Set between the windows, so none runs into one; where two meet, one stops at the other's face.
+ */
+const PARTITIONS: { name: string; storey: 0 | 1; along: 'x' | 'z'; at: number; from: number; to: number; doors: [number, number][] }[] = [
+  // Downstairs: the dressing room in the north-west corner, the bathroom in the north-east; the hall all along the front.
+  { name: 'dressing-room-side', storey: 0, along: 'z', at: 3.9, from: 0.25, to: 4.44, doors: [] },
+  { name: 'dressing-room-front', storey: 0, along: 'x', at: 4.5, from: 0.25, to: 3.96, doors: [[1.4, 2.5]] },
+  { name: 'bathroom-side', storey: 0, along: 'z', at: 13, from: 0.25, to: 4.44, doors: [] },
+  { name: 'bathroom-front', storey: 0, along: 'x', at: 4.5, from: 12.94, to: 16.75, doors: [[13.6, 14.7]] },
+  // Upstairs: the two bedrooms along the front, the hall behind them, round the stairwell, and in the south-east corner.
+  { name: 'bedrooms-back', storey: 1, along: 'x', at: 7.8, from: 0.25, to: 13.26, doors: [[4.9, 6], [7.5, 8.6]] },
+  { name: 'bedrooms-between', storey: 1, along: 'z', at: 6.9, from: 7.86, to: 11.75, doors: [] },
+  { name: 'second-bedroom-side', storey: 1, along: 'z', at: 13.2, from: 7.86, to: 11.75, doors: [] },
+];
+
+/**
+ * The Home's furniture, likewise: what, on which storey, from west to east and north to south, how high, which way it
+ * faces. Downstairs a closet in the dressing room; a shower, a toilet and a washbasin in the bathroom; two sofas facing
+ * across a low table in the hall. Upstairs a billiard table in the hall, a bar in its corner, a shelf behind it and three
+ * stools before it; a double bed and a nightstand in the first bedroom, a single bed and a wardrobe in the second.
+ */
+const FURNITURE: { kind: FurnitureKind; storey: 0 | 1; x: [number, number]; z: [number, number]; height: number; facing: Side }[] = [
+  { kind: 'wardrobe', storey: 0, x: [3.24, 3.84], z: [0.35, 4.3], height: 2.3, facing: 'west' },
+  { kind: 'shower', storey: 0, x: [15.75, 16.75], z: [0.25, 1.25], height: 2.1, facing: 'west' },
+  { kind: 'toilet', storey: 0, x: [16.1, 16.75], z: [2.3, 2.8], height: 0.8, facing: 'west' },
+  { kind: 'sink', storey: 0, x: [13.06, 13.56], z: [1.2, 2.3], height: 0.85, facing: 'east' },
+  { kind: 'sofa', storey: 0, x: [8.9, 11.1], z: [4.9, 5.8], height: 0.85, facing: 'south' },
+  { kind: 'coffee-table', storey: 0, x: [9.4, 10.6], z: [6.3, 7], height: 0.4, facing: 'south' },
+  { kind: 'sofa', storey: 0, x: [8.9, 11.1], z: [7.5, 8.4], height: 0.85, facing: 'north' },
+  { kind: 'billiards', storey: 1, x: [2.7, 5.3], z: [3.65, 5.15], height: 0.8, facing: 'south' },
+  { kind: 'bar', storey: 1, x: [15, 15.6], z: [8.6, 11.2], height: 1.1, facing: 'west' },
+  { kind: 'bar-shelf', storey: 1, x: [16.35, 16.75], z: [8.6, 11.2], height: 0.85, facing: 'west' },
+  { kind: 'bar-stool', storey: 1, x: [14.3, 14.7], z: [8.8, 9.2], height: 0.75, facing: 'east' },
+  { kind: 'bar-stool', storey: 1, x: [14.3, 14.7], z: [9.7, 10.1], height: 0.75, facing: 'east' },
+  { kind: 'bar-stool', storey: 1, x: [14.3, 14.7], z: [10.6, 11], height: 0.75, facing: 'east' },
+  { kind: 'double-bed', storey: 1, x: [4.74, 6.84], z: [8.9, 10.7], height: 1, facing: 'west' },
+  { kind: 'nightstand', storey: 1, x: [6.34, 6.84], z: [10.8, 11.25], height: 0.55, facing: 'west' },
+  { kind: 'single-bed', storey: 1, x: [11.04, 13.14], z: [10.65, 11.65], height: 0.9, facing: 'west' },
+  { kind: 'wardrobe', storey: 1, x: [6.96, 7.56], z: [9, 11], height: 2.2, facing: 'east' },
+];
 
 /** A doorway through one of the Home's walls: from its west (or north) side to its east (or south) side, and how high. */
 export interface HomeDoorway {
   from: number;
   to: number;
   height: number;
+}
+
+/**
+ * A wall between two of the Home's rooms, as placed: along X or Z, from `a0` to `a1` along it, `t0` to `t1` across it,
+ * `bottom` to `top`; its doorways (along it); and its solid pieces, round its doorways.
+ */
+export interface HomePartition {
+  name: string;
+  axis: 'x' | 'z';
+  a0: number;
+  a1: number;
+  t0: number;
+  t1: number;
+  bottom: number;
+  top: number;
+  doors: HomeDoorway[];
+  pieces: Box[];
+}
+
+/** A piece of the Home's furniture as placed: solid, from the floor to its top; the way its front faces. */
+export interface HomeFurniture {
+  kind: FurnitureKind;
+  box: Box;
+  facing: Side;
 }
 
 /**
@@ -49,6 +135,8 @@ export interface Home {
   stairs: Box[];
   upstairs: number;
   stairwell: { west: number; east: number; north: number; south: number };
+  partitions: HomePartition[];
+  furniture: HomeFurniture[];
 }
 
 const box = (west: number, east: number, north: number, south: number, bottom: number, top: number): Box => ({
@@ -65,6 +153,29 @@ export function placeHome(west: number, east: number, north: number, south: numb
   const rise = storey / stairs.steps;
   const [stairsWest, stairsNorth] = [west + stairs.fromWest, north + wall];
   const stairsEast = stairsWest + stairs.steps * stairs.tread;
+  const ceiling = (storey: 0 | 1) => (storey === 0 ? [floor, upstairs - HOME.slab] : [upstairs, floor + 2 * HOME.storey]) as [number, number];
+  const partitions = PARTITIONS.map(({ name, storey, along, at, from, to, doors }): HomePartition => {
+    const [bottom, top] = ceiling(storey);
+    const half = HOME.partition.thickness / 2;
+    const [a0, a1] = along === 'x' ? [west + from, west + to] : [north + from, north + to];
+    const [t0, t1] = along === 'x' ? [north + at - half, north + at + half] : [west + at - half, west + at + half];
+    const doorways = doors.map(([d0, d1]) => {
+      const origin = along === 'x' ? west : north;
+      return { from: origin + d0, to: origin + d1, height: HOME.partition.door.height };
+    });
+    // Along it, round each doorway and over it.
+    const span = (p: number, q: number, y0: number, y1: number) => (along === 'x' ? box(p, q, t0, t1, y0, y1) : box(t0, t1, p, q, y0, y1));
+    const edges = [a0, ...doorways.flatMap(({ from, to }) => [from, to]), a1];
+    const pieces = [
+      ...Array.from({ length: edges.length / 2 }, (_, i) => span(edges[2 * i]!, edges[2 * i + 1]!, bottom, top)),
+      ...doorways.map(({ from, to, height }) => span(from, to, bottom + height, top)),
+    ].filter(({ halfExtents }) => halfExtents.x > 1e-6 && halfExtents.z > 1e-6);
+    return { name, axis: along, a0, a1, t0, t1, bottom, top, doors: doorways, pieces };
+  });
+  const furniture = FURNITURE.map(({ kind, storey, x, z, height, facing }): HomeFurniture => {
+    const bottom = ceiling(storey)[0];
+    return { kind, box: box(west + x[0], west + x[1], north + z[0], north + z[1], bottom, bottom + height), facing };
+  });
   return {
     floor,
     house: box(west, split, north, south, floor, floor + 2 * storey + roof),
@@ -78,12 +189,16 @@ export function placeHome(west: number, east: number, north: number, south: numb
     upstairs,
     // Open over all the stairs and a little before them, so no one climbing them knocks their head.
     stairwell: { west: stairsWest - 0.3, east: stairsEast, north: stairsNorth, south: stairsNorth + stairs.width },
+    partitions,
+    furniture,
   };
 }
 
 /** The Home's solid parts, each a list of boxes: see homeParts. */
 export interface HomeParts {
   walls: Box[];
+  partitions: Box[];
+  furniture: Box[];
   floors: Box[];
   stairs: Box[];
   railing: Box[];
@@ -94,7 +209,7 @@ export interface HomeParts {
  * The Home's solid parts: its walls, but its doorways; the upper floor, but the stairwell; the stairs; the railing round
  * the stairwell upstairs, open only at the top of the stairs; the roofs. The windows are glass in the walls: solid.
  */
-export function homeParts({ floor, house, garage, door, garageDoor, innerDoor, stairs, upstairs, stairwell }: Home): HomeParts {
+export function homeParts({ floor, house, garage, door, garageDoor, innerDoor, stairs, upstairs, stairwell, partitions, furniture }: Home): HomeParts {
   const { wall, slab, storey, roof, railing } = HOME;
   const [west, split, east] = [house.center.x - house.halfExtents.x, garage.center.x - garage.halfExtents.x, garage.center.x + garage.halfExtents.x];
   const [north, south] = [house.center.z - house.halfExtents.z, house.center.z + house.halfExtents.z];
@@ -121,6 +236,8 @@ export function homeParts({ floor, house, garage, door, garageDoor, innerDoor, s
       box(east - wall, east, north, south, floor, garageTop),
       ...southWall(split, east, garageTop, garageDoor),
     ],
+    partitions: partitions.flatMap(({ pieces }) => pieces),
+    furniture: furniture.map(({ box }) => box),
     // The upper floor round the stairwell.
     floors: [
       box(west, split, ss, south, upstairs - slab, upstairs),
