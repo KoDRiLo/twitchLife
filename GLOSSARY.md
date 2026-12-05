@@ -109,11 +109,15 @@ The City's own clock: one whole day in 24 minutes of play, starting at 18:00 whe
 _Avoid_: Clock, game time, daytime
 
 **Minimap**:
-A small plan of the City around the Player, in a corner of the screen, turning with the view so that ahead is always up.
+A small plan of the City around the Player, in a corner of the screen, turning with the view so that ahead is always up; it shows the named places within it by their icons, and the Destination always, at its edge when it lies further off, with its name and how far it is.
 _Avoid_: Radar, map
 
+**Destination**:
+The one named place the Player has chosen to go to, on the Map Screen; choosing it again clears it, and it clears itself when the Player gets there, walking or driving. It outlasts Death.
+_Avoid_: Waypoint, marker, target (that is a Target Dummy)
+
 **Map Screen**:
-The whole City's plan shown over the game, with its named places.
+The whole City's plan shown over the game, its named places on it by their icons and listed beside it, icon and name, by District; there the Player chooses their Destination.
 _Avoid_: Map, world map, city map
 
 **Respawn**:
