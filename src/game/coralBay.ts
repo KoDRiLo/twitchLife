@@ -15,6 +15,6 @@ export const coralBay: CityDefinition = {
     { district: oceanStrip, centre: { x: 63, z: 0 } },
     { district: coralHeights, centre: { x: 63, z: -234 } },
     { district: pelicanDocks, centre: { x: 105, z: 258 } },
-    { district: palmGrove, centre: { x: 105, z: -546 } },
+    { district: palmGrove, centre: { x: 105, z: -582 } },
   ],
 };

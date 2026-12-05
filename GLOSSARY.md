@@ -13,8 +13,16 @@ A self-contained part of the City (blocks, streets, beach, waterfront) that can 
 _Avoid_: Zone, area, chunk
 
 **Palm Grove**:
-The City's quiet homes, north of Coral Heights across a canal: low pastel houses with yards of palms, and a little canal of its own with a short Bridge.
+The City's quiet homes, north of Coral Heights across a canal: low pastel houses with yards of palms, and a little canal of its own with a short Bridge; beyond its streets to the north, at the City's north end, a Cornfield.
 _Avoid_: Suburb, residential zone
+
+**Cornfield**:
+A field of tall corn at the City's north end, beyond Palm Grove's streets, closed in by a Wooden Fence: there to look at, nobody can get in.
+_Avoid_: Farm, crop field, Field (that is open land with a road across it)
+
+**Wooden Fence**:
+A tall fence of wooden boards between posts, closed all round a Cornfield: too high to climb or jump, with no way through. Not the low fence between the promenade and the beach.
+_Avoid_: Palisade, hoarding
 
 **Pelican Docks**:
 The City's harbour, south of Ocean Strip across a Field: long warehouses, yards of stacked containers, and cranes and piers along the quay, with the Container Ship moored alongside it. The way into its docks is through its Checkpoints; where its beach ends against the quay, rocks are piled.

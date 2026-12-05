@@ -27,6 +27,7 @@ import { createHospitals } from './scenery/hospital';
 import { createStreetDressing } from './scenery/streetDressing';
 import { createBridgeAndFountains } from './scenery/bridgeAndFountain';
 import { createWoodenFences } from './scenery/woodenFences';
+import { createCornfields } from './scenery/cornfields';
 import { createPierPosts } from './scenery/pier';
 import { createIsland } from './scenery/island';
 import { createHarbour } from './scenery/harbour';
@@ -102,6 +103,7 @@ const TEXTURED_GROUND: Partial<Record<SolidKind, { texture: 'paving' | 'tiles' |
   park: { texture: 'grass', colour: PALETTE.surfaces.park },
   concrete: { texture: 'concrete', colour: PALETTE.surfaces.concrete },
   field: { texture: 'grass', colour: PALETTE.surfaces.field },
+  cornfield: { texture: 'sand', colour: PALETTE.surfaces.cornfield },
 };
 const TEXTURES = {
   paving: { make: pavingTexture, metres: PAVING_METRES },
@@ -173,7 +175,7 @@ export function createRenderer(
   const hospitals = createHospitals(city);
   const homes = createHomes(city);
   const parkingGarages = createParkingGarages(city);
-  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, boulders.group, ships.group, yard.group, checkpoints.group, hospitals.group, homes.group, parkingGarages.group, createParkFurniture(city), createBeachLife(city));
+  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, boulders.group, ships.group, yard.group, checkpoints.group, hospitals.group, homes.group, parkingGarages.group, createParkFurniture(city), createBeachLife(city), createCornfields(city));
   if (mall) scene.add(mall.group);
 
   // The Player: an animated character with its origin at the feet, facing -Z.

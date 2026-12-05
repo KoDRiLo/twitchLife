@@ -4,16 +4,29 @@ import type { DistrictDefinition } from '../district';
  * Palm Grove: the City's quiet homes, north of Coral Heights across a canal. Low pastel houses of one and two storeys
  * with yards of palms between them; a little canal with its own short Bridge runs through it, and the promenade, beach
  * and sea go on along the east. The Bridge over the main canal carries on Coral Heights' road along the promenade.
+ * Along its north edge, past a strip of grass where the streets end, a cornfield closed in by a Wooden Fence.
  *
- * Tiles: . road, - sidewalk, p park (the yards), = promenade, s beach, ~ shallow water, W deep water, h and n houses
+ * Tiles: . road, - sidewalk, p park (the yards), , cornfield, = promenade, s beach, ~ shallow water, W deep water, h and n houses
  * of one and two storeys; the Bridges: # roadway and | sidewalk over the water, / roadway and : sidewalk of the ramps.
  */
 export const palmGrove: DistrictDefinition = {
   name: 'Palm Grove',
   tileSize: 6,
   rows: [
-    '..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    ',,,,,,,,,,,,,,,,,,,,,,,,,,=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    ',,,,,,,,,,,,,,,,,,,,,,,,,,=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    ',,,,,,,,,,,,,,,,,,,,,,,,,,=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    ',,,,,,,,,,,,,,,,,,,,,,,,,,=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    ',,,,,,,,,,,,,,,,,,,,,,,,,,=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    ',,,,,,,,,,,,,,,,,,,,,,,,,,=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    ',,,,,,,,,,,,,,,,,,,,,,,,,,=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    ',,,,,,,,,,,,,,,,,,,,,,,,,,=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    ',,,,,,,,,,,,,,,,,,,,,,,,,,=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    ',,,,,,,,,,,,,,,,,,,,,,,,,,=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    ',,,,,,,,,,,,,,,,,,,,,,,,,,=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    ',,,,,,,,,,,,,,,,,,,,,,,,,,=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    'pppppppppppppppppppppppppp=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    'pppppppppppppppppppppppppp=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..-hp-..-nh-..-pn-..-pp-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..-pn-..-pp-..-hp-..-hn-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
@@ -65,14 +78,16 @@ export const palmGrove: DistrictDefinition = {
     'ppppppppppppppppppppppp://:sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '-----------------------://:sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
   ],
+  // Along the north edge, past a strip of grass where the streets end, a cornfield closed in by a Wooden Fence.
+  woodenFences: [{ from: { col: 0, row: 0 }, to: { col: 26, row: 12 } }],
   landmarks: [
-    { name: 'grove-canal', kind: 'place', label: 'Канал', at: { col: 10.5, row: 42.5 } },
-    { name: 'grove-little-bridge', kind: 'place', label: 'Місток', at: { col: 16.5, row: 15.5 } },
-    { name: 'grove-beach-place', kind: 'place', label: 'Пляж Палм-Гроув', at: { col: 28.5, row: 22.5 } },
-    { name: 'grove-houses', kind: 'place', label: 'Палм-Гроув', at: { col: 15.5, row: 27.5 } },
-    { name: 'grove-sedan-1', kind: 'vehicle-parking', vehicle: 'sedan', facing: 'north', at: { col: 6.6, row: 9 } },
-    { name: 'grove-suv-1', kind: 'vehicle-parking', vehicle: 'suv', facing: 'south', at: { col: 18.4, row: 28 } },
-    { name: 'grove-suv-2', kind: 'vehicle-parking', vehicle: 'suv-luxury', facing: 'east', at: { col: 3, row: 30.6 } },
-    { name: 'grove-sedan-2', kind: 'vehicle-parking', vehicle: 'sedan', facing: 'west', at: { col: 21, row: 12.4 } },
+    { name: 'grove-canal', kind: 'place', label: 'Канал', at: { col: 10.5, row: 54.5 } },
+    { name: 'grove-little-bridge', kind: 'place', label: 'Місток', at: { col: 16.5, row: 27.5 } },
+    { name: 'grove-beach-place', kind: 'place', label: 'Пляж Палм-Гроув', at: { col: 28.5, row: 34.5 } },
+    { name: 'grove-houses', kind: 'place', label: 'Палм-Гроув', at: { col: 15.5, row: 39.5 } },
+    { name: 'grove-sedan-1', kind: 'vehicle-parking', vehicle: 'sedan', facing: 'north', at: { col: 6.6, row: 21 } },
+    { name: 'grove-suv-1', kind: 'vehicle-parking', vehicle: 'suv', facing: 'south', at: { col: 18.4, row: 40 } },
+    { name: 'grove-suv-2', kind: 'vehicle-parking', vehicle: 'suv-luxury', facing: 'east', at: { col: 3, row: 42.6 } },
+    { name: 'grove-sedan-2', kind: 'vehicle-parking', vehicle: 'sedan', facing: 'west', at: { col: 21, row: 24.4 } },
   ],
 };

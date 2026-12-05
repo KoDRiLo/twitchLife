@@ -354,6 +354,10 @@ export const PALETTE = {
   },
   /** The fountain on Coral Heights' plaza: its pale stone sculpture, the water, and the water falling from its bowls. */
   fountain: { stone: '#eef0f2', water: '#3fb6c8', falling: '#cdf4ff' },
+  /** A cornfield's corn: stalks and leaves, the paler leaves and the tassels on top; how it shows on the plan. */
+  corn: { leaf: '#5f8f3a', leafLight: '#93b04c', tassel: '#e2c46a', plan: '#a9a24a' },
+  /** A Wooden Fence: its weathered boards and darker posts. */
+  woodenFence: { board: '#9a7650', post: '#6e5236' },
   surfaces: {
     road: '#3d3550',
     'parking-lot': '#4a4160',
@@ -362,6 +366,8 @@ export const PALETTE = {
     promenade: '#c99a6b',
     plaza: '#e0c9d2',
     field: '#b4b26e',
+    /** The tilled earth between the rows of corn. */
+    cornfield: '#7a5638',
     quay: '#a9a2b0',
     concrete: '#b3b0b6',
     rocks: '#9b8f86',

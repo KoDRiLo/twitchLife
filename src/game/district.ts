@@ -30,6 +30,7 @@ const SURFACE_BY_CODE = {
   '=': 'promenade',
   o: 'plaza',
   f: 'field',
+  ',': 'cornfield',
   q: 'quay',
   e: 'concrete',
   r: 'rocks',
@@ -74,6 +75,7 @@ export type SolidKind =
   | 'terrace-steps'
   | 'fountain-sculpture'
   | 'concrete-fence'
+  | 'wooden-fence'
   | 'hospital-canopy'
   | 'home'
   | 'parking-garage'
@@ -144,6 +146,8 @@ export interface DistrictDefinition {
    * inside it; open wherever a road or a path (sidewalk) inside meets it.
    */
   concreteFences?: { from: { col: number; row: number }; to: { col: number; row: number } }[];
+  /** Wooden Fences round blocks of its tiles (cornfields), closed all round (see WOODEN_FENCE). */
+  woodenFences?: { from: { col: number; row: number }; to: { col: number; row: number } }[];
   /**
    * Hospitals, each its blocks of hospital tiles (x tall, u middle, v one storey): where on their walls its main
    * entrance and its emergency entrance are, and which way each faces out; and the passage (whole road tiles, from one
@@ -449,6 +453,8 @@ export const FLOWER_BED = { kerb: 0.28, height: 0.42 };
 const PALM_FREE_ROUND_FENCES = 25;
 /** A concrete fence (m): precast panels too high to jump, between posts. */
 export const CONCRETE_FENCE = { height: 2.4, thickness: 0.2 };
+/** A Wooden Fence (m): boards nailed between posts, too high to jump. */
+export const WOODEN_FENCE = { height: 2.4, thickness: 0.12 };
 /**
  * The canopy over a hospital's main entrance (m): so wide and deep, so high, on two posts at its outer corners; and
  * how thick the roof over the passage through its one-storey block is, under that block's top.
@@ -494,6 +500,7 @@ export const SURFACE_TOP: Record<SurfaceKind, number> = {
   promenade: 0.15,
   plaza: 0.15,
   field: 0,
+  cornfield: 0,
   quay: 0.15,
   concrete: 0,
   rocks: 0.15,
@@ -847,6 +854,10 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
   solids.push(...fountains.flatMap(fountainSolids));
   const fenced = (definition.concreteFences ?? []).map((fence, index) => concreteFence(fence, index, tiles, { toX, toZ }, fail));
   solids.push(...fenced.flatMap(({ solids }) => solids));
+  const woodenFenced = (definition.woodenFences ?? []).map((fence, index) =>
+    concreteFence(fence, index, tiles, { toX, toZ }, fail, { kind: 'wooden-fence', ...WOODEN_FENCE }),
+  );
+  solids.push(...woodenFenced.flatMap(({ solids }) => solids));
   const hospitals = (definition.hospitals ?? []).map((hospital, index) => placeHospital(hospital, index, tiles, { toX, toZ }, fail));
   solids.push(...hospitals.flatMap(hospitalSolids));
 
@@ -940,8 +951,9 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
 }
 
 /**
- * A concrete fence round a block of tiles, along its edge just inside it: a run of solid panels along each side, open
- * wherever the tile inside is a road or a path (a sidewalk). Gives its solids and the area it closes in.
+ * A concrete fence (or a Wooden Fence, as `build` says) round a block of tiles, along its edge just inside it: a run of
+ * solid panels along each side, open wherever the tile inside is a road or a path (a sidewalk). Gives its solids and
+ * the area it closes in.
  */
 function concreteFence(
   { from, to }: NonNullable<DistrictDefinition['concreteFences']>[number],
@@ -949,12 +961,13 @@ function concreteFence(
   tiles: Tile[][],
   { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
   fail: (problem: string) => never,
+  build: { kind: 'concrete-fence' | 'wooden-fence'; height: number; thickness: number } = { kind: 'concrete-fence', ...CONCRETE_FENCE },
 ): { solids: Solid[]; area: { west: number; east: number; north: number; south: number } } {
   const [c0, c1, r0, r1] = [Math.min(from.col, to.col), Math.max(from.col, to.col), Math.min(from.row, to.row), Math.max(from.row, to.row)];
   if (![c0, c1, r0, r1].every(Number.isInteger) || c0 < 0 || r0 < 0 || c1 > (tiles[0]?.length ?? 0) || r1 > tiles.length || c1 - c0 < 2 || r1 - r0 < 2) {
-    fail(`concrete fence ${index} must run round whole tiles inside the District`);
+    fail(`${build.kind} ${index} must run round whole tiles inside the District`);
   }
-  const { height, thickness } = CONCRETE_FENCE;
+  const { height, thickness } = build;
   const isWay = (row: number, col: number) => {
     const tile = tiles[row]![col]!;
     return 'surface' in tile && (tile.surface === 'road' || tile.surface === 'sidewalk');
@@ -967,7 +980,7 @@ function concreteFence(
       const open = i === count || isWay(...tileAt(i));
       if (!open && start === undefined) start = i;
       if (open && start !== undefined) {
-        solids.push({ kind: 'concrete-fence', box: box(start, i) });
+        solids.push({ kind: build.kind, box: box(start, i) });
         start = undefined;
       }
     }

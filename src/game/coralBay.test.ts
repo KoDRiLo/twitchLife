@@ -110,7 +110,7 @@ describe('Coral Bay', () => {
 
   it('the Player who walks into the canal Drowns, and Respawns at the Hospital', async () => {
     // In a yard on the canal's southern bank, nearer its south bank's shore than any other.
-    const game = await createGame(buildCity(startingIn(coralBay, palmGroveDefinition, { col: 15.5, row: 49.5 })));
+    const game = await createGame(buildCity(startingIn(coralBay, palmGroveDefinition, { col: 15.5, row: 61.5 })));
     hold(game, NO_INPUT, 1);
     travel(game, NORTH, walking, () => game.snapshot().player.movement === 'drowning', 10);
     expect(game.snapshot().player.movement).toBe('drowning');

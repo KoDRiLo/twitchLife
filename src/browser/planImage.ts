@@ -8,6 +8,7 @@ export const PLAN_PIXELS_PER_METRE = 2;
 
 const TILE_COLOURS: Record<TileKind, string> = {
   ...PALETTE.surfaces,
+  cornfield: PALETTE.corn.plan,
   building: PALETTE.plan.building,
   fountain: PALETTE.fountain.water,
   crane: PALETTE.surfaces.quay,
