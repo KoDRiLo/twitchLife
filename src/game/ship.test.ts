@@ -53,7 +53,6 @@ describe('The container ship', () => {
       rows: Array.from({ length: 8 }, () => 'qq~WWWWW'),
       landmarks: [
         { name: 'start', kind: 'player-start', at: { col: 0.5, row: 0.5 } },
-        { name: 'shore', kind: 'shore', at: { col: 1.5, row: 0.5 } },
         { name: 'parked', kind: 'vehicle-parking', vehicle: 'van', at: { col: 0.5, row: 4.5 } },
       ],
     };

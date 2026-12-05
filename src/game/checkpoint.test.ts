@@ -120,7 +120,6 @@ describe('The Checkpoints into Pelican Docks', () => {
       landmarks: [
         { name: 'start', kind: 'player-start', at: { col: 0.5, row: 0.5 } },
         { name: 'car', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 2.5, row: 0.5 } },
-        { name: 'shore', kind: 'shore', at: { col: 5.5, row: 2.5 } },
       ],
     });
     const [checkpoint] = buildDistrict(district([{ row: 1, from: 0, to: 6 }])).checkpoints;

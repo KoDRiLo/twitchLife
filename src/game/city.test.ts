@@ -9,7 +9,7 @@ function run(game: Game, yaw: number, seconds: number) {
   hold(game, { ...NO_INPUT, move: { x: 0, z: 1 }, run: true }, seconds);
 }
 
-/** Two small Districts, one north of the other: the south one has the start, the parked car and a shore. */
+/** Two small Districts, one north of the other: the south one has the start and the parked car, each a named corner. */
 const south: DistrictDefinition = {
   name: 'South',
   tileSize: 4,
@@ -17,14 +17,14 @@ const south: DistrictDefinition = {
   landmarks: [
     { name: 'start', kind: 'player-start', at: { col: 0.5, row: 2.5 } },
     { name: 'parking', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 3.5, row: 2.5 } },
-    { name: 'south-shore', kind: 'shore', at: { col: 5.5, row: 1.5 } },
+    { name: 'south-corner', kind: 'place', at: { col: 5.5, row: 1.5 } },
   ],
 };
 const north: DistrictDefinition = {
   name: 'North',
   tileSize: 4,
   rows: ['........', '-----ssW', '.......W', '-----ssW', '........'],
-  landmarks: [{ name: 'north-shore', kind: 'shore', at: { col: 5.5, row: 1.5 } }],
+  landmarks: [{ name: 'north-corner', kind: 'place', at: { col: 5.5, row: 1.5 } }],
 };
 /** North sits right on top of South: their shared edge is at z = -10. */
 const twoDistricts = (northern = north): CityDefinition => ({
@@ -40,8 +40,8 @@ describe('City', () => {
   it('builds its Districts together, each moved to its place', () => {
     const city = buildCity(twoDistricts());
     expect(city.districts.map(({ name }) => name)).toEqual(['South', 'North']);
-    const shore = city.landmarks.find(({ name }) => name === 'north-shore')!;
-    expect(shore.position.z).toBeCloseTo(-20 - 10 + 1.5 * 4);
+    const corner = city.landmarks.find(({ name }) => name === 'north-corner')!;
+    expect(corner.position.z).toBeCloseTo(-20 - 10 + 1.5 * 4);
     expect(city.bounds).toEqual({ west: -16, east: 16, north: -30, south: 10 });
   });
 
@@ -50,15 +50,14 @@ describe('City', () => {
     expect(() => buildCity(northWith([...north.landmarks, second]))).toThrow(
       /District "North": Landmark "start-2": the City may have only one "player-start"/,
     );
-    const twin = { name: 'south-shore', kind: 'shore' as const, at: { col: 5.5, row: 3.5 } };
+    const twin = { name: 'south-corner', kind: 'place' as const, at: { col: 5.5, row: 3.5 } };
     expect(() => buildCity(northWith([...north.landmarks, twin]))).toThrow(
-      /District "North": Landmark name "south-shore" is already used in District "South"/,
+      /District "North": Landmark name "south-corner" is already used in District "South"/,
     );
   });
 
-  it('needs a shore in every District, but a parked Vehicle only somewhere in the City', () => {
-    expect(() => buildCity(northWith([]))).toThrow(/District "North": needs a "shore" Landmark/);
-    expect(() => buildCity(twoDistricts())).not.toThrow();
+  it('needs a parked Vehicle only somewhere in the City: a District may have no Landmarks at all', () => {
+    expect(() => buildCity(northWith([]))).not.toThrow();
   });
 
   it('the Player walks from one District into the next, with no wall between them', async () => {

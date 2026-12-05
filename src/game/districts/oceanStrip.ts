@@ -42,7 +42,6 @@ export const oceanStrip: DistrictDefinition = {
   landmarks: [
     { name: 'start', kind: 'player-start', at: { col: 40.5, row: 12.5 } },
     { name: 'parking', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 38.5, row: 10.5 } },
-    { name: 'beach', kind: 'shore', at: { col: 42.5, row: 12.5 } },
     { name: 'pier', kind: 'place', label: 'Пірс', at: { col: 46.5, row: 13.5 } },
     { name: 'beach-hotel', kind: 'place', label: 'Пляжний готель', at: { col: 37.6, row: 9.5 } },
     { name: 'park', kind: 'place', label: 'Парк', at: { col: 36, row: 16 } },

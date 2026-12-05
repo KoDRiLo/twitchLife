@@ -70,7 +70,6 @@ export function flatLayout(options: {
         vehicle,
         heading,
       })),
-      { name: 'shore', kind: 'shore', position: { x: 0, y: 0, z: half - 5 } },
       ...(options.dummies ?? []).map((position, index) => ({
         name: `dummy-${index + 1}`,
         kind: 'target-dummy' as const,

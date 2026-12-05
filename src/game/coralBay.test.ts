@@ -36,11 +36,8 @@ describe('Coral Bay', () => {
     expect(city.bounds.south).toBeCloseTo(southEdge(pelicanDocks));
   });
 
-  it('has one player-start in all, a shore in every District, and every Landmark name once', () => {
+  it('has one player-start in all, and every Landmark name once', () => {
     expect(city.landmarks.filter(({ kind }) => kind === 'player-start')).toHaveLength(1);
-    for (const district of city.districts) {
-      expect(district.landmarks.some(({ kind }) => kind === 'shore'), district.name).toBe(true);
-    }
     const names = city.landmarks.map(({ name }) => name);
     expect(new Set(names).size).toBe(names.length);
   });
@@ -136,9 +133,8 @@ describe('Coral Bay', () => {
     }
   });
 
-  it('Coral Heights has its own shores, named places and parked sedans, taxis and an ambulance', () => {
+  it('Coral Heights has its own named places and parked sedans, taxis and an ambulance', () => {
     const kinds = (kind: string) => coralHeights!.landmarks.filter((landmark) => landmark.kind === kind);
-    expect(kinds('shore').length).toBeGreaterThan(0);
     expect(kinds('place').map(({ label }) => label)).toContain('Центральна площа');
     expect(new Set(kinds('vehicle-parking').map(({ vehicle }) => vehicle))).toEqual(new Set(['sedan', 'taxi', 'ambulance']));
   });

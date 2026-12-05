@@ -123,15 +123,11 @@ export const coralHeights: DistrictDefinition = {
     { from: { col: 28.4, row: 18.1 }, to: { col: 28.85, row: 19.9 } },
   ],
   landmarks: [
-    { name: 'heights-beach', kind: 'shore', at: { col: 42.5, row: 12.5 } },
-    { name: 'river-north-bank', kind: 'shore', at: { col: 35.5, row: 41.5 } },
-    { name: 'river-south-bank', kind: 'shore', at: { col: 35.5, row: 49.5 } },
     { name: 'heights-plaza', kind: 'place', label: 'Центральна площа', at: { col: 27, row: 16.5 } },
     { name: 'heights-riverside', kind: 'place', label: 'Набережна', at: { col: 25.5, row: 41.5 } },
     { name: 'heights-bridge', kind: 'place', label: 'Міст', at: { col: 36.5, row: 42.5 } },
     { name: 'heights-beach-place', kind: 'place', label: 'Пляж Хайтс', at: { col: 42.5, row: 20.5 } },
     { name: 'lighthouse', kind: 'place', label: 'Маяк', at: { col: 52.08, row: 33.3 } },
-    { name: 'island-shore', kind: 'shore', at: { col: 51.5, row: 31.2 } },
     { name: 'heights-hospital', kind: 'place', label: 'Лікарня', at: { col: 10.5, row: 13.5 } },
     // Where the Player Respawns after Death: under the canopy at the main entrance, facing away from the doors.
     { name: 'heights-hospital-entrance', kind: 'player-respawn', facing: 'east', at: { col: 10.4, row: 15 } },

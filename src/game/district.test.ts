@@ -28,7 +28,6 @@ const tiny: DistrictDefinition = {
   landmarks: [
     { name: 'start', kind: 'player-start', at: { col: 0.5, row: 3.5 } },
     { name: 'parking', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 3.5, row: 3.5 } },
-    { name: 'shore', kind: 'shore', at: { col: 5.5, row: 0.5 } },
   ],
 };
 
@@ -85,8 +84,8 @@ describe('District', () => {
   });
 
   it('rejects a District without a required Landmark', () => {
-    expect(() => buildDistrict(withLandmarks(tiny.landmarks.filter((l) => l.kind !== 'shore')))).toThrow(
-      /needs a "shore" Landmark/,
+    expect(() => buildDistrict(withLandmarks(tiny.landmarks.filter((l) => l.kind !== 'vehicle-parking')))).toThrow(
+      /needs a "vehicle-parking" Landmark/,
     );
   });
 
@@ -153,7 +152,6 @@ describe('District', () => {
       landmarks: [
         { name: 'start', kind: 'player-start', at: { col: 4.5, row: 1.5 } },
         { name: 'parking', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 0.5, row: 1.5 } },
-        { name: 'shore', kind: 'shore', at: { col: 3.5, row: 1.5 } },
       ],
     };
     const layout = buildDistrict(shore);
@@ -226,7 +224,6 @@ describe('District', () => {
       landmarks: [
         { name: 'start', kind: 'player-start', at: { col: 0.5, row: 4.5 } },
         { name: 'parking', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 5.5, row: 4.5 } },
-        { name: 'shore', kind: 'shore', at: { col: 5.5, row: 1.5 } },
       ],
     });
     const top = ({ box }: { box: { center: { y: number }; halfExtents: { y: number } } }) => box.center.y + box.halfExtents.y;
@@ -254,7 +251,6 @@ describe('District', () => {
       landmarks: [
         { name: 'start', kind: 'player-start', at: { col: 2.5, row: 0.5 } },
         { name: 'parking', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 1.5, row: 1.5 } },
-        { name: 'shore', kind: 'shore', at: { col: 3.5, row: 2.5 } },
       ],
     };
     const layout = buildDistrict(seafront);
@@ -354,10 +350,10 @@ describe('District', () => {
     expect(() =>
       buildDistrict(
         withLandmarks(
-          tiny.landmarks.map((landmark) => (landmark.kind === 'shore' ? { ...landmark, label: 'Берег' } : landmark)),
+          tiny.landmarks.map((landmark) => (landmark.kind === 'vehicle-parking' ? { ...landmark, label: 'Стоянка' } : landmark)),
         ),
       ),
-    ).toThrow(/Landmark "shore": only place Landmarks carry a label/);
+    ).toThrow(/Landmark "parking": only place Landmarks carry a label/);
   });
 
   it('Ocean Strip labels its places for the Map Screen', () => {

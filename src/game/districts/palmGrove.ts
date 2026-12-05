@@ -66,10 +66,6 @@ export const palmGrove: DistrictDefinition = {
     '-----------------------://:sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
   ],
   landmarks: [
-    { name: 'grove-beach', kind: 'shore', at: { col: 28.5, row: 10.5 } },
-    { name: 'canal-north-bank', kind: 'shore', at: { col: 21.5, row: 42.5 } },
-    { name: 'canal-south-bank', kind: 'shore', at: { col: 19.5, row: 49.5 } },
-    { name: 'little-canal-bank', kind: 'shore', at: { col: 5.5, row: 15.5 } },
     { name: 'grove-canal', kind: 'place', label: 'Канал', at: { col: 10.5, row: 42.5 } },
     { name: 'grove-little-bridge', kind: 'place', label: 'Місток', at: { col: 16.5, row: 15.5 } },
     { name: 'grove-beach-place', kind: 'place', label: 'Пляж Палм-Гроув', at: { col: 28.5, row: 22.5 } },

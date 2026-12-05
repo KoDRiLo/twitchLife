@@ -64,7 +64,6 @@ function harbour(respawn: { col: number; row: number }): DistrictDefinition {
     landmarks: [
       { name: 'start', kind: 'player-start', at: { col: 2, row: 3.5 } },
       { name: 'parking', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 1.5, row: 3.5 } },
-      { name: 'quay', kind: 'shore', at: { col: 9.5, row: 4.5 } },
       { name: 'clinic', kind: 'player-respawn', facing: 'south', at: respawn },
     ],
   };
@@ -136,7 +135,6 @@ async function toppledIntoTheSea(playerColumn: number) {
   const layout = buildDistrict({ ...harbour({ col: 9.5, row: 4.5 }), landmarks: [
     { name: 'start', kind: 'player-start', at: { col: playerColumn, row: 2.5 } },
     { name: 'parking', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 0.5, row: 2.5 } },
-    { name: 'quay', kind: 'shore', at: { col: 9.5, row: 4.5 } },
   ] });
   const sea = tileCentre(layout, 1, 0);
   layout.solids.push({

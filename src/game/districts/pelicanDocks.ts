@@ -133,8 +133,6 @@ export const pelicanDocks: DistrictDefinition = {
     { at: { col: 29.4, row: 10.55 }, scale: 1.2, sunk: 0.3 },
   ],
   landmarks: [
-    { name: 'docks-beach', kind: 'shore', at: { col: 28.5, row: 4.5 } },
-    { name: 'quay-shore', kind: 'shore', at: { col: 27.5, row: 25.5 } },
     { name: 'docks-pier', kind: 'place', label: 'Причал', at: { col: 32.5, row: 44.5 } },
     { name: 'docks-ship', kind: 'place', label: 'Контейнеровоз', at: { col: 28.5, row: 31.5 } },
     { name: 'docks-warehouses', kind: 'place', label: 'Склади', at: { col: 6.5, row: 13.5 } },

@@ -228,7 +228,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
       // Fighting is for the Player on foot only: not while Drowning, Entering or in the Vehicle.
       combat.step(input, canFight(seat.mode, drowning ? 'drowning' : player.locomotion), look, tick + 1, emit);
 
-      // Driven into deep water: the Player is thrown out into the sea (and Drowns, then Respawns on the shore).
+      // Driven into deep water: the Player is thrown out into the sea (and Drowns).
       const occupied = vehicles.find((vehicle) => vehicle === seat.vehicle);
       if (occupied?.sunk()) {
         seat.forceExit(tick + 1);

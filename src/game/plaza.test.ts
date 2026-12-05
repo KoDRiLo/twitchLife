@@ -167,7 +167,6 @@ describe('The plaza in Coral Heights', () => {
       landmarks: [
         { name: 'start', kind: 'player-start', at: { col: 0.5, row: 0.5 } },
         { name: 'car', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 0.5, row: 3.5 } },
-        { name: 'shore', kind: 'shore', at: { col: 5.5, row: 3.5 } },
       ],
     });
     expect(buildDistrict(district([{ from: { col: 1, row: 1 }, to: { col: 5, row: 3 }, steps: 4 }])).grid.lifts![1]![1]).toBeCloseTo(4 * TERRACE.rise);

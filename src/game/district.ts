@@ -89,7 +89,6 @@ export type LandmarkKind =
   /** Where the Player Respawns after Death (the nearest one), facing the way it faces: in front of a Hospital. */
   | 'player-respawn'
   | 'vehicle-parking'
-  | 'shore'
   | 'target-dummy'
   | 'breakable-prop'
   /** A named place (pier, hotel, park) for missions to refer to. */
@@ -98,8 +97,7 @@ export type LandmarkKind =
 /** What a Breakable Prop is. */
 export type PropKind = 'crate' | 'hydrant' | 'lamp-post';
 
-/** Landmarks every District needs; and the ones the City (or a District alone) needs, and may have only one of. */
-const DISTRICT_LANDMARKS: LandmarkKind[] = ['shore'];
+/** Landmarks the City (or a District alone) needs, and the ones it may have only one of. */
 const CITY_LANDMARKS: LandmarkKind[] = ['player-start', 'vehicle-parking'];
 const SINGLE_LANDMARKS: LandmarkKind[] = ['player-start'];
 
@@ -1773,9 +1771,6 @@ function buildLandmarks(
     return { landmark, top: onHill ?? SURFACE_TOP[surface] + (lift ?? 0) };
   });
 
-  for (const kind of DISTRICT_LANDMARKS) {
-    if (!definitions.some((landmark) => landmark.kind === kind)) fail(`needs a "${kind}" Landmark`);
-  }
   return placed;
 }
 
