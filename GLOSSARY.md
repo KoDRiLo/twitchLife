@@ -97,7 +97,7 @@ The whole City's plan shown over the game, with its named places.
 _Avoid_: Map, world map, city map
 
 **Respawn**:
-Putting the Player, a Vehicle, a Target Dummy or a Breakable Prop back at its home Landmark or spot after it is lost (drowned, sunk, knocked down, destroyed, flipped).
+Putting the Player, a Vehicle, a Target Dummy or a Breakable Prop back at its home Landmark or spot after it is lost (sunk, knocked down, destroyed, flipped); the Player's, after Death, at the main entrance of the nearest Hospital, with full Health.
 _Avoid_: Reset, reload
 
 ## Player
@@ -111,12 +111,20 @@ The two mutually exclusive states of the Player; controls and camera depend on w
 _Avoid_: Walking mode, driving mode
 
 **Drowning**:
-The Player being out of their depth in water; controls stop and a Respawn on the nearest shore follows. Wading in shallow water is not Drowning.
+The Player being out of their depth in water: controls stop, they struggle under the surface with only their raised arms out of the water, and it takes their Health away steadily until Death. Wading in shallow water is not Drowning.
 _Avoid_: Going under, in deep water, swimming
 
 **Health**:
-The Player's remaining hit points shown in the HUD; nothing in the demo reduces it.
+The Player's remaining hit points shown in the HUD, worn down by Damage; it comes back to full only at the Player's Respawn.
 _Avoid_: HP, life
+
+**Damage**:
+Health the Player loses at once (a hard fall, a crash at the wheel) or steadily (Drowning); each time, the edges of the screen flash red.
+_Avoid_: Hurt, hit (that is for what the Player does to Targets)
+
+**Death**:
+The Player's Health running out: the screen fades out on «ВІДКИНУВСЯ» and the Player Respawns at a Hospital, having lost every Weapon but their Fists.
+_Avoid_: Wasted, killed, game over
 
 ## Vehicles
 
@@ -146,7 +154,7 @@ _Avoid_: Melee weapon, hands
 A chain of up to three consecutive Fists punches, kept going by pressing again during a punch or shortly after it; the last punch knocks back. A longer pause starts a new Combo.
 
 **Pistol**:
-The only firearm in the demo; aimed, with Reloads and unlimited reserve ammo.
+The only firearm in the demo; aimed, with Reloads and unlimited reserve ammo. The Player starts with it and loses it at Death, with no way yet to get it back.
 _Avoid_: Gun, handgun
 
 **Target Dummy**:
