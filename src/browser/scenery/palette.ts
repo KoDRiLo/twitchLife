@@ -255,6 +255,23 @@ export const PALETTE = {
    * floors and stairs, the garage's grey concrete; the front door, the garage door, the railing's metal; the warm
    * lights inside and the neon line under the roof.
    */
+  /**
+   * The Club «Flamingo»: its facade, deep violet under a pink neon line; inside, the walls near black, the floor's
+   * gloss, the stage's; the light the room is lit by; the neon round its walls, its door and on its sign; the dance
+   * floor's tiles, lighting up in turn.
+   */
+  club: {
+    facade: '#45206a',
+    trim: '#45215f',
+    inside: '#140b1f',
+    floor: '#1b1326',
+    stage: '#0c0812',
+    lamps: '#a35cff',
+    pink: '#ff2e88',
+    cyan: '#22e5ff',
+    violet: '#b04dff',
+    danceFloor: ['#ff2e88', '#22e5ff', '#b04dff', '#ffe14d', '#3dff9a'],
+  },
   home: {
     wall: '#f8f6f1',
     trim: '#dfe2e8',

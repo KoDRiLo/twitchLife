@@ -91,20 +91,25 @@ const districtsOf = (layout: WorldLayout): DistrictLayout[] =>
   'districts' in layout ? (layout as CityLayout).districts : 'grid' in layout ? [layout as DistrictLayout] : [];
 
 /**
- * Where Pedestrians may walk: every sidewalk tile, joined to its neighbours along the sidewalk, and at junctions straight
- * over the road to the sidewalk opposite: from a tile at the end of its run of sidewalk that way (a block's corner),
- * never from the middle of a run.
+ * Where Pedestrians may walk: every sidewalk tile (but those the Home or the Club stands on), joined to its neighbours
+ * along the sidewalk, and at junctions straight over the road to the sidewalk opposite: from a tile at the end of its
+ * run of sidewalk that way (a block's corner), never from the middle of a run.
  */
 export function sidewalkGraph(layout: WorldLayout): SidewalkNode[] {
   const nodes: SidewalkNode[] = [];
   for (const district of districtsOf(layout)) {
     const { kinds, lifts } = district.grid;
+    const buildings = [...district.homes.flatMap(({ house, garage }) => [house, garage]), ...district.clubs.map(({ building }) => building)];
+    const built = (row: number, col: number) => {
+      const { x, z } = tileCentre(district, row, col);
+      return buildings.some(({ center: c, halfExtents: h }) => Math.abs(x - c.x) < h.x && Math.abs(z - c.z) < h.z);
+    };
     const at = (row: number, col: number) => kinds[row]?.[col];
-    const sidewalk = (row: number, col: number) => at(row, col) === 'sidewalk';
+    const sidewalk = (row: number, col: number) => at(row, col) === 'sidewalk' && !built(row, col);
     const ids = new Map<string, number>();
     kinds.forEach((line, row) =>
-      line.forEach((kind, col) => {
-        if (kind !== 'sidewalk') return;
+      line.forEach((_, col) => {
+        if (!sidewalk(row, col)) return;
         const { x, z } = tileCentre(district, row, col);
         ids.set(`${row},${col}`, nodes.length);
         nodes.push({ position: { x, y: SURFACE_TOP.sidewalk + (lifts?.[row]?.[col] ?? 0), z }, next: [] });

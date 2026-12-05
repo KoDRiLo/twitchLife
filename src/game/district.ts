@@ -13,6 +13,7 @@ import {
 } from './island';
 import { PALM_KINDS, placeFixtures, type Fixture } from './fixtures';
 import { homeSolids, placeHome, type Home, type HomeDefinition } from './home';
+import { clubSolids, placeClub, type Club, type ClubDefinition } from './club';
 import { garageLevelTop, parkingGarageParts, placeParkingGarage, type ParkingGarage, type ParkingGarageDefinition } from './parkingGarage';
 import { placeShip, shipSolids, type Ship, type ShipDefinition } from './ship';
 import { rockyShore, type Rect, type RockyShore } from './rockyShore';
@@ -82,6 +83,7 @@ export type SolidKind =
   | 'wooden-fence'
   | 'hospital-canopy'
   | 'home'
+  | 'club'
   | 'parking-garage'
   | 'pier-railing'
   | 'bollard'
@@ -132,6 +134,8 @@ export interface DistrictDefinition {
   ships?: ShipDefinition[];
   /** The Player's Home, on open ground (see HOME). */
   home?: HomeDefinition;
+  /** A Club, on open ground (see CLUB). */
+  club?: ClubDefinition;
   /** A Parking Garage over its parking lot (see PARKING_GARAGE). */
   parkingGarage?: ParkingGarageDefinition;
   /**
@@ -331,6 +335,8 @@ export interface WorldLayout {
   hospitals: Hospital[];
   /** The Player's Home, if there is one here (see homeSolids). */
   homes: Home[];
+  /** The Club, if there is one here (see clubSolids). */
+  clubs: Club[];
   /** The Parking Garages (see parkingGarageParts). */
   parkingGarages: ParkingGarage[];
   /** Every bay painted on an open parking lot (see PARKING_BAY): its middle, the way a Vehicle parked in it faces. */
@@ -691,6 +697,7 @@ export function buildCity(definition: CityDefinition): CityLayout {
     fountains: districts.flatMap(({ fountains }) => fountains),
     hospitals: districts.flatMap(({ hospitals }) => hospitals),
     homes: districts.flatMap(({ homes }) => homes),
+    clubs: districts.flatMap(({ clubs }) => clubs),
     parkingGarages: districts.flatMap(({ parkingGarages }) => parkingGarages),
     parkingBays: districts.flatMap(({ parkingBays }) => parkingBays),
     bounds: {
@@ -883,6 +890,8 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
 
   const homes = definition.home ? [placeDistrictHome(definition.home, tiles, { toX, toZ }, fail)] : [];
   solids.push(...homes.flatMap(homeSolids).map((box): Solid => ({ kind: 'home', box })));
+  const clubs = definition.club ? [placeDistrictClub(definition.club, tiles, { toX, toZ }, fail)] : [];
+  solids.push(...clubs.flatMap(clubSolids).map((box): Solid => ({ kind: 'club', box })));
   const parkingGarages = definition.parkingGarage ? [placeDistrictParkingGarage(definition.parkingGarage, tiles, { toX, toZ }, fail)] : [];
   solids.push(...parkingGarages.flatMap(parkingGarageSolids));
   const parkingBays = (definition.parkingBays ?? []).flatMap((row, index) => placeParkingBays(row, index, tiles, { toX, toZ }, fail));
@@ -982,6 +991,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     fountains,
     hospitals,
     homes,
+    clubs,
     parkingGarages,
     parkingBays,
     grid: {
@@ -999,6 +1009,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     ...flowerBeds,
     ...solids.filter(({ kind }) => kind === 'terrace-steps' || kind === 'hospital-canopy').map(({ box }) => box),
     ...homes.flatMap(({ house, garage }) => [house, garage]),
+    ...clubs.map(({ building }) => building),
     ...parkingGarages.map(({ west, east, north, south, levels }) => ({
       center: { x: (west + east) / 2, y: levels[levels.length - 1]! / 2, z: (north + south) / 2 },
       halfExtents: { x: (east - west) / 2, y: levels[levels.length - 1]! / 2, z: (south - north) / 2 },
@@ -1188,28 +1199,44 @@ function placeHospital(
   };
 }
 
-/** The Home on its tiles: whole ones inside the District, of open dry ground off the road, all at one height. */
-function placeDistrictHome(
-  { from, to }: HomeDefinition,
+/**
+ * Where a building (`what`, the Home or the Club) stands on its tiles, from `from` to `to`: whole ones inside the
+ * District, of open dry ground off the road, all at one height; its sides (m) and that height.
+ */
+function openGround(
+  what: string,
+  { from, to }: { from: { col: number; row: number }; to: { col: number; row: number } },
   tiles: Tile[][],
   { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
   fail: (problem: string) => never,
-): Home {
+) {
   const [c0, c1, r0, r1] = [Math.min(from.col, to.col), Math.max(from.col, to.col), Math.min(from.row, to.row), Math.max(from.row, to.row)];
   const columns = tiles[0]?.length ?? 0;
   if (![c0, c1, r0, r1].every(Number.isInteger) || c0 < 0 || r0 < 0 || c1 > columns || r1 > tiles.length || c0 === c1 || r0 === r1) {
-    fail('the Home must stand on whole tiles inside the District');
+    fail(`the ${what} must stand on whole tiles inside the District`);
   }
   const tops = new Set<number>();
   for (let row = r0; row < r1; row++) {
     for (let col = c0; col < c1; col++) {
       const ground = groundOf(tiles[row]![col]!);
-      if (!ground || ground.water || ground.on || ground.kind === 'road') fail('the Home must stand on open ground, off the road');
+      if (!ground || ground.water || ground.on || ground.kind === 'road') fail(`the ${what} must stand on open ground, off the road`);
       tops.add(ground!.top);
     }
   }
-  if (tops.size > 1) fail('the Home must stand on ground all at one height');
-  return placeHome(toX(c0), toX(c1), toZ(r0), toZ(r1), [...tops][0]!);
+  if (tops.size > 1) fail(`the ${what} must stand on ground all at one height`);
+  return { west: toX(c0), east: toX(c1), north: toZ(r0), south: toZ(r1), floor: [...tops][0]! };
+}
+
+/** The Home on its tiles (see openGround). */
+function placeDistrictHome(definition: HomeDefinition, tiles: Tile[][], at: { toX: (col: number) => number; toZ: (row: number) => number }, fail: (problem: string) => never): Home {
+  const { west, east, north, south, floor } = openGround('Home', definition, tiles, at, fail);
+  return placeHome(west, east, north, south, floor);
+}
+
+/** The Club on its tiles (see openGround). */
+function placeDistrictClub(definition: ClubDefinition, tiles: Tile[][], at: { toX: (col: number) => number; toZ: (row: number) => number }, fail: (problem: string) => never): Club {
+  const { west, east, north, south, floor } = openGround('Club', definition, tiles, at, fail);
+  return placeClub(west, east, north, south, floor);
 }
 
 /** A row of bays on a parking lot (see DistrictDefinition.parkingBays): every one of them all on parking lot. */

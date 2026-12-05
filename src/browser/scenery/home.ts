@@ -38,7 +38,7 @@ const INDOORS = { direct: 0.15, sky: 0.5, lamps: 0.7 };
 const CEILING_LIGHT = { size: 0.6, every: 4 };
 
 /** A rectangle on a wall's face: from `a0` to `a1` along it, from `y0` to `y1` up it. */
-interface Opening {
+export interface Opening {
   a0: number;
   a1: number;
   y0: number;
@@ -49,7 +49,7 @@ interface Opening {
  * A wall along X (`axis` 'x', from `t0` to `t1` thick) or along Z, from `a0` to `a1` along it and `y0` to `y1` up it,
  * as boxes round its `openings`: cut into strips at every opening's sides, each strip whole but where openings are.
  */
-function wallAround(axis: 'x' | 'z', a0: number, a1: number, t0: number, t1: number, y0: number, y1: number, openings: Opening[]) {
+export function wallAround(axis: 'x' | 'z', a0: number, a1: number, t0: number, t1: number, y0: number, y1: number, openings: Opening[]) {
   const pieces: THREE.BufferGeometry[] = [];
   const piece = (pa: number, pb: number, py0: number, py1: number) => {
     if (pb - pa < 1e-3 || py1 - py0 < 1e-3) return;
@@ -343,22 +343,30 @@ function createHome(home: Home): SolidScenery {
 
 /**
  * Makes `material` darker wherever it is indoors (inside one of `rooms`, world boxes): only INDOORS of the light from
- * outside reaches it there, and it does not light itself (unless by an emissive map: a poster); the lamps in the
- * ceilings light it instead, as brightly as the City's lights are (see `indoorLampsOf`).
+ * outside reaches it there, and it does not light itself (unless by an emissive map: a poster, or unless it keeps
+ * its `glow`: a neon strip); the lamps in the ceilings light it instead, `lamps` bright in `lampColour` when the City's
+ * lights are full on (see `indoorLampsOf`).
  */
-function dimIndoors(material: THREE.MeshStandardMaterial, rooms: { west: number; east: number; bottom: number; top: number; north: number; south: number }[]) {
+export function dimIndoors(
+  material: THREE.MeshStandardMaterial,
+  rooms: { west: number; east: number; bottom: number; top: number; north: number; south: number }[],
+  { lamps: full = INDOORS.lamps, lampColour = COLOURS.light, glow = false }: { lamps?: number; lampColour?: string; glow?: boolean } = {},
+) {
   material.userData.indoors = true;
-  const lamps = { value: INDOORS.lamps };
-  material.userData.indoorLamps = { uniform: lamps, full: INDOORS.lamps };
+  const lamps = { value: full };
+  material.userData.indoorLamps = { uniform: lamps, full };
   const boxes = rooms.map(({ west, east, bottom, top, north, south }) => ({
     min: new THREE.Vector3(west, bottom, north),
     max: new THREE.Vector3(east, top, south),
   }));
+  // Its own program for every number of rooms and whether its glow stays: the shader differs in both.
+  const keepsGlow = Boolean(material.emissiveMap) || glow;
+  material.customProgramCacheKey = () => `indoors:${boxes.length}:${keepsGlow}`;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.roomMin = { value: boxes.map(({ min }) => min) };
     shader.uniforms.roomMax = { value: boxes.map(({ max }) => max) };
     shader.uniforms.indoorLamps = lamps;
-    shader.uniforms.lampColour = { value: new THREE.Color(COLOURS.light) };
+    shader.uniforms.lampColour = { value: new THREE.Color(lampColour) };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vIndoorsAt;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvIndoorsAt = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -379,7 +387,7 @@ function dimIndoors(material: THREE.MeshStandardMaterial, rooms: { west: number;
         }`,
       )
       // Only the white walls' own light goes out indoors: a poster still glows.
-      .replace('#include <emissivemap_fragment>', material.emissiveMap ? '#include <emissivemap_fragment>' : '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 1.0 - indoors();')
+      .replace('#include <emissivemap_fragment>', keepsGlow ? '#include <emissivemap_fragment>' : '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 1.0 - indoors();')
       .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>

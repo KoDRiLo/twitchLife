@@ -14,6 +14,7 @@ export type PlaceIcon =
   | 'home'
   | 'pier'
   | 'hotel'
+  | 'club'
   | 'park'
   | 'mall'
   | 'parking'
@@ -38,6 +39,7 @@ const ICONS: Record<LandmarkName, PlaceIcon> = {
   home: 'home',
   pier: 'pier',
   'beach-hotel': 'hotel',
+  club: 'club',
   park: 'park',
   mall: 'mall',
   'mall-parking': 'parking',
@@ -103,6 +105,20 @@ export function drawPlaceIcon(
 
 /** Each glyph in a square from -1 to 1, drawn in lines and fills of the glyph's colour (and the badge's, `under`). */
 const GLYPHS: Record<PlaceIcon, (c: CanvasRenderingContext2D, under: string) => void> = {
+  club(c) {
+    // A cocktail glass, a cherry on its rim.
+    c.beginPath();
+    c.moveTo(-0.75, -0.6);
+    c.lineTo(0.75, -0.6);
+    c.lineTo(0, 0.2);
+    c.closePath();
+    c.fill();
+    path(c, [[0, 0.2], [0, 0.8]]);
+    path(c, [[-0.45, 0.85], [0.45, 0.85]]);
+    c.beginPath();
+    c.arc(0.55, -0.78, 0.2, 0, Math.PI * 2);
+    c.fill();
+  },
   plaza(c) {
     // A fountain: its bowl and the jet over it.
     path(c, [[-0.9, 0.3], [0.9, 0.3]]);

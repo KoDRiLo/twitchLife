@@ -1,0 +1,56 @@
+# The Club «Flamingo»'s furnishings, each its own group, at the size of its solid in the game (src/game/club.ts):
+# standing on z=0, centred on x and y, its front (the crowd's side, a seat, the customers' side) towards -y.
+# Metres, Z-up (the GLB comes out Y-up, the front towards +Z).
+
+# DJ booth: 2.2 wide, 0.7 deep, 1.1 high. A dark desk, a neon strip across its front, the decks on top.
+booth_body = box(2.2, 0.7, 1.05) | align_z0(0) | bevel(vertical, 0.04) | mat("booth", color=(0.08, 0.05, 0.14), roughness=0.4)
+booth_strip = box(2.1, 0.04, 0.08) | move(0, -0.36, 0.78) | mat("neon-pink", color=(1, 0.24, 0.55), emissive=(1, 0.24, 0.55))
+booth_glow = box(2.1, 0.04, 0.05) | move(0, -0.36, 0.3) | mat("neon-cyan", color=(0.15, 0.85, 0.9), emissive=(0.15, 0.85, 0.9))
+booth_decks = box(0.45, 0.4, 0.05) | move(-0.6, 0.05, 1.075) | add(box(0.45, 0.4, 0.05) | move(0.6, 0.05, 1.075)) | mat("deck", color=(0.02, 0.02, 0.03), roughness=0.3, metallic=0.4)
+booth_platters = cyl(0.16, 0.02) | move(-0.6, 0.05, 1.1) | add(cyl(0.16, 0.02) | move(0.6, 0.05, 1.1)) | mat("vinyl", color=(0.9, 0.9, 0.95), emissive=(0.25, 0.6, 0.7))
+booth_mixer = box(0.4, 0.35, 0.06) | move(0, 0.05, 1.08) | mat("mixer", color=(0.12, 0.12, 0.16), metallic=0.5, roughness=0.3)
+dj_booth = group("dj-booth", ["booth_body", "booth_strip", "booth_glow", "booth_decks", "booth_platters", "booth_mixer"])
+
+# Speaker: 0.75 square, 1.9 high (scaled to each one). A black cabinet, two cones and a tweeter on its front.
+speaker_box = box(0.75, 0.75, 1.9) | align_z0(0) | bevel(vertical, 0.03) | mat("cabinet", color=(0.04, 0.04, 0.05), roughness=0.7)
+speaker_cones = cyl(0.27, 0.04, axis=y) | move(0, -0.39, 0.5) | add(cyl(0.27, 0.04, axis=y) | move(0, -0.39, 1.15)) | add(cyl(0.09, 0.04, axis=y) | move(0, -0.39, 1.62)) | mat("cone", color=(0.16, 0.16, 0.2), roughness=0.5)
+speaker_rims = torus(0.27, 0.025) | rot(90, 0, 0) | move(0, -0.4, 0.5) | add(torus(0.27, 0.025) | rot(90, 0, 0) | move(0, -0.4, 1.15)) | mat("neon-cyan", color=(0.15, 0.85, 0.9), emissive=(0.15, 0.85, 0.9))
+speaker = group("speaker", ["speaker_box", "speaker_cones", "speaker_rims"])
+
+# Bar: 5.6 long, 0.6 deep, 1.1 high. A dark counter under a glossy top, a pink neon line under the top's edge.
+bar_body = box(5.6, 0.5, 1.02) | align_z0(0) | move(0, 0.05, 0) | mat("bar-body", color=(0.1, 0.05, 0.16), roughness=0.5)
+bar_top = box(5.6, 0.6, 0.08) | move(0, 0, 1.06) | bevel(top_rim, 0.02) | mat("bar-top", color=(0.85, 0.85, 0.9), roughness=0.15, metallic=0.3)
+bar_neon = box(5.5, 0.04, 0.05) | move(0, -0.22, 0.95) | mat("neon-pink", color=(1, 0.24, 0.55), emissive=(1, 0.24, 0.55))
+bar = group("bar", ["bar_body", "bar_top", "bar_neon"])
+
+# Bar shelf: 5.6 long, 0.4 deep, 2 high. Three shelves of bottles in many colours, lit from below.
+shelf_frame = box(5.6, 0.4, 0.06) | align_z0(0.6) | add(box(5.6, 0.4, 0.06) | align_z0(1.1)) | add(box(5.6, 0.4, 0.06) | align_z0(1.6)) | add(box(5.6, 0.05, 2) | align_z0(0) | move(0, 0.18, 0)) | add(box(5.6, 0.4, 0.6) | align_z0(0)) | mat("shelf", color=(0.07, 0.04, 0.1), roughness=0.6)
+_bottle = revolve([(0, 0), (0.05, 0), (0.05, 0.2), (0.02, 0.26), (0.02, 0.34), (0, 0.34)])
+_bottle_a = _bottle | mat("bottle-amber", color=(1, 0.6, 0.15), emissive=(0.45, 0.22, 0.02), alpha=0.85)
+inst(_bottle_a, at=[(x * 0.34 - 2.55, -0.02, 0.66) for x in range(16)], group="bar-shelf", name="shelf_bottles_a")
+_bottle_b = _bottle | mat("bottle-green", color=(0.3, 1, 0.55), emissive=(0.08, 0.4, 0.15), alpha=0.85)
+inst(_bottle_b, at=[(x * 0.34 - 2.4, -0.02, 1.16) for x in range(15)], group="bar-shelf", name="shelf_bottles_b")
+_bottle_c = _bottle | mat("bottle-blue", color=(0.35, 0.6, 1), emissive=(0.1, 0.2, 0.5), alpha=0.85)
+inst(_bottle_c, at=[(x * 0.34 - 2.55, -0.02, 1.66) for x in range(16)], group="bar-shelf", name="shelf_bottles_c")
+shelf_light = box(5.5, 0.04, 0.03) | move(0, -0.18, 0.62) | add(box(5.5, 0.04, 0.03) | move(0, -0.18, 1.12)) | add(box(5.5, 0.04, 0.03) | move(0, -0.18, 1.62)) | mat("neon-cyan", color=(0.15, 0.85, 0.9), emissive=(0.15, 0.85, 0.9))
+bar_shelf = group("bar-shelf", ["shelf_frame", "shelf_light"])
+
+# Bar stool: 0.4 square, 0.75 high. A chrome post on a round foot, a pink round seat.
+stool_post = cyl(0.03, 0.68) | align_z0(0) | add(cyl(0.18, 0.03) | align_z0(0)) | add(torus(0.13, 0.012) | move(0, 0, 0.3)) | mat("chrome", color=(0.8, 0.8, 0.85), metallic=0.9, roughness=0.2)
+stool_seat = cyl(0.2, 0.07) | move(0, 0, 0.68) | bevel(top_rim, 0.02) | mat("seat-pink", color=(0.95, 0.25, 0.55), roughness=0.5)
+bar_stool = group("bar-stool", ["stool_post", "stool_seat"])
+
+# Sofa: 2.4 long, 0.9 deep, 0.85 high. Purple velvet: a seat, a back behind it, arms at its ends.
+sofa_seat = box(2.4, 0.9, 0.45) | align_z0(0) | bevel(vertical, 0.06) | add(box(2.4, 0.25, 0.85) | align_z0(0) | move(0, 0.325, 0) | bevel(top_rim, 0.08)) | add(box(0.2, 0.9, 0.62) | align_z0(0) | move(-1.1, 0, 0) | bevel(top_rim, 0.06)) | add(box(0.2, 0.9, 0.62) | align_z0(0) | move(1.1, 0, 0) | bevel(top_rim, 0.06)) | mat("velvet", color=(0.36, 0.12, 0.5), roughness=0.95)
+sofa_cushions = box(1.0, 0.6, 0.1) | move(-0.5, -0.1, 0.5) | add(box(1.0, 0.6, 0.1) | move(0.5, -0.1, 0.5)) | bevel(top_rim, 0.04) | mat("velvet-light", color=(0.48, 0.18, 0.62), roughness=0.95)
+sofa = group("sofa", ["sofa_seat", "sofa_cushions"])
+
+# Low table: 1.0 long, 0.6 deep, 0.45 high. A glass top lit in cyan on a chrome stand.
+table_stand = cyl(0.05, 0.4) | align_z0(0) | add(box(0.8, 0.4, 0.03) | align_z0(0)) | mat("chrome", color=(0.8, 0.8, 0.85), metallic=0.9, roughness=0.2)
+table_top = box(1.0, 0.6, 0.05) | move(0, 0, 0.425) | bevel(vertical, 0.08) | mat("glass-top", color=(0.4, 0.95, 1, 0.55), emissive=(0.05, 0.35, 0.4), alpha=0.55)
+table = group("table", ["table_stand", "table_top"])
+
+# Disco ball: 0.35 radius, hanging from its rod (0.9 long) out of the ceiling; its top at z=1.25.
+disco_ball_mirror = sphere(0.35) | flat() | mat("mirror", color=(0.9, 0.92, 1), metallic=1, roughness=0.08)
+disco_ball_rod = cyl(0.015, 0.9) | align_z0(0.35) | mat("chrome", color=(0.8, 0.8, 0.85), metallic=0.9, roughness=0.2)
+disco_ball = group("disco-ball", ["disco_ball_mirror", "disco_ball_rod"])
