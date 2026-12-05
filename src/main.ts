@@ -25,12 +25,8 @@ async function main() {
   const canvas = element<HTMLCanvasElement>('#game');
   const status = element('#status');
 
-  const loadingFill = element('#loading-fill');
   const city = buildCity(coralBay);
-  const [game, assets] = await Promise.all([
-    createGame(city),
-    loadAssets((fraction) => (loadingFill.style.width = `${Math.round(fraction * 100)}%`)),
-  ]);
+  const [game, assets] = await Promise.all([createGame(city), loadAssets(showLoading)]);
   const renderer = createRenderer(canvas, city, game.snapshot(), assets);
   const input = createKeyboardMouseInput(canvas);
   const hud = createHud({
@@ -121,7 +117,17 @@ async function main() {
     },
   });
 
-  status.remove();
+  // The loading screen fades away over the game.
+  status.classList.add('done');
+  status.addEventListener('transitionend', () => status.remove(), { once: true });
+}
+
+/** How far loading has come (0..1): the palm on the loading screen is in colour up to there, from the ground up. */
+function showLoading(fraction: number) {
+  const percent = Math.round(fraction * 100);
+  element('#loading-grown').style.clipPath = `inset(${100 - percent}% 0 0 0)`;
+  element('#loading-palm').classList.toggle('full', percent >= 100);
+  element('#loading-text').textContent = percent >= 100 ? 'Готово!' : `Завантаження… ${percent}%`;
 }
 
 main().catch((error: unknown) => {

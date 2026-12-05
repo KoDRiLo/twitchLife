@@ -9,14 +9,29 @@
       html, body { margin: 0; height: 100%; overflow: hidden; background: #1a0f2e; }
       body { font: 16px/1.4 system-ui, sans-serif; color: #ffe3f3; }
       #game { display: block; width: 100%; height: 100%; }
-      #loading-bar { width: 260px; height: 8px; margin: 12px auto 0; border-radius: 4px; overflow: hidden;
-        background: rgb(255 255 255 / 0.15); }
-      #loading-fill { width: 0; height: 100%; background: linear-gradient(90deg, #ff3d8b, #25d9e6);
-        box-shadow: 0 0 10px #ff3d8b; transition: width 0.15s; }
+      /* Loading: Coral Bay at sunset, and a palm that comes into colour from the ground up as the game loads. */
       #status {
-        position: fixed; inset: 0; display: grid; place-items: center;
+        position: fixed; inset: 0; display: grid; place-items: center; text-align: center;
         font-weight: 600; font-size: 18px; pointer-events: none;
+        background: #1a0f2e url(/loading-background.svg) center / cover no-repeat;
+        transition: opacity 0.6s ease;
       }
+      #status.done { opacity: 0; }
+      #loading { display: grid; justify-items: center; gap: 8px; transform: translateY(-2vh); }
+      #loading-title { font-size: clamp(40px, 7vw, 84px); font-weight: 800; letter-spacing: 0.08em; color: #fff;
+        text-shadow: 0 0 14px #ff3d8b, 0 0 34px #ff3d8b, 0 0 60px #ff3d8b; }
+      #loading-palm { position: relative; width: clamp(150px, 16vw, 230px); aspect-ratio: 150 / 190; margin-top: 2vh; }
+      #loading-palm svg, #loading-glow { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+      #loading-palm .bare { --trunk: #1a0a2c; --frond: #1a0a2c; --frond-dark: #13071f; --nut: #13071f; --ring: #2b1442;
+        opacity: 0.92; }
+      #loading-palm .grown { --trunk: #b0753f; --frond: #3fe08a; --frond-dark: #13a865; --nut: #7a4321; --ring: #6e4221;
+        clip-path: inset(100% 0 0 0); transition: clip-path 0.25s ease-out; }
+      /* The glow goes round what is grown, outside the clipping. */
+      #loading-glow { filter: drop-shadow(0 0 8px rgb(63 224 138 / 0.55)); transition: filter 0.4s; }
+      #loading-palm.full #loading-glow { filter: drop-shadow(0 0 10px #3fe08a) drop-shadow(0 0 24px #25d9e6); }
+      #loading-text { margin-top: 2vh; padding: 6px 18px; border-radius: 999px; font-size: 20px; font-weight: 800;
+        letter-spacing: 0.06em; color: #fff; background: rgb(20 8 36 / 0.6); border: 2px solid #25d9e6;
+        box-shadow: 0 0 12px rgb(37 217 230 / 0.5); text-shadow: 0 0 8px #25d9e6; font-variant-numeric: tabular-nums; }
       #overlay {
         position: fixed; inset: 0; display: grid; place-content: center; gap: 20px; text-align: center;
         background: rgb(26 15 46 / 0.55); cursor: pointer; user-select: none;
@@ -129,9 +144,34 @@
       </div>
     </div>
     <div id="status">
-      <div>
-        <div>Завантаження…</div>
-        <div id="loading-bar"><div id="loading-fill"></div></div>
+      <div id="loading">
+        <div id="loading-title">CORAL BAY</div>
+        <div id="loading-palm">
+          <svg width="0" height="0" aria-hidden="true">
+            <!-- The palm: its parts take their colours from the copy drawing it (bare or grown). -->
+            <symbol id="loader-palm" viewBox="0 0 150 190">
+              <path fill="var(--trunk)" d="M66 190 C 66 150, 70 110, 80 70 L 88 72 C 80 110, 78 150, 82 190 Z"/>
+              <g fill="none" stroke="var(--ring)" stroke-width="1.6" stroke-linecap="round">
+                <path d="M67 176 L 81 176"/><path d="M67 160 L 80 161"/><path d="M68 144 L 80 145"/>
+                <path d="M70 128 L 81 129"/><path d="M72 112 L 82 113"/><path d="M75 96 L 84 97"/><path d="M78 82 L 86 83"/>
+              </g>
+              <g transform="translate(84 68)">
+                <path fill="var(--frond-dark)" d="M0 0 C 20 6, 44 30, 50 62 C 38 34, 22 16, 0 6 Z"/>
+                <path fill="var(--frond-dark)" d="M0 0 C -20 6, -46 28, -54 58 C -40 32, -22 16, 0 6 Z"/>
+                <path fill="var(--frond)" d="M0 0 C 20 -20, 56 -22, 76 4 C 52 -8, 26 -6, 0 6 Z"/>
+                <path fill="var(--frond)" d="M0 0 C -20 -20, -56 -22, -76 4 C -52 -8, -26 -6, 0 6 Z"/>
+                <path fill="var(--frond)" d="M0 0 C 12 -30, 44 -46, 66 -38 C 42 -30, 22 -16, 0 4 Z"/>
+                <path fill="var(--frond)" d="M0 0 C -12 -30, -44 -46, -66 -38 C -42 -30, -22 -16, 0 4 Z"/>
+                <path fill="var(--frond-dark)" d="M0 0 C 4 -24, 0 -46, -10 -60 C 2 -46, 8 -24, 4 0 Z"/>
+                <circle fill="var(--nut)" cx="-5" cy="7" r="5"/><circle fill="var(--nut)" cx="5" cy="8" r="5"/>
+                <circle fill="var(--nut)" cx="0" cy="13" r="4.5"/>
+              </g>
+            </symbol>
+          </svg>
+          <svg class="bare"><use href="#loader-palm"/></svg>
+          <div id="loading-glow"><svg class="grown" id="loading-grown"><use href="#loader-palm"/></svg></div>
+        </div>
+        <div id="loading-text">Завантаження… 0%</div>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
