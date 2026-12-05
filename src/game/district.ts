@@ -127,6 +127,12 @@ export interface DistrictDefinition {
   home?: HomeDefinition;
   /** A Parking Garage over its parking lot (see PARKING_GARAGE). */
   parkingGarage?: ParkingGarageDefinition;
+  /**
+   * Rows of bays painted on its parking lot, side by side along the line from `from` to `to` (along a row for bays
+   * facing north or south, down a column for east or west), as many as fit, centred on it; the way a Vehicle parked
+   * in one faces.
+   */
+  parkingBays?: { from: { col: number; row: number }; to: { col: number; row: number }; facing: Facing }[];
   /** Chain-link fences across it, with a Checkpoint wherever a road comes through one. */
   chainLinkFences?: ChainLinkFenceDefinition[];
   /** Boulders set by hand, besides those strewn over its rocky shores. */
@@ -306,6 +312,16 @@ export interface WorldLayout {
   homes: Home[];
   /** The Parking Garages (see parkingGarageParts). */
   parkingGarages: ParkingGarage[];
+  /** Every bay painted on an open parking lot (see PARKING_BAY): its middle, the way a Vehicle parked in it faces. */
+  parkingBays: ParkingBay[];
+}
+
+/** One bay painted on a parking lot (m): how wide, how long (along the Vehicle in it). */
+export const PARKING_BAY = { width: 4.2, length: 6.4 };
+
+export interface ParkingBay {
+  position: Vec3;
+  heading: number;
 }
 
 /** A District ready for the simulation and the renderer, in world coordinates. */
@@ -650,6 +666,7 @@ export function buildCity(definition: CityDefinition): CityLayout {
     hospitals: districts.flatMap(({ hospitals }) => hospitals),
     homes: districts.flatMap(({ homes }) => homes),
     parkingGarages: districts.flatMap(({ parkingGarages }) => parkingGarages),
+    parkingBays: districts.flatMap(({ parkingBays }) => parkingBays),
     bounds: {
       west: Math.min(...rectangles.map(({ west }) => west)),
       east: Math.max(...rectangles.map(({ east }) => east)),
@@ -803,6 +820,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
   solids.push(...homes.flatMap(homeSolids).map((box): Solid => ({ kind: 'home', box })));
   const parkingGarages = definition.parkingGarage ? [placeDistrictParkingGarage(definition.parkingGarage, tiles, { toX, toZ }, fail)] : [];
   solids.push(...parkingGarages.flatMap(parkingGarageSolids));
+  const parkingBays = (definition.parkingBays ?? []).flatMap((row, index) => placeParkingBays(row, index, tiles, { toX, toZ }, fail));
 
   const benches = (definition.benches ?? []).map((bench, index) => placeBench(bench, index, tiles, { toX, toZ }, fail));
   solids.push(...benches.flatMap(benchSolids));
@@ -876,6 +894,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     hospitals,
     homes,
     parkingGarages,
+    parkingBays,
     grid: {
       tileSize,
       columns,
@@ -1082,6 +1101,36 @@ function placeDistrictHome(
   }
   if (tops.size > 1) fail('the Home must stand on ground all at one height');
   return placeHome(toX(c0), toX(c1), toZ(r0), toZ(r1), [...tops][0]!);
+}
+
+/** A row of bays on a parking lot (see DistrictDefinition.parkingBays): every one of them all on parking lot. */
+function placeParkingBays(
+  { from, to, facing }: NonNullable<DistrictDefinition['parkingBays']>[number],
+  index: number,
+  tiles: Tile[][],
+  { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
+  fail: (message: string) => never,
+): ParkingBay[] {
+  const acrossX = facing === 'north' || facing === 'south';
+  if (acrossX ? from.row !== to.row : from.col !== to.col) fail(`parking bay row ${index} must run straight across the way its bays face`);
+  const [a, b] = acrossX ? [toX(from.col), toX(to.col)] : [toZ(from.row), toZ(to.row)];
+  const [start, end] = [Math.min(a, b), Math.max(a, b)];
+  const count = Math.floor((end - start) / PARKING_BAY.width + 1e-9);
+  if (count < 1) fail(`parking bay row ${index} is too short for a bay`);
+  const first = (start + end) / 2 - ((count - 1) * PARKING_BAY.width) / 2;
+  const line = acrossX ? toZ(from.row) : toX(from.col);
+  const tileSize = toX(1) - toX(0);
+  const tileAt = (x: number, z: number) => tiles[Math.floor((z - toZ(0)) / tileSize)]?.[Math.floor((x - toX(0)) / tileSize)];
+  return Array.from({ length: count }, (_, i) => {
+    const along = first + i * PARKING_BAY.width;
+    const [x, z] = acrossX ? [along, line] : [line, along];
+    const [halfX, halfZ] = acrossX ? [PARKING_BAY.width / 2, PARKING_BAY.length / 2] : [PARKING_BAY.length / 2, PARKING_BAY.width / 2];
+    for (const [dx, dz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const) {
+      const tile = tileAt(x + dx * (halfX - 0.01), z + dz * (halfZ - 0.01));
+      if (!tile || !('surface' in tile) || tile.surface !== 'parking-lot') fail(`parking bay row ${index} must lie all on parking lot`);
+    }
+    return { position: { x, y: SURFACE_TOP['parking-lot'], z }, heading: HEADINGS[facing] };
+  });
 }
 
 /** The Parking Garage over the parking lot from `from` to `to`: on whole tiles of parking lot, all at one height. */
