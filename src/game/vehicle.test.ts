@@ -27,6 +27,19 @@ async function gameInVehicle(options: { solids?: Box[] } = {}) {
 
 const distance = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.z - b.z);
 
+/** Holds `input` for `seconds` and returns how far the Vehicle turned (radians, left positive), even past half a turn. */
+function turning(game: Game, input: InputFrame, seconds: number) {
+  let turned = 0;
+  let heading = game.snapshot().vehicles[0]!.heading;
+  for (let t = 0; t < seconds; t += 0.05) {
+    hold(game, input, 0.05);
+    const next = game.snapshot().vehicles[0]!.heading;
+    turned += Math.atan2(Math.sin(next - heading), Math.cos(next - heading));
+    heading = next;
+  }
+  return turned;
+}
+
 describe('Vehicle', () => {
   it('stands parked on its Landmark, facing north (-Z)', async () => {
     const vehicle = (await gameNearParking()).snapshot().vehicles[0]!;
@@ -83,11 +96,8 @@ describe('Vehicle', () => {
     const left = await gameInVehicle();
     const right = await gameInVehicle();
 
-    hold(left, drive({ move: { x: -1, z: 1 } }), 2);
-    hold(right, drive({ move: { x: 1, z: 1 } }), 2);
-
-    expect(left.snapshot().vehicles[0]!.heading).toBeGreaterThan(0.3);
-    expect(right.snapshot().vehicles[0]!.heading).toBeLessThan(-0.3);
+    expect(turning(left, drive({ move: { x: -1, z: 1 } }), 2)).toBeGreaterThan(0.3);
+    expect(turning(right, drive({ move: { x: 1, z: 1 } }), 2)).toBeLessThan(-0.3);
   });
 
   it('S brakes, then reverses', async () => {
@@ -108,10 +118,10 @@ describe('Vehicle', () => {
     const slide = await gameInVehicle();
     for (const game of [grip, slide]) hold(game, W, 2.5);
 
-    hold(grip, drive({ move: { x: -1, z: 1 } }), 0.8);
-    hold(slide, drive({ move: { x: -1, z: 1 }, handbrake: true }), 0.8);
+    const gripped = turning(grip, drive({ move: { x: -1, z: 1 } }), 0.8);
+    const slid = turning(slide, drive({ move: { x: -1, z: 1 }, handbrake: true }), 0.8);
 
-    expect(slide.snapshot().vehicles[0]!.heading).toBeGreaterThan(grip.snapshot().vehicles[0]!.heading + 0.1);
+    expect(slid).toBeGreaterThan(gripped + 0.1);
   });
 
   it('cannot drive through a wall', async () => {

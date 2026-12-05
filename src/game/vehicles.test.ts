@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, NO_INPUT, VEHICLE_KINDS, type Game, type InputFrame, type VehicleKind } from './game';
+import { createGame, NO_INPUT, VEHICLE_KINDS, VEHICLE_TYPES, type Game, type InputFrame, type VehicleKind } from './game';
 import { groundDistance, rotate } from './geometry';
 import { flatLayout, hold } from './testing';
 
@@ -104,5 +104,12 @@ describe('Several Vehicles', () => {
     };
 
     expect(await topSpeed('garbage-truck')).toBeLessThan((await topSpeed('sedan-sports')) * 0.75);
+  });
+
+  it('the fastest kind of Vehicle tops out at 60 m/s, and the rest keep their proportions to it', () => {
+    const speeds = VEHICLE_KINDS.map((kind) => VEHICLE_TYPES[kind].topSpeed);
+    expect(Math.max(...speeds)).toBeCloseTo(60);
+    expect(VEHICLE_TYPES['race-future'].topSpeed).toBeCloseTo(60);
+    expect(VEHICLE_TYPES.sedan.topSpeed / VEHICLE_TYPES['race-future'].topSpeed).toBeCloseTo(29 / 43);
   });
 });

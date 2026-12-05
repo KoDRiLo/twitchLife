@@ -191,6 +191,13 @@ interface Handling {
   acceleration: number;
 }
 
+/**
+ * How much faster every Vehicle is than the speeds below, which keep their kinds' proportions: so much that the
+ * fastest (the futuristic racer) tops out at 60 m/s; it pulls away that much harder too, so as not to take longer to
+ * get there.
+ */
+export const SPEED_SCALE = 60 / 43;
+
 const SPORTS: Handling = { mass: 1000, topSpeed: 32, acceleration: 9 };
 const RACING: Handling = { mass: 850, topSpeed: 40, acceleration: 11 };
 const CAR: Handling = { mass: 1200, topSpeed: 29, acceleration: 7.5 };
@@ -271,6 +278,8 @@ function vehicleTypeOf(kind: VehicleKind): VehicleType {
   return {
     kind,
     ...HANDLING[kind],
+    topSpeed: HANDLING[kind].topSpeed * SPEED_SCALE,
+    acceleration: HANDLING[kind].acceleration * SPEED_SCALE,
     halfWidth: (body.width / 2) * s.x,
     halfHeight: (top - bottom) / 2,
     halfLength: ((body.front - body.back) / 2) * s.z,

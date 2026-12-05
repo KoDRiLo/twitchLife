@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { rotate, type Quat, type Vec3 } from './geometry';
 import { STEP_SECONDS } from './model';
 import { clamp } from './numbers';
-import { SUSPENSION_STIFFNESS, type VehicleType } from './vehicleTypes';
+import { SPEED_SCALE, SUSPENSION_STIFFNESS, type VehicleType } from './vehicleTypes';
 
 /** Forces and impulses below are for a Vehicle of this mass (kg); heavier ones get proportionally more. */
 const REFERENCE_MASS = 1000;
@@ -31,7 +31,7 @@ const REVERSE_BELOW_SPEED = 0.5;
 /** Steering lock in radians: sharp at walking pace, gentle at full speed. */
 const STEER_SLOW = 0.6;
 const STEER_FAST = 0.16;
-const STEER_FAST_SPEED = 25;
+const STEER_FAST_SPEED = 25 * SPEED_SCALE;
 /** How fast the front wheels turn towards the wanted lock (rad/s). */
 const STEER_RATE = 3;
 
