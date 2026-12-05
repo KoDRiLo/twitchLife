@@ -143,6 +143,11 @@ export function createPropModels(initial: PropSnapshot[]) {
   return {
     object: group,
 
+    /** Bursts a `prop` standing at `spot` into pieces (a street lamp knocked down looks as a lamp post does). */
+    shatter(prop: PropKind, spot: THREE.Vector3Like, by: THREE.Vector3Like) {
+      burst({ model: group, prop, spot: new THREE.Vector3().copy(spot), risen: 1 }, push.copy(by));
+    },
+
     handle(events: GameEvent[]) {
       for (const event of events) {
         if (event.type === 'prop-destroyed') {

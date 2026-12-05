@@ -194,7 +194,8 @@ export function createRenderer(
   const hospitals = createHospitals(city);
   const homes = createHomes(city);
   const parkingGarages = createParkingGarages(city);
-  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, boulders.group, ships.group, yard.group, checkpoints.group, hospitals.group, homes.group, parkingGarages.group, createParkFurniture(city), createBeachLife(city), createCornfields(city));
+  const streetDressing = createStreetDressing(city);
+  scene.add(ground, buildings.group, ocean.object, streetDressing.group, createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, boulders.group, ships.group, yard.group, checkpoints.group, hospitals.group, homes.group, parkingGarages.group, createParkFurniture(city), createBeachLife(city), createCornfields(city));
   if (mall) scene.add(mall.group);
 
   // The Player: an animated character with its origin at the feet, facing -Z.
@@ -267,6 +268,13 @@ export function createRenderer(
       character.handle(events);
       dummies.handle(events);
       props.handle(events);
+      for (const event of events) {
+        if (event.type === 'street-lamp-knocked-down') {
+          streetDressing.knockDown(event.lamp);
+          props.shatter('lamp-post', event.position, event.push);
+        }
+        if (event.type === 'respawn' && event.subject === 'street-lamp') streetDressing.standUp(event.landmark);
+      }
       effects.handle(events);
       shots.handle(events, character.pistol.muzzle.getWorldPosition(muzzle));
     },

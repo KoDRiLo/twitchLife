@@ -101,7 +101,7 @@ A bed of flowers on a plaza, in a low kerb of light granite, with a way between 
 _Avoid_: Planter, flowerbox
 
 **Fixture**:
-A palm, Shade Tree, street lamp or boulder standing in a District: solid, so the Player and the Vehicle cannot pass through it, but nothing breaks, moves or knocks it down. Not a Breakable Prop (a lamp post on a Landmark is one).
+A palm, Shade Tree, street lamp or boulder standing in a District: solid, so the Player and the Vehicle cannot pass through it, and nothing breaks, moves or knocks it down, but for a street lamp: a Vehicle driven into it at speed knocks it down (Fists and the Pistol do nothing to it), and it stands again on its spot a while later. Not a Breakable Prop (a lamp post on a Landmark is one).
 _Avoid_: Obstacle, decoration, scenery (for the solid ones)
 
 **Time of Day**:
@@ -198,5 +198,5 @@ Driving the Vehicle into a Target at speed: it breaks the Target (knocks a Targe
 _Avoid_: Crash, collision
 
 **Breakable Prop**:
-A street object (crate, lamp post, hydrant) that can be destroyed by Fists and Pistol hits, or by a Vehicle driven into it at speed (which knocks Target Dummies down too). Destroyed, it breaks into pieces and is gone until its Respawn, which waits while its spot is taken.
+A street object (crate, lamp post, hydrant) that can be destroyed by Fists and Pistol hits (not a lamp post: only a Vehicle breaks that), or by a Vehicle driven into it at speed (which knocks Target Dummies down too). Destroyed, it breaks into pieces and is gone until its Respawn, which waits while its spot is taken.
 _Avoid_: Destructible, object
