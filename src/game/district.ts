@@ -149,6 +149,11 @@ export interface DistrictDefinition {
   /** Wooden Fences round blocks of its tiles (cornfields), closed all round (see WOODEN_FENCE). */
   woodenFences?: { from: { col: number; row: number }; to: { col: number; row: number } }[];
   /**
+   * Straight Wooden Fences along the north edge of `row`, from column `from` to column `to` (whole tile units), just
+   * inside the tiles north of it: in line with the south side of a Wooden Fence round a block that ends at that row.
+   */
+  woodenFenceLines?: { row: number; from: number; to: number }[];
+  /**
    * Hospitals, each its blocks of hospital tiles (x tall, u middle, v one storey): where on their walls its main
    * entrance and its emergency entrance are, and which way each faces out; and the passage (whole road tiles, from one
    * corner to the other) the drive takes right through its one-storey block, under its roof, past the emergency entrance.
@@ -858,6 +863,23 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     concreteFence(fence, index, tiles, { toX, toZ }, fail, { kind: 'wooden-fence', ...WOODEN_FENCE }),
   );
   solids.push(...woodenFenced.flatMap(({ solids }) => solids));
+  (definition.woodenFenceLines ?? []).forEach(({ row, from, to }, index) => {
+    if (![row, from, to].every(Number.isInteger) || row < 1 || row >= rows.length || from < 0 || to > columns || to <= from) {
+      fail(`wooden fence line ${index} must run along a tile edge inside the District`);
+    }
+    // Each tile's length of it stands on that tile's ground, just north of the edge.
+    for (let col = from; col < to; col++) {
+      const bottom = groundOf(tiles[row - 1]![col]!)?.top ?? 0;
+      const [x0, x1, z] = [toX(col), toX(col + 1), toZ(row)];
+      solids.push({
+        kind: 'wooden-fence',
+        box: {
+          center: { x: (x0 + x1) / 2, y: bottom + WOODEN_FENCE.height / 2, z: z - WOODEN_FENCE.thickness / 2 },
+          halfExtents: { x: (x1 - x0) / 2, y: WOODEN_FENCE.height / 2, z: WOODEN_FENCE.thickness / 2 },
+        },
+      });
+    }
+  });
   const hospitals = (definition.hospitals ?? []).map((hospital, index) => placeHospital(hospital, index, tiles, { toX, toZ }, fail));
   solids.push(...hospitals.flatMap(hospitalSolids));
 

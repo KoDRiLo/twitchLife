@@ -80,6 +80,58 @@ export const palmGrove: DistrictDefinition = {
   ],
   // Along the north edge, past a strip of grass where the streets end, a cornfield closed in by a Wooden Fence.
   woodenFences: [{ from: { col: 0, row: 0 }, to: { col: 26, row: 12 } }],
+  // On from the cornfield's fence across the promenade and the beach to the water, so nobody gets round it.
+  woodenFenceLines: [{ row: 12, from: 26, to: 30 }],
+  // Where the fence meets the water, one heap of big rocks run into each other and sunk into the sand and the seabed, a
+  // wall across the beach and out over the shallows past the drop into deep water: too big to climb, nobody wades
+  // round them.
+  boulders: [
+    // The wall: the biggest, along the end of the beach and out over the shallows.
+    { at: { col: 29.3, row: 11.05 }, scale: 4.2, sunk: 0.6 },
+    { at: { col: 31.3, row: 11.3 }, scale: 5.6, sunk: 0.4 },
+    { at: { col: 33.5, row: 11.55 }, scale: 5 },
+    { at: { col: 35.4, row: 11.9 }, scale: 4.4 },
+    // Behind it, on the sand and in the shallows, sunk deep, filling the gaps.
+    { at: { col: 32.45, row: 10.95 }, scale: 4.8, sunk: 0.6 },
+    { at: { col: 33.2, row: 10.05 }, scale: 4.6, sunk: 0.8 },
+    { at: { col: 31.1, row: 9.75 }, scale: 4.4, sunk: 0.9 },
+    { at: { col: 29.5, row: 9.95 }, scale: 4.2, sunk: 0.9 },
+    { at: { col: 34.6, row: 10.4 }, scale: 4, sunk: 0.7 },
+    { at: { col: 30.55, row: 10.65 }, scale: 4.8, sunk: 0.5 },
+    { at: { col: 33.4, row: 11.95 }, scale: 3.8, sunk: 0.4 },
+    { at: { col: 32.75, row: 11.5 }, scale: 3.8, sunk: 0.2 },
+    // Low ones under the big ones' bulges, at the water, so no sand shows beneath them.
+    { at: { col: 31.85, row: 11.95 }, scale: 3, sunk: 0.8 },
+    { at: { col: 32.3, row: 11.6 }, scale: 2.6, sunk: 0.6 },
+    { at: { col: 31.1, row: 11.85 }, scale: 2.4, sunk: 0.7 },
+    { at: { col: 28.3, row: 11.35 }, scale: 2.6, sunk: 0.8 },
+    { at: { col: 29.1, row: 10.6 }, scale: 3.1, sunk: 1.4 },
+    { at: { col: 30.2, row: 10.55 }, scale: 3.6, sunk: 1.6 },
+    { at: { col: 31.2, row: 10.35 }, scale: 3, sunk: 1.2 },
+    { at: { col: 32.3, row: 10.6 }, scale: 3.8, sunk: 1.4 },
+    { at: { col: 33.4, row: 10.85 }, scale: 3.2, sunk: 0.9 },
+    { at: { col: 34.5, row: 11.15 }, scale: 3.4, sunk: 0.6 },
+    { at: { col: 30.1, row: 11.6 }, scale: 3, sunk: 1 },
+    { at: { col: 32.4, row: 11.85 }, scale: 3.2, sunk: 0.8 },
+    { at: { col: 34.5, row: 11.75 }, scale: 3, sunk: 0.6 },
+    // In front, at the quay's corner and out in the deep water, standing on the seabed.
+    { at: { col: 30.35, row: 11.95 }, scale: 3.6, sunk: 0.3 },
+    { at: { col: 29.75, row: 12.3 }, scale: 2.2, sunk: 0.7 },
+    { at: { col: 30.95, row: 12.55 }, scale: 3.6 },
+    { at: { col: 30.5, row: 12.95 }, scale: 3.9 },
+    { at: { col: 31.6, row: 12.8 }, scale: 3.2 },
+    { at: { col: 32.1, row: 12.35 }, scale: 3.3 },
+    { at: { col: 33, row: 12.5 }, scale: 3.7 },
+    { at: { col: 34.6, row: 12.55 }, scale: 3.5 },
+    { at: { col: 36.2, row: 12.25 }, scale: 3.9 },
+    { at: { col: 36.9, row: 11.65 }, scale: 3.1 },
+    { at: { col: 37.5, row: 12.35 }, scale: 2.6 },
+    // Small ones tumbled off the heap.
+    { at: { col: 28.8, row: 11.7 }, scale: 1.1, sunk: 0.2 },
+    { at: { col: 27.85, row: 11.75 }, scale: 1.3, sunk: 0.4 },
+    { at: { col: 27.5, row: 11.45 }, scale: 0.8, sunk: 0.2 },
+    { at: { col: 29.4, row: 12.55 }, scale: 1.2, sunk: 0.3 },
+  ],
   landmarks: [
     { name: 'grove-canal', kind: 'place', label: 'Канал', at: { col: 10.5, row: 54.5 } },
     { name: 'grove-little-bridge', kind: 'place', label: 'Місток', at: { col: 16.5, row: 27.5 } },

@@ -17,11 +17,11 @@ The City's quiet homes, north of Coral Heights across a canal: low pastel houses
 _Avoid_: Suburb, residential zone
 
 **Cornfield**:
-A field of tall corn at the City's north end, beyond Palm Grove's streets, closed in by a Wooden Fence: there to look at, nobody can get in.
+A field of tall corn at the City's north end, beyond Palm Grove's streets, closed in by a Wooden Fence: there to look at, nobody can get in. Its fence goes on across the promenade and the beach to the water, where a wall of big rocks runs out into the sea, so nobody gets round it either.
 _Avoid_: Farm, crop field, Field (that is open land with a road across it)
 
 **Wooden Fence**:
-A tall fence of wooden boards between posts, closed all round a Cornfield: too high to climb or jump, with no way through. Not the low fence between the promenade and the beach.
+A tall fence of wooden boards between posts, closed all round a Cornfield and on from it to the water: too high to climb or jump, with no way through. Not the low fence between the promenade and the beach.
 _Avoid_: Palisade, hoarding
 
 **Pelican Docks**:

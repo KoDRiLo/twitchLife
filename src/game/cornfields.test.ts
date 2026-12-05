@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { coralBay } from './coralBay';
 import { buildCity, WOODEN_FENCE } from './district';
+import { FIXTURE_SHAPES } from './fixtures';
 import { palmGrove as palmGroveDefinition } from './districts/palmGrove';
 import { createGame, NO_INPUT } from './game';
-import { hold, NORTH, startingIn, travel, walking, where } from './testing';
+import { EAST, hold, NORTH, startingIn, travel, walking, where } from './testing';
 
 const city = buildCity(coralBay);
 const palmGrove = city.districts.find(({ name }) => name === 'Palm Grove')!;
@@ -56,5 +57,37 @@ describe('Cornfields', () => {
     // Right up against it.
     expect(-furthest).toBeLessThan(fenceZ + 1);
     expect(where(game).z).toBeGreaterThan(fenceZ - 0.1);
+  });
+
+  it('its fence goes on across the promenade and the beach to the water, where a wall of rocks too big to climb runs out into the sea', () => {
+    const line = palmGroveDefinition.woodenFenceLines![0]!;
+    expect(line.row).toBe(fences[0]!.to.row);
+    expect(line.from).toBe(fences[0]!.to.col);
+    expect(kinds[line.row - 1]![line.to]).toBe('shallow-water');
+    const lineZ = north + line.row * tileSize;
+    const rocks = palmGrove.fixtures.filter(({ kind, position }) => kind === 'boulder' && Math.abs(position.z - lineZ) < 2 * tileSize);
+    const biggest = Math.max(...rocks.map(({ scale }) => scale));
+    expect(FIXTURE_SHAPES.boulder.height * biggest - 0.3 * biggest).toBeGreaterThan(3);
+    // Out past the shallows, into deep water.
+    expect(Math.max(...rocks.map(({ position }) => position.x))).toBeGreaterThan(west + kinds[0]!.indexOf('deep-water') * tileSize);
+  });
+
+  it.each([
+    ['along the promenade', 26.5, undefined],
+    ['along the beach', 28, undefined],
+    ['wading through the shallows', 29.5, 31],
+  ])('nobody gets round it to the north %s, walking and jumping', async (_, col, wadeTo) => {
+    const row = fences[0]!.to.row + 3;
+    const game = await createGame(buildCity(startingIn(coralBay, palmGroveDefinition, { col, row })));
+    hold(game, NO_INPUT, 1);
+    // Out into the shallows first, if wading.
+    if (wadeTo) {
+      travel(game, EAST, walking, ({ x }) => x > west + wadeTo * tileSize, 4);
+      expect(kinds[Math.floor((where(game).z - north) / tileSize)]![Math.floor((where(game).x - west) / tileSize)]).toBe('shallow-water');
+    }
+    travel(game, NORTH, { ...walking, jump: true }, () => false, 5);
+    const lineZ = north + fences[0]!.to.row * tileSize;
+    expect(where(game).z).toBeGreaterThan(lineZ - 0.1);
+    expect(game.snapshot().player.movement).not.toBe('drowning');
   });
 });
