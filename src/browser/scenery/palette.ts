@@ -129,6 +129,8 @@ export const PALETTE = {
     road: '#3d3550',
     sidewalk: '#b9a7b8',
     embankment: '#a3929c',
+    /** The concrete under and round its deck and ramps, and of the embankment (tinting the concrete's own texture). */
+    concrete: '#e4dce2',
     railing: '#e6e1ee',
     railingNeon: '#22e5ff',
   },
