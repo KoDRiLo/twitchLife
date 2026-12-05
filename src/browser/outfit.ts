@@ -68,6 +68,7 @@ interface Cut {
   neckline: number;
   collarOpening: number;
   collarWidth: number;
+  band: boolean;
   collarTop: number;
   chestLine: number;
   yoke: number;
@@ -79,7 +80,8 @@ interface Cut {
  * What one set of clothes is: the shirt's and the trousers' materials, how far out along the arm the sleeves reach
  * and down to what height the trousers do (m, on the Player's body: over the shoes, or at the knee for shorts), and
  * the collar's V: down to what height, how wide it opens (half its width per metre of its depth), and at most how
- * wide (half, m: the V's sides go straight up from there, round the neck).
+ * wide (half, m: the V's sides go straight up from there, round the neck); and whether the shirt has a T-shirt's
+ * ribbed band round the neck (it then comes up to the band all round the neck).
  */
 export interface OutfitStyle {
   shirt: THREE.Material;
@@ -89,6 +91,7 @@ export interface OutfitStyle {
   neckline: number;
   collarOpening: number;
   collarWidth: number;
+  band: boolean;
 }
 
 /** The Player's own: the Hawaiian shirt and loose light-blue trousers. */
@@ -100,6 +103,7 @@ export const playerOutfit = (): OutfitStyle => ({
   neckline: NECKLINE,
   collarOpening: COLLAR_OPENING,
   collarWidth: Infinity,
+  band: false,
 });
 
 /** The top of the collar around the neck (m, on the Player's body): a T-shirt's neckline at its highest. */
@@ -116,6 +120,7 @@ const cutFor = (style: OutfitStyle, scale: number): Cut => ({
   neckline: style.neckline * scale,
   collarOpening: style.collarOpening,
   collarWidth: style.collarWidth * scale,
+  band: style.band,
   collarTop: COLLAR_TOP * scale,
   chestLine: LOOSE.chestLine * scale,
   yoke: LOOSE.yoke * scale,
@@ -138,7 +143,85 @@ function coverAt(bone: string, position: THREE.Vector3, cut: Cut): Cover | undef
     return inCollar ? undefined : 'shirt';
   }
   if (hips || (lowerLeg && position.y >= cut.legEnd)) return 'trousers';
+  // Under a band the shirt comes up the neck's foot all round (in front the neck reaches down further than behind).
+  if (cut.band && bone.startsWith('neck_') && position.y < cut.collarTop) return 'shirt';
   return undefined;
+}
+
+/** A T-shirt's band round the neck: how far out from the neck its cross-section goes (m), at what heights over the collar's top. */
+const BAND = {
+  profile: [
+    [0.004, -0.016],
+    [0.011, -0.01],
+    [0.013, 0],
+    [0.01, 0.008],
+    [0.003, 0.011],
+  ],
+  /** The neck's outline is taken from the skin within this reach (m) of its middle, and this far above and below the band. */
+  reach: 0.11,
+  slice: 0.015,
+} as const;
+
+/**
+ * A T-shirt's ribbed band round the neck at the collar's top, around the outline of the neck there; skinned as the
+ * skin nearest each of its points, so it moves with the neck and the shoulders as the shirt under it does.
+ */
+function collarBand(body: THREE.SkinnedMesh, geometry: THREE.BufferGeometry, cut: Cut, material: THREE.Material) {
+  const position = geometry.getAttribute('position');
+  const neck = bonePosition(body, body.skeleton.getBoneByName('neck_01')!);
+  const centre = { x: neck.x, z: neck.z };
+  const point = new THREE.Vector3();
+  const around: number[] = [];
+  for (let i = 0; i < position.count; i++) {
+    point.fromBufferAttribute(position, i);
+    if (Math.abs(point.y - cut.collarTop) < BAND.slice && Math.hypot(point.x - centre.x, point.z - centre.z) < BAND.reach) around.push(i);
+  }
+  const hull = convexHull(around.map((i) => ({ x: position.getX(i), z: position.getZ(i) })));
+  const skinIndex = geometry.getAttribute('skinIndex');
+  const skinWeight = geometry.getAttribute('skinWeight');
+
+  const placed: number[] = [];
+  const indices: number[] = [];
+  const weights: number[] = [];
+  for (let d = 0; d < DIRECTIONS; d++) {
+    const angle = (d / DIRECTIONS) * Math.PI * 2;
+    const [dx, dz] = [Math.sin(angle), Math.cos(angle)];
+    const out = hullReach(hull, centre, dx, dz);
+    for (const [beyond, up] of BAND.profile) {
+      const at = new THREE.Vector3(centre.x + dx * (out + beyond), cut.collarTop + up, centre.z + dz * (out + beyond));
+      placed.push(at.x, at.y, at.z);
+      let nearest = around[0]!;
+      let best = Infinity;
+      for (const i of around) {
+        const distance = at.distanceToSquared(point.fromBufferAttribute(position, i));
+        if (distance < best) [best, nearest] = [distance, i];
+      }
+      for (let k = 0; k < 4; k++) {
+        indices.push(skinIndex.getComponent(nearest, k));
+        weights.push(skinWeight.getComponent(nearest, k));
+      }
+    }
+  }
+  const rows = BAND.profile.length;
+  const triangles: number[] = [];
+  for (let d = 0; d < DIRECTIONS; d++) {
+    const next = (d + 1) % DIRECTIONS;
+    for (let p = 0; p < rows - 1; p++) {
+      const [a, b, c, e] = [d * rows + p, d * rows + p + 1, next * rows + p, next * rows + p + 1];
+      triangles.push(a, c, b, b, c, e);
+    }
+  }
+  const band = new THREE.BufferGeometry();
+  band.setAttribute('position', new THREE.Float32BufferAttribute(placed, 3));
+  band.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(indices, 4));
+  band.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weights, 4));
+  band.setIndex(triangles);
+  band.computeVertexNormals();
+  const mesh = new THREE.SkinnedMesh(band, material);
+  mesh.name = 'collar';
+  mesh.frustumCulled = false;
+  mesh.bind(body.skeleton, body.bindMatrix);
+  body.parent!.add(mesh);
 }
 
 /** A Hawaiian print: hibiscus flowers and leaves on coral, drawn to tile seamlessly. */
@@ -621,6 +704,7 @@ export function dress(body: THREE.SkinnedMesh, style: OutfitStyle = playerOutfit
     body.parent!.add(mesh);
   }
 
+  if (cut.band) collarBand(body, geometry, cut, style.shirt);
   geometry.setIndex(triangles.skin);
   body.geometry = geometry;
 }

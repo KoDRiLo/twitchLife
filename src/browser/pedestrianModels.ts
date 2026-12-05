@@ -55,13 +55,15 @@ const SLEEVE_END = 0.3;
 const LEG_ENDS = { trousers: 0.1, shorts: KNEE } as const;
 type Legs = keyof typeof LEG_ENDS;
 /**
- * The T-shirts' necklines (m, on the Player's body; a shallow, wide V, nearly round): a man's up near the throat, a
- * woman's a little lower.
+ * The T-shirts' necklines (m, on the Player's body): a man's a classic crew neck, a ribbed band round the foot of the
+ * neck; a woman's a shallow, nearly round scoop.
  */
-const NECKLINES: Record<Sex, { neckline: number; collarOpening: number; collarWidth: number }> = {
-  male: { neckline: COLLAR_TOP_HEIGHT - 0.015, collarOpening: 3, collarWidth: 0.055 },
-  female: { neckline: COLLAR_TOP_HEIGHT - 0.05, collarOpening: 1.6, collarWidth: 0.08 },
+const NECKLINES: Record<Sex, { neckline: number; collarOpening: number; collarWidth: number; band: boolean }> = {
+  male: { neckline: Infinity, collarOpening: 0, collarWidth: 0, band: true },
+  female: { neckline: COLLAR_TOP_HEIGHT - 0.05, collarOpening: 1.6, collarWidth: 0.08, band: false },
 };
+/** How much darker than the T-shirt its band round the neck is. */
+const COLLAR_SHADE = 0.8;
 /** How likely a Pedestrian is to wear shorts, and a man a beard (where his hair allows one). */
 const SHORTS_CHANCE = 0.45;
 const BEARD_CHANCE = 0.35;
@@ -173,7 +175,7 @@ export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
           ? colours.hair
           : node.name === kind.body
             ? colours.skin
-            : node.name === 'shirt'
+            : node.name === 'shirt' || node.name === 'collar'
               ? colours.shirt
               : node.name === 'trousers'
                 ? colours.trousers
@@ -182,6 +184,8 @@ export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
       const material = original.clone();
       if (typeof colour === 'string') material.color.set(colour);
       else material.color.setRGB(...colour);
+      // The ribbed band round a T-shirt's neck shows a shade darker than the shirt.
+      if (node.name === 'collar') material.color.multiplyScalar(COLLAR_SHADE);
       if (node.name === kind.body) material.side = THREE.FrontSide;
       node.material = material;
       materials.push(material);
