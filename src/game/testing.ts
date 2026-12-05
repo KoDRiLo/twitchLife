@@ -55,6 +55,7 @@ export function flatLayout(options: {
     fountains: [],
     hospitals: [],
     homes: [],
+    parkingGarages: [],
     landmarks: [
       { name: 'start', kind: 'player-start', position: options.start ?? { x: 0, y: 0, z: 0 } },
       {
@@ -91,15 +92,16 @@ export function flatLayout(options: {
 
 /**
  * `city` with the Player starting at `at` (tile units) in `district` instead, and `extra` Landmarks added there (a
- * Vehicle parked beside them, say).
+ * Vehicle parked beside them, say); on `level` of the Parking Garage there, if given.
  */
 export function startingIn(
   city: CityDefinition,
   district: DistrictDefinition,
   at: LandmarkDefinition['at'],
   extra: LandmarkDefinition[] = [],
+  level?: number,
 ): CityDefinition {
-  const start: LandmarkDefinition = { name: 'start', kind: 'player-start', at };
+  const start: LandmarkDefinition = { name: 'start', kind: 'player-start', at, ...(level && { level }) };
   return {
     ...city,
     districts: city.districts.map((placed) => {

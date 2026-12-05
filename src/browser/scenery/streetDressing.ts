@@ -57,7 +57,7 @@ export function createStreetDressing(city: CityLayout): THREE.Group {
     if (kind !== 'vehicle-parking' || tileKindAt(city, position) !== 'parking-lot') continue;
     // In the bay's own frame the Vehicle faces -z; its sides are at ±x and its back at +z.
     const bay = new THREE.Matrix4().compose(
-      new THREE.Vector3(position.x, 0.012, position.z),
+      new THREE.Vector3(position.x, position.y + PAINT_LIFT, position.z),
       new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), heading),
       new THREE.Vector3(1, 1, 1),
     );

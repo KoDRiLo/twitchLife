@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { coralBay } from './coralBay';
+import { buildCity, type CityDefinition, type LandmarkDefinition } from './district';
+import { oceanStrip as oceanStripDefinition } from './districts/oceanStrip';
+import { createGame, NO_INPUT } from './game';
+import { groundDistance } from './geometry';
+import { PARKING_GARAGE } from './parkingGarage';
+import { driving, EAST, hold, NORTH, SOUTH, startingIn, travel, walking, WEST, where } from './testing';
+
+const city = buildCity(coralBay);
+const oceanStrip = city.districts.find(({ name }) => name === 'Ocean Strip')!;
+const garage = city.parkingGarages[0]!;
+const [, deck, roof] = garage.levels as [number, number, number];
+const [toFirstDeck, toRoof] = garage.ramps as [(typeof garage.ramps)[0], (typeof garage.ramps)[0]];
+/** Where a tile edge (or a point between) lies, in metres. */
+const x = (col: number) => oceanStrip.centre.x - oceanStrip.width / 2 + col * oceanStrip.grid.tileSize;
+const z = (row: number) => oceanStrip.centre.z - oceanStrip.depth / 2 + row * oceanStrip.grid.tileSize;
+const col = (metres: number) => (metres - x(0)) / oceanStrip.grid.tileSize;
+const row = (metres: number) => (metres - z(0)) / oceanStrip.grid.tileSize;
+
+const sedan = (at: LandmarkDefinition['at'], facing: LandmarkDefinition['facing'], level?: number): LandmarkDefinition => ({
+  name: 'test-sedan',
+  kind: 'vehicle-parking',
+  vehicle: 'sedan',
+  facing,
+  at,
+  ...(level && { level }),
+});
+
+/** A game of `definition`, the Player having got into the test sedan parked beside them. */
+async function inTheSedan(definition: CityDefinition) {
+  const game = await createGame(buildCity(definition));
+  hold(game, NO_INPUT, 1);
+  game.step({ ...NO_INPUT, interact: true });
+  hold(game, NO_INPUT, 1);
+  expect(game.snapshot().player.vehicle).toBe('test-sedan');
+  return game;
+}
+
+describe('The Parking Garage', () => {
+  it('stands over the parking lot south of the Mall: a deck under a roof, and the open roof deck over it', () => {
+    expect(city.parkingGarages).toHaveLength(1);
+    expect([garage.west, garage.east, garage.north, garage.south]).toEqual([x(2), x(14), z(14), z(24)]);
+    expect(garage.levels).toEqual([0, PARKING_GARAGE.storey, 2 * PARKING_GARAGE.storey]);
+  });
+
+  it('every Vehicle parked on its deck and its roof deck stands there, upright', async () => {
+    const game = await createGame(city);
+    hold(game, NO_INPUT, 2);
+    const parked = city.landmarks.filter(({ kind, name }) => kind === 'vehicle-parking' && /^(garage|roof)-/.test(name));
+    expect(parked.filter(({ position }) => position.y === deck).length).toBeGreaterThan(3);
+    expect(parked.filter(({ position }) => position.y === roof).length).toBeGreaterThan(3);
+    for (const { name, position } of parked) {
+      const vehicle = game.snapshot().vehicles.find(({ id }) => id === name)!;
+      expect(groundDistance(vehicle.position, position), name).toBeLessThan(0.3);
+      expect(vehicle.position.y, name).toBeGreaterThan(position.y);
+      expect(vehicle.position.y, name).toBeLessThan(position.y + 2);
+      expect(vehicle.flipped, name).toBe(false);
+    }
+  });
+
+  it('a Vehicle drives up the ramp from the ground floor onto the deck', async () => {
+    // At the foot of the ramp along the east side, facing up it (north), the Player beside it.
+    const middle = col((toFirstDeck.west + toFirstDeck.east) / 2);
+    const foot = row(toFirstDeck.low);
+    const game = await inTheSedan(startingIn(coralBay, oceanStripDefinition, { col: middle - 0.4, row: foot + 1.4 }, [sedan({ col: middle, row: foot + 1.4 }, 'north')]));
+    travel(game, NORTH, driving, ({ z: at }) => at < toFirstDeck.high - 6, 15);
+    expect(where(game).z).toBeLessThan(toFirstDeck.high - 6);
+    expect(where(game).y).toBeGreaterThan(deck);
+    expect(where(game).y).toBeLessThan(deck + 2);
+  });
+
+  it('a Vehicle drives up the ramp from the deck onto the roof deck', async () => {
+    // On the deck at the foot of the ramp along the west side, facing up it (south), the Player beside it.
+    const middle = col((toRoof.west + toRoof.east) / 2);
+    const foot = row(toRoof.low);
+    const game = await inTheSedan(
+      startingIn(coralBay, oceanStripDefinition, { col: middle + 0.55, row: foot - 1 }, [sedan({ col: middle, row: foot - 1 }, 'south', 1)], 1),
+    );
+    travel(game, SOUTH, driving, ({ z: at }) => at > toRoof.high + 6, 15);
+    expect(where(game).z).toBeGreaterThan(toRoof.high + 6);
+    expect(where(game).y).toBeGreaterThan(roof);
+    expect(where(game).y).toBeLessThan(roof + 2);
+  });
+
+  it('the Player walks in off the street, up both ramps and out onto the roof deck', async () => {
+    const game = await createGame(
+      buildCity(startingIn(coralBay, oceanStripDefinition, { col: col((toFirstDeck.west + toFirstDeck.east) / 2), row: row(garage.south) + 0.5 })),
+    );
+    hold(game, NO_INPUT, 1);
+    travel(game, NORTH, walking, ({ z: at }) => at < toFirstDeck.high - 3, 20);
+    expect(where(game).y).toBeGreaterThan(deck - 0.1);
+    travel(game, WEST, walking, ({ x: at }) => at < (toRoof.west + toRoof.east) / 2, 20);
+    travel(game, SOUTH, walking, ({ z: at }) => at > toRoof.high + 3, 20);
+    expect(where(game).z).toBeGreaterThan(toRoof.high + 3);
+    expect(where(game).y).toBeGreaterThan(roof - 0.1);
+  });
+
+  it("the roof deck's parapet holds a Vehicle in: driven at it, it stays up on the roof", async () => {
+    const game = await inTheSedan(startingIn(coralBay, oceanStripDefinition, { col: 9, row: 19.4 }, [sedan({ col: 9, row: 19 }, 'east', 2)], 2));
+    travel(game, EAST, driving, () => false, 5);
+    expect(where(game).x).toBeLessThan(garage.east);
+    expect(where(game).y).toBeGreaterThan(roof);
+  });
+
+  it('a Landmark on a level the Parking Garage does not have there is refused', () => {
+    expect(() =>
+      buildCity(startingIn(coralBay, oceanStripDefinition, { col: 20, row: 6.5 }, [sedan({ col: 20.5, row: 6.5 }, 'north', 1)])),
+    ).toThrow(/level 1 of a Parking Garage/);
+  });
+});

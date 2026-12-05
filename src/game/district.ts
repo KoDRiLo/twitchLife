@@ -11,6 +11,7 @@ import {
 } from './island';
 import { PALM_KINDS, placeFixtures, type Fixture } from './fixtures';
 import { homeSolids, placeHome, type Home, type HomeDefinition } from './home';
+import { garageLevelTop, parkingGarageParts, placeParkingGarage, type ParkingGarage, type ParkingGarageDefinition } from './parkingGarage';
 import { placeShip, shipSolids, type Ship, type ShipDefinition } from './ship';
 import { VEHICLE_KINDS, type VehicleKind } from './vehicleTypes';
 
@@ -75,6 +76,7 @@ export type SolidKind =
   | 'concrete-fence'
   | 'hospital-canopy'
   | 'home'
+  | 'parking-garage'
   | 'pier-railing'
   | 'lighthouse'
   | 'rope-bridge'
@@ -123,6 +125,8 @@ export interface DistrictDefinition {
   ships?: ShipDefinition[];
   /** The Player's Home, on open ground (see HOME). */
   home?: HomeDefinition;
+  /** A Parking Garage over its parking lot (see PARKING_GARAGE). */
+  parkingGarage?: ParkingGarageDefinition;
   /** Chain-link fences across it, with a Checkpoint wherever a road comes through one. */
   chainLinkFences?: ChainLinkFenceDefinition[];
   /** Boulders set by hand, besides those strewn over its rocky shores. */
@@ -239,6 +243,8 @@ export interface LandmarkDefinition {
   facing?: Facing;
   /** What the Map Screen calls it: only on place Landmarks. */
   label?: string;
+  /** On which level of the Parking Garage over it: 0, the default, is the ground (floor); 1 its deck, 2 its roof deck. */
+  level?: number;
 }
 
 export interface Landmark {
@@ -298,6 +304,8 @@ export interface WorldLayout {
   hospitals: Hospital[];
   /** The Player's Home, if there is one here (see homeSolids). */
   homes: Home[];
+  /** The Parking Garages (see parkingGarageParts). */
+  parkingGarages: ParkingGarage[];
 }
 
 /** A District ready for the simulation and the renderer, in world coordinates. */
@@ -641,6 +649,7 @@ export function buildCity(definition: CityDefinition): CityLayout {
     fountains: districts.flatMap(({ fountains }) => fountains),
     hospitals: districts.flatMap(({ hospitals }) => hospitals),
     homes: districts.flatMap(({ homes }) => homes),
+    parkingGarages: districts.flatMap(({ parkingGarages }) => parkingGarages),
     bounds: {
       west: Math.min(...rectangles.map(({ west }) => west)),
       east: Math.max(...rectangles.map(({ east }) => east)),
@@ -792,6 +801,8 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
 
   const homes = definition.home ? [placeDistrictHome(definition.home, tiles, { toX, toZ }, fail)] : [];
   solids.push(...homes.flatMap(homeSolids).map((box): Solid => ({ kind: 'home', box })));
+  const parkingGarages = definition.parkingGarage ? [placeDistrictParkingGarage(definition.parkingGarage, tiles, { toX, toZ }, fail)] : [];
+  solids.push(...parkingGarages.flatMap(parkingGarageSolids));
 
   const benches = (definition.benches ?? []).map((bench, index) => placeBench(bench, index, tiles, { toX, toZ }, fail));
   solids.push(...benches.flatMap(benchSolids));
@@ -829,10 +840,17 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     const tile = tiles[Math.floor(at.row)]?.[Math.floor(at.col)];
     return at.row < 0 || at.col < 0 ? undefined : tile;
   }, (at) => hillTop({ x: toX(at.col), z: toZ(at.row) }));
+  /** How high a Landmark stands: on the ground, or on the level of the Parking Garage over it it says. */
+  const landmarkTop = ({ name, at, level }: LandmarkDefinition, ground: number) => {
+    if (!level) return ground;
+    const [x, z] = [toX(at.col), toZ(at.row)];
+    const top = parkingGarages.map((garage) => garageLevelTop(garage, x, z, level)).find((top) => top !== undefined);
+    return top ?? fail(`Landmark "${name}" must stand on level ${level} of a Parking Garage`);
+  };
   const placeLandmark = (landmark: LandmarkDefinition, top: number): Landmark => ({
     name: landmark.name,
     kind: landmark.kind,
-    position: { x: toX(landmark.at.col), y: top, z: toZ(landmark.at.row) },
+    position: { x: toX(landmark.at.col), y: landmarkTop(landmark, top), z: toZ(landmark.at.row) },
     ...(landmark.prop && { prop: landmark.prop }),
     ...(landmark.vehicle && { vehicle: landmark.vehicle, heading: HEADINGS[landmark.facing ?? 'north'] }),
     ...(landmark.kind === 'player-respawn' && { heading: HEADINGS[landmark.facing!] }),
@@ -857,6 +875,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     fountains,
     hospitals,
     homes,
+    parkingGarages,
     grid: {
       tileSize,
       columns,
@@ -872,6 +891,10 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     ...flowerBeds,
     ...solids.filter(({ kind }) => kind === 'terrace-steps' || kind === 'hospital-canopy').map(({ box }) => box),
     ...homes.flatMap(({ house, garage }) => [house, garage]),
+    ...parkingGarages.map(({ west, east, north, south, levels }) => ({
+      center: { x: (west + east) / 2, y: levels[levels.length - 1]! / 2, z: (north + south) / 2 },
+      halfExtents: { x: (east - west) / 2, y: levels[levels.length - 1]! / 2, z: (south - north) / 2 },
+    })),
   ];
   // Inside a concrete fence only the trees set by hand grow.
   const inGrounds = ({ x, z }: GroundPoint) => fenced.some(({ area }) => x > area.west && x < area.east && z > area.north && z < area.south);
@@ -1059,6 +1082,36 @@ function placeDistrictHome(
   }
   if (tops.size > 1) fail('the Home must stand on ground all at one height');
   return placeHome(toX(c0), toX(c1), toZ(r0), toZ(r1), [...tops][0]!);
+}
+
+/** The Parking Garage over the parking lot from `from` to `to`: on whole tiles of parking lot, all at one height. */
+function placeDistrictParkingGarage(
+  { from, to }: ParkingGarageDefinition,
+  tiles: Tile[][],
+  { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
+  fail: (problem: string) => never,
+): ParkingGarage {
+  const [c0, c1, r0, r1] = [Math.min(from.col, to.col), Math.max(from.col, to.col), Math.min(from.row, to.row), Math.max(from.row, to.row)];
+  const columns = tiles[0]?.length ?? 0;
+  if (![c0, c1, r0, r1].every(Number.isInteger) || c0 < 0 || r0 < 0 || c1 > columns || r1 > tiles.length || c0 === c1 || r0 === r1) {
+    fail('the Parking Garage must stand on whole tiles inside the District');
+  }
+  for (let row = r0; row < r1; row++) {
+    for (let col = c0; col < c1; col++) {
+      const tile = tiles[row]![col]!;
+      if (!('surface' in tile) || tile.surface !== 'parking-lot' || tile.lift) fail('the Parking Garage must stand on its parking lot, all of it level');
+    }
+  }
+  return placeParkingGarage(toX(c0), toX(c1), toZ(r0), toZ(r1), SURFACE_TOP['parking-lot']);
+}
+
+/** All a Parking Garage's solids (see parkingGarageParts). */
+export function parkingGarageSolids(garage: ParkingGarage): Solid[] {
+  const { ramps, railings, ...boxes } = parkingGarageParts(garage);
+  return [
+    ...Object.values(boxes).flat().map((box): Solid => ({ kind: 'parking-garage', box })),
+    ...[...ramps, ...railings].map(({ box, rotation }): Solid => ({ kind: 'parking-garage', box, rotation })),
+  ];
 }
 
 /** A hospital's solids besides its blocks: the canopy over its main entrance, on two posts; its passage's roof. */

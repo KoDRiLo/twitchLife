@@ -2,8 +2,9 @@ import type { DistrictDefinition } from '../district';
 
 /**
  * Ocean Strip: the first District of Coral Bay. 4 × 4 city blocks between streets, a promenade,
- * the beach and the sea to the east, and a pier; to the west the Mall, and its parking lot south of it
- * with one of every kind of Vehicle parked in two lines facing each other.
+ * the beach and the sea to the east, and a pier; to the west the Mall, and south of it the Parking Garage over its
+ * parking lot: one of every kind of Vehicle parked on its ground floor in two lines facing each other, more on its
+ * deck and its open roof deck.
  *
  * Tiles: . road, - sidewalk, p park, = promenade, s beach, P pier, ~ shallow water, W deep water,
  * 1-9 building (digit × 4 m tall), M the Mall, L parking lot. The Player's Home stands in the top row of blocks.
@@ -40,6 +41,7 @@ export const oceanStrip: DistrictDefinition = {
     '........................................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
   ],
   home: { from: { col: 29, row: 3 }, to: { col: 33, row: 5 } },
+  parkingGarage: { from: { col: 2, row: 14 }, to: { col: 14, row: 24 } },
   landmarks: [
     // In front of the Home's door, looking at it; the sports car in its garage, facing out.
     { name: 'start', kind: 'player-start', at: { col: 29.78, row: 5.5 } },
@@ -83,5 +85,18 @@ export const oceanStrip: DistrictDefinition = {
     { name: 'mall-truck-flat', kind: 'vehicle-parking', vehicle: 'truck-flat', facing: 'north', at: { col: 10.45, row: 22 } },
     { name: 'mall-delivery', kind: 'vehicle-parking', vehicle: 'delivery', facing: 'north', at: { col: 11.15, row: 22 } },
     { name: 'mall-delivery-flat', kind: 'vehicle-parking', vehicle: 'delivery-flat', facing: 'north', at: { col: 11.85, row: 22 } },
+    // On the Parking Garage's deck, along its south side, clear of the way from one ramp to the next along its north side.
+    { name: 'garage-sedan', kind: 'vehicle-parking', vehicle: 'sedan', facing: 'north', level: 1, at: { col: 4.6, row: 23 } },
+    { name: 'garage-taxi', kind: 'vehicle-parking', vehicle: 'taxi', facing: 'north', level: 1, at: { col: 5.3, row: 23 } },
+    { name: 'garage-suv', kind: 'vehicle-parking', vehicle: 'suv', facing: 'north', level: 1, at: { col: 6.7, row: 23 } },
+    { name: 'garage-van', kind: 'vehicle-parking', vehicle: 'van', facing: 'north', level: 1, at: { col: 8.1, row: 23 } },
+    { name: 'garage-police', kind: 'vehicle-parking', vehicle: 'police', facing: 'north', level: 1, at: { col: 9.5, row: 23 } },
+    { name: 'garage-sedan-sports', kind: 'vehicle-parking', vehicle: 'sedan-sports', facing: 'north', level: 1, at: { col: 10.9, row: 23 } },
+    // On its open roof deck, along its north side.
+    { name: 'roof-race', kind: 'vehicle-parking', vehicle: 'race', facing: 'south', level: 2, at: { col: 5, row: 15 } },
+    { name: 'roof-hatchback-sports', kind: 'vehicle-parking', vehicle: 'hatchback-sports', facing: 'south', level: 2, at: { col: 5.7, row: 15 } },
+    { name: 'roof-suv-luxury', kind: 'vehicle-parking', vehicle: 'suv-luxury', facing: 'south', level: 2, at: { col: 7.1, row: 15 } },
+    { name: 'roof-race-future', kind: 'vehicle-parking', vehicle: 'race-future', facing: 'south', level: 2, at: { col: 8.5, row: 15 } },
+    { name: 'roof-taxi', kind: 'vehicle-parking', vehicle: 'taxi', facing: 'south', level: 2, at: { col: 9.9, row: 15 } },
   ],
 };

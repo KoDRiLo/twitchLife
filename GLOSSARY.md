@@ -73,8 +73,12 @@ A big broadleaf tree (not a palm), set by hand: a Fixture, its trunk solid, its 
 _Avoid_: Oak, deciduous tree
 
 **Mall**:
-Coral Bay Mall, the big shopping centre at the west end of Ocean Strip: one solid block of glass and concrete with its entrance on the south side, facing its parking lot, where one of every kind of Vehicle stands in a painted bay.
+Coral Bay Mall, the big shopping centre at the west end of Ocean Strip: one solid block of glass and concrete with its entrance on the south side, facing its Parking Garage across the street.
 _Avoid_: Shopping centre, plaza (for the building)
+
+**Parking Garage**:
+The Mall's parking, over its parking lot: a ground floor open all round, a deck over it under a roof, and the open roof deck on top, every level of it parking; one of every kind of Vehicle stands in a painted bay on its ground floor, more on its deck and its roof deck. A ramp along its east side climbs from the ground floor to the deck, another along its west side from the deck to the roof deck; parapets round the decks hold Vehicles in.
+_Avoid_: Car park, multi-storey, parking lot (that is the ground it stands on)
 
 **Landmark**:
 A named, stable point in a District (e.g. "the pier", "beach hotel") that future missions and respawns refer to by name.

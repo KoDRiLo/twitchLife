@@ -117,6 +117,21 @@ export const PALETTE = {
     railing: '#e6e1ee',
     railingNeon: '#22e5ff',
   },
+  /**
+   * The Parking Garage: its pale concrete, the asphalt of its decks and ramps, the yellow stripe along its parapets'
+   * foot, the lights under its decks, its neon along the parapets (pink round the roof deck, blue round the deck) and
+   * its sign.
+   */
+  parkingGarage: {
+    concrete: '#c9c2c9',
+    asphalt: '#4a4160',
+    stripe: '#ffd23f',
+    light: '#f4fbff',
+    roofNeon: '#ff2e88',
+    deckNeon: '#22e5ff',
+    sign: '#1f6dff',
+    signText: '#ffffff',
+  },
   /** The sidewalks' paving: the joints, and the stones' tints (lightened by the sidewalk colour beneath). */
   paving: { joint: '#8f7f92', stones: ['#d6c6d3', '#cbb9c8', '#e0d2dc', '#c4b1c2', '#d9cbd0'] },
   /** Wood weathered by the sea: the pier's and the rope bridge's boards in a few shades, the gaps between them, posts. */
