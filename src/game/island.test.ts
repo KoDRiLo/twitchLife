@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { coralBay } from './coralBay';
-import { buildCity } from './district';
+import { buildCity, SURFACE_TOP } from './district';
 import { coralHeights as coralHeightsDefinition } from './districts/coralHeights';
 import { createGame, NO_INPUT } from './game';
+import { boulderPoints } from './fixtures';
 import { groundDistance } from './geometry';
 import { hillHeight, LIGHTHOUSE, ROPE_BRIDGE, ropeBridgeShape } from './island';
 import { EAST, hold, NORTH, SOUTH, startingIn, tilePoint, travel, walking, where } from './testing';
@@ -120,6 +121,35 @@ describe('The rocky shore', () => {
       return kind === 'boulder' && col >= 41 && col <= 44 && position.z > tilePoint(coralHeights, 0, rows[0]!).z;
     });
     expect(onRocks.length).toBeGreaterThan(15);
+  });
+
+  it('is thick with boulders: big ones along its edge, more further in, great ones rising out of the sea just off it', () => {
+    const west = tilePoint(coralHeights, 0, 0).x;
+    const { tileSize, kinds } = coralHeights.grid;
+    const tilesOfRock = kinds.flat().filter((kind) => kind === 'rocks').length;
+    const kindAt = ({ x, z }: { x: number; z: number }) =>
+      kinds[Math.floor((z - tilePoint(coralHeights, 0, 0).z) / tileSize)]?.[Math.floor((x - west) / tileSize)];
+    const boulders = coralHeights.fixtures.filter(({ kind }) => kind === 'boulder');
+    const standing = boulders.filter(({ position }) => kindAt(position) === 'rocks' && position.y >= SURFACE_TOP.rocks - 0.01);
+    expect(standing.length).toBeGreaterThan(tilesOfRock * 2.5);
+    const outAtSea = boulders.filter(({ position }) => kindAt(position) === 'deep-water' && Math.abs(position.x - tilePoint(coralHeights, 44, 0).x) < tileSize * 1.5);
+    expect(outAtSea.length).toBeGreaterThan(tilesOfRock / 6);
+    // Each well out of the water.
+    for (const boulder of outAtSea) expect(Math.max(...boulderPoints(boulder).map(({ y }) => y)) + boulder.position.y).toBeGreaterThan(1);
+  });
+
+  it('its floor is not flat: humps of rock break through it all over, low enough to step up onto', () => {
+    const west = tilePoint(coralHeights, 0, 0).x;
+    const { tileSize, kinds } = coralHeights.grid;
+    const kindAt = ({ x, z }: { x: number; z: number }) =>
+      kinds[Math.floor((z - tilePoint(coralHeights, 0, 0).z) / tileSize)]?.[Math.floor((x - west) / tileSize)];
+    const humps = coralHeights.fixtures.filter(({ kind, position }) => kind === 'boulder' && kindAt(position) === 'rocks' && position.y < SURFACE_TOP.rocks - 0.3);
+    expect(humps.length).toBeGreaterThan(kinds.flat().filter((kind) => kind === 'rocks').length * 4);
+    for (const hump of humps) {
+      const above = Math.max(...boulderPoints(hump).map(({ y }) => y)) + hump.position.y - SURFACE_TOP.rocks;
+      expect(above).toBeGreaterThan(0);
+      expect(above).toBeLessThan(0.35);
+    }
   });
 
   it("the rope bridge's stairs come down onto the rocks, well clear of the promenade, its platform out over the water", () => {

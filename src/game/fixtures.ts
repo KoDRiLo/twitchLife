@@ -108,13 +108,18 @@ const pickPalm = (palms: [PalmKind, number][], roll: number) => palms.find(([, c
  */
 const ISLAND_PALMS = { tries: 16, aboveWater: 1.5, fromLighthouse: 2, offTheWay: 3.5, steepest: 0.4 };
 /**
- * Boulders on a rocky shore, per tile: how many (fewest, most) and how big (scale), along its edge and further in.
+ * Boulders on a rocky shore, per tile: how many (fewest, most) and how big (scale), along its edge, further in, and
+ * out in the sea off its edge (how far out, in tiles, and how deep their feet are sunk under the water, m); and the
+ * rock of its floor, broken by low humps of it: boulders sunk all but their tops, standing this much (m) above it, low
+ * enough for the Player to step up onto.
  * At the foot of a hill's cliffs: how many to try, how far round its foot they spread (m), how big. A hill is cliffs
  * when it rises more steeply than this (rise over run).
  */
 const SHORE_BOULDERS = {
-  edge: { count: [2, 3], scale: [1.3, 2.4] },
-  inland: { count: [0, 1], scale: [0.6, 1.3] },
+  edge: { count: [4, 6], scale: [1.6, 3.2] },
+  inland: { count: [2, 3], scale: [0.8, 1.8] },
+  offshore: { count: [1, 2], scale: [2.4, 3.6], out: [0.3, 1.2], sunk: 1.6 },
+  floor: { count: [5, 8], scale: [0.8, 1.6], above: [0.08, 0.3] },
 } as const;
 const CLIFF_BOULDERS = { tries: 22, out: 5, scale: [2.6, 3.6] } as const;
 const CLIFF_STEEPNESS = 1.5;
@@ -197,12 +202,15 @@ export function placeFixtures(layout: Omit<DistrictLayout, 'fixtures'>): Fixture
 }
 
 /**
- * Boulders strewn over the rocks of a rocky shore: big ones along its edge, over the water, a few smaller ones
- * further in; none in the way of a rope bridge's stairs.
+ * Boulders strewn thick over the rocks of a rocky shore: big ones along its edge, over the water, smaller ones further
+ * in, and great ones rising out of the sea just off it; none in the way of a rope bridge's stairs or its platform.
  */
 function shoreBoulders(layout: Omit<DistrictLayout, 'fixtures'>, random: () => number): Fixture[] {
   const { grid } = layout;
-  const { edge, inland } = SHORE_BOULDERS;
+  const { edge, inland, offshore, floor } = SHORE_BOULDERS;
+  /** How far a boulder's top stands over its foot, at scale 1 (see boulderPoints: its topmost point). */
+  const topAt = FIXTURE_SHAPES.boulder.height;
+  const between = ([least, most]: readonly [number, number]) => least + random() * (most - least);
   const boulders: Fixture[] = [];
   grid.kinds.forEach((row, r) =>
     row.forEach((kind, c) => {
@@ -212,11 +220,37 @@ function shoreBoulders(layout: Omit<DistrictLayout, 'fixtures'>, random: () => n
       // Which side the sea is on, if this tile is at the shore's edge.
       const sea = [-1, 1].find((side) => row[c + side] === 'deep-water' || row[c + side] === 'shallow-water');
       const { count, scale } = sea ? edge : inland;
+      // The floor first: humps of rock all over the tile, just breaking through it.
+      const humps = floor.count[0] + Math.floor(random() * (floor.count[1] - floor.count[0] + 1));
+      for (let i = 0; i < humps; i++) {
+        const size = between(floor.scale);
+        const foot = {
+          x: x + (random() - 0.5) * grid.tileSize * 0.9,
+          y: SURFACE_TOP.rocks + between(floor.above) - topAt * size,
+          z: z + (random() - 0.5) * grid.tileSize * 0.9,
+        };
+        if (clearOfRopeBridges(foot, layout.ropeBridges, size)) {
+          boulders.push({ kind: 'boulder', position: foot, yaw: random() * Math.PI * 2, tilt: 0, scale: size });
+        }
+      }
       const many = count[0] + Math.floor(random() * (count[1] - count[0] + 1));
       for (let i = 0; i < many; i++) {
         const across = sea ? sea * (half - random() * half * 0.8) : (random() - 0.5) * half * 1.6;
         const foot = { x: x + across, y: SURFACE_TOP.rocks, z: z + (random() - 0.5) * grid.tileSize * 0.9 };
         const size = scale[0] + random() * (scale[1] - scale[0]);
+        if (clearOfRopeBridges(foot, layout.ropeBridges, size)) {
+          boulders.push({ kind: 'boulder', position: foot, yaw: random() * Math.PI * 2, tilt: 0, scale: size });
+        }
+      }
+      if (!sea) return;
+      const out = offshore.count[0] + Math.floor(random() * (offshore.count[1] - offshore.count[0] + 1));
+      for (let i = 0; i < out; i++) {
+        const foot = {
+          x: x + sea * (half + between(offshore.out) * grid.tileSize),
+          y: SURFACE_TOP.rocks - offshore.sunk,
+          z: z + (random() - 0.5) * grid.tileSize,
+        };
+        const size = between(offshore.scale);
         if (clearOfRopeBridges(foot, layout.ropeBridges, size)) {
           boulders.push({ kind: 'boulder', position: foot, yaw: random() * Math.PI * 2, tilt: 0, scale: size });
         }

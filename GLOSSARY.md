@@ -57,7 +57,7 @@ A small island rising out of the sea off the Rocky Shore of Coral Heights, north
 _Avoid_: Islet, rock
 
 **Rocky Shore**:
-The stretch of the coast in Coral Heights, along the promenade south of its beach down to the river, where bare rocks strewn with boulders take the beach's place and the sea is deep right off them; nobody can wade in there.
+The stretch of the coast in Coral Heights, along the promenade south of its beach down to the river, where rocks thick with boulders take the beach's place, their floor broken by humps of rock, and the sea is deep right off them, great rocks rising out of it along the edge; nobody can wade in there.
 _Avoid_: Cliffs (those are the island's), breakwater
 
 **Field**:
