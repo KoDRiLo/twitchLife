@@ -174,10 +174,10 @@ function createHome(home: Home): SolidScenery {
       glass.push(axis === 'x' ? pane.translate((w0 + w1) / 2, (y0 + y1) / 2, middle) : pane.translate(middle, (y0 + y1) / 2, (w0 + w1) / 2));
     }
     for (const { a0: d0, a1: d1, y1 } of doors) {
-      // The doorway's frame: its jambs and the head.
-      along(frames, d0 - FRAME, d0, floor, y1 + FRAME, t1 - t0 + 0.02);
-      along(frames, d1, d1 + FRAME, floor, y1 + FRAME, t1 - t0 + 0.02);
-      along(frames, d0 - FRAME, d1 + FRAME, y1, y1 + FRAME, t1 - t0 + 0.02);
+      // The doorway's frame, its jambs and the head, just inside it: no face of it on a face of the wall's.
+      along(frames, d0, d0 + FRAME, floor, y1, t1 - t0 + 0.02);
+      along(frames, d1 - FRAME, d1, floor, y1, t1 - t0 + 0.02);
+      along(frames, d0 + FRAME, d1 - FRAME, y1 - FRAME, y1, t1 - t0 + 0.02);
     }
   }
   white.push(...parts.roofs.map(boxGeometry));
