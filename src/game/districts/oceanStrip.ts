@@ -54,8 +54,6 @@ export const oceanStrip: DistrictDefinition = {
     { name: 'dummy-1', kind: 'target-dummy', at: { col: 35, row: 15 } },
     { name: 'dummy-2', kind: 'target-dummy', at: { col: 36.5, row: 15.2 } },
     { name: 'dummy-3', kind: 'target-dummy', at: { col: 35.8, row: 16.6 } },
-    { name: 'prop-1', kind: 'breakable-prop', prop: 'crate', at: { col: 40.5, row: 8.5 } },
-    { name: 'prop-2', kind: 'breakable-prop', prop: 'crate', at: { col: 40.5, row: 9.5 } },
     { name: 'prop-3', kind: 'breakable-prop', prop: 'hydrant', at: { col: 40.5, row: 16.5 } },
     { name: 'prop-4', kind: 'breakable-prop', prop: 'lamp-post', at: { col: 37.6, row: 14.4 } },
     { name: 'mall', kind: 'place', label: 'Coral Bay Mall', at: { col: 8, row: 10.6 } },
