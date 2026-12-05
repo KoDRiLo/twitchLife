@@ -12,7 +12,7 @@ const DASH_SPACING = 4;
 const BRIDGE_EDGE_LINE = { width: 0.15, inset: 0.35 };
 /** How far markings sit above what they are painted on (m), clear of it. */
 const PAINT_LIFT = 0.012;
-/** Parking bays on a parking lot: painted lines either side of each parked Vehicle, and across its back. */
+/** Parking bays on an open parking lot: painted lines either side of each parked Vehicle, and across its back. */
 const BAY = { width: 4.2, length: 6.4, line: 0.14 };
 const LAMP_HEIGHT = FIXTURE_SHAPES['street-lamp'].height;
 
@@ -55,6 +55,8 @@ export function createStreetDressing(city: CityLayout): THREE.Group {
   const bayEnds: THREE.Matrix4[] = [];
   for (const { kind, position, heading = 0 } of city.landmarks) {
     if (kind !== 'vehicle-parking' || tileKindAt(city, position) !== 'parking-lot') continue;
+    // A Parking Garage has its own bays painted on every level (see createParkingGarages).
+    if (city.parkingGarages.some(({ west, east, north, south }) => position.x > west && position.x < east && position.z > north && position.z < south)) continue;
     // In the bay's own frame the Vehicle faces -z; its sides are at ±x and its back at +z.
     const bay = new THREE.Matrix4().compose(
       new THREE.Vector3(position.x, position.y + PAINT_LIFT, position.z),

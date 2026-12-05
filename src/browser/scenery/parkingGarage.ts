@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { CityLayout } from '../../game/district';
 import type { Box } from '../../game/geometry';
-import { garageLevelTop, PARKING_GARAGE, parkingGarageParts, type ParkingGarage } from '../../game/parkingGarage';
+import { garageBayRows, garageLevelTop, PARKING_GARAGE, parkingGarageParts, type GarageRamp, type ParkingGarage, type SlopedBox } from '../../game/parkingGarage';
 import { CONCRETE_METRES, concreteTexture } from './concrete';
 import { boxGeometry, canvasTexture, glowMaterial, projectUVs, solidGeometry, type SolidScenery } from './helpers';
 import { PALETTE } from './palette';
@@ -25,6 +25,14 @@ const SIGN = { size: 3, inset: 4 };
 const SIGN_GLOW = 0.85;
 /** How far anything drawn on a face stands off it (m). */
 const OFF = 0.02;
+/** The paint on its floors (m): how far over the asphalt; how wide its lines are. */
+const PAINT = { lift: 0.006, line: 0.12 };
+/** The dashed line down the middle of each ramp (m): how long each dash, how far apart they start. */
+const RAMP_DASH = { length: 1.5, every: 3 };
+/** The arrows painted where each ramp starts and ends, one in each lane (m): how long, how wide the head and shaft. */
+const ARROW = { length: 4, head: 1.6, headLength: 1.4, shaft: 0.45, fromRamp: 4 };
+/** The level's number painted on its floor beyond each ramp (m): how big, how far on from the ramp's end. */
+const LEVEL_NUMBER = { size: 4.5, fromRamp: 10 };
 
 /** The Parking Garages: see createParkingGarage. */
 export function createParkingGarages(city: CityLayout): SolidScenery {
@@ -70,7 +78,7 @@ function createParkingGarage(garage: ParkingGarage, texture: THREE.Texture): Sol
   // Bare concrete: the decks' slabs, columns, parapets, the ramps' walls and railings and the fill under them.
   const concrete = mergeGeometries([
     ...[...parts.decks, ...parts.columns, ...parts.parapets, ...parts.walls, ...parts.fill].map(boxGeometry),
-    ...parts.railings.map((piece) => solidGeometry({ kind: 'parking-garage', ...piece })),
+    ...[...parts.ramps, ...parts.railings].map((piece) => solidGeometry({ kind: 'parking-garage', ...piece })),
   ]);
   projectUVs(concrete, CONCRETE_METRES);
   const concreteMesh = new THREE.Mesh(concrete, new THREE.MeshStandardMaterial({ map: texture, color: COLOURS.concrete, roughness: 0.95 }));
@@ -80,7 +88,7 @@ function createParkingGarage(garage: ParkingGarage, texture: THREE.Texture): Sol
     ...parts.decks.map(({ center, halfExtents }) =>
       boxGeometry({ center: { ...center, y: center.y + halfExtents.y + ASPHALT / 2 }, halfExtents: { ...halfExtents, y: ASPHALT / 2 } }),
     ),
-    ...parts.ramps.map((piece) => solidGeometry({ kind: 'parking-garage', ...piece })),
+    ...parts.ramps.map((piece) => solidGeometry({ kind: 'parking-garage', ...onTop(piece, ASPHALT, 0) })),
   ]);
   const asphaltMesh = new THREE.Mesh(asphalt, new THREE.MeshStandardMaterial({ color: COLOURS.asphalt, roughness: 0.9, flatShading: true }));
   group.add(concreteMesh, asphaltMesh);
@@ -149,6 +157,8 @@ function createParkingGarage(garage: ParkingGarage, texture: THREE.Texture): Sol
   });
   if (lights.length > 0) group.add(new THREE.Mesh(mergeGeometries(lights), glowMaterial(COLOURS.light, LIGHT_GLOW)));
 
+  group.add(createMarkings(garage, parts.ramps));
+
   // A P sign on the outside of the roof deck's parapet, near each corner, on the street sides (east and south) and north.
   const roof = levels[levels.length - 1]!;
   // Lit, but not so bright that it blooms.
@@ -186,4 +196,120 @@ function createParkingGarage(garage: ParkingGarage, texture: THREE.Texture): Sol
   group.add(new THREE.Mesh(mergeGeometries(posts), new THREE.MeshStandardMaterial({ color: COLOURS.concrete, roughness: 0.9 })));
 
   return { group, obstacles: [concreteMesh, asphaltMesh] };
+}
+
+/** A thin `height` slab lying on `piece`'s top face (a ramp's), its middle `along` metres down the slope from its middle. */
+function onTop({ box: { center, halfExtents }, rotation }: SlopedBox, height: number, along: number, size?: { x: number; z: number }): SlopedBox {
+  const turn = new THREE.Quaternion(rotation.x, rotation.y, rotation.z, rotation.w);
+  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(turn);
+  const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(turn);
+  const middle = new THREE.Vector3(center.x, center.y, center.z)
+    .addScaledVector(up, halfExtents.y + height / 2)
+    .addScaledVector(forward, along);
+  return {
+    box: { center: middle, halfExtents: { x: size ? size.x / 2 : halfExtents.x, y: height / 2, z: size ? size.z / 2 : halfExtents.z } },
+    rotation,
+  };
+}
+
+/** An arrow flat on the floor, pointing north (-Z) from its middle, as a shape in the XZ plane. */
+function arrowGeometry() {
+  const { length, head, headLength, shaft } = ARROW;
+  const shape = new THREE.Shape();
+  const [tail, neck, tip] = [length / 2, -length / 2 + headLength, -length / 2];
+  shape.moveTo(-shaft / 2, tail);
+  shape.lineTo(shaft / 2, tail);
+  shape.lineTo(shaft / 2, neck);
+  shape.lineTo(head / 2, neck);
+  shape.lineTo(0, tip);
+  shape.lineTo(-head / 2, neck);
+  shape.lineTo(-shaft / 2, neck);
+  shape.closePath();
+  // Laid flat facing up its tip points south: turned round, north.
+  return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).rotateY(Math.PI);
+}
+
+/** A level's number, painted: white on nothing. */
+function numberTexture(text: string) {
+  return canvasTexture(256, 256, (context) => {
+    context.clearRect(0, 0, 256, 256);
+    context.fillStyle = '#ffffff';
+    context.font = 'bold 230px sans-serif';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText(text, 128, 140);
+  });
+}
+
+/**
+ * The paint on every level of the Parking Garage: the bays of each row, a line either side of each and one across the
+ * backs of the row; down each ramp a dashed line between its two lanes, and where it starts and ends an arrow in each
+ * lane (keeping right), up it at its foot and down it at its top; and beyond each ramp's end, on the level it reaches
+ * (and before the first, on the ground), the level's number, 1 the ground floor, to be read driving on.
+ */
+function createMarkings(garage: ParkingGarage, rampSlabs: SlopedBox[]) {
+  const group = new THREE.Group();
+  const { levels, ramps } = garage;
+  const floor = (level: number) => levels[level]! + (level > 0 ? ASPHALT : 0) + PAINT.lift;
+  const paint = new THREE.MeshStandardMaterial({ color: PALETTE.roadMarking, roughness: 0.6 });
+  const line = PAINT.line;
+
+  const flat: THREE.BufferGeometry[] = [];
+  const strip = (x0: number, x1: number, z0: number, z1: number, y: number) =>
+    flat.push(boxGeometry({ center: { x: (x0 + x1) / 2, y, z: (z0 + z1) / 2 }, halfExtents: { x: (x1 - x0) / 2, y: 0.002, z: (z1 - z0) / 2 } }));
+  for (const { level, west, east, north, south, count, facing } of garageBayRows(garage)) {
+    const y = floor(level);
+    for (let i = 0; i <= count; i++) {
+      const x = west + ((east - west) * i) / count;
+      strip(x - line / 2, x + line / 2, north, south, y);
+    }
+    const back = facing === 'south' ? north : south;
+    strip(west - line / 2, east + line / 2, back - line / 2, back + line / 2, y);
+  }
+
+  const sloped: THREE.BufferGeometry[] = [];
+  ramps.forEach((_, index) => {
+    const slab = rampSlabs[index]!;
+    const length = 2 * slab.box.halfExtents.z;
+    for (let at = -length / 2 + RAMP_DASH.every / 2; at < length / 2 - RAMP_DASH.length / 2; at += RAMP_DASH.every) {
+      sloped.push(solidGeometry({ kind: 'parking-garage', ...onTop(slab, 0.004, at, { x: line, z: RAMP_DASH.length }) }));
+      sloped[sloped.length - 1]!.translate(0, ASPHALT, 0);
+    }
+  });
+
+  const arrows: THREE.BufferGeometry[] = [];
+  const arrow = arrowGeometry();
+  ramps.forEach((ramp: GarageRamp) => {
+    const middle = (ramp.west + ramp.east) / 2;
+    const up = Math.sign(ramp.high - ramp.low); // which way along Z the ramp climbs
+    const right = -up * (PARKING_GARAGE.ramp.width / 4);
+    const [bottomLevel, topLevel] = [levels.indexOf(ramp.bottom), levels.indexOf(ramp.top)];
+    const place = (x: number, z: number, level: number, towards: number) =>
+      arrows.push(arrow.clone().rotateY(towards < 0 ? 0 : Math.PI).translate(x, floor(level), z));
+    place(middle + right, ramp.low - up * ARROW.fromRamp, bottomLevel, up);
+    place(middle - right, ramp.high + up * ARROW.fromRamp, topLevel, -up);
+  });
+
+  // Each level's number: before the first ramp on the ground, and beyond each ramp's top on the level it reaches.
+  const numbers: [level: number, x: number, z: number, towards: number][] = [];
+  ramps.forEach((ramp, index) => {
+    const middle = (ramp.west + ramp.east) / 2;
+    const up = Math.sign(ramp.high - ramp.low);
+    if (index === 0) numbers.push([levels.indexOf(ramp.bottom), middle, ramp.low - up * LEVEL_NUMBER.fromRamp, up]);
+    numbers.push([levels.indexOf(ramp.top), middle, ramp.high + up * LEVEL_NUMBER.fromRamp, up]);
+  });
+  for (const [level, x, z, towards] of numbers) {
+    const material = new THREE.MeshStandardMaterial({ map: numberTexture(String(level + 1)), transparent: true, roughness: 0.6, color: PALETTE.roadMarking });
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(LEVEL_NUMBER.size, LEVEL_NUMBER.size), material);
+    // Flat, facing up, the top of the number away from whoever drives on towards it.
+    plane.rotation.order = 'YXZ';
+    plane.rotation.y = towards < 0 ? 0 : Math.PI;
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.set(x, floor(level) + 0.002, z);
+    group.add(plane);
+  }
+
+  group.add(new THREE.Mesh(mergeGeometries([...flat, ...sloped]), paint));
+  group.add(new THREE.Mesh(mergeGeometries(arrows), paint));
+  return group;
 }

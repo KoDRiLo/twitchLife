@@ -76,6 +76,61 @@ export function placeParkingGarage(west: number, east: number, north: number, so
   };
 }
 
+/**
+ * The bays painted on every level (m): how wide and deep each is; how far the rows along the north and south sides
+ * keep from the parapets (clear of the columns along them); and how far every row keeps from the ramps' strips.
+ */
+export const GARAGE_BAYS = { width: 3, depth: 6, fromSide: 1, clear: 0.3 };
+
+/**
+ * A row of bays side by side along X on one level: from `west` to `east`, `count` of them, from `north` to `south`;
+ * which way a Vehicle parked nose-out in one faces (backed in from the aisle it opens onto).
+ */
+export interface GarageBayRow {
+  level: number;
+  west: number;
+  east: number;
+  north: number;
+  south: number;
+  count: number;
+  facing: 'north' | 'south';
+}
+
+/** Where one bay of a row is: its middle, the way a Vehicle parked in it faces. */
+export interface GarageBay {
+  level: number;
+  x: number;
+  z: number;
+  facing: 'north' | 'south';
+}
+
+/**
+ * The rows of bays on each level, the same on all three: one along the north side and one along the south side, each
+ * opening onto the aisle inside it; and a double row back to back down the middle, either side of its columns. All of
+ * them between the strips along the east and west sides that the ramps run up (each kept free on every level).
+ */
+export function garageBayRows({ west, east, north, south, levels }: ParkingGarage): GarageBayRow[] {
+  const { width, depth, fromSide, clear } = GARAGE_BAYS;
+  const { parapet, ramp } = PARKING_GARAGE;
+  const strip = parapet.thickness + ramp.width + clear;
+  const count = Math.floor((east - west - 2 * strip) / width);
+  const x0 = (west + east) / 2 - (count * width) / 2;
+  const middle = (north + south) / 2;
+  const rows: Omit<GarageBayRow, 'level'>[] = [
+    { west: x0, east: x0 + count * width, north: north + fromSide, south: north + fromSide + depth, count, facing: 'south' },
+    { west: x0, east: x0 + count * width, north: middle - depth, south: middle, count, facing: 'north' },
+    { west: x0, east: x0 + count * width, north: middle, south: middle + depth, count, facing: 'south' },
+    { west: x0, east: x0 + count * width, north: south - fromSide - depth, south: south - fromSide, count, facing: 'north' },
+  ];
+  return levels.flatMap((_, level) => rows.map((row) => ({ ...row, level })));
+}
+
+/** Every bay of every row (see garageBayRows). */
+export const garageBays = (garage: ParkingGarage): GarageBay[] =>
+  garageBayRows(garage).flatMap(({ level, west, east, north, south, count, facing }) =>
+    Array.from({ length: count }, (_, i) => ({ level, x: west + ((east - west) * (i + 0.5)) / count, z: (north + south) / 2, facing })),
+  );
+
 /** The opening a ramp comes up through, in the deck it reaches. */
 const opening = ({ west, east, low, high }: GarageRamp) => ({ west, east, north: Math.min(low, high), south: Math.max(low, high) });
 

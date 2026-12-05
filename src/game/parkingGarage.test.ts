@@ -4,7 +4,7 @@ import { buildCity, type CityDefinition, type LandmarkDefinition } from './distr
 import { oceanStrip as oceanStripDefinition } from './districts/oceanStrip';
 import { createGame, NO_INPUT } from './game';
 import { groundDistance } from './geometry';
-import { PARKING_GARAGE } from './parkingGarage';
+import { garageBays, PARKING_GARAGE } from './parkingGarage';
 import { driving, EAST, hold, NORTH, SOUTH, startingIn, travel, walking, WEST, where } from './testing';
 
 const city = buildCity(coralBay);
@@ -56,6 +56,20 @@ describe('The Parking Garage', () => {
       expect(vehicle.position.y, name).toBeGreaterThan(position.y);
       expect(vehicle.position.y, name).toBeLessThan(position.y + 2);
       expect(vehicle.flipped, name).toBe(false);
+    }
+  });
+
+  it('has bays painted on all three levels, and every Vehicle parked in it stands in one, facing out of it', () => {
+    const bays = garageBays(garage);
+    for (const level of [0, 1, 2]) expect(bays.filter((bay) => bay.level === level).length, `level ${level}`).toBeGreaterThan(40);
+    const inside = city.landmarks.filter(
+      ({ kind, position: p }) => kind === 'vehicle-parking' && p.x > garage.west && p.x < garage.east && p.z > garage.north && p.z < garage.south,
+    );
+    expect(inside.length).toBeGreaterThan(30);
+    for (const { name, position, heading } of inside) {
+      const bay = bays.find((bay) => garage.levels[bay.level] === position.y && Math.hypot(bay.x - position.x, bay.z - position.z) < 0.1);
+      expect(bay, name).toBeDefined();
+      expect(heading, name).toBeCloseTo(bay!.facing === 'north' ? 0 : Math.PI);
     }
   });
 
