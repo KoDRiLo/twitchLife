@@ -46,7 +46,7 @@ import { createParkFurniture } from './scenery/parkFurniture';
 import { createBeachLife } from './scenery/beachLife';
 import { createContainerShips } from './scenery/containerShip';
 import { PALETTE } from './scenery/palette';
-import { addTo, projectUVs, solidGeometry } from './scenery/helpers';
+import { addTo, projectUVs, solidFaces, solidGeometry } from './scenery/helpers';
 
 /** Below this camera distance the Player turns see-through instead of filling the screen. */
 const SEE_THROUGH_DISTANCE = 1.2;
@@ -116,15 +116,34 @@ const TEXTURES = {
   concrete: { make: concreteTexture, metres: CONCRETE_METRES },
 };
 
-/** Ground surfaces (roads, sidewalks, beach, seabed, the Bridge…), one merged mesh per kind of ground. */
+/** What a Bridge is built of: its roadway and sidewalks only on top, concrete under and round them and the embankment. */
+const BRIDGE_STRUCTURE: ReadonlySet<SolidKind> = new Set(['bridge-road', 'bridge-sidewalk', 'embankment']);
+
+/**
+ * Ground surfaces (roads, sidewalks, beach, seabed, the Bridge…), one merged mesh per kind of ground; the Bridge's
+ * concrete (the undersides and edges of its deck and ramps, and the embankment under them) in one more.
+ */
 function createGround(world: WorldLayout) {
   const ground = new THREE.Group();
   const slabsByColour = new Map<string, THREE.BufferGeometry[]>();
   const slabsByKind = new Map<SolidKind, THREE.BufferGeometry[]>();
+  const bridgeConcrete: THREE.BufferGeometry[] = [];
   for (const solid of world.solids) {
     const colour = GROUND_COLOURS[solid.kind];
-    if (TEXTURED_GROUND[solid.kind]) addTo(slabsByKind, solid.kind, solidGeometry(solid));
-    else if (colour) addTo(slabsByColour, colour, solidGeometry(solid));
+    let surface: THREE.BufferGeometry = solidGeometry(solid);
+    if (BRIDGE_STRUCTURE.has(solid.kind)) {
+      const { top, rest } = solidFaces(solid);
+      bridgeConcrete.push(rest);
+      if (solid.kind === 'embankment') continue;
+      surface = top;
+    }
+    if (TEXTURED_GROUND[solid.kind]) addTo(slabsByKind, solid.kind, surface);
+    else if (colour) addTo(slabsByColour, colour, surface);
+  }
+  if (bridgeConcrete.length > 0) {
+    const geometry = mergeGeometries(bridgeConcrete);
+    projectUVs(geometry, CONCRETE_METRES);
+    ground.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map: concreteTexture(), color: PALETTE.bridge.concrete, roughness: 0.9 })));
   }
   for (const [colour, slabs] of slabsByColour) {
     ground.add(

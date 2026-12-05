@@ -40,6 +40,22 @@ export function solidGeometry({ box: { center, halfExtents }, rotation }: Solid)
   return geometry.translate(center.x, center.y, center.z);
 }
 
+/** A solid's box (as `solidGeometry`) in two: its top face, and the rest of it (its sides and its underside). */
+export function solidFaces(solid: Solid) {
+  const box = solidGeometry(solid);
+  const index = box.getIndex()!;
+  // BoxGeometry's faces come in the order +x, -x, +y, -y, +z, -z: the third is the top.
+  const { start, count } = box.groups[2]!;
+  const indices = Array.from(index.array);
+  const part = (keep: (i: number) => boolean) => {
+    const geometry = box.clone();
+    geometry.clearGroups();
+    geometry.setIndex(indices.filter((_, i) => keep(i)));
+    return geometry;
+  };
+  return { top: part((i) => i >= start && i < start + count), rest: part((i) => i < start || i >= start + count) };
+}
+
 /** A box geometry occupying an axis-aligned box. */
 export function boxGeometry(box: { center: THREE.Vector3Like; halfExtents: THREE.Vector3Like }) {
   const { center, halfExtents } = box;
