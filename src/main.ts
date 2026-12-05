@@ -1,4 +1,4 @@
-import { createGame, type GameEvent } from './game/game';
+import { createGame, NO_INPUT, type GameEvent } from './game/game';
 import { buildCity } from './game/district';
 import { coralBay } from './game/coralBay';
 import { startLoop } from './browser/loop';
@@ -21,12 +21,17 @@ function element<T extends HTMLElement>(selector: string): T {
   return found;
 }
 
+/** At most this many steps the game takes on its own at the start, for the Player to stand on the ground. */
+const SETTLE_STEPS = 60;
+
 async function main() {
   const canvas = element<HTMLCanvasElement>('#game');
   const status = element('#status');
 
   const city = buildCity(coralBay);
   const [game, assets] = await Promise.all([createGame(city), loadAssets(showLoading)]);
+  // Before the game shows, the Player stands on the ground: at the start, before a step, they would be in the air.
+  for (let step = 0; step < SETTLE_STEPS && !game.snapshot().player.onGround; step++) game.step(NO_INPUT);
   const renderer = createRenderer(canvas, city, game.snapshot(), assets);
   const input = createKeyboardMouseInput(canvas);
   const hud = createHud({
