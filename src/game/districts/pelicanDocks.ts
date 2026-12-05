@@ -3,7 +3,8 @@ import type { DistrictDefinition } from '../district';
 /**
  * Pelican Docks: the City's harbour, south of Ocean Strip across a Field of grass and waste ground with roads through
  * it. Long low warehouses, yards of stacked containers, and along the quay the cranes and piers over the sea, and a
- * big container ship moored alongside, being unloaded. The way in is through the Checkpoints: a chain-link fence
+ * big container ship moored alongside, being unloaded; crates lie about everywhere, in heaps of two or three (on the
+ * quay, between the containers, round the warehouses, before the hangars, out on the piers). The way in is through the Checkpoints: a chain-link fence
  * runs where the docks begin, against the road along the Field and the end of the beach, from the west down to the
  * water, open where the three roads go in, each opening with its barrier raised and a guard booth beside it, inside;
  * where the beach ends against the quay, the fence ends in a pile of rocks. Along its southern edge the Hangar Yard closes it off: a row of big hangars on concrete behind a metal fence,
@@ -145,5 +146,78 @@ export const pelicanDocks: DistrictDefinition = {
     { name: 'docks-delivery', kind: 'vehicle-parking', vehicle: 'delivery', facing: 'east', at: { col: 20, row: 18.6 } },
     { name: 'docks-tractor', kind: 'vehicle-parking', vehicle: 'tractor', facing: 'west', at: { col: 16, row: 28.6 } },
     { name: 'docks-tractor-shovel', kind: 'vehicle-parking', vehicle: 'tractor-shovel', facing: 'east', at: { col: 8, row: 38.6 } },
+    // Crates strewn all over the docks in heaps of two or three, side by side (Breakable Props).
+    // On the quay, along the water.
+    { name: 'docks-crate-1', kind: 'breakable-prop', prop: 'crate', at: { col: 26.4, row: 11.4 } },
+    { name: 'docks-crate-2', kind: 'breakable-prop', prop: 'crate', at: { col: 26.57, row: 11.4 } },
+    { name: 'docks-crate-3', kind: 'breakable-prop', prop: 'crate', at: { col: 26.4, row: 11.57 } },
+    { name: 'docks-crate-4', kind: 'breakable-prop', prop: 'crate', at: { col: 27.6, row: 17.5 } },
+    { name: 'docks-crate-5', kind: 'breakable-prop', prop: 'crate', at: { col: 27.77, row: 17.5 } },
+    { name: 'docks-crate-6', kind: 'breakable-prop', prop: 'crate', at: { col: 26.5, row: 21.6 } },
+    { name: 'docks-crate-7', kind: 'breakable-prop', prop: 'crate', at: { col: 26.67, row: 21.6 } },
+    { name: 'docks-crate-8', kind: 'breakable-prop', prop: 'crate', at: { col: 26.84, row: 21.6 } },
+    { name: 'docks-crate-9', kind: 'breakable-prop', prop: 'crate', at: { col: 28.0, row: 30.4 } },
+    { name: 'docks-crate-10', kind: 'breakable-prop', prop: 'crate', at: { col: 28.17, row: 30.4 } },
+    { name: 'docks-crate-11', kind: 'breakable-prop', prop: 'crate', at: { col: 28.0, row: 30.57 } },
+    { name: 'docks-crate-12', kind: 'breakable-prop', prop: 'crate', at: { col: 26.6, row: 38.5 } },
+    { name: 'docks-crate-13', kind: 'breakable-prop', prop: 'crate', at: { col: 26.77, row: 38.5 } },
+    { name: 'docks-crate-14', kind: 'breakable-prop', prop: 'crate', at: { col: 27.8, row: 41.5 } },
+    { name: 'docks-crate-15', kind: 'breakable-prop', prop: 'crate', at: { col: 27.97, row: 41.5 } },
+    { name: 'docks-crate-16', kind: 'breakable-prop', prop: 'crate', at: { col: 27.8, row: 41.67 } },
+    { name: 'docks-crate-17', kind: 'breakable-prop', prop: 'crate', at: { col: 26.5, row: 50.3 } },
+    { name: 'docks-crate-18', kind: 'breakable-prop', prop: 'crate', at: { col: 26.67, row: 50.3 } },
+    { name: 'docks-crate-19', kind: 'breakable-prop', prop: 'crate', at: { col: 26.84, row: 50.3 } },
+    // In the container terminal's aisles.
+    { name: 'docks-crate-20', kind: 'breakable-prop', prop: 'crate', at: { col: 21.6, row: 10.5 } },
+    { name: 'docks-crate-21', kind: 'breakable-prop', prop: 'crate', at: { col: 21.77, row: 10.5 } },
+    { name: 'docks-crate-22', kind: 'breakable-prop', prop: 'crate', at: { col: 18.5, row: 12.0 } },
+    { name: 'docks-crate-23', kind: 'breakable-prop', prop: 'crate', at: { col: 18.5, row: 12.17 } },
+    { name: 'docks-crate-24', kind: 'breakable-prop', prop: 'crate', at: { col: 15.4, row: 16.5 } },
+    { name: 'docks-crate-25', kind: 'breakable-prop', prop: 'crate', at: { col: 15.57, row: 16.5 } },
+    { name: 'docks-crate-26', kind: 'breakable-prop', prop: 'crate', at: { col: 15.4, row: 16.67 } },
+    { name: 'docks-crate-27', kind: 'breakable-prop', prop: 'crate', at: { col: 22.2, row: 24.4 } },
+    { name: 'docks-crate-28', kind: 'breakable-prop', prop: 'crate', at: { col: 22.37, row: 24.4 } },
+    { name: 'docks-crate-29', kind: 'breakable-prop', prop: 'crate', at: { col: 22.54, row: 24.4 } },
+    { name: 'docks-crate-30', kind: 'breakable-prop', prop: 'crate', at: { col: 17.4, row: 30.5 } },
+    { name: 'docks-crate-31', kind: 'breakable-prop', prop: 'crate', at: { col: 17.57, row: 30.5 } },
+    { name: 'docks-crate-32', kind: 'breakable-prop', prop: 'crate', at: { col: 17.4, row: 30.67 } },
+    { name: 'docks-crate-33', kind: 'breakable-prop', prop: 'crate', at: { col: 20.6, row: 37.5 } },
+    { name: 'docks-crate-34', kind: 'breakable-prop', prop: 'crate', at: { col: 20.77, row: 37.5 } },
+    { name: 'docks-crate-35', kind: 'breakable-prop', prop: 'crate', at: { col: 15.6, row: 43.5 } },
+    { name: 'docks-crate-36', kind: 'breakable-prop', prop: 'crate', at: { col: 15.77, row: 43.5 } },
+    { name: 'docks-crate-37', kind: 'breakable-prop', prop: 'crate', at: { col: 15.6, row: 43.67 } },
+    { name: 'docks-crate-38', kind: 'breakable-prop', prop: 'crate', at: { col: 22.0, row: 47.4 } },
+    { name: 'docks-crate-39', kind: 'breakable-prop', prop: 'crate', at: { col: 22.17, row: 47.4 } },
+    // On the sidewalks round the warehouses.
+    { name: 'docks-crate-40', kind: 'breakable-prop', prop: 'crate', at: { col: 4.4, row: 13.6 } },
+    { name: 'docks-crate-41', kind: 'breakable-prop', prop: 'crate', at: { col: 4.57, row: 13.6 } },
+    { name: 'docks-crate-42', kind: 'breakable-prop', prop: 'crate', at: { col: 4.4, row: 13.77 } },
+    { name: 'docks-crate-43', kind: 'breakable-prop', prop: 'crate', at: { col: 9.3, row: 20.5 } },
+    { name: 'docks-crate-44', kind: 'breakable-prop', prop: 'crate', at: { col: 9.47, row: 20.5 } },
+    { name: 'docks-crate-45', kind: 'breakable-prop', prop: 'crate', at: { col: 6.5, row: 27.4 } },
+    { name: 'docks-crate-46', kind: 'breakable-prop', prop: 'crate', at: { col: 6.67, row: 27.4 } },
+    { name: 'docks-crate-47', kind: 'breakable-prop', prop: 'crate', at: { col: 6.84, row: 27.4 } },
+    { name: 'docks-crate-48', kind: 'breakable-prop', prop: 'crate', at: { col: 2.5, row: 34.0 } },
+    { name: 'docks-crate-49', kind: 'breakable-prop', prop: 'crate', at: { col: 2.5, row: 34.17 } },
+    { name: 'docks-crate-50', kind: 'breakable-prop', prop: 'crate', at: { col: 3.6, row: 37.5 } },
+    { name: 'docks-crate-51', kind: 'breakable-prop', prop: 'crate', at: { col: 3.77, row: 37.5 } },
+    { name: 'docks-crate-52', kind: 'breakable-prop', prop: 'crate', at: { col: 3.6, row: 37.67 } },
+    { name: 'docks-crate-53', kind: 'breakable-prop', prop: 'crate', at: { col: 9.6, row: 44.5 } },
+    { name: 'docks-crate-54', kind: 'breakable-prop', prop: 'crate', at: { col: 9.77, row: 44.5 } },
+    // On the concrete before the hangars.
+    { name: 'docks-crate-55', kind: 'breakable-prop', prop: 'crate', at: { col: 4.5, row: 52.6 } },
+    { name: 'docks-crate-56', kind: 'breakable-prop', prop: 'crate', at: { col: 4.67, row: 52.6 } },
+    { name: 'docks-crate-57', kind: 'breakable-prop', prop: 'crate', at: { col: 4.5, row: 52.77 } },
+    { name: 'docks-crate-58', kind: 'breakable-prop', prop: 'crate', at: { col: 17.5, row: 53.2 } },
+    { name: 'docks-crate-59', kind: 'breakable-prop', prop: 'crate', at: { col: 17.67, row: 53.2 } },
+    { name: 'docks-crate-60', kind: 'breakable-prop', prop: 'crate', at: { col: 17.84, row: 53.2 } },
+    { name: 'docks-crate-61', kind: 'breakable-prop', prop: 'crate', at: { col: 27.4, row: 52.9 } },
+    { name: 'docks-crate-62', kind: 'breakable-prop', prop: 'crate', at: { col: 27.57, row: 52.9 } },
+    // Out on the piers.
+    { name: 'docks-crate-63', kind: 'breakable-prop', prop: 'crate', at: { col: 33.5, row: 20.45 } },
+    { name: 'docks-crate-64', kind: 'breakable-prop', prop: 'crate', at: { col: 33.67, row: 20.45 } },
+    { name: 'docks-crate-65', kind: 'breakable-prop', prop: 'crate', at: { col: 32.2, row: 44.6 } },
+    { name: 'docks-crate-66', kind: 'breakable-prop', prop: 'crate', at: { col: 32.37, row: 44.6 } },
+    { name: 'docks-crate-67', kind: 'breakable-prop', prop: 'crate', at: { col: 32.2, row: 44.77 } },
   ],
 };

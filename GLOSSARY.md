@@ -25,7 +25,7 @@ A tall fence of wooden boards between posts, closed all round a Cornfield and on
 _Avoid_: Palisade, hoarding
 
 **Pelican Docks**:
-The City's harbour, south of Ocean Strip across a Field: long warehouses, yards of stacked containers, and cranes and piers along the quay, with the Container Ship moored alongside it. The way into its docks is through its Checkpoints; where its beach ends against the quay, rocks are piled.
+The City's harbour, south of Ocean Strip across a Field: long warehouses, yards of stacked containers, and cranes and piers along the quay, with the Container Ship moored alongside it; crates lie about it everywhere, in heaps of two or three. The way into its docks is through its Checkpoints; where its beach ends against the quay, rocks are piled.
 _Avoid_: Port district, harbour zone
 
 **Checkpoint**:
