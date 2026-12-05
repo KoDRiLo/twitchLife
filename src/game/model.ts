@@ -171,9 +171,6 @@ export interface GameSnapshot {
   destination?: LandmarkName;
 }
 
-/** The Destination is reached, and clears itself, once the Player (or their Vehicle) is this near it (m, on the ground). */
-export const DESTINATION_REACHED = 15;
-
 /** What a Player's Damage came from. */
 export type DamageCause = 'fall' | 'crash' | 'drowning';
 

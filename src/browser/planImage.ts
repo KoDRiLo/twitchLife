@@ -1,4 +1,4 @@
-import { tileCentre, type CityLayout, type GroundPoint, type Landmark, type SolidKind, type TileKind, type WorldLayout } from '../game/district';
+import { tileCentre, type CityLayout, type GroundPoint, type SolidKind, type TileKind } from '../game/district';
 import type { GameSnapshot } from '../game/game';
 import { hillRadiusAt, ROPE_BRIDGE, ropeBridgeShape } from '../game/island';
 import { PALETTE } from './scenery/palette';
@@ -102,10 +102,6 @@ export const planPixel = ({ bounds }: Pick<CityLayout, 'bounds'>, point: GroundP
   x: (point.x - bounds.west) * PLAN_PIXELS_PER_METRE,
   y: (point.z - bounds.north) * PLAN_PIXELS_PER_METRE,
 });
-
-/** The Landmarks that have a name to show on the Map Screen. */
-export const labelledPlaces = (world: WorldLayout) =>
-  world.landmarks.filter((landmark): landmark is Landmark & { label: string } => landmark.label !== undefined);
 
 /** Where the Player is and which way they face (yaw): their Vehicle's, while sitting in one. */
 export function playerOnPlan({ player, vehicles }: GameSnapshot) {

@@ -3,11 +3,10 @@ import type { GameSnapshot } from '../game/game';
 import { distanceText } from '../game/destination';
 import { groundDistance } from '../game/geometry';
 import { minimapRadius, pinnedToMinimap, toMinimap } from './plan';
-import { drawPlaceIcon, placeIcon } from './placeIcons';
+import { drawPlaceIcon, iconedPlaces } from './placeIcons';
 import {
   drawCityPlan,
   drawPlayerArrow,
-  labelledPlaces,
   outlinedText,
   pixelRatio,
   PLAN_PIXELS_PER_METRE,
@@ -38,10 +37,7 @@ export interface Minimap {
  */
 export function createMinimap(canvas: HTMLCanvasElement, caption: HTMLElement, city: CityLayout): Minimap {
   const plan = drawCityPlan(city);
-  const places = labelledPlaces(city).flatMap((place) => {
-    const icon = placeIcon(place.name);
-    return icon ? [{ ...place, icon }] : [];
-  });
+  const places = iconedPlaces(city);
   const context = canvas.getContext('2d')!;
   let radius: number | undefined;
   let lastFrame: number | undefined;

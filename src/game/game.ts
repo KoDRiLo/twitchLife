@@ -1,8 +1,8 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { angleBetween, lerpAngle } from './angles';
-import { playerRespawn, playerStart, vehicleParkings, type WorldLayout } from './district';
+import { namedPlaces, playerRespawn, playerStart, vehicleParkings, type WorldLayout } from './district';
 import { groundDistance, scaled } from './geometry';
-import { canFight, DEATH, DESTINATION_REACHED, GRAVITY, NO_INPUT, STEP_SECONDS, type DamageCause, type GameEvent, type GameSnapshot, type InputFrame, type LandmarkName, type Look } from './model';
+import { canFight, DEATH, GRAVITY, NO_INPUT, STEP_SECONDS, type DamageCause, type GameEvent, type GameSnapshot, type InputFrame, type LandmarkName, type Look } from './model';
 import { clamp } from './numbers';
 import { createPlayerBody } from './player';
 import { createVehicleBody, type DriverControls } from './vehicle';
@@ -16,6 +16,7 @@ import { createVehicleRespawn } from './vehicleRespawn';
 import { isOutOfDepth } from './water';
 import { crashDamage, DROWNING_DAMAGE_PER_SECOND, fallDamage } from './damage';
 import { createTimeOfDay, TIME_OF_DAY } from './timeOfDay';
+import { DESTINATION_REACHED } from './destination';
 
 export * from './model';
 export { PLAYER_SHAPE, RUN_SPEED, WALK_SPEED } from './player';
@@ -138,8 +139,10 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   };
   const timeOfDay = createTimeOfDay();
   let destination: LandmarkName | undefined;
+  /** Whether the Player has been out of reach of the Destination since they last Respawned: only then does coming within it count as getting there. */
+  let awayFromDestination = true;
   /** The named places, any of which may be the Destination. */
-  const places = new Map(layout.landmarks.filter(({ label }) => label !== undefined).map((place) => [place.name, place]));
+  const places = new Map(namedPlaces(layout).map((place) => [place.name, place]));
   /** After Death: the Player stands up again at the nearest player-respawn Landmark, with full Health. */
   const respawn = () => {
     // Out of the Vehicle they died in, which stays where it is.
@@ -156,6 +159,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     fallingFrom = undefined;
     // Time has passed while they were away: the Time of Day jumps on.
     timeOfDay.jump(TIME_OF_DAY.afterDeath);
+    awayFromDestination = false;
     emit({ type: 'respawn', tick: tick + 1, subject: 'player', landmark: spot.name });
   };
   /** The highest the Player's feet have been since they last stood on the ground (where they stood, if higher). */
@@ -279,10 +283,12 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         const after = driven.body.velocity();
         takeDamage(crashDamage(Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z)), 'crash');
       }
-      // Got there: the Destination clears itself.
+      // Got there (not just Respawned there): the Destination clears itself.
       const place = destination && places.get(destination);
-      if (place && groundDistance(seat.seated() ? seat.seatPosition() : player.feet(), place.position) < DESTINATION_REACHED) {
-        destination = undefined;
+      if (place && !death) {
+        const within = groundDistance(seat.seated() ? seat.seatPosition() : player.feet(), place.position) < DESTINATION_REACHED;
+        if (!within) awayFromDestination = true;
+        else if (awayFromDestination) destination = undefined;
       }
       tick++;
     },

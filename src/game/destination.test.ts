@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { distanceText } from './destination';
 import { createGame, NO_INPUT } from './game';
 import { groundDistance } from './geometry';
-import { driving, flatLayout, hold, NORTH, travel, walking, where } from './testing';
+import { driving, flatLayout, hold, NORTH, SOUTH, travel, walking, where } from './testing';
 
 /** Two named places on flat ground, well away from the Player at the middle. */
 const places = [
@@ -51,7 +51,7 @@ describe('Destination', () => {
     expect(game.snapshot().destination).toBeUndefined();
   });
 
-  it('and so it does with the Player driving there', async () => {
+  it('clears itself too when the Player drives to within 15 m of it', async () => {
     // A sedan parked beside the Player at the middle, facing north towards the pier.
     const game = await createGame(flatLayout({ places, parking: { x: 2, y: 0, z: 0 } }));
     hold(game, NO_INPUT, 1);
@@ -88,5 +88,33 @@ describe('Destination', () => {
     expect(distanceText(996)).toBe('1,0 км');
     expect(distanceText(1234)).toBe('1,2 км');
     expect(distanceText(12_960)).toBe('13,0 км');
+  });
+
+  it('Respawning beside it does not count as getting there: it stays until the Player leaves it and comes back', async () => {
+    // Along the top of a block 15 m tall, a long enough drop for Death; the Player Respawns where they started, at the
+    // clinic, the Destination.
+    const clinic = { x: 0, y: 0, z: 15 };
+    const game = await createGame(
+      flatLayout({
+        places: [{ name: 'clinic', label: 'Клініка', at: clinic }],
+        start: { x: 0, y: 15, z: 15 },
+        solids: [{ center: { x: 0, y: 7.5, z: 0 }, halfExtents: { x: 4, y: 7.5, z: 20 } }],
+      }),
+    );
+    hold(game, NO_INPUT, 0.5);
+    travel(game, NORTH, walking, ({ z }) => z < -1, 5);
+    game.chooseDestination('clinic');
+    travel(game, NORTH, walking, ({ z }) => z < -22, 5);
+    hold(game, NO_INPUT, 6);
+    expect(game.drainEvents().some((event) => event.type === 'respawn' && event.subject === 'player')).toBe(true);
+    expect(groundDistance(where(game), clinic)).toBeLessThan(15);
+    hold(game, NO_INPUT, 1);
+    expect(game.snapshot().destination).toBe('clinic');
+
+    // Off out of reach of it, and back.
+    travel(game, NORTH, walking, ({ z }) => z < -1, 5);
+    expect(game.snapshot().destination).toBe('clinic');
+    travel(game, SOUTH, walking, (at) => groundDistance(at, clinic) < 10, 5);
+    expect(game.snapshot().destination).toBeUndefined();
   });
 });

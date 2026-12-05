@@ -1,3 +1,6 @@
+/** The Destination is reached, and clears itself, once the Player (or their Vehicle) is this near it (m, on the ground). */
+export const DESTINATION_REACHED = 15;
+
 /**
  * How far the Destination is, as the screen shows it: in metres to the nearest 10 ("240 м"), and from a kilometre on
  * in kilometres to one decimal ("1,2 км").

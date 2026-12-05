@@ -1,7 +1,7 @@
-import type { CityLayout, GroundPoint, Landmark } from '../game/district';
+import type { CityLayout, GroundPoint } from '../game/district';
 import type { GameSnapshot, LandmarkName } from '../game/game';
 import { MAP_KEYS } from './input';
-import { drawPlaceIcon, placeIcon, type IconState, type PlaceIcon } from './placeIcons';
+import { drawPlaceIcon, iconedPlaces, type IconedPlace as Place, type IconState } from './placeIcons';
 import { drawCityPlan, drawPlayerArrow, pixelRatio, planPixel, playerOnPlan } from './planImage';
 import { PALETTE } from './scenery/palette';
 
@@ -11,9 +11,6 @@ const FILL = 0.86;
 const ICON: Record<IconState, number> = { plain: 13, hovered: 17, destination: 17 };
 /** The icons in the list beside it (radius, CSS pixels). */
 const LIST_ICON = 12;
-
-/** A named place with an icon, as the Map Screen shows it. */
-type Place = Landmark & { label: string; icon: PlaceIcon };
 
 /**
  * The Map Screen: M (while playing) shows the whole City's plan, north up, with the Player and the named places on it
@@ -35,10 +32,7 @@ export function connectMapScreen(options: {
 }) {
   const { canvas, screen, plan: target, list, city, snapshot, choose, onOpen, onClose } = options;
   const plan = drawCityPlan(city);
-  const places: Place[] = city.landmarks.flatMap((landmark) => {
-    const icon = placeIcon(landmark.name);
-    return landmark.label !== undefined && icon ? [{ ...landmark, label: landmark.label, icon }] : [];
-  });
+  const places = iconedPlaces(city);
   const isOpen = () => !screen.hidden;
   let hovered: LandmarkName | undefined;
   /** Where each place's icon was last drawn on the plan (CSS pixels), to find the one under the pointer. */
@@ -55,12 +49,12 @@ export function connectMapScreen(options: {
   });
 
   const refresh = () => {
-    const { destination } = snapshot();
+    const now = snapshot();
     for (const [name, row] of rows) {
-      row.classList.toggle('destination', name === destination);
+      row.classList.toggle('destination', name === now.destination);
       row.classList.toggle('hovered', name === hovered);
     }
-    drawn = draw(target, plan, city, places, snapshot(), hovered);
+    drawn = draw(target, plan, city, places, now, hovered);
     target.style.cursor = hovered ? 'pointer' : 'default';
   };
   const placeAt = (event: MouseEvent) =>
@@ -181,12 +175,13 @@ function draw(
   const state = ({ name }: Place): IconState =>
     name === snapshot.destination ? 'destination' : name === hovered ? 'hovered' : 'plain';
   const order: Record<IconState, number> = { plain: 0, hovered: 1, destination: 2 };
-  const drawn = [...places]
-    .sort((a, b) => order[state(a)] - order[state(b)])
-    .map((place) => {
+  const drawn = places
+    .map((place) => ({ place, state: state(place) }))
+    .sort((a, b) => order[a.state] - order[b.state])
+    .map(({ place, state }) => {
       const { x, y } = onScreen(place.position);
-      const radius = ICON[state(place)] * ratio;
-      drawPlaceIcon(context, place.icon, x, y, radius, state(place));
+      const radius = ICON[state] * ratio;
+      drawPlaceIcon(context, place.icon, x, y, radius, state);
       return { name: place.name, x: x / ratio, y: y / ratio, radius: radius / ratio };
     });
 

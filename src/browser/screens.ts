@@ -44,6 +44,11 @@ export function connectScreens(options: {
     }
   });
 
+  // Some browsers refuse pointer lock only by this event: back from the Map Screen, the pause screen then.
+  document.addEventListener('pointerlockerror', () => {
+    if (overlay.hidden && !mapOpen()) pause();
+  });
+
   loop.pause();
   showOverlay('Клікни, щоб грати');
   return {

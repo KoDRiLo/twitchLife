@@ -2012,6 +2012,10 @@ export function playerRespawn(layout: WorldLayout, point: GroundPoint): { name: 
   return { name, position, heading: heading ?? 0 };
 }
 
+/** The named places: the Landmarks with a name to show on the Map Screen, any of which may be the Destination. */
+export const namedPlaces = (world: WorldLayout) =>
+  world.landmarks.filter((landmark): landmark is Landmark & { label: string } => landmark.label !== undefined);
+
 /** The Landmarks Vehicles are parked on, each with what is parked there and its heading. */
 export const vehicleParkings = (layout: WorldLayout) =>
   layout.landmarks

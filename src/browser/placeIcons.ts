@@ -1,3 +1,4 @@
+import { namedPlaces, type Landmark, type WorldLayout } from '../game/district';
 import type { LandmarkName } from '../game/game';
 import { PALETTE } from './scenery/palette';
 
@@ -50,6 +51,16 @@ const ICONS: Record<LandmarkName, PlaceIcon> = {
 
 /** The icon of the named place `name`, if it has one. */
 export const placeIcon = (name: LandmarkName): PlaceIcon | undefined => ICONS[name];
+
+/** A named place, with its icon. */
+export type IconedPlace = Landmark & { label: string; icon: PlaceIcon };
+
+/** The named places in `world` that have an icon, each with it. */
+export const iconedPlaces = (world: WorldLayout): IconedPlace[] =>
+  namedPlaces(world).flatMap((place) => {
+    const icon = placeIcon(place.name);
+    return icon ? [{ ...place, icon }] : [];
+  });
 
 /** How an icon shows: as one of the named places, picked out under the pointer, or as the Destination. */
 export type IconState = 'plain' | 'hovered' | 'destination';
