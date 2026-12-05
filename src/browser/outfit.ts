@@ -33,13 +33,19 @@ const PRINT_SIZE = 0.32;
 
 /** How loose the clothes hang. */
 const LOOSE = {
-  /** Below this height the shirt hangs straight down, as wide as the chest above it. */
+  /** Below this height the shirt hangs straight down, as wide as the body anywhere above it (and a little wider). */
   chestLine: 1.32,
+  /** How much wider (radius, m) the shirt hangs per metre below the chest line: a boxy shirt flares a little. */
+  shirtFlare: 0.06,
+  /** Up to this height the shirt stands over the body's outline at each height, never dipping into it (muscles). */
+  yoke: 1.42,
+  /** How tall a slice of the body each outline is taken over (m). */
+  slice: 0.03,
   /** Where the arms leave the shoulders (out from the body's middle): beyond it, the sleeves. */
   shoulder: 0.2,
   /** The sleeves' radius at the shoulder, and how much wider they get per metre out along the arm. */
-  sleeveRadius: 0.075,
-  sleeveFlare: 0.15,
+  sleeveRadius: 0.07,
+  sleeveFlare: 0.06,
   /** Below the crotch the trouser legs hang from the thighs, narrowing by this much radius per metre down. */
   crotch: 0.88,
   legTaper: 0.05,
@@ -191,6 +197,80 @@ function hang(points: THREE.Vector3[], centre: (y: number) => { x: number; z: nu
   }
 }
 
+/** The convex hull of `points` on the ground plane (x, z), its corners counter-clockwise (Andrew's monotone chain). */
+function convexHull(points: { x: number; z: number }[]) {
+  const sorted = [...points].sort((a, b) => a.x - b.x || a.z - b.z);
+  if (sorted.length < 3) return sorted;
+  const cross = (o: { x: number; z: number }, a: { x: number; z: number }, b: { x: number; z: number }) =>
+    (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x);
+  const half = (from: typeof sorted) => {
+    const chain: typeof sorted = [];
+    for (const point of from) {
+      while (chain.length >= 2 && cross(chain[chain.length - 2]!, chain[chain.length - 1]!, point) <= 0) chain.pop();
+      chain.push(point);
+    }
+    chain.pop();
+    return chain;
+  };
+  return [...half(sorted), ...half([...sorted].reverse())];
+}
+
+/** How far from `centre` along (dx, dz) (a unit direction) the edge of `hull` is; 0 if it is not round `centre`. */
+function hullReach(hull: { x: number; z: number }[], centre: { x: number; z: number }, dx: number, dz: number) {
+  let reach = 0;
+  for (let i = 0; i < hull.length; i++) {
+    const a = hull[i]!;
+    const b = hull[(i + 1) % hull.length]!;
+    // centre + t·d = a + u·(b − a), for t ≥ 0 and u in [0, 1].
+    const [ex, ez] = [b.x - a.x, b.z - a.z];
+    const denominator = dx * ez - dz * ex;
+    if (Math.abs(denominator) < 1e-12) continue;
+    const [ax, az] = [a.x - centre.x, a.z - centre.z];
+    const t = (ax * ez - az * ex) / denominator;
+    const u = (ax * dz - az * dx) / denominator;
+    if (t >= 0 && u >= -1e-9 && u <= 1 + 1e-9) reach = Math.max(reach, t);
+  }
+  return reach;
+}
+
+/**
+ * Hangs the shirt's body loose, as cloth does over muscle: slice by slice, every point is pushed out to the outline
+ * (convex hull) of the body there, so it bridges every hollow (between the pecs, down the spine, under the shoulder
+ * blades) instead of dipping into it; up to the yoke only, so the collar keeps to the neck. Below the chest line each
+ * slice's outline takes in every slice above it too, so the shirt falls straight from the widest of the chest, over
+ * the belly and the seat alike, flaring a little: its hem a smooth round, not the body's shape.
+ */
+function envelop(points: THREE.Vector3[], centre: { x: number; z: number }) {
+  const { chestLine, shirtFlare, yoke, slice } = LOOSE;
+  const sliceOf = (y: number) => Math.floor(y / slice);
+  // Where each point is on the body, before any is moved: the outlines are the body's, not the cloth's.
+  const body = new Map(points.map((point) => [point, { x: point.x, z: point.z }] as const));
+  const slices = new Map<number, THREE.Vector3[]>();
+  for (const point of points) {
+    if (point.y > yoke) continue;
+    const at = sliceOf(point.y);
+    (slices.get(at) ?? slices.set(at, []).get(at)!).push(point);
+  }
+  const chest = points.filter(({ y }) => y >= chestLine && y < chestLine + slice).map((point) => body.get(point)!);
+  const above: { x: number; z: number }[] = [...chest];
+  for (const at of [...slices.keys()].sort((a, b) => b - a)) {
+    const here = slices.get(at)!;
+    const bottom = at * slice;
+    if (bottom < chestLine) above.push(...here.map((point) => body.get(point)!));
+    const hull = convexHull(bottom < chestLine ? above : here.map((point) => body.get(point)!));
+    for (const point of here) {
+      const [dx, dz] = [point.x - centre.x, point.z - centre.z];
+      const r = Math.hypot(dx, dz);
+      if (r < 1e-6) continue;
+      const out = hullReach(hull, centre, dx / r, dz / r) + (point.y < chestLine ? shirtFlare * (chestLine - point.y) : 0);
+      if (out > r) {
+        point.x = centre.x + (dx * out) / r;
+        point.z = centre.z + (dz * out) / r;
+      }
+    }
+  }
+}
+
 /** Pushes `points` out to at least `radius(point)` from the line along the arms. */
 function widenSleeves(points: THREE.Vector3[], arm: Landmarks['arm'], radius: (point: THREE.Vector3) => number) {
   for (const point of points) {
@@ -223,14 +303,19 @@ const GARMENTS: Record<
     hem(point) {
       if (Math.abs(point.x) > SLEEVE_END) point.x = Math.sign(point.x) * SLEEVE_END;
       else if (point.y < HEM) point.y = HEM;
-      else point.y = Math.min(point.y, COLLAR_TOP);
+      else if (point.z > 0 && point.y > NECKLINE && Math.abs(point.x) < (point.y - NECKLINE) * COLLAR_OPENING) {
+        // Into the open collar: onto the nearer side of its V.
+        const side = point.x < 0 ? -1 : 1;
+        const k = COLLAR_OPENING;
+        const along = (side * point.x * k + (point.y - NECKLINE)) / (k * k + 1);
+        point.x = side * k * along;
+        point.y = Math.min(NECKLINE + along, COLLAR_TOP);
+      } else point.y = Math.min(point.y, COLLAR_TOP);
     },
     drape(points, body) {
-      hang(
+      envelop(
         points.filter((point) => Math.abs(point.x) <= LOOSE.shoulder),
-        () => body.torso,
-        LOOSE.chestLine,
-        0,
+        body.torso,
       );
       widenSleeves(
         points.filter((point) => Math.abs(point.x) > LOOSE.shoulder),
@@ -340,6 +425,33 @@ function normalsOf(points: Map<number, THREE.Vector3>, triangles: number[][]) {
 }
 
 /**
+ * The body's skinning, but with the legs' pull given to the pelvis: the shirt hangs from the hips over the seat, and
+ * swings with the pelvis, not with each thigh (which would show the seat through it as the legs move).
+ */
+function offTheLegs(body: THREE.SkinnedMesh, geometry: THREE.BufferGeometry) {
+  const index = geometry.getAttribute('skinIndex');
+  const weight = geometry.getAttribute('skinWeight');
+  const bones = body.skeleton.bones;
+  const pelvis = bones.findIndex(({ name }) => name === 'pelvis');
+  const indices = new Uint16Array(index.count * 4);
+  const weights = new Float32Array(index.count * 4);
+  for (let i = 0; i < index.count; i++) {
+    const pull = new Map<number, number>();
+    for (let k = 0; k < 4; k++) {
+      const [bone, amount] = [index.getComponent(i, k), weight.getComponent(i, k)];
+      if (amount <= 0) continue;
+      const to = /^(thigh_|calf_|foot_|ball_)/.test(bones[bone]?.name ?? '') ? pelvis : bone;
+      pull.set(to, (pull.get(to) ?? 0) + amount);
+    }
+    [...pull].slice(0, 4).forEach(([bone, amount], k) => {
+      indices[i * 4 + k] = bone;
+      weights[i * 4 + k] = amount;
+    });
+  }
+  return { index: new THREE.BufferAttribute(indices, 4), weight: new THREE.BufferAttribute(weights, 4) };
+}
+
+/**
  * Dresses `body`: adds the shirt and trousers as skinned meshes beside it, and takes away the skin they or the shoes
  * wholly cover (so it cannot poke through).
  */
@@ -415,8 +527,9 @@ export function dress(body: THREE.SkinnedMesh) {
     }
     shell.setAttribute('position', new THREE.BufferAttribute(placed, 3));
     shell.setAttribute('normal', new THREE.BufferAttribute(facing, 3));
-    shell.setAttribute('skinIndex', geometry.getAttribute('skinIndex'));
-    shell.setAttribute('skinWeight', geometry.getAttribute('skinWeight'));
+    const skin = garment === 'shirt' ? offTheLegs(body, geometry) : { index: geometry.getAttribute('skinIndex'), weight: geometry.getAttribute('skinWeight') };
+    shell.setAttribute('skinIndex', skin.index);
+    shell.setAttribute('skinWeight', skin.weight);
     shell.setIndex(triangles[garment]);
     const mesh = new THREE.SkinnedMesh(shell, material());
     mesh.name = garment;
