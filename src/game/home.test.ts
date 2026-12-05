@@ -3,7 +3,7 @@ import { coralBay } from './coralBay';
 import { buildCity, tileKindAt } from './district';
 import { oceanStrip as oceanStripDefinition } from './districts/oceanStrip';
 import { createGame, NO_INPUT } from './game';
-import { HOME } from './home';
+import { HOME, homeParts } from './home';
 import { EAST, hold, NORTH, SOUTH, startingIn, tilePoint, travel, walking, WEST, where, driving } from './testing';
 
 const city = buildCity(coralBay);
@@ -103,6 +103,19 @@ describe('The Home', () => {
     expect(climbed - home!.floor).toBeGreaterThan(0.4);
     travel(game, SOUTH, walking, () => false, 1.5);
     expect(where(game).y).toBeGreaterThan(climbed - 0.4);
+  });
+
+  it('the handrail stands inside the stairwell, clear of the upper floor and of the railing round it', () => {
+    const { handrail, floors, railing } = homeParts(home!);
+    // Within `gap` of each other, or into each other when `gap` is less than nothing.
+    const near = (a: (typeof handrail)[number], b: (typeof handrail)[number], gap: number) =>
+      (['x', 'y', 'z'] as const).every((axis) => Math.abs(a.center[axis] - b.center[axis]) < a.halfExtents[axis] + b.halfExtents[axis] + gap);
+    for (const piece of handrail) {
+      expect(piece.center.z + piece.halfExtents.z).toBeLessThan(home!.stairwell.south);
+      // Its top step's piece ends where the landing begins: it may touch the floor there, but not run into it.
+      for (const floor of floors) expect(near(piece, floor, -1e-6)).toBe(false);
+      for (const rail of railing) expect(near(piece, rail, 0.05)).toBe(false);
+    }
   });
 
   it('the sports car waits in the garage, facing out, and drives out through the open garage door onto the street', async () => {

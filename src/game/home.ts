@@ -23,7 +23,7 @@ export const HOME = {
   garageDoor: { width: 5, height: 2.7 },
   innerDoor: { fromSouth: 2, width: 1.1, height: 2.3 },
   stairs: { fromWest: 6, width: 1.2, steps: 20, tread: 0.3 },
-  railing: { height: 1, thickness: 0.06 },
+  railing: { height: 1, thickness: 0.06, inset: 0.1 },
   partition: { thickness: 0.12, door: { height: 2.1 } },
 };
 
@@ -272,11 +272,11 @@ export function homeParts({ floor, house, garage, door, garageDoor, innerDoor, s
     stairs,
     // Along the stairwell's south side and across its west end, open at its east end, where the stairs come up.
     railing: [box(sw, se, ss, ss + r, upstairs, upstairs + railing.height), box(sw - r, sw, sn, ss + r, upstairs, upstairs + railing.height)],
-    // Up the stairs' open side, under the railing upstairs: as high over each step.
+    // Up the stairs' open side, a little in from the upper floor's edge and the railing on it: as high over each step.
     handrail: stairs.map(({ center: c, halfExtents: h }) => {
       const tread = 2 * stairs[stairs.length - 1]!.halfExtents.x;
       const top = c.y + h.y;
-      return box(c.x - h.x, c.x - h.x + tread, ss, ss + r, top, top + railing.height);
+      return box(c.x - h.x, c.x - h.x + tread, ss - railing.inset - r, ss - railing.inset, top, top + railing.height);
     }),
     roofs: [box(west, split, north, south, houseTop, houseTop + roof), box(split, east, north, south, garageTop, garageTop + roof)],
   };
