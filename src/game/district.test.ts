@@ -372,3 +372,38 @@ describe('District', () => {
     });
   });
 });
+
+describe('Quaysides', () => {
+  /** A quay along deep water on the east, a beach between them in the last row. */
+  const quay = withRows(['-----qqW', '-55--qqW', '-55--qqW', '.......W', '-----qqW', '-----qqW', '-----ssW']);
+
+  it("where a quay meets open water, its edge is a quayside, with bollards along it just in from the edge", () => {
+    const layout = buildDistrict(quay);
+    const east = layout.centre.x + layout.width / 2 - tiny.tileSize;
+    const sides = layout.quaysides.filter(({ out }) => out.x === 1);
+    expect(sides).toHaveLength(2);
+    for (const side of sides) {
+      expect(side.from.x).toBeCloseTo(east);
+      expect(side.top).toBeCloseTo(SURFACE_TOP.quay);
+    }
+    const bollards = layout.solids.filter(({ kind }) => kind === 'bollard');
+    expect(bollards.length).toBeGreaterThanOrEqual(2);
+    for (const { box } of bollards) {
+      expect(east - box.center.x).toBeGreaterThan(0.3);
+      expect(east - box.center.x).toBeLessThan(1);
+      expect(box.center.y - box.halfExtents.y).toBeCloseTo(SURFACE_TOP.quay);
+    }
+  });
+
+  it('a quay beside a beach or a pier has no quayside there, and no bollard stands at a pier or by a crane', () => {
+    const layout = buildDistrict(withRows(['-----qqW', '-55--qPW', '-55--qyW', '.......W', '-----qqW', '-----qqW', '-----ssW']));
+    // Only along the water: not against the beach in the last row, nor against the pier.
+    for (const side of layout.quaysides) expect(side.out.z).toBe(0);
+    const legs = layout.solids.filter(({ kind }) => kind === 'crane').map(({ box }) => box.center);
+    const pier = { x: layout.centre.x - layout.width / 2 + 6.5 * tiny.tileSize, z: layout.centre.z - layout.depth / 2 + 1.5 * tiny.tileSize };
+    for (const { box } of layout.solids.filter(({ kind }) => kind === 'bollard')) {
+      for (const leg of legs) expect(Math.hypot(box.center.x - leg.x, box.center.z - leg.z)).toBeGreaterThan(2);
+      expect(Math.abs(box.center.z - pier.z)).toBeGreaterThan(tiny.tileSize / 2 + 2);
+    }
+  });
+});

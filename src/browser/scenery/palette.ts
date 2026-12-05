@@ -194,6 +194,22 @@ export const PALETTE = {
     sign: '#d3263a',
   },
   /**
+   * The quaysides: the coping stones along the edge and the yellow line painted in from it; the quay's wall, dark
+   * where the sea wets it and green with weed at the waterline; the rubber fenders, the bollards (their caps
+   * yellow) and the steel ladders down to the water.
+   */
+  quayside: {
+    coping: '#cfc9d2',
+    line: '#f2c230',
+    wall: '#a39ba6',
+    wet: '#5f5a60',
+    weed: '#3f5a3c',
+    fender: '#26222a',
+    bollard: '#2b2b33',
+    bollardCap: '#f2c230',
+    ladder: '#8c93a0',
+  },
+  /**
    * The Checkpoints: the chain-link fence's galvanised steel and mesh; the barrier's post, its arm's stripes and the
    * lamp on it; the guard booth's walls, trim, roof, glass, the furniture and floor inside, the monitor, the light and
    * the sign.

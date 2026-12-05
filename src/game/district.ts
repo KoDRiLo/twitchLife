@@ -16,6 +16,7 @@ import { homeSolids, placeHome, type Home, type HomeDefinition } from './home';
 import { garageLevelTop, parkingGarageParts, placeParkingGarage, type ParkingGarage, type ParkingGarageDefinition } from './parkingGarage';
 import { placeShip, shipSolids, type Ship, type ShipDefinition } from './ship';
 import { rockyShore, type Rect, type RockyShore } from './rockyShore';
+import { bollardBox, bollardFeet, BOLLARD, findQuaysides, type Quayside } from './quayside';
 import { VEHICLE_KINDS, type VehicleKind } from './vehicleTypes';
 
 /**
@@ -83,6 +84,7 @@ export type SolidKind =
   | 'home'
   | 'parking-garage'
   | 'pier-railing'
+  | 'bollard'
   | 'lighthouse'
   | 'rope-bridge'
   | 'rope-net'
@@ -310,6 +312,8 @@ export interface WorldLayout {
   ropeBridges: RopeBridge[];
   /** The ground of the Rocky Shores, solid all over its surface (see rockyShoreMesh). */
   rockyShores: RockyShore[];
+  /** The quays' edges along the water, with mooring bollards along them (see bollardFeet). */
+  quaysides: Quayside[];
   /** Ships moored in the water, solid (see shipSolids). */
   ships: Ship[];
   /** The openings in chain-link fences, each with its barrier and guard booth (see fenceSolids). */
@@ -675,6 +679,7 @@ export function buildCity(definition: CityDefinition): CityLayout {
     fixtures: districts.flatMap(({ fixtures }) => fixtures).filter(({ kind, position }) => !((PALM_KINDS as readonly string[]).includes(kind) && fences.some((box) => nearBox(box, position, PALM_FREE_ROUND_FENCES)))),
     hills: districts.flatMap(({ hills }) => hills),
     rockyShores: districts.flatMap(({ rockyShores }) => rockyShores),
+    quaysides: districts.flatMap(({ quaysides }) => quaysides),
     ropeBridges: districts.flatMap(({ ropeBridges }) => ropeBridges),
     ships: districts.flatMap(({ ships }) => ships),
     checkpoints: districts.flatMap(({ checkpoints }) => checkpoints),
@@ -814,13 +819,29 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
   });
   solids.push(...ropeBridges.flatMap(ropeBridgeSolids));
 
+  // The quays' edges, where the quay or the yard's concrete meets open water (not a pier).
+  const tileAtGrid = (row: number, col: number) => tiles[row]?.[col];
+  const quaysides = findQuaysides(
+    tiles.length,
+    columns,
+    (row, col) => {
+      const ground = tileAtGrid(row, col) && groundOf(tileAtGrid(row, col)!);
+      return !!ground && !ground.water && !ground.on && (ground.kind === 'quay' || ground.kind === 'concrete');
+    },
+    (row, col) => {
+      const tile = tileAtGrid(row, col);
+      return !!tile && isWater(tile);
+    },
+    (row, col) => ({ x0: toX(col), z0: toZ(row), x1: toX(col + 1), z1: toZ(row + 1) }),
+    (row, col) => groundOf(tileAtGrid(row, col)!)!.top,
+  );
+
   // The rocks' ground, out into the water off them; level where a rope bridge's stairs come down onto it.
   const rects = (wanted: (tile: Tile) => boolean): Rect[] =>
     tiles.flatMap((row, rowIndex) =>
       row.flatMap((tile, col) => (wanted(tile) ? [{ x0: toX(col), z0: toZ(rowIndex), x1: toX(col + 1), z1: toZ(rowIndex + 1) }] : [])),
     );
   const isRock = (tile: Tile) => 'surface' in tile && tile.surface === 'rocks';
-  const isWater = (tile: Tile) => 'surface' in tile && (tile.surface === 'deep-water' || tile.surface === 'shallow-water');
   const rock = rects(isRock);
   const rockyShores: RockyShore[] =
     rock.length === 0
@@ -949,6 +970,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     hills,
     ropeBridges,
     rockyShores,
+    quaysides,
     ships,
     checkpoints,
     benches,
@@ -999,6 +1021,24 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     const yaw = ((at.col * 7.3 + at.row * 3.1) % 1) * Math.PI * 2;
     return { kind: 'boulder', position: { x: toX(at.col), y: ground.top - sunk, z: toZ(at.row) }, yaw, tilt: 0, scale };
   });
+  // Bollards along the quays' edges, clear of the cranes' legs, the piers, the boulders and the Landmarks.
+  const { clear } = BOLLARD;
+  const cranes = solids.filter(({ kind }) => kind === 'crane').map(({ box }) => box);
+  const piers = tiles.flatMap((row, r) =>
+    row.flatMap((tile, c): Box[] =>
+      'surface' in tile && tile.surface === 'pier'
+        ? [{ center: { x: (toX(c) + toX(c + 1)) / 2, y: 0, z: (toZ(r) + toZ(r + 1)) / 2 }, halfExtents: { x: tileSize / 2, y: 0, z: tileSize / 2 } }]
+        : [],
+    ),
+  );
+  const standing = [...fixtures, ...boulders, ...trees].map(({ position }) => position);
+  const bollards = bollardFeet(
+    quaysides,
+    (point) =>
+      [...cranes, ...piers].some((box) => nearBox(box, point, clear)) ||
+      [...standing, ...layout.landmarks.map(({ position }) => position)].some((at) => groundDistance(at, { ...point, y: 0 }) < clear),
+  );
+  solids.push(...bollards.map((foot): Solid => ({ kind: 'bollard', box: bollardBox(foot) })));
   return { ...layout, fixtures: [...fixtures, ...boulders, ...trees] };
 }
 

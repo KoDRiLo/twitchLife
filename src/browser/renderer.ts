@@ -42,6 +42,7 @@ import { createHangarYard } from './scenery/hangarYard';
 import { createBoulders } from './scenery/boulders';
 import { createSeaRocks } from './scenery/seaRocks';
 import { createRockyShores } from './scenery/rockyShore';
+import { createQuaysides } from './scenery/quayside';
 import { createCheckpoints } from './scenery/checkpoint';
 import { createParkFurniture } from './scenery/parkFurniture';
 import { createBeachLife } from './scenery/beachLife';
@@ -89,7 +90,7 @@ const GROUND_COLOURS: Partial<Record<SolidKind, string>> = {
 
 /**
  * Ground with a texture, each repeat covering so many metres, tinted by its colour (white keeps the texture's own):
- * paving stones on the sidewalks, tiles on the plazas, light granite on a terrace's steps, sand on the beach and the shelf under the shallows, boards on the piers, grass on the parks and Fields, concrete in the Hangar Yard.
+ * paving stones on the sidewalks, tiles on the plazas, light granite on a terrace's steps, sand on the beach and the shelf under the shallows, boards on the piers, grass on the parks and Fields, concrete in the Hangar Yard and on the quays (on top only: see TOP_ONLY).
  */
 const TEXTURED_GROUND: Partial<Record<SolidKind, { texture: 'paving' | 'tiles' | 'granite' | 'sand' | 'planks' | 'grass' | 'concrete'; colour: string }>> = {
   sidewalk: { texture: 'paving', colour: '#ffffff' },
@@ -101,6 +102,7 @@ const TEXTURED_GROUND: Partial<Record<SolidKind, { texture: 'paving' | 'tiles' |
   pier: { texture: 'planks', colour: '#ffffff' },
   park: { texture: 'grass', colour: PALETTE.surfaces.park },
   concrete: { texture: 'concrete', colour: PALETTE.surfaces.concrete },
+  quay: { texture: 'concrete', colour: PALETTE.surfaces.quay },
   field: { texture: 'grass', colour: PALETTE.surfaces.field },
   cornfield: { texture: 'sand', colour: PALETTE.surfaces.cornfield },
 };
@@ -116,6 +118,8 @@ const TEXTURES = {
 
 /** What a Bridge is built of: its roadway and sidewalks only on top, concrete under and round them and the embankment. */
 const BRIDGE_STRUCTURE: ReadonlySet<SolidKind> = new Set(['bridge-road', 'bridge-sidewalk', 'embankment']);
+/** Ground whose texture is only on top: its sides, along the water, plain (the quaysides' walls are drawn over them). */
+const TOP_ONLY: ReadonlySet<SolidKind> = new Set(['quay', 'concrete']);
 
 /**
  * Ground surfaces (roads, sidewalks, beach, seabed, the Bridge…), one merged mesh per kind of ground; the Bridge's
@@ -135,6 +139,10 @@ function createGround(world: WorldLayout) {
       const { top, rest } = solidFaces(solid);
       bridgeConcrete.push(rest);
       if (solid.kind === 'embankment') continue;
+      surface = top;
+    } else if (TOP_ONLY.has(solid.kind)) {
+      const { top, rest } = solidFaces(solid);
+      addTo(slabsByColour, PALETTE.quayside.wall, rest);
       surface = top;
     }
     if (TEXTURED_GROUND[solid.kind]) addTo(slabsByKind, solid.kind, surface);
@@ -189,6 +197,7 @@ export function createRenderer(
   const boulders = createBoulders(city);
   const seaRocks = createSeaRocks(city, assets.seaRocks);
   const rockyShores = createRockyShores(city);
+  const quaysides = createQuaysides(city);
   const ships = createContainerShips(city);
   const yard = createHangarYard(city);
   const checkpoints = createCheckpoints(city);
@@ -197,7 +206,7 @@ export function createRenderer(
   const homes = createHomes(city);
   const parkingGarages = createParkingGarages(city);
   const streetDressing = createStreetDressing(city);
-  scene.add(ground, buildings.group, ocean.object, streetDressing.group, createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, rockyShores.group, boulders.group, seaRocks.group, ships.group, yard.group, checkpoints.group, hospitals.group, homes.group, parkingGarages.group, createParkFurniture(city), createBeachLife(city), createCornfields(city));
+  scene.add(ground, buildings.group, ocean.object, streetDressing.group, createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, rockyShores.group, quaysides.group, boulders.group, seaRocks.group, ships.group, yard.group, checkpoints.group, hospitals.group, homes.group, parkingGarages.group, createParkFurniture(city), createBeachLife(city), createCornfields(city));
   if (mall) scene.add(mall.group);
 
   // The Player: an animated character with its origin at the feet, facing -Z.
@@ -230,6 +239,7 @@ export function createRenderer(
     ...boulders.obstacles,
     ...seaRocks.obstacles,
     ...rockyShores.obstacles,
+    ...quaysides.obstacles,
     ...ships.obstacles,
     ...yard.obstacles,
     ...checkpoints.obstacles,

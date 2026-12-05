@@ -40,6 +40,10 @@ _Avoid_: Depot, compound, warehouse (those are Pelican Docks' own)
 A big ship moored alongside the quay in Pelican Docks, its deck stacked with containers, which the cranes beside it are always unloading onto the quay. It is solid, but nobody can board it.
 _Avoid_: Boat, vessel, freighter
 
+**Quayside**:
+The edge of a quay (or of the Hangar Yard's concrete) along open water: a concrete wall down into the sea, dark and weedy at the waterline, coping stones along its top with a yellow line painted in from them, rubber fenders and ladders down the wall, and mooring bollards along it, solid, clear of the cranes and piers. Where a pier or a beach meets the quay there is none.
+_Avoid_: Quay wall, pier (a pier is the wooden deck out over the water), wharf
+
 **Coral Heights**:
 The City's business heart, north of Ocean Strip across the river: blocks of glowing towers round a central plaza with a fountain, joined to Ocean Strip by the Bridge; at the west end of the road from the plaza, the Hospital.
 _Avoid_: Downtown, CBD
