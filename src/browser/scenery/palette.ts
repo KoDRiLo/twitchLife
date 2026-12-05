@@ -171,7 +171,7 @@ export const PALETTE = {
   },
   /** Rock: the boulders' shades, and the island's cliffs. */
   rock: { shades: ['#8f857d', '#a0948a', '#7d746e', '#968a7a', '#b0a597'], cliff: '#8a7d72', cliffDark: '#756a62' },
-  /** The container ship: its hull, red below the waterline, the neon stripe at its deck, the white bridge and funnel. */
+  /** The container ship: its hull, red below the waterline, the neon stripe at its deck, the white bridge and funnel, its anchors. */
   ship: {
     hull: '#1f2e57',
     bottom: '#b8323f',
@@ -182,6 +182,7 @@ export const PALETTE = {
     funnel: '#ff2e88',
     funnelTop: '#1c1a24',
     mastLight: '#ffffff',
+    anchor: '#6f7480',
   },
   /** The Hangar Yard: the hangars' walls, roofs and doors, the neon over the doors, the fence, the gates and their signs. */
   yard: {

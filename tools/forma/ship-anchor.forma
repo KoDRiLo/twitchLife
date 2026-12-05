@@ -1,0 +1,12 @@
+# A stockless ship's anchor (the kind that stows in a hawse pipe): shank, crown with two flukes, shackle on top.
+# Stands on z=0 (the flukes' tips), about 3.3 m to the top of its shackle; metres, Z-up.
+# The flukes spread along x, the anchor lies flat in the x-z plane (thin along y).
+
+_shank = box(0.32, 0.26, 2.3) | align_z0(0.55) | bevel(vertical, 0.05)
+_crown = box(1.0, 0.42, 0.7) | align_z0(0.15) | bevel(vertical, 0.08)
+# One fluke, out from the crown and curving up towards the shank; mirrored into the pair.
+_fluke = extrude2d([(0.25, 0.15), (0.85, 0.35), (1.15, 1.25), (0.6, 0.85), (0.25, 0.7)], -0.13, 0.13) | rot(90, 0, 0)
+_flukes = _fluke | mirror(x)
+_shackle = torus(0.26, 0.07) | rot(90, 0, 0) | move(0, 0, 3.0)
+_ring = cyl(0.11, 0.22) | move(0, 0, 2.78)
+anchor = _shank | add(_crown) | add(_flukes) | add(_ring) | add(_shackle) | mat("iron", color=(0.17, 0.17, 0.2), roughness=0.6, metallic=0.5)

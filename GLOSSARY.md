@@ -37,7 +37,7 @@ The southern edge of Pelican Docks, closed off: a row of big hangars on a concre
 _Avoid_: Depot, compound, warehouse (those are Pelican Docks' own)
 
 **Container Ship**:
-A big ship moored alongside the quay in Pelican Docks, its deck stacked with containers, which the cranes beside it are always unloading onto the quay. It is solid, but nobody can board it.
+A big ship moored alongside the quay in Pelican Docks, the Pelican Star of Coral Bay (its name on its sides and stern), its bow raked forward with an anchor stowed either side, its deck railed round and stacked with containers, which the cranes beside it are always unloading onto the quay. It is solid, but nobody can board it.
 _Avoid_: Boat, vessel, freighter
 
 **Quayside**:

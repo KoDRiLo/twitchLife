@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SURFACE_TOP, type CityLayout } from '../../game/district';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Box } from '../../game/geometry';
 import { pick, seededRandom } from '../../game/random';
 import { onShip, SHIP, shipHalfWidthAt, type Ship } from '../../game/ship';
 import { BOOM, CORRUGATION_METRES, corrugatedTexture, craneBooms } from './harbour';
-import { glowMaterial, projectUVs, tinted, type SolidScenery } from './helpers';
+import { canvasTexture, glowMaterial, projectUVs, tinted, type SolidScenery } from './helpers';
 import { PALETTE } from './palette';
 
 /**
@@ -31,7 +32,7 @@ export interface ContainerShips extends SolidScenery {
 }
 
 /** The container ships moored in the City, the containers on their decks, and the cranes beside them unloading them. */
-export function createContainerShips(city: CityLayout): ContainerShips {
+export function createContainerShips(city: CityLayout, anchorModel: GLTF): ContainerShips {
   const group = new THREE.Group();
   const obstacles: THREE.Object3D[] = [];
   const corrugated = corrugatedTexture();
@@ -40,6 +41,7 @@ export function createContainerShips(city: CityLayout): ContainerShips {
     const parts = shipLook(ship, city);
     group.add(...parts);
     obstacles.push(...parts);
+    group.add(shipFittings(ship, city, anchorModel));
   }
 
   const cargo = city.solids.filter(({ kind }) => kind === 'ship-cargo').map(({ box }) => box);
@@ -76,28 +78,90 @@ function stackOf({ center, halfExtents: half }: Box, random: () => number): THRE
   );
 }
 
-/** The ship's outline seen from above, as world points (x, z): its bow narrowing to a point, its stern square. */
-function outline(ship: Ship, upTo = ship.length): THREE.Vector2[] {
-  const port: THREE.Vector2[] = [];
-  const steps = Math.ceil(Math.min(upTo, SHIP.bow) / HULL.outlineStep);
-  for (let i = 0; i <= steps; i++) {
-    const along = (Math.min(upTo, SHIP.bow) * i) / steps;
-    const { x, z } = onShip(ship, along, shipHalfWidthAt(ship, along), 0);
-    port.push(new THREE.Vector2(x, z));
-  }
-  const { x: sx, z: sz } = onShip(ship, upTo, ship.beam / 2, 0);
-  port.push(new THREE.Vector2(sx, sz));
-  const starboard = port.map(({ x, y }) => {
-    const mirrored = 2 * ship.centre.x - x;
-    return new THREE.Vector2(mirrored, y);
-  });
-  return [...port, ...starboard.reverse()];
+/**
+ * The hull's form (m): how far the bow's stem rakes back from the deck down to the keel, how many points trace each
+ * side of the bow, and how often (in height) a section of it is taken. Its bow is fullest at the deck and finer down
+ * towards the keel: the half-width goes as the share of the bow's length to the power `fullness` (deck) to `fineness`
+ * (keel). All of it within the ship's solid, which is its outline at the deck.
+ */
+const FORM = { rake: 8, points: 24, every: 1.5, fullness: 0.5, fineness: 0.9 };
+
+/** How far down from the deck towards the keel `y` is: 0 at the deck, 1 at the keel. */
+const downFromDeck = (ship: Ship, keel: number, y: number) => Math.min(1, Math.max(0, (ship.deck - y) / (ship.deck - keel)));
+
+/** How far back from the deck's tip the bow's stem is at height `y`. */
+const stemSetback = (ship: Ship, keel: number, y: number) => FORM.rake * downFromDeck(ship, keel, y) ** 1.4;
+
+/** The hull's half-width at height `y`, `along` metres back from the deck's tip. */
+function hullHalfWidth(ship: Ship, keel: number, y: number, along: number): number {
+  const down = downFromDeck(ship, keel, y);
+  const setback = stemSetback(ship, keel, y);
+  const power = FORM.fullness + (FORM.fineness - FORM.fullness) * down;
+  const t = Math.min(1, Math.max(0, (along - setback) / (SHIP.bow - setback)));
+  // Never wider than the deck is there, so the hull keeps inside its solid.
+  return Math.min(shipHalfWidthAt(ship, along), (ship.beam / 2) * t ** power);
 }
 
-/** A prism over the ship's outline (up to `upTo` back from the tip), from `bottom` to `top`. */
-function hullSlice(ship: Ship, bottom: number, top: number, upTo = ship.length): THREE.BufferGeometry {
-  // Drawn in the shape's own plane (x, -z), then stood up: its depth becomes the height.
-  const shape = new THREE.Shape(outline(ship, upTo).map(({ x, y }) => new THREE.Vector2(x, -y)));
+/**
+ * The ship's section at height `y`, as world points (x, z) round it: from the tip of its bow along its port side to
+ * the stern (or to `upTo` back from the deck's tip), across, and back up the starboard side. Always the same number
+ * of points, so sections one over another can be joined.
+ */
+function section(ship: Ship, keel: number, y: number, upTo = ship.length): THREE.Vector2[] {
+  const setback = stemSetback(ship, keel, y);
+  const bowEnd = Math.min(upTo, SHIP.bow);
+  const halfWidth = (along: number) => hullHalfWidth(ship, keel, y, along);
+  const port: THREE.Vector2[] = [];
+  for (let i = 0; i <= FORM.points; i++) {
+    const along = Math.min(bowEnd, setback) + ((bowEnd - Math.min(bowEnd, setback)) * i) / FORM.points;
+    const { x, z } = onShip(ship, along, halfWidth(along), 0);
+    port.push(new THREE.Vector2(x, z));
+  }
+  const { x: sx, z: sz } = onShip(ship, upTo, halfWidth(upTo), 0);
+  port.push(new THREE.Vector2(sx, sz));
+  const starboard = port.map(({ x, y: z }) => new THREE.Vector2(2 * ship.centre.x - x, z));
+  // The tip is shared by both sides.
+  return [...port, ...starboard.slice(1).reverse()];
+}
+
+/** The hull's side from `bottom` up to `top`: sections taken every so often, joined into a skin facing out. */
+function hullBand(ship: Ship, keel: number, bottom: number, top: number): THREE.BufferGeometry {
+  const levels = Math.max(1, Math.ceil((top - bottom) / FORM.every));
+  const rings = Array.from({ length: levels + 1 }, (_, i) => {
+    const y = bottom + ((top - bottom) * i) / levels;
+    return { y, points: section(ship, keel, y) };
+  });
+  const count = rings[0]!.points.length;
+  const positions = rings.flatMap(({ y, points }) => points.flatMap(({ x, y: z }) => [x, y, z]));
+  // Which way round the points go (seen from above), so each face is wound to face out.
+  const ring = rings[0]!.points;
+  const area = ring.reduce((sum, p, i) => sum + (p.x * ring[(i + 1) % count]!.y - ring[(i + 1) % count]!.x * p.y), 0);
+  const indices: number[] = [];
+  for (let level = 0; level < levels; level++) {
+    for (let i = 0; i < count; i++) {
+      const [a, b] = [level * count + i, level * count + ((i + 1) % count)];
+      const [c, d] = [a + count, b + count];
+      if (area > 0) indices.push(a, c, b, b, c, d);
+      else indices.push(a, b, c, b, d, c);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  const flat = geometry.toNonIndexed();
+  flat.computeVertexNormals();
+  return flat;
+}
+
+/** A flat face over a section of the ship at height `y`, facing up: its deck, the forecastle's top. */
+function sectionCap(points: THREE.Vector2[], y: number): THREE.BufferGeometry {
+  // Drawn in the shape's own plane (x, -z), then laid flat facing up.
+  return new THREE.ShapeGeometry(new THREE.Shape(points.map(({ x, y: z }) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, y, 0);
+}
+
+/** A prism over a section of the ship at deck level (up to `upTo` back from its tip), from `bottom` to `top`. */
+function deckPrism(ship: Ship, keel: number, bottom: number, top: number, upTo: number): THREE.BufferGeometry {
+  const shape = new THREE.Shape(section(ship, keel, ship.deck, upTo).map(({ x, y }) => new THREE.Vector2(x, -y)));
   return new THREE.ExtrudeGeometry(shape, { depth: top - bottom, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, bottom, 0);
 }
 
@@ -105,15 +169,16 @@ function hullSlice(ship: Ship, bottom: number, top: number, upTo = ship.length):
 function shipLook(ship: Ship, city: CityLayout): THREE.Object3D[] {
   const { deck } = ship;
   const water = city.waterLevel;
+  const keel = water + HULL.bottomFrom;
   const { ship: colours } = PALETTE;
   const material = (colour: string, extra: THREE.MeshStandardMaterialParameters = {}) =>
     new THREE.MeshStandardMaterial({ color: colour, roughness: 0.7, metalness: 0.2, ...extra });
   const parts: THREE.Object3D[] = [
-    new THREE.Mesh(hullSlice(ship, water + HULL.bottomFrom, water + HULL.bootTop), material(colours.bottom)),
-    new THREE.Mesh(hullSlice(ship, water + HULL.bootTop, deck - HULL.stripe), material(colours.hull)),
-    new THREE.Mesh(hullSlice(ship, deck - HULL.stripe, deck), glowMaterial(colours.stripe, 1.6)),
-    new THREE.Mesh(hullSlice(ship, deck, deck + 0.05), material(colours.deck)),
-    new THREE.Mesh(hullSlice(ship, deck, deck + HULL.forecastle, SHIP.forecastle), material(colours.hull)),
+    new THREE.Mesh(hullBand(ship, keel, keel, water + HULL.bootTop), material(colours.bottom)),
+    new THREE.Mesh(hullBand(ship, keel, water + HULL.bootTop, deck - HULL.stripe), material(colours.hull)),
+    new THREE.Mesh(hullBand(ship, keel, deck - HULL.stripe, deck), glowMaterial(colours.stripe, 1.6)),
+    new THREE.Mesh(sectionCap(section(ship, keel, deck), deck + 0.02), material(colours.deck)),
+    new THREE.Mesh(deckPrism(ship, keel, deck, deck + HULL.forecastle, SHIP.forecastle), material(colours.hull)),
   ];
 
   const bridge = city.solids.find(({ kind, box }) => kind === 'ship-bridge' && Math.abs(box.center.x - ship.centre.x) < ship.beam);
@@ -159,6 +224,140 @@ function shipLook(ship: Ship, city: CityLayout): THREE.Object3D[] {
   }
   return parts;
 }
+
+/**
+ * A ship's fittings (m): an anchor stowed each side of the bow, so far back from the deck's tip, its shackle so far
+ * under the deck, in the dark mouth of its hawse pipe; the railing round the deck's edge and the forecastle's (posts so
+ * far apart, rails so high, so thick); its name along each side of the hull and on its stern, with its home port.
+ */
+const ANCHOR = { along: 6.5, belowDeck: 0.9, off: 0.22, hawse: 0.6 };
+const RAILING = { postEvery: 2.4, height: 1.1, rail: 0.05, post: 0.06, inFromEdge: 0.12 };
+const NAME = { text: 'PELICAN STAR', port: 'CORAL BAY', along: 38, length: 26, height: 2.6, belowStripe: 1.5, stern: { width: 13, height: 3.4, below: 2.6 } };
+
+/** The anchors, their hawse pipes, the railings and the name boards of `ship`. */
+function shipFittings(ship: Ship, city: CityLayout, anchorModel: GLTF): THREE.Group {
+  const group = new THREE.Group();
+  const keel = city.waterLevel + HULL.bottomFrom;
+  const ahead = ship.bow === 'north' ? -1 : 1;
+  /** Which way is out from the hull at `along` and height `y`, on the side `side` (1 port, -1 starboard), as world (x, z). */
+  const outward = (along: number, y: number, side: number) => {
+    const slope = (hullHalfWidth(ship, keel, y, along + 0.25) - hullHalfWidth(ship, keel, y, along - 0.25)) / 0.5;
+    const length = Math.hypot(slope, 1);
+    const [nAlong, nAcross] = [-slope / length, 1 / length];
+    return { x: -ahead * side * nAcross, z: -ahead * nAlong };
+  };
+
+  // The anchors, each flat against the hull under its hawse pipe.
+  const source = findMesh(anchorModel.scene);
+  const anchorBox = new THREE.Box3().setFromBufferAttribute(source.geometry.getAttribute('position') as THREE.BufferAttribute);
+  const anchorTop = ship.deck - ANCHOR.belowDeck;
+  const anchorMiddle = anchorTop - (anchorBox.max.y - anchorBox.min.y) / 2;
+  // Painted, lighter than the hull, so it shows against it.
+  const anchorPaint = new THREE.MeshStandardMaterial({ color: PALETTE.ship.anchor, roughness: 0.55, metalness: 0.5 });
+  const hawses: THREE.BufferGeometry[] = [];
+  for (const side of [1, -1]) {
+    const normal = outward(ANCHOR.along, anchorMiddle, side);
+    const width = hullHalfWidth(ship, keel, anchorMiddle, ANCHOR.along);
+    const foot = onShip(ship, ANCHOR.along, side * width, 0);
+    const anchor = new THREE.Mesh(source.geometry, anchorPaint);
+    anchor.position.set(foot.x + normal.x * ANCHOR.off, anchorTop - anchorBox.max.y, foot.z + normal.z * ANCHOR.off);
+    anchor.rotation.y = Math.atan2(normal.x, normal.z);
+    group.add(anchor);
+    // The hawse pipe's mouth round the anchor's head.
+    const mouthY = anchorTop - ANCHOR.hawse / 2;
+    const mouthWidth = hullHalfWidth(ship, keel, mouthY, ANCHOR.along);
+    const mouth = onShip(ship, ANCHOR.along, side * mouthWidth, 0);
+    const mouthNormal = outward(ANCHOR.along, mouthY, side);
+    hawses.push(
+      new THREE.CircleGeometry(ANCHOR.hawse, 16)
+        .scale(1, 0.8, 1)
+        .rotateY(Math.atan2(mouthNormal.x, mouthNormal.z))
+        .translate(mouth.x + mouthNormal.x * 0.04, mouthY, mouth.z + mouthNormal.z * 0.04),
+    );
+  }
+  group.add(new THREE.Mesh(mergeGeometries(hawses), new THREE.MeshStandardMaterial({ color: '#0b0a10', roughness: 0.9 })));
+
+  // The railings: round the forecastle's top, and along the main deck's sides and across the stern.
+  const rods: THREE.BufferGeometry[] = [];
+  const edge = (along: number, side: number, y: number) => {
+    const width = Math.max(0, hullHalfWidth(ship, keel, ship.deck, along) - RAILING.inFromEdge);
+    const { x, z } = onShip(ship, along, side * width, y);
+    return new THREE.Vector3(x, y, z);
+  };
+  const railAlong = (points: THREE.Vector3[]) => {
+    for (const lift of [RAILING.height / 2, RAILING.height]) {
+      for (let i = 1; i < points.length; i++) rods.push(rod(points[i - 1]!.clone().setY(points[i - 1]!.y + lift), points[i]!.clone().setY(points[i]!.y + lift), RAILING.rail));
+    }
+    for (const point of points) rods.push(rod(point, point.clone().setY(point.y + RAILING.height), RAILING.post));
+  };
+  const steps = (from: number, to: number) => {
+    const count = Math.max(1, Math.round((to - from) / RAILING.postEvery));
+    return Array.from({ length: count + 1 }, (_, i) => from + ((to - from) * i) / count);
+  };
+  const forecastleTop = ship.deck + HULL.forecastle;
+  const bowRail = steps(0.6, SHIP.forecastle - 0.2);
+  railAlong([...bowRail.map((a) => edge(a, 1, forecastleTop)).reverse(), ...bowRail.map((a) => edge(a, -1, forecastleTop))]);
+  const deckRail = steps(SHIP.forecastle + 0.3, ship.length - RAILING.inFromEdge);
+  railAlong([...deckRail.map((a) => edge(a, 1, ship.deck)), ...deckRail.map((a) => edge(a, -1, ship.deck)).reverse()]);
+  group.add(new THREE.Mesh(mergeGeometries(rods), new THREE.MeshStandardMaterial({ color: PALETTE.ship.bridge, roughness: 0.5, metalness: 0.3 })));
+
+  // The name, along both sides where the hull runs straight, and on the stern with the home port under it.
+  const nameY = ship.deck - HULL.stripe - NAME.belowStripe;
+  const sideName = nameTexture([NAME.text]);
+  for (const side of [1, -1]) {
+    const normal = outward(NAME.along, nameY, side);
+    const at = onShip(ship, NAME.along, side * (ship.beam / 2 + 0.04), nameY);
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(NAME.length, NAME.height), nameMaterial(sideName));
+    board.position.set(at.x, at.y, at.z);
+    board.rotation.y = Math.atan2(normal.x, normal.z);
+    group.add(board);
+  }
+  const stern = onShip(ship, ship.length + 0.04, 0, ship.deck - NAME.stern.below);
+  const sternBoard = new THREE.Mesh(new THREE.PlaneGeometry(NAME.stern.width, NAME.stern.height), nameMaterial(nameTexture([NAME.text, NAME.port])));
+  sternBoard.position.set(stern.x, stern.y, stern.z);
+  sternBoard.rotation.y = Math.atan2(0, -ahead);
+  group.add(sternBoard);
+  return group;
+}
+
+/** The first mesh in a loaded model. */
+function findMesh(root: THREE.Object3D): THREE.Mesh {
+  let found: THREE.Mesh | undefined;
+  root.traverse((object) => {
+    if (!found && (object as THREE.Mesh).isMesh) found = object as THREE.Mesh;
+  });
+  if (!found) throw new Error('the anchor model has no mesh');
+  return found;
+}
+
+/** A round rod from `a` to `b`, `thickness` across. */
+function rod(a: THREE.Vector3, b: THREE.Vector3, thickness: number): THREE.BufferGeometry {
+  const length = a.distanceTo(b);
+  const geometry = new THREE.CylinderGeometry(thickness / 2, thickness / 2, Math.max(length, 0.001), 5);
+  const direction = b.clone().sub(a).normalize();
+  geometry.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction));
+  return geometry.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+}
+
+/** Painted white letters, each line under the last (the first the biggest), on nothing. */
+function nameTexture(lines: string[]): THREE.Texture {
+  const [width, height] = lines.length > 1 ? [512, 160] : [1024, 112];
+  return canvasTexture(width, height, (context) => {
+    context.clearRect(0, 0, width, height);
+    context.fillStyle = '#f4f1ea';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    lines.forEach((line, i) => {
+      const size = i === 0 ? (lines.length > 1 ? 64 : 92) : 44;
+      context.font = `800 ${size}px system-ui, sans-serif`;
+      const y = lines.length > 1 ? (i === 0 ? height * 0.36 : height * 0.78) : height / 2;
+      context.fillText(line, width / 2, y);
+    });
+  });
+}
+
+const nameMaterial = (map: THREE.Texture) =>
+  new THREE.MeshStandardMaterial({ map, transparent: true, alphaTest: 0.3, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 });
 
 interface Load {
   group: THREE.Group;

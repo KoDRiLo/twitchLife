@@ -198,7 +198,7 @@ export function createRenderer(
   const seaRocks = createSeaRocks(city, assets.seaRocks);
   const rockyShores = createRockyShores(city);
   const quaysides = createQuaysides(city);
-  const ships = createContainerShips(city);
+  const ships = createContainerShips(city, assets.anchor);
   const yard = createHangarYard(city);
   const checkpoints = createCheckpoints(city);
   const mall = createMall(city);

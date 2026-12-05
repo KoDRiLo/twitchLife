@@ -12,7 +12,9 @@ const MODELS = {
   ...Object.fromEntries(VEHICLE_KINDS.map((kind) => [kind, `models/car/${kind}.glb`])),
   /** The Sea Rocks round Lighthouse Island, one rock for each kind. */
   seaRocks: 'models/rocks/sea-rocks.glb',
-} as Record<'player' | 'playerMoves' | 'seaRocks' | VehicleKind, string>;
+  /** The anchors at a container ship's bow. */
+  anchor: 'models/ship/anchor.glb',
+} as Record<'player' | 'playerMoves' | 'seaRocks' | 'anchor' | VehicleKind, string>;
 
 export type Assets = Record<keyof typeof MODELS, GLTF>;
 
