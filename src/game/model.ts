@@ -167,7 +167,12 @@ export interface GameSnapshot {
   look: Look;
   /** The Time of Day: minutes since midnight, 0 up to 1440 (see timeOfDay.ts). */
   timeOfDay: number;
+  /** The named place (its Landmark's name) the Player has chosen to go to, if any. */
+  destination?: LandmarkName;
 }
+
+/** The Destination is reached, and clears itself, once the Player (or their Vehicle) is this near it (m, on the ground). */
+export const DESTINATION_REACHED = 15;
 
 /** What a Player's Damage came from. */
 export type DamageCause = 'fall' | 'crash' | 'drowning';

@@ -118,6 +118,8 @@ export const PALETTE = {
     label: '#ffffff',
     backing: 'rgb(30 79 110 / 0.55)',
     planOpacity: 0.8,
+    /** The named places' icons: a dark badge in a neon ring, the glyph on it; ringed in white under the pointer; the Destination's pink. */
+    icons: { badge: '#2a1648', ring: '#22e5ff', glyph: '#ffffff', hovered: '#ffffff', destination: '#ff2e88' },
   },
   lampPole: '#2d2440',
   lampGlobe: '#ffd9f0',

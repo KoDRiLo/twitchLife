@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { minimapRadius, toMinimap } from './plan';
+import { minimapRadius, pinnedToMinimap, toMinimap } from './plan';
 
 /** (0, 0) is the Minimap's middle and its rim is 1 away; right is +x and up the screen is -y. */
 const near = (actual: { x: number; y: number }, expected: { x: number; y: number }) => {
@@ -35,5 +35,15 @@ describe('Minimap plan', () => {
       x: 0,
       y: -0.25,
     });
+  });
+
+  it('a point beyond the Minimap is pinned to its edge, in its direction; one within it stays where it is', () => {
+    const view = { centre: player, yaw: 0, radius: 60 };
+    // 600 m due north: straight up, at the edge (0.9 of the way out).
+    near(pinnedToMinimap({ x: 10, z: -580 }, view, 0.9), { x: 0, y: -0.9 });
+    // 300 m east and 300 m south: down and to the right, along the diagonal.
+    near(pinnedToMinimap({ x: 310, z: 320 }, view, 0.9), { x: 0.9 / Math.SQRT2, y: 0.9 / Math.SQRT2 });
+    // 30 m north: halfway up, as it is.
+    near(pinnedToMinimap({ x: 10, z: -10 }, view, 0.9), { x: 0, y: -0.5 });
   });
 });

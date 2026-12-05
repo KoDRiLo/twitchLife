@@ -31,6 +31,8 @@ export function flatLayout(options: {
   dummies?: Vec3[];
   /** Breakable Prop spots, named prop-1, prop-2… */
   props?: PropSpot[];
+  /** Named places (for the Map Screen and a Destination), by name and what the Map Screen calls them. */
+  places?: { name: string; label: string; at: Vec3 }[];
   solids?: (Box & { kind?: SolidKind })[];
   fixtures?: Fixture[];
 }): DistrictLayout {
@@ -84,6 +86,7 @@ export function flatLayout(options: {
         position: at,
         prop,
       })),
+      ...(options.places ?? []).map(({ name, label, at }) => ({ name, kind: 'place' as const, position: at, label })),
     ],
     fixtures: options.fixtures ?? [],
     centre: { x: 0, z: 0 },

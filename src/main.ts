@@ -43,7 +43,7 @@ async function main() {
     ammo: element('#hud-ammo'),
     crosshair: element('#crosshair'),
   });
-  const minimap = createMinimap(element<HTMLCanvasElement>('#minimap'), city);
+  const minimap = createMinimap(element<HTMLCanvasElement>('#minimap'), element('#minimap-destination'), city);
   const fade = createFade({ fade: element('#fade'), caption: element('#death') });
   const damageScreen = createDamageScreen(element('#damage'));
   const audio = createAudio(city);
@@ -89,8 +89,10 @@ async function main() {
     audio.resume();
     minimap.show(true);
   };
-  connectScreens({
+  let mapScreen: { isOpen(): boolean } | undefined;
+  const screens = connectScreens({
     canvas,
+    mapOpen: () => mapScreen?.isOpen() ?? false,
     overlay: element('#overlay'),
     title: element('#overlay-title'),
     loop,
@@ -99,21 +101,23 @@ async function main() {
   });
 
   element('#map-title').textContent = city.name;
-  connectMapScreen({
+  mapScreen = connectMapScreen({
     canvas,
     screen: element('#map-screen'),
     plan: element<HTMLCanvasElement>('#map-plan'),
+    list: element('#map-places'),
     city,
     snapshot: () => game.snapshot(),
+    choose: (place) => game.chooseDestination(place),
     onOpen: () => {
       loop.pause();
       stopPlay();
     },
     onClose: (resume) => {
       input.reset();
-      if (!resume) return;
-      loop.resume();
-      startPlay();
+      // Play goes on once the pointer is locked again (see connectScreens).
+      if (resume) screens.play();
+      else screens.pause();
     },
   });
 

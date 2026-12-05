@@ -60,12 +60,25 @@
         text-shadow: 0 0 8px #25d9e6; }
       /* The Minimap draws its own neon frame, with N on it. */
       #minimap { position: fixed; top: 10px; left: 10px; width: 196px; height: 196px; pointer-events: none; }
-      #map-screen { position: fixed; inset: 0; background: rgb(26 15 46 / 0.86); pointer-events: none; }
+      #minimap-destination { position: fixed; top: 208px; left: 10px; width: 196px; text-align: center; font-size: 15px;
+        font-weight: 800; color: #fff; text-shadow: 0 0 6px #ff2e88, 0 0 2px #1a0f2e; pointer-events: none;
+        font-variant-numeric: tabular-nums; }
+      #minimap-destination[hidden] { display: none; }
+      #map-screen { position: fixed; inset: 0; background: rgb(26 15 46 / 0.86); }
       #map-screen[hidden] { display: none; }
-      #map-plan { position: absolute; inset: 0; width: 100%; height: 100%; }
-      #map-title { position: absolute; top: 2.5%; left: 0; right: 0; text-align: center; font-size: 28px;
+      #map-plan { position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% - 280px); height: 100%; }
+      #map-places { position: absolute; top: 6%; bottom: 6%; right: 24px; width: 250px; overflow-y: auto;
+        padding-right: 6px; scrollbar-color: #ff2e88 transparent; }
+      #map-places h3 { margin: 8px 0 2px; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase;
+        color: #9ff4ff; text-shadow: 0 0 8px #22e5ff; }
+      .map-place { display: flex; align-items: center; gap: 8px; width: 100%; padding: 1px 8px; border: 1px solid transparent;
+        border-radius: 8px; background: none; color: #fff; font: 700 14px system-ui, sans-serif; text-align: left; cursor: pointer; }
+      .map-place canvas { width: 24px; height: 24px; flex: none; }
+      .map-place.hovered { border-color: #ffffff; background: rgb(255 255 255 / 0.08); }
+      .map-place.destination { border-color: #ff2e88; background: rgb(255 46 136 / 0.25); box-shadow: 0 0 10px #ff2e88; }
+      #map-title { position: absolute; top: 2.5%; left: 0; right: 280px; text-align: center; font-size: 28px;
         font-weight: 800; letter-spacing: 0.06em; color: #fff; text-shadow: 0 0 12px #ff3d8b, 0 0 28px #ff3d8b; }
-      #map-hint { position: absolute; bottom: 2.5%; left: 0; right: 0; text-align: center; font-weight: 700;
+      #map-hint { position: absolute; bottom: 2.5%; left: 0; right: 280px; text-align: center; font-weight: 700;
         color: #ffe3f3; text-shadow: 0 0 8px #25d9e6; }
       #hud-clock { margin-bottom: 4px; font-size: 20px; font-weight: 800; color: #9ff4ff; text-shadow: 0 0 8px #22e5ff;
         text-align: right; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
@@ -85,13 +98,15 @@
     <div id="fade"></div>
     <div id="death">ВІДКИНУВСЯ</div>
     <canvas id="minimap" hidden></canvas>
+    <div id="minimap-destination" hidden></div>
     <div id="hud"><div id="hud-clock"></div><div id="hud-health"><span id="hud-heart">♥</span> <span id="hud-health-value"></span></div><div id="hud-weapon"></div><div id="hud-ammo"></div></div>
     <div id="crosshair" hidden></div>
     <div id="hud-hint" hidden></div>
     <div id="map-screen" hidden>
       <canvas id="map-plan"></canvas>
       <div id="map-title"></div>
-      <div id="map-hint"><kbd>M</kbd> — закрити мапу</div>
+      <div id="map-places"></div>
+      <div id="map-hint">клік по місцю — пункт призначення (ще раз — скасувати) · <kbd>M</kbd> — назад у гру · <kbd>Esc</kbd> — пауза</div>
     </div>
     <div id="overlay" hidden>
       <div id="overlay-title"></div>

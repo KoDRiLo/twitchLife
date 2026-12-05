@@ -18,6 +18,8 @@ export interface DebugHandle {
   setTimeOfDay(time: string | number): void;
   /** Stops the Time of Day where it is (true), or lets it run on (false). */
   freezeTimeOfDay(frozen?: boolean): void;
+  /** Makes the named place the Destination, or clears it if it is already (as clicking it on the Map Screen). */
+  chooseDestination(place: string): void;
 }
 
 declare global {
@@ -66,6 +68,7 @@ export function installDebugHandle(game: Game): DebugBridge {
       game.setTimeOfDay((hours ?? 0) * 60 + (minutes ?? 0));
     },
     freezeTimeOfDay: (frozen = true) => game.freezeTimeOfDay(frozen),
+    chooseDestination: (place) => game.chooseDestination(place),
   };
 
   return {

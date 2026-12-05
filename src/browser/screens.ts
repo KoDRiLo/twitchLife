@@ -2,7 +2,8 @@ import type { Loop } from './loop';
 
 /**
  * The overlay screens around play: "click to play" and pause (Esc) with the controls hint.
- * The browser releases pointer lock on Esc, so losing the lock is what pauses the game.
+ * The browser releases pointer lock on Esc, so losing the lock is what pauses the game, unless the Map Screen let it
+ * go (it pauses the game itself, and hands over to the pause screen with `pause`). Getting it back resumes play.
  */
 export function connectScreens(options: {
   canvas: HTMLCanvasElement;
@@ -11,8 +12,15 @@ export function connectScreens(options: {
   loop: Loop;
   onPause(): void;
   onResume(): void;
+  /** Whether the Map Screen is open (it frees the pointer). */
+  mapOpen(): boolean;
 }) {
-  const { canvas, overlay, title, loop, onPause, onResume } = options;
+  const { canvas, overlay, title, loop, onPause, onResume, mapOpen } = options;
+  const pause = () => {
+    loop.pause();
+    onPause();
+    showOverlay('Пауза — клікни, щоб продовжити');
+  };
 
   const showOverlay = (text: string) => {
     title.textContent = text;
@@ -31,13 +39,26 @@ export function connectScreens(options: {
       overlay.hidden = true;
       loop.resume();
       onResume();
-    } else {
-      loop.pause();
-      onPause();
-      showOverlay('Пауза — клікни, щоб продовжити');
+    } else if (!mapOpen()) {
+      pause();
     }
   });
 
   loop.pause();
   showOverlay('Клікни, щоб грати');
+  return {
+    pause,
+    /** Back to play with the pointer locked again; the pause screen if the browser refuses it. */
+    play() {
+      const refused = (error?: unknown) => {
+        if (error) console.warn('Pointer lock was refused; click to play.', error);
+        pause();
+      };
+      try {
+        canvas.requestPointerLock()?.catch(refused);
+      } catch (error) {
+        refused(error);
+      }
+    },
+  };
 }

@@ -23,3 +23,13 @@ export function toMinimap(point: GroundPoint, { centre, yaw, radius }: MinimapVi
   const right = dx * Math.cos(yaw) - dz * Math.sin(yaw);
   return { x: right / radius, y: -ahead / radius };
 }
+
+/**
+ * Where a point falls on the Minimap (as `toMinimap`), but never further out than `edge` (a share of its rim): one
+ * beyond it is pinned there, in its direction.
+ */
+export function pinnedToMinimap(point: GroundPoint, view: MinimapView, edge: number) {
+  const at = toMinimap(point, view);
+  const out = Math.hypot(at.x, at.y);
+  return out <= edge ? at : { x: (at.x / out) * edge, y: (at.y / out) * edge };
+}

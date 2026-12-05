@@ -1,9 +1,13 @@
 import type { CityLayout } from '../game/district';
 import type { GameSnapshot } from '../game/game';
-import { minimapRadius, toMinimap } from './plan';
+import { distanceText } from '../game/destination';
+import { groundDistance } from '../game/geometry';
+import { minimapRadius, pinnedToMinimap, toMinimap } from './plan';
+import { drawPlaceIcon, placeIcon } from './placeIcons';
 import {
   drawCityPlan,
   drawPlayerArrow,
+  labelledPlaces,
   outlinedText,
   pixelRatio,
   PLAN_PIXELS_PER_METRE,
@@ -16,18 +20,28 @@ import { PALETTE } from './scenery/palette';
 const ZOOM_RATE = 2.5;
 /** The margin round the plan for the frame's glow and the N's badge on it, as a share of the canvas. */
 const MARGIN = 0.085;
+/** The named places' icons on it, and the Destination's, as a share of its canvas (radius). */
+const ICON = { place: 0.05, destination: 0.068 };
 
 /** The Minimap in the HUD. */
 export interface Minimap {
   /** Draws the ground round the Player for this frame, turned with the look. */
   update(snapshot: GameSnapshot): void;
-  /** Shows it while playing; hides it on the overlay screens and the Map Screen. */
+  /** Shows it while playing (and the Destination's name under it); hides it on the overlay screens and the Map Screen. */
   show(visible: boolean): void;
 }
 
-/** The Minimap: the City's plan in a round canvas, the Player in the middle and ahead always up. */
-export function createMinimap(canvas: HTMLCanvasElement, city: CityLayout): Minimap {
+/**
+ * The Minimap: the City's plan in a round canvas, the Player in the middle and ahead always up, the named places on it
+ * by their icons, and the Destination always (at its edge when further off); under it, in `caption`, the
+ * Destination's name and how far it is.
+ */
+export function createMinimap(canvas: HTMLCanvasElement, caption: HTMLElement, city: CityLayout): Minimap {
   const plan = drawCityPlan(city);
+  const places = labelledPlaces(city).flatMap((place) => {
+    const icon = placeIcon(place.name);
+    return icon ? [{ ...place, icon }] : [];
+  });
   const context = canvas.getContext('2d')!;
   let radius: number | undefined;
   let lastFrame: number | undefined;
@@ -35,6 +49,7 @@ export function createMinimap(canvas: HTMLCanvasElement, city: CityLayout): Mini
   return {
     show(visible) {
       canvas.hidden = !visible;
+      if (!visible) caption.hidden = true;
       lastFrame = undefined;
     },
     update(snapshot) {
@@ -71,6 +86,26 @@ export function createMinimap(canvas: HTMLCanvasElement, city: CityLayout): Mini
       context.globalAlpha = PALETTE.plan.planOpacity;
       context.drawImage(plan, 0, 0);
       context.restore();
+
+      // The named places within it, upright; then the Destination over them, pinned to the edge when further off.
+      const view = { centre: position, yaw: look.yaw, radius };
+      const destination = places.find(({ name }) => name === snapshot.destination);
+      for (const place of places) {
+        if (place === destination) continue;
+        const iconRadius = size * ICON.place;
+        const at = toMinimap(place.position, view);
+        if (Math.hypot(at.x, at.y) > 1 - iconRadius / rim) continue;
+        drawPlaceIcon(context, place.icon, half + at.x * rim, half + at.y * rim, iconRadius);
+      }
+      if (destination) {
+        const iconRadius = size * ICON.destination;
+        const at = pinnedToMinimap(destination.position, view, 1 - iconRadius / rim);
+        drawPlaceIcon(context, destination.icon, half + at.x * rim, half + at.y * rim, iconRadius, 'destination');
+      }
+      caption.hidden = !destination;
+      if (destination) {
+        caption.textContent = `${destination.label} · ${distanceText(groundDistance(position, destination.position))}`;
+      }
 
       // The arrow shows which way the Player (or their Vehicle) faces, against the look.
       drawPlayerArrow(context, half, half, look.yaw - facing, size * 0.09);

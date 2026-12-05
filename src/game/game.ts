@@ -1,8 +1,8 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { angleBetween, lerpAngle } from './angles';
 import { playerRespawn, playerStart, vehicleParkings, type WorldLayout } from './district';
-import { scaled } from './geometry';
-import { canFight, DEATH, GRAVITY, NO_INPUT, STEP_SECONDS, type DamageCause, type GameEvent, type GameSnapshot, type InputFrame, type Look } from './model';
+import { groundDistance, scaled } from './geometry';
+import { canFight, DEATH, DESTINATION_REACHED, GRAVITY, NO_INPUT, STEP_SECONDS, type DamageCause, type GameEvent, type GameSnapshot, type InputFrame, type LandmarkName, type Look } from './model';
 import { clamp } from './numbers';
 import { createPlayerBody } from './player';
 import { createVehicleBody, type DriverControls } from './vehicle';
@@ -58,6 +58,8 @@ export interface Game {
   setTimeOfDay(minutes: number): void;
   /** Stops the Time of Day where it is, or lets it run on again. */
   freezeTimeOfDay(frozen: boolean): void;
+  /** Makes the named place `place` the Destination, or clears it if it is the Destination already. */
+  chooseDestination(place: LandmarkName): void;
 }
 
 let rapierReady: Promise<void> | undefined;
@@ -135,6 +137,9 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     }
   };
   const timeOfDay = createTimeOfDay();
+  let destination: LandmarkName | undefined;
+  /** The named places, any of which may be the Destination. */
+  const places = new Map(layout.landmarks.filter(({ label }) => label !== undefined).map((place) => [place.name, place]));
   /** After Death: the Player stands up again at the nearest player-respawn Landmark, with full Health. */
   const respawn = () => {
     // Out of the Vehicle they died in, which stays where it is.
@@ -274,6 +279,11 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         const after = driven.body.velocity();
         takeDamage(crashDamage(Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z)), 'crash');
       }
+      // Got there: the Destination clears itself.
+      const place = destination && places.get(destination);
+      if (place && groundDistance(seat.seated() ? seat.seatPosition() : player.feet(), place.position) < DESTINATION_REACHED) {
+        destination = undefined;
+      }
       tick++;
     },
 
@@ -315,10 +325,15 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         props: targets.props(),
         look: { ...look },
         timeOfDay: timeOfDay.minutes,
+        ...(destination && { destination }),
       };
     },
 
     setTimeOfDay: (minutes) => timeOfDay.set(minutes),
     freezeTimeOfDay: (frozen) => timeOfDay.freeze(frozen),
+    chooseDestination(place) {
+      if (!places.has(place)) return;
+      destination = place === destination ? undefined : place;
+    },
   };
 }
