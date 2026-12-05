@@ -258,7 +258,10 @@ export interface LandmarkDefinition {
   at: { col: number; row: number };
   /** What stands there: required on breakable-prop Landmarks, and only there. */
   prop?: PropKind;
-  /** What is parked there: required on vehicle-parking Landmarks, and only there; with which way it faces (north). */
+  /**
+   * What is parked there: required on vehicle-parking Landmarks, and only there; with which way it faces (north). The
+   * way the Player faces where they Respawn (required) or start (north if not said).
+   */
   vehicle?: VehicleKind;
   facing?: Facing;
   /** What the Map Screen calls it: only on place Landmarks. */
@@ -955,6 +958,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     ...(landmark.prop && { prop: landmark.prop }),
     ...(landmark.vehicle && { vehicle: landmark.vehicle, heading: HEADINGS[landmark.facing ?? 'north'] }),
     ...(landmark.kind === 'player-respawn' && { heading: HEADINGS[landmark.facing!] }),
+    ...(landmark.kind === 'player-start' && { heading: HEADINGS[landmark.facing ?? 'north'] }),
     ...(landmark.label !== undefined && { label: landmark.label }),
   });
 
@@ -2019,8 +2023,8 @@ function buildLandmarks(
     if (landmark.label !== undefined && landmark.kind !== 'place') {
       return fail(`Landmark "${landmark.name}": only place Landmarks carry a label`);
     }
-    if (landmark.facing && landmark.kind !== 'vehicle-parking' && landmark.kind !== 'player-respawn') {
-      return fail(`Landmark "${landmark.name}": only a parked Vehicle, or the Player Respawning, faces a way`);
+    if (landmark.facing && !(['vehicle-parking', 'player-respawn', 'player-start'] as LandmarkKind[]).includes(landmark.kind)) {
+      return fail(`Landmark "${landmark.name}": only a parked Vehicle, or the Player starting or Respawning, faces a way`);
     }
     if (landmark.kind === 'player-respawn' && !landmark.facing) {
       return fail(`Landmark "${landmark.name}": say which way the Player faces when they Respawn there`);

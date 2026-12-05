@@ -120,7 +120,9 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
 
   addFixtures(world, layout);
 
-  const player = createPlayerBody(world, playerStart(layout).position);
+  const start = playerStart(layout);
+  const player = createPlayerBody(world, start.position);
+  player.face(start.heading ?? 0);
   /** Every Vehicle, parked on its Landmark (its id), with its Respawn there. */
   const vehicles = vehicleParkings(layout).map((parking) => {
     const body = createVehicleBody(world, VEHICLE_TYPES[parking.vehicle], parking.position, parking.heading);
@@ -128,7 +130,8 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     const sunk = () => isOutOfDepth(layout, body.position());
     return { id: parking.name, body, sunk, usable: () => !sunk(), respawn: createVehicleRespawn(body, parking, sunk) };
   });
-  const look: Look = { yaw: 0, pitch: 0 };
+  /** The Player starts looking the way they face. */
+  const look: Look = { yaw: start.heading ?? 0, pitch: 0 };
   let health = PLAYER_MAX_HEALTH;
   let tick = 0;
   let events: GameEvent[] = [];

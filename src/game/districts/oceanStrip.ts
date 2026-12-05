@@ -57,7 +57,7 @@ export const oceanStrip: DistrictDefinition = {
     { name: 'strip-hydrant-11', kind: 'breakable-prop', prop: 'hydrant', at: { col: 24.5, row: 17.85 } },
     { name: 'strip-hydrant-12', kind: 'breakable-prop', prop: 'hydrant', at: { col: 34.5, row: 20.15 } },
     // In front of the Home's door, looking at it; the sports car in its garage, facing out.
-    { name: 'start', kind: 'player-start', at: { col: 29.78, row: 5.5 } },
+    { name: 'start', kind: 'player-start', facing: 'south', at: { col: 29.78, row: 5.9 } },
     { name: 'home', kind: 'place', label: 'Дім', at: { col: 31, row: 4 } },
     { name: 'home-car', kind: 'vehicle-parking', vehicle: 'sedan-sports', facing: 'south', at: { col: 32.42, row: 3.9 } },
     { name: 'parking', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 38.5, row: 10.5 } },

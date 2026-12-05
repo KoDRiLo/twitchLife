@@ -1,3 +1,4 @@
+import { angleBetween } from './angles';
 import { describe, expect, it } from 'vitest';
 import { coralBay } from './coralBay';
 import { buildCity, tileKindAt } from './district';
@@ -48,15 +49,19 @@ describe('The Home', () => {
     expect(split - west).toBeGreaterThan(15);
   });
 
-  it('the Player starts in front of its door, facing it', async () => {
+  it('the Player starts in front of its door, their back to it, looking out over the road', async () => {
     const game = await createGame(city);
     hold(game, NO_INPUT, 0.5);
-    const { position, facing } = game.snapshot().player;
+    const { player, look } = game.snapshot();
+    const { position, facing } = player;
     const door = (home!.door.from + home!.door.to) / 2;
     expect(Math.abs(position.x - door)).toBeLessThan(0.5);
     expect(position.z - south).toBeGreaterThan(1);
-    expect(position.z - south).toBeLessThan(5);
-    expect(facing).toBeCloseTo(NORTH);
+    // By the curb: far enough from the house for the camera behind them to be out in the street, not in the doorway.
+    expect(position.z - south).toBeGreaterThan(5.2);
+    expect(position.z - south).toBeLessThan(6);
+    expect(Math.abs(angleBetween(facing, SOUTH))).toBeLessThan(0.01);
+    expect(Math.abs(angleBetween(look.yaw, SOUTH))).toBeLessThan(0.01);
   });
 
   it('the Player walks in through its open front door, and on through the doorway into the garage', async () => {
