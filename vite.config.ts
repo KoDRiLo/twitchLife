@@ -9,5 +9,8 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    // The city's walk-and-drive tests step a whole physics world for seconds of game time: ~2 s alone,
+    // twice that and more with every test file running at once.
+    testTimeout: 20_000,
   },
 });

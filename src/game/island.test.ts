@@ -67,7 +67,7 @@ describe('The lighthouse island', () => {
     const fromLighthouse = groundDistance(where(game), { ...hill.centre, y: 0 });
     expect(fromLighthouse).toBeGreaterThan(LIGHTHOUSE.radius);
     expect(fromLighthouse).toBeLessThan(LIGHTHOUSE.radius + 1);
-  }, 20_000);
+  });
 
   it("the rope bridge reaches the island's top at its edge: nowhere does its deck sink into the hill", () => {
     const { plank } = ropeBridgeShape(bridge!);
