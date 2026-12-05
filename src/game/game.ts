@@ -227,7 +227,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     if (Math.hypot(velocity.x, velocity.z) < RAMMING_SPEED) return;
     vehicle.touching(scaled(velocity, STEP_SECONDS * RAMMING_LOOKAHEAD_STEPS), RAMMING_MARGIN, (collider) => {
       const id = targets.at(collider);
-      if (id) targets.damage(id, { damage: Infinity, push: velocity }, tick + 1, emit);
+      if (id) targets.damage(id, { damage: Infinity, push: velocity, byVehicle: true }, tick + 1, emit);
     });
   };
 

@@ -346,6 +346,9 @@ export function createAudio(layout: WorldLayout): GameAudio {
             play(prop?.position, (out, at) => EFFECTS.destroyed(voice, out, at, prop?.prop));
             break;
           }
+          case 'street-lamp-knocked-down':
+            play(event.position, (out, at) => EFFECTS.destroyed(voice, out, at, 'lamp-post'));
+            break;
           case 'vehicle-entered':
           case 'vehicle-exited': {
             const vehicle = latest?.vehicles.find((candidate) => candidate.id === event.vehicle);

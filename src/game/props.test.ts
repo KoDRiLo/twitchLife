@@ -91,6 +91,30 @@ describe('Breakable Props', () => {
     expect(game.snapshot().player.position.z).toBeLessThan(IN_FRONT.z - 1);
   });
 
+  it('a lamp post stands up to Fists: punch it all you like, it stays', async () => {
+    const game = await street({ props: [{ at: IN_FRONT, prop: 'lamp-post' }] });
+    for (let i = 0; i < 25; i++) {
+      step(game, { attack: true });
+      hold(game, NO_INPUT, 0.3);
+    }
+    expect(game.snapshot().props[0]!.state).toBe('intact');
+    expect(types(game.drainEvents())).not.toContain('prop-destroyed');
+  });
+
+  it('and to the Pistol: a whole clip into it, and it stays', async () => {
+    const game = await street({ props: [{ at: { x: 0, y: 0, z: -6 }, prop: 'lamp-post' }] });
+    step(game, { selectWeapon: 'pistol', look: { yaw: 0.08, pitch: -0.05 } }); // crosshair on the post
+    for (let i = 0; i < 12; i++) {
+      step(game, { aim: true, attack: true });
+      hold(game, { ...NO_INPUT, aim: true }, 0.25);
+    }
+    expect(game.snapshot().props[0]!.state).toBe('intact');
+    const events = game.drainEvents();
+    // The shots hit it, for all that.
+    expect(events.some((event) => event.type === 'shot' && event.target === 'prop-1')).toBe(true);
+    expect(types(events)).not.toContain('prop-destroyed');
+  });
+
   it('the Vehicle at speed smashes through a lamp post and keeps going', async () => {
     const game = await street({ byTheVehicle: true, props: [{ at: DOWN_THE_ROAD, prop: 'lamp-post' }] });
 

@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { PropKind, WorldLayout } from './district';
+import { FIXTURE_SHAPES, streetLamps } from './fixtures';
 import type { Vec3 } from './geometry';
 import { clamp } from './numbers';
 import {
@@ -36,18 +37,28 @@ const SPOT_CLEARANCE = 0.2;
 /** How far above its base and below its top a blow aims at a target. */
 const STRIKE_INSET = 0.1;
 
-/** A blow to a target: the damage it does and how hard (m/s) it pushes the target, or what is left of it, away. */
+/**
+ * A blow to a target: the damage it does and how hard (m/s) it pushes the target, or what is left of it, away; and
+ * whether it is a Vehicle driven into it (only that breaks a lamp post).
+ */
 export interface Blow {
   damage: number;
   push: Vec3;
+  byVehicle?: boolean;
 }
 
-/** What a target is: a Target Dummy, or a Breakable Prop of some kind. */
-type TargetType = 'target-dummy' | PropKind;
+/** What a target is: a Target Dummy, a Breakable Prop of some kind, or a street lamp. */
+type TargetType = 'target-dummy' | PropKind | 'street-lamp';
 
-/** Each type of target: its body on its spot (centred halfway up, grown by `grow` metres all round), its height and
- * how much damage it takes before it breaks. */
-const TARGET_TYPES: Record<TargetType, { body(grow: number): RAPIER.Shape; height: number; strength: number }> = {
+/**
+ * Each type of target: its body on its spot (centred halfway up, grown by `grow` metres all round), its height, how
+ * much damage it takes before it breaks, and whether only a Vehicle driven into it breaks it (Fists and the Pistol do
+ * nothing to it).
+ */
+const TARGET_TYPES: Record<
+  TargetType,
+  { body(grow: number): RAPIER.Shape; height: number; strength: number; onlyByVehicle?: boolean }
+> = {
   'target-dummy': {
     body: (grow) => new RAPIER.Capsule(DUMMY_SHAPE.halfHeight, DUMMY_SHAPE.radius + grow),
     height: DUMMY_SHAPE.height,
@@ -55,7 +66,12 @@ const TARGET_TYPES: Record<TargetType, { body(grow: number): RAPIER.Shape; heigh
   },
   crate: { ...propBody(PROP_SHAPES.crate), strength: 40 },
   hydrant: { ...propBody(PROP_SHAPES.hydrant), strength: 80 },
-  'lamp-post': { ...propBody(PROP_SHAPES['lamp-post']), strength: 120 },
+  'lamp-post': { ...propBody(PROP_SHAPES['lamp-post']), strength: 120, onlyByVehicle: true },
+  'street-lamp': {
+    ...propBody({ form: 'cylinder', ...FIXTURE_SHAPES['street-lamp'] }),
+    strength: 1,
+    onlyByVehicle: true,
+  },
 };
 
 function propBody(shape: PropShape) {
@@ -71,6 +87,8 @@ function propBody(shape: PropShape) {
 }
 
 const isDummy = (target: Target) => target.type === 'target-dummy';
+const isProp = (target: Target): target is Target & { type: PropKind } =>
+  target.type !== 'target-dummy' && target.type !== 'street-lamp';
 
 interface Target {
   id: LandmarkName;
@@ -88,13 +106,20 @@ interface Target {
 const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 };
 
 /**
- * Everything on the Landmarks that can be hit and broken: Target Dummies (knocked down) and Breakable Props
- * (destroyed). A broken target Respawns on its spot after a while, once nothing stands there.
+ * Everything that can be hit and broken: on the Landmarks, Target Dummies (knocked down) and Breakable Props
+ * (destroyed); and the street lamps (knocked down, by a Vehicle only). A broken target Respawns on its spot after a
+ * while, once nothing stands there.
  */
 export function createTargets(world: RAPIER.World, layout: WorldLayout) {
-  const targets: Target[] = layout.landmarks.flatMap(({ name, kind, position, prop }): Target[] => {
-    if (kind !== 'target-dummy' && kind !== 'breakable-prop') return [];
-    const type: TargetType = kind === 'target-dummy' ? kind : prop!;
+  const spots = [
+    ...layout.landmarks.flatMap(({ name, kind, position, prop }) =>
+      kind === 'target-dummy' || kind === 'breakable-prop'
+        ? [{ name, type: (kind === 'target-dummy' ? kind : prop!) as TargetType, position }]
+        : [],
+    ),
+    ...streetLamps(layout).map(({ id, fixture }) => ({ name: id, type: 'street-lamp' as const, position: fixture.position })),
+  ];
+  const targets: Target[] = spots.flatMap(({ name, type, position }): Target[] => {
     const { body, height, strength } = TARGET_TYPES[type];
     const centre = { x: position.x, y: position.y + height / 2, z: position.z };
     return [
@@ -141,6 +166,7 @@ export function createTargets(world: RAPIER.World, layout: WorldLayout) {
     damage(id: LandmarkName, blow: Blow, tick: number, emit: (event: GameEvent) => void) {
       const target = byId.get(id);
       if (!target || !standing(target)) return;
+      if (TARGET_TYPES[target.type].onlyByVehicle && !blow.byVehicle) return;
       target.strength -= blow.damage;
       if (standing(target)) return;
       target.collider.setEnabled(false);
@@ -149,7 +175,9 @@ export function createTargets(world: RAPIER.World, layout: WorldLayout) {
       emit(
         isDummy(target)
           ? { type: 'dummy-knocked-down', tick, dummy: id, push }
-          : { type: 'prop-destroyed', tick, prop: id, push },
+          : target.type === 'street-lamp'
+            ? { type: 'street-lamp-knocked-down', tick, lamp: id, position: { ...target.spot }, push }
+            : { type: 'prop-destroyed', tick, prop: id, push },
       );
     },
 
@@ -161,7 +189,11 @@ export function createTargets(world: RAPIER.World, layout: WorldLayout) {
         if (target.respawnIn > 0 || spotTaken(target)) continue;
         target.strength = target.fullStrength;
         target.collider.setEnabled(true);
-        const subject: RespawnSubject = isDummy(target) ? 'target-dummy' : 'breakable-prop';
+        const subject: RespawnSubject = isDummy(target)
+          ? 'target-dummy'
+          : target.type === 'street-lamp'
+            ? 'street-lamp'
+            : 'breakable-prop';
         emit({ type: 'respawn', tick, subject, landmark: target.id });
       }
     },
@@ -172,11 +204,9 @@ export function createTargets(world: RAPIER.World, layout: WorldLayout) {
         .map((target) => ({ ...snapshot(target), state: standing(target) ? 'standing' : 'down' })),
 
     props: (): PropSnapshot[] =>
-      targets.flatMap((target) =>
-        target.type === 'target-dummy'
-          ? []
-          : [{ ...snapshot(target), prop: target.type, state: standing(target) ? 'intact' : 'destroyed' }],
-      ),
+      targets
+        .filter(isProp)
+        .map((target) => ({ ...snapshot(target), prop: target.type, state: standing(target) ? 'intact' : 'destroyed' })),
   };
 }
 

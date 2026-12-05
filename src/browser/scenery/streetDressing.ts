@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PARKING_BAY, tileCentre, tileKindAt, type CityLayout, type TileKind } from '../../game/district';
 import { groundDistance, type Vec3 } from '../../game/geometry';
-import { FIXTURE_SHAPES, PALM_KINDS, fixtureRotation, type Fixture } from '../../game/fixtures';
+import { FIXTURE_SHAPES, PALM_KINDS, fixtureRotation, streetLamps, type Fixture } from '../../game/fixtures';
 import { PALETTE } from './palette';
 import { glowMaterial } from './helpers';
 import { PALM_MATERIAL, palmGeometry } from './palms';
@@ -45,12 +45,14 @@ function fixtureMatrix(fixture: Fixture) {
 
 /**
  * The City's Fixtures (each kind of palm, shade trees, street lamps), road markings and the parking bays painted round the
- * Vehicles parked on a parking lot, each drawn as one instanced mesh.
+ * Vehicles parked on a parking lot, each drawn as one instanced mesh; a street lamp a Vehicle knocks down is gone (see
+ * `knockDown`) until it stands again (`standUp`).
  */
-export function createStreetDressing(city: CityLayout): THREE.Group {
+export function createStreetDressing(city: CityLayout) {
   const placed = (kind: Fixture['kind']) =>
     city.fixtures.filter((fixture) => fixture.kind === kind).map(fixtureMatrix);
-  const lamps = placed('street-lamp');
+  const lampIds = streetLamps(city).map(({ id }) => id);
+  const lamps = streetLamps(city).map(({ fixture }) => fixtureMatrix(fixture));
   const dashes: THREE.Matrix4[] = [];
   const bayLines: THREE.Matrix4[] = [];
   const bayEnds: THREE.Matrix4[] = [];
@@ -103,12 +105,25 @@ export function createStreetDressing(city: CityLayout): THREE.Group {
   const { centre: bridgeDashes, edges: bridgeEdges } = bridgeMarkings(city);
   dashes.push(...bridgeDashes);
 
+  const lampParts = [
+    instanced(lampPole(), new THREE.MeshStandardMaterial({ color: PALETTE.lampPole, roughness: 0.5 }), lamps),
+    instanced(new THREE.SphereGeometry(0.28, 10, 8).translate(0, LAMP_HEIGHT + 0.1, 0), glowMaterial(PALETTE.lampGlobe, 2.2), lamps),
+  ];
+  /** Shows the lamp `id` standing, or not at all. */
+  const show = (id: string, standing: boolean) => {
+    const index = lampIds.indexOf(id);
+    if (index < 0) return;
+    for (const part of lampParts) {
+      part.setMatrixAt(index, standing ? lamps[index]! : GONE);
+      part.instanceMatrix.needsUpdate = true;
+    }
+  };
+
   const dressing = new THREE.Group();
   dressing.add(
     ...PALM_KINDS.map((kind) => instanced(palmGeometry(kind), PALM_MATERIAL, placed(kind))),
     instanced(shadeTreeGeometry(), PALM_MATERIAL, placed('shade-tree')),
-    instanced(lampPole(), new THREE.MeshStandardMaterial({ color: PALETTE.lampPole, roughness: 0.5 }), lamps),
-    instanced(new THREE.SphereGeometry(0.28, 10, 8).translate(0, LAMP_HEIGHT + 0.1, 0), glowMaterial(PALETTE.lampGlobe, 2.2), lamps),
+    ...lampParts,
     instanced(
       new THREE.PlaneGeometry(0.18, DASH_LENGTH).rotateX(-Math.PI / 2),
       new THREE.MeshStandardMaterial({ color: PALETTE.roadMarking, roughness: 0.6 }),
@@ -130,8 +145,17 @@ export function createStreetDressing(city: CityLayout): THREE.Group {
       bayEnds,
     ),
   );
-  return dressing;
+  return {
+    group: dressing,
+    /** The street lamp `id`, knocked down by a Vehicle: gone. */
+    knockDown: (id: string) => show(id, false),
+    /** The street lamp `id` standing again. */
+    standUp: (id: string) => show(id, true),
+  };
 }
+
+/** An instance shrunk to nothing: not drawn. */
+const GONE = new THREE.Matrix4().makeScale(0, 0, 0);
 
 /**
  * The Bridge's road markings, painted on its roadway and sloping with its ramps: a dashed centre line where two runs

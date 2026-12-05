@@ -209,6 +209,8 @@ export type GameEvent =
   | { type: 'dummy-knocked-down'; tick: number; dummy: LandmarkName; push: Vec3 }
   /** A Breakable Prop broke; its pieces fly along `push` (m/s). */
   | { type: 'prop-destroyed'; tick: number; prop: LandmarkName; push: Vec3 }
+  /** A Vehicle at speed knocked the street lamp `lamp` down (see fixtures.ts streetLamps), standing at `position`. */
+  | { type: 'street-lamp-knocked-down'; tick: number; lamp: string; position: Vec3; push: Vec3 }
   /**
    * The Pistol fired from `from` along `direction`; `impact` is where the bullet stopped (nothing within range: none),
    * `target` the Target Dummy or Breakable Prop it hit, if any.
@@ -225,5 +227,5 @@ export type GameEvent =
   | { type: 'reload-finished'; tick: number };
 
 /** What can Respawn. */
-export type RespawnSubject = 'player' | 'vehicle' | 'target-dummy' | 'breakable-prop';
+export type RespawnSubject = 'player' | 'vehicle' | 'target-dummy' | 'breakable-prop' | 'street-lamp';
 export type LandmarkName = string;

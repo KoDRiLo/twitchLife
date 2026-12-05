@@ -341,9 +341,19 @@ export function fixtureRotation({ yaw, tilt }: Fixture): Quat {
   };
 }
 
-/** Makes each Fixture solid: a fixed cylinder along its trunk or pole, leaning with it; a boulder, its hull. */
+/** The street lamps among the Fixtures, each with its name (a Vehicle can knock them down: see targets.ts). */
+export const streetLamps = (layout: Pick<WorldLayout, 'fixtures'>) =>
+  layout.fixtures
+    .filter(({ kind }) => kind === 'street-lamp')
+    .map((fixture, index) => ({ id: `street-lamp-${index + 1}`, fixture }));
+
+/**
+ * Makes each Fixture solid: a fixed cylinder along its trunk, leaning with it; a boulder, its hull. Not the street
+ * lamps: a Vehicle can knock those down (see targets.ts).
+ */
 export function addFixtures(world: RAPIER.World, layout: WorldLayout) {
   for (const fixture of layout.fixtures) {
+    if (fixture.kind === 'street-lamp') continue;
     if (fixture.kind === 'boulder') {
       const { x, y, z } = fixture.position;
       const hull = RAPIER.ColliderDesc.convexHull(new Float32Array(boulderPoints(fixture).flatMap((p) => [p.x, p.y, p.z])));
