@@ -5,7 +5,7 @@ import { lerpAngle } from '../game/angles';
 import { PEDESTRIAN_FLEEING, PEDESTRIAN_WALKING, type GameEvent, type PedestrianSnapshot } from '../game/game';
 import { childNamed } from './assets';
 import { bonePosition } from './bindPose';
-import { dress, KNEE, type OutfitStyle } from './outfit';
+import { COLLAR_TOP_HEIGHT, dress, KNEE, type OutfitStyle } from './outfit';
 import { fittedClips } from './playerModel';
 import { PALETTE } from './scenery/palette';
 import { putOnShoes } from './shoes';
@@ -54,6 +54,14 @@ const HAIR = /^Hair_/;
 const SLEEVE_END = 0.3;
 const LEG_ENDS = { trousers: 0.1, shorts: KNEE } as const;
 type Legs = keyof typeof LEG_ENDS;
+/**
+ * The T-shirts' necklines (m, on the Player's body; a shallow, wide V, nearly round): a man's up near the throat, a
+ * woman's a little lower.
+ */
+const NECKLINES: Record<Sex, { neckline: number; collarOpening: number; collarWidth: number }> = {
+  male: { neckline: COLLAR_TOP_HEIGHT - 0.015, collarOpening: 3, collarWidth: 0.055 },
+  female: { neckline: COLLAR_TOP_HEIGHT - 0.05, collarOpening: 1.6, collarWidth: 0.08 },
+};
 /** How likely a Pedestrian is to wear shorts, and a man a beard (where his hair allows one). */
 const SHORTS_CHANCE = 0.45;
 const BEARD_CHANCE = 0.35;
@@ -124,7 +132,13 @@ export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
     for (const legs of Object.keys(LEG_ENDS) as Legs[]) {
       const figure = figureOf(models[sex]);
       const body = childNamed(figure, BODIES[sex].body, 'A Pedestrian model') as THREE.SkinnedMesh;
-      const style: OutfitStyle = { shirt: placeholder(), trousers: placeholder(), sleeveEnd: SLEEVE_END, legEnd: LEG_ENDS[legs] };
+      const style: OutfitStyle = {
+        shirt: placeholder(),
+        trousers: placeholder(),
+        sleeveEnd: SLEEVE_END,
+        legEnd: LEG_ENDS[legs],
+        ...NECKLINES[sex],
+      };
       putOnShoes(body);
       dress(body, style, headHeight(figure, sex) / maleHead);
       const { clips, stride } = fittedClips(moves, figure);

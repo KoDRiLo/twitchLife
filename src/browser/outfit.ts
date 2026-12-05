@@ -66,6 +66,8 @@ interface Cut {
   hem: number;
   legEnd: number;
   neckline: number;
+  collarOpening: number;
+  collarWidth: number;
   collarTop: number;
   chestLine: number;
   yoke: number;
@@ -75,13 +77,18 @@ interface Cut {
 
 /**
  * What one set of clothes is: the shirt's and the trousers' materials, how far out along the arm the sleeves reach
- * and down to what height the trousers do (m, on the Player's body: over the shoes, or at the knee for shorts).
+ * and down to what height the trousers do (m, on the Player's body: over the shoes, or at the knee for shorts), and
+ * the collar's V: down to what height, how wide it opens (half its width per metre of its depth), and at most how
+ * wide (half, m: the V's sides go straight up from there, round the neck).
  */
 export interface OutfitStyle {
   shirt: THREE.Material;
   trousers: THREE.Material;
   sleeveEnd: number;
   legEnd: number;
+  neckline: number;
+  collarOpening: number;
+  collarWidth: number;
 }
 
 /** The Player's own: the Hawaiian shirt and loose light-blue trousers. */
@@ -90,7 +97,13 @@ export const playerOutfit = (): OutfitStyle => ({
   trousers: new THREE.MeshStandardMaterial({ color: PALETTE.outfit.trousers, roughness: 0.9, side: THREE.DoubleSide }),
   sleeveEnd: SLEEVE_END,
   legEnd: ANKLE,
+  neckline: NECKLINE,
+  collarOpening: COLLAR_OPENING,
+  collarWidth: Infinity,
 });
+
+/** The top of the collar around the neck (m, on the Player's body): a T-shirt's neckline at its highest. */
+export const COLLAR_TOP_HEIGHT = COLLAR_TOP;
 
 /** The knee's height on the Player's body (m): where shorts end. */
 export const KNEE = 0.52;
@@ -100,7 +113,9 @@ const cutFor = (style: OutfitStyle, scale: number): Cut => ({
   sleeveEnd: style.sleeveEnd * scale,
   hem: HEM * scale,
   legEnd: style.legEnd * scale,
-  neckline: NECKLINE * scale,
+  neckline: style.neckline * scale,
+  collarOpening: style.collarOpening,
+  collarWidth: style.collarWidth * scale,
   collarTop: COLLAR_TOP * scale,
   chestLine: LOOSE.chestLine * scale,
   yoke: LOOSE.yoke * scale,
@@ -117,7 +132,9 @@ function coverAt(bone: string, position: THREE.Vector3, cut: Cut): Cover | undef
   if (bone.startsWith('ball_') || (bone.startsWith('foot_') && position.y < INSIDE_SHOE)) return 'shoe';
   if (torso || (upperArm && Math.abs(position.x) < cut.sleeveEnd) || (hips && position.y > cut.hem)) {
     const inCollar =
-      position.z > 0 && position.y > cut.neckline && Math.abs(position.x) < (position.y - cut.neckline) * COLLAR_OPENING;
+      position.z > 0 &&
+      position.y > cut.neckline &&
+      Math.abs(position.x) < Math.min((position.y - cut.neckline) * cut.collarOpening, cut.collarWidth);
     return inCollar ? undefined : 'shirt';
   }
   if (hips || (lowerLeg && position.y >= cut.legEnd)) return 'trousers';
@@ -354,16 +371,25 @@ const GARMENTS: Record<
   shirt: {
     thickness: 0.012,
     material: (style) => style.shirt,
-    hem(point, { sleeveEnd, hem, neckline, collarTop }) {
+    hem(point, { sleeveEnd, hem, neckline, collarOpening, collarWidth, collarTop }) {
       if (Math.abs(point.x) > sleeveEnd) point.x = Math.sign(point.x) * sleeveEnd;
       else if (point.y < hem) point.y = hem;
-      else if (point.z > 0 && point.y > neckline && Math.abs(point.x) < (point.y - neckline) * COLLAR_OPENING) {
-        // Into the open collar: onto the nearer side of its V.
+      else if (
+        point.z > 0 &&
+        point.y > neckline &&
+        Math.abs(point.x) < Math.min((point.y - neckline) * collarOpening, collarWidth)
+      ) {
+        // Into the open collar: onto the nearer side of its V (or straight out to its width, above where it is widest).
         const side = point.x < 0 ? -1 : 1;
-        const k = COLLAR_OPENING;
+        const k = collarOpening;
         const along = (side * point.x * k + (point.y - neckline)) / (k * k + 1);
-        point.x = side * k * along;
-        point.y = Math.min(neckline + along, collarTop);
+        if (along * k < collarWidth) {
+          point.x = side * k * along;
+          point.y = Math.min(neckline + along, collarTop);
+        } else {
+          point.x = side * collarWidth;
+          point.y = Math.min(point.y, collarTop);
+        }
       } else point.y = Math.min(point.y, collarTop);
     },
     drape(points, body, cut) {
