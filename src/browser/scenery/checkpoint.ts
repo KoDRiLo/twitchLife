@@ -175,11 +175,12 @@ function createBooth({ booth, side, door, desk: deskBox }: Checkpoint): SolidSce
   };
   const band = top - 0.22;
   /**
-   * A piece of trim: as `box`, but standing PROUD out of the walls on every side, so none of its faces lies in the
-   * same plane as a wall's, where the two would flicker through each other in stripes.
+   * A piece of trim: as `box`, but standing PROUD out of the walls on every side and over their tops (the sills'
+   * stripes end where the walls under the windows do), so none of its faces lies in the same plane as a wall's, where
+   * the two would flicker through each other in stripes. At the top it reaches into the roof, which hides it.
    */
   const trimBox = (a0: number, a1: number, y0: number, y1: number, za: number, zb: number) =>
-    box(trim, a0 - PROUD, a1 + PROUD, y0, y1, za - PROUD, zb + PROUD);
+    box(trim, a0 - PROUD, a1 + PROUD, y0, y1 + PROUD, za - PROUD, zb + PROUD);
 
   // The walls under the windows (but the doorway), and the whole of the back wall.
   box(shell, -hx, hx, bottom, bottom + sill, z0, z0 + wall);
