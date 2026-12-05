@@ -34,6 +34,12 @@ const ARROW = { length: 4, head: 1.6, headLength: 1.4, shaft: 0.45, fromRamp: 4 
 /** The level's number painted on its floor beyond each ramp (m): how big, how far on from the ramp's end. */
 const LEVEL_NUMBER = { size: 4.5, fromRamp: 10 };
 
+/**
+ * The steel fence round the ground floor (m): its posts, so thick, at most so far apart; its rails, so thick, the low one
+ * so high; its bars between them, so thick, so far apart.
+ */
+const FENCE = { post: 0.1, postEvery: 3, rail: 0.06, low: 0.12, bar: 0.025, barEvery: 0.16 };
+
 /** The Parking Garages: see createParkingGarage. */
 export function createParkingGarages(city: CityLayout): SolidScenery {
   const group = new THREE.Group();
@@ -75,7 +81,8 @@ function createParkingGarage(garage: ParkingGarage, texture: THREE.Texture): Sol
   const { west, east, north, south, levels, ramps } = garage;
   const { slab, parapet } = PARKING_GARAGE;
 
-  // Bare concrete: the decks' slabs, columns, parapets, the ramps' walls and railings and the fill under them.
+  // Bare concrete: the decks' slabs, columns, parapets, the ramps' walls and railings and the fill under them. (The fence
+  // round the ground floor is steel: see createFence.)
   const concrete = mergeGeometries([
     ...[...parts.decks, ...parts.columns, ...parts.parapets, ...parts.walls, ...parts.fill].map(boxGeometry),
     ...[...parts.ramps, ...parts.railings].map((piece) => solidGeometry({ kind: 'parking-garage', ...piece })),
@@ -195,7 +202,40 @@ function createParkingGarage(garage: ParkingGarage, texture: THREE.Texture): Sol
   });
   group.add(new THREE.Mesh(mergeGeometries(posts), new THREE.MeshStandardMaterial({ color: COLOURS.concrete, roughness: 0.9 })));
 
+  const fence = createFence(parts.fences);
+  if (fence) group.add(fence);
+
   return { group, obstacles: [concreteMesh, asphaltMesh] };
+}
+
+/** The steel fence where each of its solids stands: posts, a rail at its top and one near its foot, bars between. */
+function createFence(fences: Box[]): THREE.Mesh | undefined {
+  const pieces = fences.flatMap(({ center, halfExtents: half }) => {
+    const alongX = half.x >= half.z;
+    const [from, to] = alongX ? [center.x - half.x, center.x + half.x] : [center.z - half.z, center.z + half.z];
+    const [bottom, top] = [center.y - half.y, center.y + half.y];
+    /** A box `along` the run from `a0` to `a1`, `across` thick, `y0` to `y1` high, on the fence's line. */
+    const piece = (a0: number, a1: number, across: number, y0: number, y1: number) =>
+      boxGeometry({
+        center: alongX ? { x: (a0 + a1) / 2, y: (y0 + y1) / 2, z: center.z } : { x: center.x, y: (y0 + y1) / 2, z: (a0 + a1) / 2 },
+        halfExtents: alongX ? { x: (a1 - a0) / 2, y: (y1 - y0) / 2, z: across / 2 } : { x: across / 2, y: (y1 - y0) / 2, z: (a1 - a0) / 2 },
+      });
+    const geometries = [
+      piece(from, to, FENCE.rail, top - FENCE.rail, top),
+      piece(from, to, FENCE.rail, bottom + FENCE.low, bottom + FENCE.low + FENCE.rail),
+    ];
+    const posts = Math.max(1, Math.ceil((to - from) / FENCE.postEvery));
+    for (let i = 0; i <= posts; i++) {
+      const at = from + FENCE.post / 2 + ((to - from - FENCE.post) * i) / posts;
+      geometries.push(piece(at - FENCE.post / 2, at + FENCE.post / 2, FENCE.post, bottom, top + 0.04));
+    }
+    for (let at = from + FENCE.barEvery; at < to - FENCE.barEvery / 2; at += FENCE.barEvery) {
+      geometries.push(piece(at - FENCE.bar / 2, at + FENCE.bar / 2, FENCE.bar, bottom + FENCE.low, top - FENCE.rail));
+    }
+    return geometries;
+  });
+  if (pieces.length === 0) return undefined;
+  return new THREE.Mesh(mergeGeometries(pieces), new THREE.MeshStandardMaterial({ color: COLOURS.fence, roughness: 0.5, metalness: 0.5 }));
 }
 
 /** A thin `height` slab lying on `piece`'s top face (a ramp's), its middle `along` metres down the slope from its middle. */

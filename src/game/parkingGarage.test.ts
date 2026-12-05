@@ -38,6 +38,38 @@ async function inTheSedan(definition: CityDefinition) {
 }
 
 describe('The Parking Garage', () => {
+  it('fences its ground floor round, but for the ways in and out at each ramp strip, north and south', () => {
+    const { fences, walls } = parkingGarageParts(garage);
+    const { inset, height } = PARKING_GARAGE.fence;
+    /** Whether a fence (or the wall of the ramp up from the ground) stands at (x, z) on the ground floor, up to the fence's top. */
+    const closed = (px: number, pz: number) =>
+      [...fences, ...walls].some(
+        ({ center: c, halfExtents: h }) =>
+          Math.abs(px - c.x) <= h.x + 0.2 && Math.abs(pz - c.z) <= h.z + 0.2 && c.y - h.y <= garage.floor + 0.1 && c.y + h.y >= garage.floor + height - 0.01,
+      );
+    const middleX = (garage.west + garage.east) / 2;
+    const middleZ = (garage.north + garage.south) / 2;
+    const [northLine, southLine] = [garage.north + inset, garage.south - inset];
+    for (const along of [northLine, southLine]) {
+      expect(closed(middleX, along)).toBe(true);
+      for (const ramp of [toFirstDeck, toRoof]) expect(closed((ramp.west + ramp.east) / 2, along)).toBe(false);
+    }
+    for (const side of [garage.west + inset, garage.east - inset]) {
+      for (const along of [garage.north + 8, middleZ, garage.south - 8]) expect(closed(side, along)).toBe(true);
+    }
+  });
+
+  it('a Vehicle driven at the fence round the ground floor stops at it', async () => {
+    // Between the two columns along the south side nearest its middle, clear of both.
+    const xs = [...new Set(parkingGarageParts(garage).columns.filter(({ center }) => center.y < deck).map(({ center }) => center.x))].sort((p, q) => p - q);
+    const nearest = xs.findIndex((at) => at > (garage.west + garage.east) / 2);
+    const middle = col((xs[nearest - 1]! + xs[nearest]!) / 2);
+    const game = await inTheSedan(startingIn(coralBay, oceanStripDefinition, { col: middle - 0.4, row: row(garage.south) + 1 }, [sedan({ col: middle, row: row(garage.south) + 1 }, 'north')]));
+    hold(game, driving, 4);
+    // Its middle still out past the garage's edge: the nose stopped at the fence, short of the Vehicles parked inside.
+    expect(where(game).z).toBeGreaterThan(garage.south);
+  });
+
   it("a ramp rising from a deck nowhere sticks out under it: the ground floor's ceiling stays flat", () => {
     const { ramps, railings, fill } = parkingGarageParts(garage);
     const lowest = ({ box: { center, halfExtents: h }, rotation }: (typeof ramps)[0]) =>

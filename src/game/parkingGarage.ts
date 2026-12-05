@@ -11,7 +11,8 @@ export interface ParkingGarageDefinition {
  * the ground, how high and thick; its columns, how thick, and how far apart at most across its interior; its ramps,
  * how wide, how long (along the garage's depth, centred in it) and how thick under their slope (no thicker than a
  * deck, so the foot of one rising from a deck does not stick out under it); the railing round
- * the opening a ramp comes up through, as high and thick as a parapet.
+ * the opening a ramp comes up through, as high and thick as a parapet; the fence round the ground floor, how high and
+ * thick, and how far in from the garage's edge (inside the columns along it, so it never meets them face to face).
  */
 export const PARKING_GARAGE = {
   storey: 4,
@@ -19,6 +20,7 @@ export const PARKING_GARAGE = {
   parapet: { height: 1, thickness: 0.3 },
   column: { size: 0.6, every: 12 },
   ramp: { width: 6, length: 30, thickness: 0.35 },
+  fence: { height: 1.2, thickness: 0.12, inset: 0.24 },
 };
 
 /** How many decks a Parking Garage has over its ground floor: one under a roof, and the open roof deck over it. */
@@ -195,6 +197,8 @@ export interface ParkingGarageParts {
   /** Under each ramp, steps of solid fill it hides; along its outer side, a wall up to the parapet over it. */
   fill: Box[];
   walls: Box[];
+  /** The fence round the ground floor: see groundFloorFence. */
+  fences: Box[];
 }
 
 /** How long each step of the fill under a ramp is (m): short enough that each step's top stays inside the ramp's slab. */
@@ -204,8 +208,8 @@ const FILL_STEP = 1;
  * The Parking Garage's solid parts: its decks, each but where a ramp comes up through it; its columns, round its edges
  * and across its interior, from each level to the deck over it (none on a ramp, nor in its opening); a parapet round each deck's
  * edges, and round the opening in it on the sides a Vehicle could fall from (its inner side and the end the ramp rises
- * from); its ramps, each with a railing along its inner side, solid fill under it, and a wall along its outer side.
- * The ground floor is open all round.
+ * from); its ramps, each with a railing along its inner side, solid fill under it, and a wall along its outer side;
+ * the fence round the ground floor.
  */
 export function parkingGarageParts(garage: ParkingGarage): ParkingGarageParts {
   const { west, east, north, south, levels, ramps } = garage;
@@ -282,5 +286,38 @@ export function parkingGarageParts(garage: ParkingGarage): ParkingGarageParts {
     return box(w0, w1, o.north, o.south, ramp.bottom, ramp.top + parapet.height);
   });
 
-  return { decks, columns, parapets, ramps: rampSlabs, railings, fill, walls };
+  return { decks, columns, parapets, ramps: rampSlabs, railings, fill, walls, fences: groundFloorFence(garage) };
+}
+
+/**
+ * The fence round the ground floor: along all four sides, but open on the north and the south where the strips the
+ * ramps run up meet them (the ways in and out, one each side, at each strip), and but where the wall of the ramp up
+ * from the ground closes the side already.
+ */
+export function groundFloorFence({ west, east, north, south, levels, ramps }: ParkingGarage): Box[] {
+  const { fence, parapet, ramp, column } = PARKING_GARAGE;
+  const { height, thickness, inset } = fence;
+  const [bottom, top] = [levels[0]!, levels[0]! + height];
+  // The ways in: each strip, from inside the corner column to past the ramp's width.
+  const strip = parapet.thickness + ramp.width + GARAGE_BAYS.clear;
+  const [from, to] = [west + Math.max(strip, column.size), east - Math.max(strip, column.size)];
+  const [inN, inS] = [north + inset, south - inset];
+  const [inW, inE] = [west + inset, east - inset];
+  const fences = [box(from, to, inN, inN + thickness, bottom, top), box(from, to, inS - thickness, inS, bottom, top)];
+  /** Along the side at `x0`..`x1`, from north to south, but where a wall of a ramp up from the ground stands. */
+  const side = (x0: number, x1: number, onWest: boolean) => {
+    const walls = ramps
+      .filter((r) => r.bottom === levels[0] && r.west - west < east - r.east === onWest)
+      .map(({ low, high }) => [Math.min(low, high), Math.max(low, high)] as const)
+      .sort((p, q) => p[0] - q[0]);
+    let at = inN;
+    for (const [w0, w1] of walls) {
+      if (w0 > at) fences.push(box(x0, x1, at, w0, bottom, top));
+      at = Math.max(at, w1);
+    }
+    if (inS > at) fences.push(box(x0, x1, at, inS, bottom, top));
+  };
+  side(inW, inW + thickness, true);
+  side(inE - thickness, inE, false);
+  return fences;
 }
