@@ -137,8 +137,8 @@ describe("The Home's rooms", () => {
   it('upstairs: a hall with a bar and a billiard table, a bedroom with a double bed and a nightstand, one with a single bed and a wardrobe', () => {
     expect(onFloor(home!.upstairs).sort()).toEqual(
       [
-        'bar', 'bar-shelf', 'bar-stool', 'bar-stool', 'bar-stool', 'billiards', 'desk', 'desk-chair', 'double-bed', 'nightstand', 'plant',
-        'plant', 'plant', 'single-bed', 'wardrobe',
+        'arcade', 'arcade', 'bar', 'bar-shelf', 'bar-stool', 'bar-stool', 'bar-stool', 'billiards', 'coffee-table', 'cue-rack', 'desk',
+        'desk-chair', 'double-bed', 'nightstand', 'plant', 'plant', 'plant', 'single-bed', 'sofa', 'tv-stand', 'wardrobe',
       ].sort(),
     );
     // The two beds in rooms of their own, along the front, apart.
@@ -153,6 +153,23 @@ describe("The Home's rooms", () => {
       expect(z, kind).toBeGreaterThan(7.8);
       expect(x, kind).toBeGreaterThan(6.9);
       expect(x, kind).toBeLessThan(13.2);
+    }
+  });
+
+  it('upstairs, a full-size billiard table, a rack for the cues on the wall beside it, room all round it to play', () => {
+    const table = furniture.find(({ kind }) => kind === 'billiards')!.box;
+    const rack = furniture.find(({ kind }) => kind === 'cue-rack')!.box;
+    const [long, short] = [table.halfExtents.x, table.halfExtents.z].sort((a, b) => b - a).map((half) => 2 * half);
+    expect(long).toBeGreaterThanOrEqual(2.9);
+    expect(short).toBeGreaterThanOrEqual(1.6);
+    const gap = (axis: 'x' | 'z') => Math.max(0, Math.abs(table.center[axis] - rack.center[axis]) - table.halfExtents[axis] - rack.halfExtents[axis]);
+    expect(Math.hypot(gap('x'), gap('z'))).toBeLessThan(2);
+    // A cue's length clear of everything round it, but where its rack stands.
+    const others = [...furniture.filter(({ kind }) => kind !== 'billiards' && kind !== 'cue-rack').map(({ box }) => box), ...home!.partitions.flatMap(({ pieces }) => pieces)];
+    const reach = 1.2;
+    for (const other of others.filter(({ center, halfExtents }) => center.y - halfExtents.y > home!.upstairs - 0.05)) {
+      const near = (['x', 'z'] as const).every((axis) => Math.abs(other.center[axis] - table.center[axis]) < other.halfExtents[axis] + table.halfExtents[axis] + reach);
+      expect(near, `${other.center.x - west}, ${other.center.z - north}`).toBe(false);
     }
   });
 

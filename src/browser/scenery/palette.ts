@@ -226,6 +226,12 @@ export const PALETTE = {
       leafLight: '#4fbf6a',
       wicker: '#c9a16a',
       clothes: ['#ff6f91', '#6fd6ff', '#ffd23f', '#ffffff', '#7b5cd6'],
+      tvScreen: '#2c3fae',
+      /** The arcade machines: each one's cabinet and its sign. */
+      arcade: [
+        ['#3b1f6b', '#ff4fd8'],
+        ['#14505a', '#ffd23f'],
+      ] as [string, string][],
       barBody: '#2a2234',
       barTop: '#ece6f2',
       stool: '#ff5fa8',

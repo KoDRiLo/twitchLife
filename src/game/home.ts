@@ -47,7 +47,10 @@ export type FurnitureKind =
   | 'desk'
   | 'desk-chair'
   | 'plant'
-  | 'laundry-basket';
+  | 'laundry-basket'
+  | 'cue-rack'
+  | 'tv-stand'
+  | 'arcade';
 
 /**
  * The walls between the Home's rooms, all in metres from the house's north-west corner (outside its walls): on which
@@ -69,9 +72,11 @@ const PARTITIONS: { name: string; storey: 0 | 1; along: 'x' | 'z'; at: number; f
 /**
  * The Home's furniture, likewise: what, on which storey, from west to east and north to south, how high, which way it
  * faces. Downstairs a closet and a laundry basket in the dressing room; a shower, a toilet and a washbasin in the
- * bathroom; two sofas facing across a low table in the hall, plants in its corners. Upstairs a billiard table in the
- * hall, a bar in its corner, a shelf behind it and three stools before it, plants in the hall's back corners; a double
- * bed, a nightstand and a plant in the first bedroom; a single bed, a wardrobe and a desk with its chair in the second.
+ * bathroom; two sofas facing across a low table in the hall, plants in its corners. Upstairs, in the hall: a full-size
+ * billiard table at its west end with room all round it to play, the cues' rack on the wall beside it; a sofa and a low
+ * table before a television in its middle; two arcade machines on its east wall, between the windows; a bar in its
+ * corner, a shelf behind it and three stools before it; plants in its back corners. A double bed, a nightstand and a
+ * plant in the first bedroom; a single bed, a wardrobe and a desk with its chair in the second.
  */
 const FURNITURE: { kind: FurnitureKind; storey: 0 | 1; x: [number, number]; z: [number, number]; height: number; facing: Side }[] = [
   { kind: 'wardrobe', storey: 0, x: [3.24, 3.84], z: [0.35, 4.3], height: 2.3, facing: 'west' },
@@ -81,7 +86,13 @@ const FURNITURE: { kind: FurnitureKind; storey: 0 | 1; x: [number, number]; z: [
   { kind: 'sofa', storey: 0, x: [8.9, 11.1], z: [4.9, 5.8], height: 0.85, facing: 'south' },
   { kind: 'coffee-table', storey: 0, x: [9.4, 10.6], z: [6.3, 7], height: 0.4, facing: 'south' },
   { kind: 'sofa', storey: 0, x: [8.9, 11.1], z: [7.5, 8.4], height: 0.85, facing: 'north' },
-  { kind: 'billiards', storey: 1, x: [2.7, 5.3], z: [3.65, 5.15], height: 0.8, facing: 'south' },
+  { kind: 'billiards', storey: 1, x: [2.1, 3.8], z: [2.7, 5.7], height: 0.8, facing: 'east' },
+  { kind: 'cue-rack', storey: 1, x: [0.25, 0.5], z: [3.6, 4.8], height: 1.6, facing: 'east' },
+  { kind: 'tv-stand', storey: 1, x: [7.7, 9.9], z: [1.6, 2.05], height: 1.4, facing: 'south' },
+  { kind: 'coffee-table', storey: 1, x: [8.2, 9.4], z: [3.4, 4], height: 0.4, facing: 'south' },
+  { kind: 'sofa', storey: 1, x: [7.7, 9.9], z: [4.9, 5.8], height: 0.85, facing: 'north' },
+  { kind: 'arcade', storey: 1, x: [16.05, 16.75], z: [3.35, 4.1], height: 1.85, facing: 'west' },
+  { kind: 'arcade', storey: 1, x: [16.05, 16.75], z: [4.35, 5.1], height: 1.85, facing: 'west' },
   { kind: 'bar', storey: 1, x: [15, 15.6], z: [8.6, 11.2], height: 1.1, facing: 'west' },
   { kind: 'bar-shelf', storey: 1, x: [16.35, 16.75], z: [8.6, 11.2], height: 0.85, facing: 'west' },
   { kind: 'bar-stool', storey: 1, x: [14.3, 14.7], z: [8.8, 9.2], height: 0.75, facing: 'east' },

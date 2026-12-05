@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { HomeFurniture, Side } from '../../game/home';
+import { HOME, type HomeFurniture, type Side } from '../../game/home';
 import { tinted } from './helpers';
 import { PALETTE } from './palette';
 
@@ -19,7 +19,7 @@ export interface FurnitureGeometry {
  * Builds a piece in its own frame: across it X (`w` wide), up Y from the floor, Z from its back to its front (`d`
  * deep); then turned to face its side and set on its spot.
  */
-function pieceBuilder(piece: HomeFurniture, into: FurnitureGeometry) {
+function pieceBuilder(piece: HomeFurniture, into: FurnitureGeometry, index: number) {
   const { box, facing } = piece;
   const sideways = facing === 'east' || facing === 'west';
   const w = 2 * (sideways ? box.halfExtents.z : box.halfExtents.x);
@@ -31,6 +31,8 @@ function pieceBuilder(piece: HomeFurniture, into: FurnitureGeometry) {
     w,
     d,
     h,
+    /** Which of its kind it is, in order: 0 for the first. */
+    index,
     /** A block `sw` × `sh` × `sd` with its middle at (x, y, z), in `colour`. */
     block(colour: string, sw: number, sh: number, sd: number, x: number, y: number, z: number) {
       into.solid.push(tinted(place(new THREE.BoxGeometry(sw, sh, sd).translate(x, y, z)), colour));
@@ -54,6 +56,10 @@ function pieceBuilder(piece: HomeFurniture, into: FurnitureGeometry) {
     shape(colour: string, geometry: THREE.BufferGeometry) {
       into.solid.push(tinted(place(geometry), colour));
     },
+    /** Any shape, built in the piece's own frame, alight in `colour`. */
+    glowShape(colour: string, geometry: THREE.BufferGeometry) {
+      addGlow(into, colour, place(geometry));
+    },
     glowBlock(colour: string, sw: number, sh: number, sd: number, x: number, y: number, z: number) {
       addGlow(into, colour, place(new THREE.BoxGeometry(sw, sh, sd).translate(x, y, z)));
     },
@@ -69,7 +75,12 @@ function addGlow(into: FurnitureGeometry, colour: string, geometry: THREE.Buffer
 /** Every piece of the Home's furniture, drawn as what it is. */
 export function furnitureGeometry(pieces: HomeFurniture[]): FurnitureGeometry {
   const into: FurnitureGeometry = { solid: [], glass: [], glows: new Map() };
-  for (const piece of pieces) DRAW[piece.kind](pieceBuilder(piece, into));
+  const counts = new Map<HomeFurniture['kind'], number>();
+  for (const piece of pieces) {
+    const index = counts.get(piece.kind) ?? 0;
+    counts.set(piece.kind, index + 1);
+    DRAW[piece.kind](pieceBuilder(piece, into, index));
+  }
   return into;
 }
 
@@ -137,7 +148,12 @@ const DRAW: Record<HomeFurniture['kind'], (b: Builder) => void> = {
     block(COLOURS.mirror, w * 0.85, 0.8, 0.02, 0, h + 0.75, -d / 2 + 0.01);
   },
   /** A billiard table: thick legs, a dark wooden body, green felt inside its rails, balls set out on it. */
-  billiards({ w, d, h, block, sphere }) {
+  billiards({ w, d, h, block, sphere, glowBlock }) {
+    // A long lamp hanging low over it from the ceiling.
+    const lamp = h + 1.05;
+    for (const x of [-w / 4, w / 4]) block(COLOURS.chrome, 0.015, HOME.storey - lamp, 0.015, x, (HOME.storey + lamp) / 2, 0);
+    block(COLOURS.barBody, w * 0.6, 0.14, 0.32, 0, lamp, 0);
+    glowBlock(COLOURS.lamp, w * 0.56, 0.02, 0.26, 0, lamp - 0.075, 0);
     for (const x of [-1, 1]) for (const z of [-1, 1]) block(COLOURS.darkWood, 0.14, h - 0.2, 0.14, x * (w / 2 - 0.22), (h - 0.2) / 2, z * (d / 2 - 0.22));
     block(COLOURS.darkWood, w, 0.2, d, 0, h - 0.1, 0);
     block(COLOURS.felt, w - 0.24, 0.02, d - 0.24, 0, h + 0.01, 0);
@@ -183,6 +199,47 @@ const DRAW: Record<HomeFurniture['kind'], (b: Builder) => void> = {
   },
   'single-bed'(b) {
     bed(b, COLOURS.singleBlanket, 1);
+  },
+  /** The cues' rack on the wall: a board, a shelf at its foot the cues stand in, a bar near the top holding them, chalk. */
+  'cue-rack'({ w, d, h, block, cylinder, shape }) {
+    block(COLOURS.darkWood, w, h, 0.03, 0, h / 2, -d / 2 + 0.015);
+    block(COLOURS.darkWood, w, 0.05, d, 0, 0.12, 0);
+    block(COLOURS.darkWood, w, 0.05, d * 0.7, 0, h - 0.25, -d * 0.15);
+    const cues = 6;
+    for (let i = 0; i < cues; i++) {
+      const x = -w / 2 + 0.12 + ((w - 0.24) * i) / (cues - 1);
+      const length = h - 0.12;
+      shape(COLOURS.lightWood, new THREE.CylinderGeometry(0.006, 0.014, length * 0.6, 8).translate(x, 0.15 + length * 0.7, 0.02));
+      shape(COLOURS.barBody, new THREE.CylinderGeometry(0.014, 0.017, length * 0.4, 8).translate(x, 0.15 + length * 0.2, 0.02));
+      cylinder(COLOURS.pillow, 0.007, 0.012, x, 0.16 + length, 0.02);
+    }
+    block(COLOURS.screen, 0.03, 0.025, 0.03, w / 2 - 0.08, 0.16, d / 2 - 0.06);
+  },
+  /** A low console, a big television on it, its screen alight; a games console beside it, a speaker at each end. */
+  'tv-stand'({ w, d, h, block, glowBlock }) {
+    const top = 0.45;
+    block(COLOURS.barBody, w, top, d, 0, top / 2, 0);
+    for (const x of [-1, 1]) block(COLOURS.darkWood, w / 2 - 0.04, top - 0.1, 0.01, x * (w / 4), top / 2, d / 2 + 0.005);
+    const [tvW, tvH] = [Math.min(w - 0.5, 1.6), Math.min(h - top - 0.1, 0.92)];
+    block(COLOURS.barBody, 0.3, 0.03, 0.2, 0, top + 0.015, -0.05);
+    block(COLOURS.barBody, 0.06, 0.08, 0.04, 0, top + 0.07, -0.1);
+    block(COLOURS.barBody, tvW, tvH, 0.05, 0, top + 0.1 + tvH / 2, -0.1);
+    glowBlock(COLOURS.tvScreen, tvW - 0.05, tvH - 0.05, 0.01, 0, top + 0.1 + tvH / 2, -0.07);
+    block(COLOURS.pillow, 0.3, 0.06, 0.2, w / 2 - 0.45, top + 0.03, 0);
+    for (const x of [-1, 1]) block(COLOURS.chair, 0.18, 0.5, 0.2, x * (w / 2 - 0.12), top + 0.25, -0.05);
+  },
+  /** An arcade machine: its cabinet, the screen leaning back, the controls on a ledge before it, its sign alight on top. */
+  arcade({ w, d, h, index, block, shape, glowBlock, glowShape }) {
+    const [body, sign] = COLOURS.arcade[index % COLOURS.arcade.length]!;
+    block(body, w, 0.95, d * 0.75, 0, 0.475, -d * 0.125);
+    block(body, w, h - 0.95, d * 0.55, 0, (h + 0.95) / 2, -d * 0.225);
+    for (const x of [-1, 1]) block(COLOURS.barBody, 0.03, h, d, x * (w / 2 - 0.015), h / 2, 0);
+    shape(COLOURS.barBody, new THREE.BoxGeometry(w - 0.06, 0.06, 0.3).translate(0, 0.98, d / 2 - 0.15));
+    for (const [x, colour] of [[-0.18, COLOURS.barBody], [0.02, COLOURS.cushion], [0.1, COLOURS.screen], [0.18, COLOURS.stool]] as const) {
+      block(colour, 0.04, 0.05, 0.04, x * w * 2, 1.03, d / 2 - 0.15);
+    }
+    glowShape(COLOURS.tvScreen, new THREE.BoxGeometry(w - 0.12, 0.5, 0.01).rotateX(-0.25).translate(0, 1.35, d * 0.06));
+    glowBlock(sign, w - 0.06, 0.18, 0.02, 0, h - 0.12, d * 0.06);
   },
   /** A desk against the wall: its top on a drawer unit and two legs, a laptop open on it, a lamp. */
   desk({ w, d, h, block, cylinder, shape }) {
