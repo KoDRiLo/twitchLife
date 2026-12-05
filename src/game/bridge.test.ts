@@ -3,6 +3,7 @@ import { coralBay } from './coralBay';
 import { BRIDGE_DECK_TOP, buildCity, type LandmarkDefinition } from './district';
 import { oceanStrip } from './districts/oceanStrip';
 import { createGame, NO_INPUT, type Game, type InputFrame } from './game';
+import { rotate } from './geometry';
 import { hold, startingIn } from './testing';
 
 /**
@@ -127,5 +128,26 @@ describe('Bridge', () => {
     hold(game, NO_INPUT, 10);
     const respawn = game.drainEvents().find(({ type }) => type === 'respawn');
     expect(respawn).toMatchObject({ subject: 'player', landmark: 'heights-hospital-entrance' });
+  });
+
+  it("every Bridge's railings meet where a ramp reaches the deck, with no gap at the top between them", () => {
+    const railings = buildCity(coralBay).solids.filter(({ kind }) => kind === 'railing');
+    const sloped = railings.filter(({ rotation }) => rotation);
+    expect(sloped.length).toBeGreaterThan(0);
+    for (const { box, rotation } of sloped) {
+      const level = railings.find(
+        (flat) =>
+          !flat.rotation &&
+          Math.abs(flat.box.center.x - box.center.x) < 0.01 &&
+          Math.abs(Math.abs(flat.box.center.z - box.center.z) - flat.box.halfExtents.z - box.halfExtents.z) < 1,
+      )!;
+      expect(level).toBeDefined();
+      // The top edge of the ramp's railing, at its end towards the deck's.
+      const towards = Math.sign(level.box.center.z - box.center.z);
+      const end = rotate(rotation!, { x: 0, y: box.halfExtents.y, z: towards * box.halfExtents.z });
+      const reaches = box.center.z + end.z;
+      const deckEnd = level.box.center.z - towards * level.box.halfExtents.z;
+      expect(towards * (reaches - deckEnd)).toBeGreaterThanOrEqual(-0.01);
+    }
   });
 });

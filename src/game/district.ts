@@ -1589,15 +1589,28 @@ function bridgeSolids(
       const up = { y: Math.cos(tilt), z: Math.sin(tilt) };
       const length = Math.hypot(z1 - z0, south - north);
       const middle = { y: (north + south) / 2, z: (z0 + z1) / 2 };
-      /** A slab `width` wide along the run at x, `height` thick, its top `lift` above the run's surface. */
-      const along = (kind: SolidKind, x: number, width: number, height: number, lift: number): Solid => ({
-        kind,
-        box: {
-          center: { x, y: middle.y + (lift - height / 2) * up.y, z: middle.z + (lift - height / 2) * up.z },
-          halfExtents: { x: width / 2, y: height / 2, z: length / 2 },
-        },
-        ...(tile.deck ? {} : { rotation }),
-      });
+      /** Which way along the slab its deck end lies (+1 south, -1 north), and the slab's own along axis. */
+      const towardsDeck = south > north ? 1 : -1;
+      const alongAxis = { y: -Math.sin(tilt), z: Math.cos(tilt) };
+      /**
+       * A slab `width` wide along the run at x, `height` thick, its top `lift` above the run's surface; on a ramp, run
+       * on past its deck end by `onwards` (m along it).
+       */
+      const along = (kind: SolidKind, x: number, width: number, height: number, lift: number, onwards = 0): Solid => {
+        const shift = tile.deck ? 0 : (towardsDeck * onwards) / 2;
+        return {
+          kind,
+          box: {
+            center: {
+              x,
+              y: middle.y + (lift - height / 2) * up.y + shift * alongAxis.y,
+              z: middle.z + (lift - height / 2) * up.z + shift * alongAxis.z,
+            },
+            halfExtents: { x: width / 2, y: height / 2, z: (length + (tile.deck ? 0 : onwards)) / 2 },
+          },
+          ...(tile.deck ? {} : { rotation }),
+        };
+      };
 
       solids.push(along(`bridge-${tile.bridge}`, (x0 + x1) / 2, x1 - x0, tile.deck ? BRIDGE_DECK_THICKNESS : RAMP_THICKNESS, 0));
       if (!tile.deck) {
@@ -1618,7 +1631,9 @@ function bridgeSolids(
         for (const side of [-1, 1] as const) {
           if (bridgeAt(start, col + side)) continue;
           const x = side < 0 ? x0 + RAILING_THICKNESS / 2 : x1 - RAILING_THICKNESS / 2;
-          solids.push(along('railing', x, RAILING_THICKNESS, RAILING_HEIGHT, RAILING_HEIGHT));
+          // Square to its slope, a ramp's railing ends short of the deck's at the top: run on until its top meets it
+          // (the rest of its end hidden inside the deck's railing).
+          solids.push(along('railing', x, RAILING_THICKNESS, RAILING_HEIGHT, RAILING_HEIGHT, RAILING_HEIGHT * Math.abs(Math.tan(tilt))));
         }
       }
       start = end;
