@@ -117,6 +117,16 @@ describe('The Parking Garage', () => {
     }
   });
 
+  it("F on a deck does not get the Player into a Vehicle parked under it on the level below", async () => {
+    const game = await createGame(buildCity(startingIn(coralBay, oceanStripDefinition, { col: 9.3, row: 18.6 }, [sedan({ col: 9.3, row: 18.6 }, 'north')], 1)));
+    hold(game, NO_INPUT, 1);
+    expect(game.snapshot().player.position.y).toBeGreaterThan(deck - 0.5);
+    game.step({ ...NO_INPUT, interact: true });
+    hold(game, NO_INPUT, 1);
+    expect(game.snapshot().player.vehicle).toBeUndefined();
+    expect(game.snapshot().player.position.y).toBeGreaterThan(deck - 0.5);
+  });
+
   it('a Vehicle drives up the ramp from the ground floor onto the deck', async () => {
     // At the foot of the ramp along the east side, facing up it (north), the Player beside it.
     const middle = col((toFirstDeck.west + toFirstDeck.east) / 2);

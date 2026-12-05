@@ -6,6 +6,11 @@ import { SPEED_SCALE, SUSPENSION_STIFFNESS, type VehicleType } from './vehicleTy
 
 /** Forces and impulses below are for a Vehicle of this mass (kg); heavier ones get proportionally more. */
 const REFERENCE_MASS = 1000;
+/**
+ * How far below the ground a Vehicle stands on, or above its roof, someone can still be at its height (m): a kerb, a
+ * slope, a crate stood on; far less than a Parking Garage's storey.
+ */
+const LEVEL_GAP = 1;
 const MAX_SUSPENSION_FORCE = 20000;
 const SUSPENSION_COMPRESSION = 4.4;
 const SUSPENSION_RELAXATION = 5.5;
@@ -60,7 +65,11 @@ export interface VehicleBody {
   velocity(): Vec3;
   /** A point given relative to the chassis centre, in world coordinates. */
   toWorld(local: Vec3): Vec3;
-  /** Distance on the ground plane from `point` to the Vehicle's outline; 0 when inside it. */
+  /**
+   * Distance on the ground plane from `point` to the Vehicle's outline, 0 when inside it; but Infinity when the point is
+   * not at the Vehicle's height: further below the ground it stands on, or above its roof, than LEVEL_GAP (so a Vehicle
+   * on the level over or under the point, in a Parking Garage, is never near it).
+   */
   distanceTo(point: Vec3): number;
   readonly chassis: RAPIER.RigidBody;
   position(): Vec3;
@@ -209,6 +218,9 @@ export function createVehicleBody(world: RAPIER.World, type: VehicleType, at: Ve
         { x: -x, y: -y, z: -z, w: qw }, // the inverse rotation: into the Vehicle's frame
         { x: point.x - centre.x, y: point.y - centre.y, z: point.z - centre.z },
       );
+      // Below: from the ground it stands on (its ride height under its centre); above: from its roof.
+      const off = local.y < 0 ? -local.y - Math.max(h, type.rideHeight) : local.y - h;
+      if (off > LEVEL_GAP) return Infinity;
       return Math.hypot(Math.max(0, Math.abs(local.x) - w), Math.max(0, Math.abs(local.z) - l));
     },
     chassis,
