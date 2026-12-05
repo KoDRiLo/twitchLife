@@ -94,8 +94,7 @@ export function createVehicleBody(world: RAPIER.World, type: VehicleType, at: Ve
       .setTranslation(at.x, at.y + rideHeight, at.z)
       .setRotation(facing(parkedHeading))
       .setLinearDamping(0.05)
-      .setAngularDamping(0.5)
-      .setCanSleep(false),
+      .setAngularDamping(0.5),
   );
   const { halfWidth: w, halfHeight: h, halfLength: l } = type;
   world.createCollider(
@@ -184,6 +183,9 @@ export function createVehicleBody(world: RAPIER.World, type: VehicleType, at: Ve
   return {
     type,
     step(controls) {
+      // Left at rest, a Vehicle falls asleep: its wheels need no updating until a driver, or a crash, wakes it.
+      if (controls) chassis.wakeUp();
+      else if (chassis.isSleeping()) return;
       drive(controls);
       controller.updateVehicle(STEP_SECONDS);
     },

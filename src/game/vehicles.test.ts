@@ -50,6 +50,30 @@ describe('Several Vehicles', () => {
     expect(groundDistance(sportsCar.position, { x: 8, y: 0, z: 0 })).toBeLessThan(0.3);
   });
 
+  it('a Vehicle long parked, rammed by another, is shoved away and stays on its wheels', async () => {
+    // The Player between the taxi and the sports car 3.5 m to the north of it, the sports car parked dead ahead.
+    const game = await createGame(
+      flatLayout({
+        size: 200,
+        parking: { x: -3.5, y: 0, z: -12 },
+        vehicles: [{ at: { x: -3.5, y: 0, z: 0 }, vehicle: 'taxi' }],
+      }),
+    );
+    hold(game, NO_INPUT, 5); // long enough for both to come to rest for good
+    const parked = vehicleNamed(game, 'parking').position;
+
+    press(game, { interact: true });
+    hold(game, NO_INPUT, 1);
+    expect(game.snapshot().player.vehicle).toBe('parking-2');
+    hold(game, W, 3);
+    hold(game, NO_INPUT, 3);
+
+    const sportsCar = vehicleNamed(game, 'parking');
+    expect(sportsCar.position.z).toBeLessThan(parked.z - 1);
+    expect(sportsCar.position.y).toBeCloseTo(parked.y, 1);
+    expect(sportsCar.flipped).toBe(false);
+  });
+
   it('tells which Vehicle the Player got into and out of', async () => {
     const game = await besideA('van');
     game.drainEvents();
