@@ -75,13 +75,24 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
 
   const world = new RAPIER.World({ x: 0, y: GRAVITY, z: 0 });
   world.timestep = STEP_SECONDS;
-  for (const { box: { center, halfExtents }, rotation } of layout.solids) {
-    const solid = RAPIER.ColliderDesc.cuboid(halfExtents.x, halfExtents.y, halfExtents.z).setTranslation(
-      center.x,
-      center.y,
-      center.z,
+  // The solids merged into one compound collider per CHUNK-metre square of ground: a few dozen colliders, not
+  // thousands, which Rapier steps far faster.
+  const CHUNK = 64;
+  const chunks = new Map<string, typeof layout.solids>();
+  for (const solid of layout.solids) {
+    const key = `${Math.floor(solid.box.center.x / CHUNK)},${Math.floor(solid.box.center.z / CHUNK)}`;
+    const chunk = chunks.get(key);
+    if (chunk) chunk.push(solid);
+    else chunks.set(key, [solid]);
+  }
+  for (const solids of chunks.values()) {
+    world.createCollider(
+      RAPIER.ColliderDesc.compound(
+        solids.map(({ box: { halfExtents: h } }) => new RAPIER.Cuboid(h.x, h.y, h.z)),
+        solids.map(({ box: { center } }) => center),
+        solids.map(({ rotation }) => rotation ?? { x: 0, y: 0, z: 0, w: 1 }),
+      ),
     );
-    world.createCollider(rotation ? solid.setRotation(rotation) : solid);
   }
 
   for (const hill of layout.hills) {
