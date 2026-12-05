@@ -49,6 +49,7 @@ export function flatLayout(options: {
     water: [],
     waterLevel: -1,
     hills: [],
+    rockyShores: [],
     ropeBridges: [],
     ships: [],
     checkpoints: [],

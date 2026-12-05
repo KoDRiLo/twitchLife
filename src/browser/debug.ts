@@ -20,6 +20,8 @@ export interface DebugHandle {
   freezeTimeOfDay(frozen?: boolean): void;
   /** Makes the named place the Destination, or clears it if it is already (as clicking it on the Map Screen). */
   chooseDestination(place: string): void;
+  /** Puts the Player, on foot, with their feet at (x, y, z). */
+  placePlayer(x: number, y: number, z: number): void;
 }
 
 declare global {
@@ -69,6 +71,7 @@ export function installDebugHandle(game: Game): DebugBridge {
     },
     freezeTimeOfDay: (frozen = true) => game.freezeTimeOfDay(frozen),
     chooseDestination: (place) => game.chooseDestination(place),
+    placePlayer: (x, y, z) => game.placePlayer({ x, y, z }),
   };
 
   return {

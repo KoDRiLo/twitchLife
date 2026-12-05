@@ -1,6 +1,7 @@
 import type { GroundPoint, Solid, WorldLayout } from './district';
 import { rotate, type Vec3 } from './geometry';
 import { hillHeight } from './island';
+import { rockyShoreHeight } from './rockyShore';
 
 /** How far below the water surface the feet must be before the Player is out of their depth, in metres. */
 const OUT_OF_DEPTH = 0.8;
@@ -27,7 +28,7 @@ export function distanceToWater(layout: WorldLayout, point: Vec3): number {
 
 /**
  * How high the ground under the water is at `point`: the seabed, the shelf of sand sloping up to the beach, a hill's
- * shore; undefined where there is no water.
+ * shore, the rocks off a rocky shore; undefined where there is no water.
  */
 export function seabedHeight(layout: WorldLayout, point: GroundPoint): number | undefined {
   if (distanceToWater(layout, { ...point, y: 0 }) > 0) return undefined;
@@ -37,6 +38,7 @@ export function seabedHeight(layout: WorldLayout, point: GroundPoint): number | 
     highest = Math.max(highest, topAt(solid, point) ?? -Infinity);
   }
   for (const hill of layout.hills) highest = Math.max(highest, hillHeight(hill, point) ?? -Infinity);
+  for (const shore of layout.rockyShores) highest = Math.max(highest, rockyShoreHeight(shore, point) ?? -Infinity);
   return Math.min(highest, layout.waterLevel);
 }
 

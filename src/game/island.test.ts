@@ -6,6 +6,7 @@ import { createGame, NO_INPUT } from './game';
 import { boulderPoints, FIXTURE_SHAPES, isSeaRock, SEA_ROCK_KINDS, seaRockPoints } from './fixtures';
 import { groundDistance } from './geometry';
 import { hillHeight, LIGHTHOUSE, ROPE_BRIDGE, ropeBridgeShape } from './island';
+import { ROCKY_SHORE, rockyShoreHeight, rockyShoreMesh } from './rockyShore';
 import { EAST, hold, NORTH, SOUTH, startingIn, tilePoint, travel, walking, where } from './testing';
 
 const city = buildCity(coralBay);
@@ -174,6 +175,8 @@ describe('The rocky shore', () => {
   });
 
   it('its floor is not flat: humps of rock break through it all over, low enough to step up onto', () => {
+    const [shore] = city.rockyShores;
+    const groundAt = (point: { x: number; z: number }) => rockyShoreHeight(shore!, point)!;
     const west = tilePoint(coralHeights, 0, 0).x;
     const { tileSize, kinds } = coralHeights.grid;
     const kindAt = ({ x, z }: { x: number; z: number }) =>
@@ -181,10 +184,72 @@ describe('The rocky shore', () => {
     const humps = coralHeights.fixtures.filter(({ kind, position }) => kind === 'boulder' && kindAt(position) === 'rocks' && position.y < SURFACE_TOP.rocks - 0.3);
     expect(humps.length).toBeGreaterThan(kinds.flat().filter((kind) => kind === 'rocks').length * 4);
     for (const hump of humps) {
-      const above = Math.max(...boulderPoints(hump).map(({ y }) => y)) + hump.position.y - SURFACE_TOP.rocks;
+      const above = Math.max(...boulderPoints(hump).map(({ y }) => y)) + hump.position.y - groundAt(hump.position);
       expect(above).toBeGreaterThan(0);
       expect(above).toBeLessThan(0.35);
     }
+  });
+
+  /** The rows of the rocks' tiles in Coral Heights (columns 41 to 43). */
+  const rockRows = coralHeights.grid.kinds.flatMap((kinds, row) => (kinds[42] === 'rocks' ? [row] : []));
+  const [shore] = city.rockyShores;
+
+  it('its ground rises and falls: in swells, rough, and in a ridge of rock along the water', () => {
+    const heights = rockRows.flatMap((row) =>
+      Array.from({ length: 18 }, (_, i) => rockyShoreHeight(shore!, { x: tilePoint(coralHeights, 41, row).x + i + 0.5, z: tilePoint(coralHeights, 41, row).z + 3 })!),
+    );
+    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.8);
+    // Never below its plain floor, so the Player never sinks into the rocks under it.
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(ROCKY_SHORE.floor - 1e-6);
+    // Gentle enough to walk over: no rise of more than half a metre over a metre.
+    for (let i = 1; i < heights.length; i++) if (i % 18 !== 0) expect(Math.abs(heights[i]! - heights[i - 1]!)).toBeLessThan(0.5);
+  });
+
+  it('it meets the promenade level with it, without a step', () => {
+    const west = tilePoint(coralHeights, 41, 0).x;
+    for (const row of rockRows) {
+      const z = tilePoint(coralHeights, 41, row).z + 3;
+      expect(rockyShoreHeight(shore!, { x: west, z })).toBeCloseTo(SURFACE_TOP.promenade, 2);
+    }
+  });
+
+  it('its surface covers the rocks right up to the promenade and the beach: no gap where the sea shows through', () => {
+    const { vertices, indices } = rockyShoreMesh(shore!);
+    const corner = (i: number) => ({ x: vertices[indices[i]! * 3]!, z: vertices[indices[i]! * 3 + 2]! });
+    const covered = ({ x, z }: { x: number; z: number }) => {
+      for (let i = 0; i < indices.length; i += 3) {
+        const [a, b, c] = [corner(i), corner(i + 1), corner(i + 2)];
+        const side = (p: typeof a, q: typeof a) => (q.x - p.x) * (z - p.z) - (q.z - p.z) * (x - p.x);
+        const [ab, bc, ca] = [side(a, b), side(b, c), side(c, a)];
+        if ((ab >= 0 && bc >= 0 && ca >= 0) || (ab <= 0 && bc <= 0 && ca <= 0)) return true;
+      }
+      return false;
+    };
+    const west = tilePoint(coralHeights, 41, 0).x;
+    const north = tilePoint(coralHeights, 41, rockRows[0]!).z;
+    for (let z = north + 0.05; z < tilePoint(coralHeights, 41, rockRows[rockRows.length - 1]! + 1).z; z += 1.7) expect(covered({ x: west + 0.05, z })).toBe(true);
+    for (let x = west + 0.05; x < tilePoint(coralHeights, 44, 0).x; x += 0.7) expect(covered({ x, z: north + 0.05 })).toBe(true);
+  });
+
+  it('its edge is never a straight line nor a square corner: the rocks run out into the sea a different way all along it', () => {
+    const east = tilePoint(coralHeights, 44, 0).x;
+    /** How far out east of the rocks' tiles their ground stands out of the water, at `z`. */
+    const reachAt = (z: number) => {
+      let out = 0;
+      while ((rockyShoreHeight(shore!, { x: east + out + 0.1, z }) ?? -Infinity) > city.waterLevel) out += 0.1;
+      return out;
+    };
+    const top = tilePoint(coralHeights, 44, rockRows[0]!).z;
+    const bottom = tilePoint(coralHeights, 44, rockRows[rockRows.length - 1]! + 1).z;
+    const reaches = Array.from({ length: Math.floor(bottom - top - 8) }, (_, i) => reachAt(top + 4 + i));
+    // Always out past the tiles' straight edge, by more in some places than others.
+    expect(Math.min(...reaches)).toBeGreaterThan(0.3);
+    expect(Math.max(...reaches) - Math.min(...reaches)).toBeGreaterThan(2);
+    // At the far corner by the river the rocks round off into the sea: not a square corner standing out of it, as
+    // they would if they reached as far out from both its sides.
+    const outAtCorner = (by: number) => rockyShoreHeight(shore!, { x: east + by, z: bottom + by }) ?? -Infinity;
+    expect(Math.max(outAtCorner(0.5), outAtCorner(1))).toBeGreaterThan(city.waterLevel);
+    expect(outAtCorner(5)).toBeLessThan(city.waterLevel);
   });
 
   it("the rope bridge's stairs come down onto the rocks, well clear of the promenade, its platform out over the water", () => {

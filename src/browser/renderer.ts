@@ -36,12 +36,12 @@ import { PAVING_METRES, pavingTexture } from './scenery/paving';
 import { GRANITE_METRES, graniteTexture, PLAZA_TILE_METRES, plazaTilesTexture } from './scenery/plazaTiles';
 import { SAND_METRES, sandTexture } from './scenery/sand';
 import { PLANK_METRES, planksTexture } from './scenery/wood';
-import { STONE_METRES, stoneTexture } from './scenery/stone';
 import { GRASS_METRES, grassTexture } from './scenery/grass';
 import { CONCRETE_METRES, concreteTexture } from './scenery/concrete';
 import { createHangarYard } from './scenery/hangarYard';
 import { createBoulders } from './scenery/boulders';
 import { createSeaRocks } from './scenery/seaRocks';
+import { createRockyShores } from './scenery/rockyShore';
 import { createCheckpoints } from './scenery/checkpoint';
 import { createParkFurniture } from './scenery/parkFurniture';
 import { createBeachLife } from './scenery/beachLife';
@@ -89,10 +89,9 @@ const GROUND_COLOURS: Partial<Record<SolidKind, string>> = {
 
 /**
  * Ground with a texture, each repeat covering so many metres, tinted by its colour (white keeps the texture's own):
- * paving stones on the sidewalks, tiles on the plazas, light granite on a terrace's steps, sand on the beach and the shelf under the shallows, boards on the piers, bare stone
- * on the rocky shores, grass on the parks and Fields, concrete in the Hangar Yard.
+ * paving stones on the sidewalks, tiles on the plazas, light granite on a terrace's steps, sand on the beach and the shelf under the shallows, boards on the piers, grass on the parks and Fields, concrete in the Hangar Yard.
  */
-const TEXTURED_GROUND: Partial<Record<SolidKind, { texture: 'paving' | 'tiles' | 'granite' | 'sand' | 'planks' | 'stone' | 'grass' | 'concrete'; colour: string }>> = {
+const TEXTURED_GROUND: Partial<Record<SolidKind, { texture: 'paving' | 'tiles' | 'granite' | 'sand' | 'planks' | 'grass' | 'concrete'; colour: string }>> = {
   sidewalk: { texture: 'paving', colour: '#ffffff' },
   plaza: { texture: 'tiles', colour: '#ffffff' },
   'terrace-steps': { texture: 'granite', colour: PALETTE.flowerBed.granite[0]! },
@@ -100,7 +99,6 @@ const TEXTURED_GROUND: Partial<Record<SolidKind, { texture: 'paving' | 'tiles' |
   beach: { texture: 'sand', colour: PALETTE.surfaces.beach },
   'shallow-water': { texture: 'sand', colour: PALETTE.surfaces['shallow-water'] },
   pier: { texture: 'planks', colour: '#ffffff' },
-  rocks: { texture: 'stone', colour: PALETTE.surfaces.rocks },
   park: { texture: 'grass', colour: PALETTE.surfaces.park },
   concrete: { texture: 'concrete', colour: PALETTE.surfaces.concrete },
   field: { texture: 'grass', colour: PALETTE.surfaces.field },
@@ -112,7 +110,6 @@ const TEXTURES = {
   granite: { make: graniteTexture, metres: GRANITE_METRES },
   sand: { make: sandTexture, metres: SAND_METRES },
   planks: { make: planksTexture, metres: PLANK_METRES },
-  stone: { make: stoneTexture, metres: STONE_METRES },
   grass: { make: grassTexture, metres: GRASS_METRES },
   concrete: { make: concreteTexture, metres: CONCRETE_METRES },
 };
@@ -130,6 +127,8 @@ function createGround(world: WorldLayout) {
   const slabsByKind = new Map<SolidKind, THREE.BufferGeometry[]>();
   const bridgeConcrete: THREE.BufferGeometry[] = [];
   for (const solid of world.solids) {
+    // The rocks' floor lies under their uneven ground, which is drawn instead (see createRockyShores).
+    if (solid.kind === 'rocks') continue;
     const colour = GROUND_COLOURS[solid.kind];
     let surface: THREE.BufferGeometry = solidGeometry(solid);
     if (BRIDGE_STRUCTURE.has(solid.kind)) {
@@ -189,6 +188,7 @@ export function createRenderer(
   const island = createIsland(city);
   const boulders = createBoulders(city);
   const seaRocks = createSeaRocks(city, assets.seaRocks);
+  const rockyShores = createRockyShores(city);
   const ships = createContainerShips(city);
   const yard = createHangarYard(city);
   const checkpoints = createCheckpoints(city);
@@ -197,7 +197,7 @@ export function createRenderer(
   const homes = createHomes(city);
   const parkingGarages = createParkingGarages(city);
   const streetDressing = createStreetDressing(city);
-  scene.add(ground, buildings.group, ocean.object, streetDressing.group, createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, boulders.group, seaRocks.group, ships.group, yard.group, checkpoints.group, hospitals.group, homes.group, parkingGarages.group, createParkFurniture(city), createBeachLife(city), createCornfields(city));
+  scene.add(ground, buildings.group, ocean.object, streetDressing.group, createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, rockyShores.group, boulders.group, seaRocks.group, ships.group, yard.group, checkpoints.group, hospitals.group, homes.group, parkingGarages.group, createParkFurniture(city), createBeachLife(city), createCornfields(city));
   if (mall) scene.add(mall.group);
 
   // The Player: an animated character with its origin at the feet, facing -Z.
@@ -229,6 +229,7 @@ export function createRenderer(
     ...island.obstacles,
     ...boulders.obstacles,
     ...seaRocks.obstacles,
+    ...rockyShores.obstacles,
     ...ships.obstacles,
     ...yard.obstacles,
     ...checkpoints.obstacles,

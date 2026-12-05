@@ -3,7 +3,9 @@ import {
   hillHeight,
   lighthouseSolids,
   ropeBridgeGround,
+  ropeBridgeShape,
   ropeBridgeSolids,
+  ROPE_BRIDGE,
   type Hill,
   type RopeBridge,
   type HillDefinition,
@@ -13,6 +15,7 @@ import { PALM_KINDS, placeFixtures, type Fixture } from './fixtures';
 import { homeSolids, placeHome, type Home, type HomeDefinition } from './home';
 import { garageLevelTop, parkingGarageParts, placeParkingGarage, type ParkingGarage, type ParkingGarageDefinition } from './parkingGarage';
 import { placeShip, shipSolids, type Ship, type ShipDefinition } from './ship';
+import { rockyShore, type Rect, type RockyShore } from './rockyShore';
 import { VEHICLE_KINDS, type VehicleKind } from './vehicleTypes';
 
 /**
@@ -305,6 +308,8 @@ export interface WorldLayout {
   hills: Hill[];
   /** Rope bridges (see ropeBridgeShape). */
   ropeBridges: RopeBridge[];
+  /** The ground of the Rocky Shores, solid all over its surface (see rockyShoreMesh). */
+  rockyShores: RockyShore[];
   /** Ships moored in the water, solid (see shipSolids). */
   ships: Ship[];
   /** The openings in chain-link fences, each with its barrier and guard booth (see fenceSolids). */
@@ -669,6 +674,7 @@ export function buildCity(definition: CityDefinition): CityLayout {
     landmarks: districts.flatMap(({ landmarks }) => landmarks),
     fixtures: districts.flatMap(({ fixtures }) => fixtures).filter(({ kind, position }) => !((PALM_KINDS as readonly string[]).includes(kind) && fences.some((box) => nearBox(box, position, PALM_FREE_ROUND_FENCES)))),
     hills: districts.flatMap(({ hills }) => hills),
+    rockyShores: districts.flatMap(({ rockyShores }) => rockyShores),
     ropeBridges: districts.flatMap(({ ropeBridges }) => ropeBridges),
     ships: districts.flatMap(({ ships }) => ships),
     checkpoints: districts.flatMap(({ checkpoints }) => checkpoints),
@@ -808,6 +814,29 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
   });
   solids.push(...ropeBridges.flatMap(ropeBridgeSolids));
 
+  // The rocks' ground, out into the water off them; level where a rope bridge's stairs come down onto it.
+  const rects = (wanted: (tile: Tile) => boolean): Rect[] =>
+    tiles.flatMap((row, rowIndex) =>
+      row.flatMap((tile, col) => (wanted(tile) ? [{ x0: toX(col), z0: toZ(rowIndex), x1: toX(col + 1), z1: toZ(rowIndex + 1) }] : [])),
+    );
+  const isRock = (tile: Tile) => 'surface' in tile && tile.surface === 'rocks';
+  const isWater = (tile: Tile) => 'surface' in tile && (tile.surface === 'deep-water' || tile.surface === 'shallow-water');
+  const rock = rects(isRock);
+  const rockyShores: RockyShore[] =
+    rock.length === 0
+      ? []
+      : [
+          rockyShore(
+            rock,
+            rects(isWater),
+            rects((tile) => !isRock(tile) && !isWater(tile)),
+            ropeBridges.map((bridge) => {
+              const { at, stairsFoot } = ropeBridgeShape(bridge);
+              return { a: at(stairsFoot - 1.5, 0, 0), b: at(ROPE_BRIDGE.platform / 2, 0, 0), radius: ROPE_BRIDGE.platform / 2 + 0.8 };
+            }),
+          ),
+        ];
+
   const ships: Ship[] = (definition.ships ?? []).map((ship) => {
     const placed = placeShip(ship, { x: toX(ship.at.col), z: toZ(ship.at.row) }, WATER_LEVEL);
     // Every tile under it must be open deep water: not shallows, nor a pier, nor land.
@@ -919,6 +948,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     landmarks: landmarks.map(({ landmark, top }) => placeLandmark(landmark, top)),
     hills,
     ropeBridges,
+    rockyShores,
     ships,
     checkpoints,
     benches,

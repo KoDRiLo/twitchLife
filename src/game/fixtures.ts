@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { isSurface, SURFACE_TOP, tileAt, tileCentre, type DistrictLayout, type GroundPoint, type TileKind, type WorldLayout } from './district';
 import { rotate, type Quat, type Vec3 } from './geometry';
 import { seededRandom } from './random';
+import { rockyShoreHeight } from './rockyShore';
 import { SEA_ROCK_SHAPES } from './seaRockShapes';
 import { hillHeight, hillRadiusAt, LIGHTHOUSE, ROPE_BRIDGE, ropeBridgeShape, type Hill, type RopeBridge } from './island';
 
@@ -258,6 +259,11 @@ function shoreBoulders(layout: Omit<DistrictLayout, 'fixtures'>, random: () => n
   /** How far a boulder's top stands over its foot, at scale 1 (see boulderPoints: its topmost point). */
   const topAt = FIXTURE_SHAPES.boulder.height;
   const between = ([least, most]: readonly [number, number]) => least + random() * (most - least);
+  /** How high the rocks' ground is at `point`: uneven, and out over the water off them (see rockyShoreHeight). */
+  const groundAt = (point: GroundPoint) =>
+    Math.max(-Infinity, ...layout.rockyShores.map((shore) => rockyShoreHeight(shore, point) ?? -Infinity));
+  /** The same on the rocks themselves, where it always reaches; their plain floor if there is no shore. */
+  const groundOn = (point: GroundPoint) => Math.max(SURFACE_TOP.rocks, groundAt(point));
   const boulders: Fixture[] = [];
   grid.kinds.forEach((row, r) =>
     row.forEach((kind, c) => {
@@ -271,11 +277,8 @@ function shoreBoulders(layout: Omit<DistrictLayout, 'fixtures'>, random: () => n
       const humps = floor.count[0] + Math.floor(random() * (floor.count[1] - floor.count[0] + 1));
       for (let i = 0; i < humps; i++) {
         const size = between(floor.scale);
-        const foot = {
-          x: x + (random() - 0.5) * grid.tileSize * 0.9,
-          y: SURFACE_TOP.rocks + between(floor.above) - topAt * size,
-          z: z + (random() - 0.5) * grid.tileSize * 0.9,
-        };
+        const point = { x: x + (random() - 0.5) * grid.tileSize * 0.9, z: z + (random() - 0.5) * grid.tileSize * 0.9 };
+        const foot = { ...point, y: groundOn(point) + between(floor.above) - topAt * size };
         if (clearOfRopeBridges(foot, layout.ropeBridges, boulderReach(size))) {
           boulders.push({ kind: 'boulder', position: foot, yaw: random() * Math.PI * 2, tilt: 0, scale: size });
         }
@@ -283,7 +286,8 @@ function shoreBoulders(layout: Omit<DistrictLayout, 'fixtures'>, random: () => n
       const many = count[0] + Math.floor(random() * (count[1] - count[0] + 1));
       for (let i = 0; i < many; i++) {
         const across = sea ? sea * (half - random() * half * 0.8) : (random() - 0.5) * half * 1.6;
-        const foot = { x: x + across, y: SURFACE_TOP.rocks, z: z + (random() - 0.5) * grid.tileSize * 0.9 };
+        const point = { x: x + across, z: z + (random() - 0.5) * grid.tileSize * 0.9 };
+        const foot = { ...point, y: groundOn(point) };
         const size = scale[0] + random() * (scale[1] - scale[0]);
         if (clearOfRopeBridges(foot, layout.ropeBridges, boulderReach(size))) {
           boulders.push({ kind: 'boulder', position: foot, yaw: random() * Math.PI * 2, tilt: 0, scale: size });
@@ -292,11 +296,9 @@ function shoreBoulders(layout: Omit<DistrictLayout, 'fixtures'>, random: () => n
       if (!sea) return;
       const out = offshore.count[0] + Math.floor(random() * (offshore.count[1] - offshore.count[0] + 1));
       for (let i = 0; i < out; i++) {
-        const foot = {
-          x: x + sea * (half + between(offshore.out) * grid.tileSize),
-          y: SURFACE_TOP.rocks - offshore.sunk,
-          z: z + (random() - 0.5) * grid.tileSize,
-        };
+        const point = { x: x + sea * (half + between(offshore.out) * grid.tileSize), z: z + (random() - 0.5) * grid.tileSize };
+        // Sunk into the sea, or into the rocks where they reach out under it.
+        const foot = { ...point, y: Math.max(SURFACE_TOP.rocks - offshore.sunk, groundAt(point) - offshore.sunk / 2) };
         const size = between(offshore.scale);
         if (clearOfRopeBridges(foot, layout.ropeBridges, boulderReach(size))) {
           boulders.push({ kind: 'boulder', position: foot, yaw: random() * Math.PI * 2, tilt: 0, scale: size });

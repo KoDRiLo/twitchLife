@@ -61,7 +61,7 @@ One of the great stacks of stone rising out of the deep water round Lighthouse I
 _Avoid_: Boulder (those are the rounded rocks on the Rocky Shore and at the cliffs' foot), reef
 
 **Rocky Shore**:
-The stretch of the coast in Coral Heights, along the promenade south of its beach down to the river, where rocks thick with boulders take the beach's place, their floor broken by humps of rock, and the sea is deep right off them, great rocks rising out of it along the edge; nobody can wade in there.
+The stretch of the coast in Coral Heights, along the promenade south of its beach down to the river, where rocks thick with boulders take the beach's place: their ground uneven, swelling and rough, highest in a ridge along the water, and broken by humps of rock; they run out into the sea in a ragged edge, never straight nor squared off, and the sea is deep right off them, great rocks rising out of it along the edge; nobody can wade in there.
 _Avoid_: Cliffs (those are the island's), breakwater
 
 **Field**:

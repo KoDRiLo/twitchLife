@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { angleBetween, lerpAngle } from './angles';
 import { namedPlaces, playerRespawn, playerStart, vehicleParkings, type WorldLayout } from './district';
-import { groundDistance, scaled } from './geometry';
+import { groundDistance, scaled, type Vec3 } from './geometry';
 import { canFight, DEATH, GRAVITY, NO_INPUT, STEP_SECONDS, type DamageCause, type GameEvent, type GameSnapshot, type InputFrame, type LandmarkName, type Look } from './model';
 import { clamp } from './numbers';
 import { createPlayerBody } from './player';
@@ -10,6 +10,7 @@ import { createVehicleSeat, type SeatVehicle } from './vehicleSeat';
 import { VEHICLE_TYPES } from './vehicleTypes';
 import { createTargets } from './targets';
 import { hillMesh } from './island';
+import { rockyShoreMesh } from './rockyShore';
 import { addFixtures } from './fixtures';
 import { createCombat } from './combat';
 import { createVehicleRespawn } from './vehicleRespawn';
@@ -61,6 +62,8 @@ export interface Game {
   freezeTimeOfDay(frozen: boolean): void;
   /** Makes the named place `place` the Destination, or clears it if it is the Destination already. */
   chooseDestination(place: LandmarkName): void;
+  /** Puts the Player, on foot, with their feet at `feet` (for checks and the dev handle, not for the Player). */
+  placePlayer(feet: Vec3): void;
 }
 
 let rapierReady: Promise<void> | undefined;
@@ -105,6 +108,10 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
 
   for (const hill of layout.hills) {
     const { vertices, indices } = hillMesh(hill);
+    world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, indices));
+  }
+  for (const shore of layout.rockyShores) {
+    const { vertices, indices } = rockyShoreMesh(shore);
     world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, indices));
   }
 
@@ -337,6 +344,10 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
 
     setTimeOfDay: (minutes) => timeOfDay.set(minutes),
     freezeTimeOfDay: (frozen) => timeOfDay.freeze(frozen),
+    placePlayer(feet) {
+      seat.forceExit(tick + 1);
+      player.teleport(feet);
+    },
     chooseDestination(place) {
       if (!places.has(place)) return;
       destination = place === destination ? undefined : place;
