@@ -93,6 +93,7 @@ export const PALETTE = {
     hangar: '#9aa6b8',
     booth: '#ece6f2',
     hospital: '#f4f2ee',
+    home: '#ffffff',
     frame: '#ff2e88',
     glow: '#22e5ff',
     player: '#ffe14d',
@@ -181,6 +182,24 @@ export const PALETTE = {
     screen: '#6fe3ff',
     light: '#ffd9a0',
     sign: '#2b5fb8',
+  },
+  /**
+   * The Player's Home: white walls and roofs, pale grey trim, slim dark window frames round sky-blue glass; warm wood
+   * floors and stairs, the garage's grey concrete; the front door, the garage door, the railing's metal; the warm
+   * lights inside and the neon line under the roof.
+   */
+  home: {
+    wall: '#f8f6f1',
+    trim: '#dfe2e8',
+    frame: '#3b4150',
+    glass: '#a8ecff',
+    floor: '#c8986a',
+    garageFloor: '#8f9198',
+    door: '#2bb8b2',
+    garageDoor: '#e9ebf0',
+    metal: '#5a6070',
+    light: '#fff0d2',
+    neon: '#ff4fd8',
   },
   /**
    * The hospital: its white walls, window frames, sills and glass, the light in its windows, its teal band, roof and

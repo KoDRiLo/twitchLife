@@ -54,6 +54,7 @@ export function flatLayout(options: {
     flowerBeds: [],
     fountains: [],
     hospitals: [],
+    homes: [],
     landmarks: [
       { name: 'start', kind: 'player-start', position: options.start ?? { x: 0, y: 0, z: 0 } },
       {

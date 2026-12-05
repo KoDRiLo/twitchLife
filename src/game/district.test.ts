@@ -363,6 +363,7 @@ describe('District', () => {
         .map(({ name, label }) => [name, label]),
     );
     expect(labels).toEqual({
+      home: 'Дім',
       pier: 'Пірс',
       'beach-hotel': 'Пляжний готель',
       park: 'Парк',

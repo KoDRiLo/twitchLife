@@ -1,0 +1,280 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { CityLayout } from '../../game/district';
+import type { Box } from '../../game/geometry';
+import { HOME, homeParts, type Home } from '../../game/home';
+import { boxGeometry, glowMaterial, type SolidScenery } from './helpers';
+import { PALETTE } from './palette';
+
+const COLOURS = PALETTE.home;
+
+/**
+ * The Home's windows (m): an ordinary one, how wide and high and how high its sill is over its floor, and how far apart
+ * their middles are at most; the big picture windows on the ground floor's front; their frames, how thick; how far
+ * any window keeps from a corner or a doorway.
+ */
+const WINDOW = { width: 1.6, height: 1.6, sill: 0.9, spacing: 3.2 };
+const PICTURE_WINDOW = { width: 2.6, height: 2.3, sill: 0.25 };
+const FRAME = 0.07;
+const CLEAR = 0.6;
+/** The front door, swung open into the house almost flat against the wall (rad), and how thick it is (m). */
+const DOOR = { open: (170 * Math.PI) / 180, thickness: 0.06 };
+/** The neon line under the edge of the house's roof (m): how thick. */
+const NEON = 0.08;
+/** How much the white walls light themselves, against the sunset's tint. */
+const WHITE_GLOW = 0.22;
+/** The lights in the ceilings (m), square, one every so many metres along each floor. */
+const CEILING_LIGHT = { size: 0.6, every: 4 };
+
+/** A rectangle on a wall's face: from `a0` to `a1` along it, from `y0` to `y1` up it. */
+interface Opening {
+  a0: number;
+  a1: number;
+  y0: number;
+  y1: number;
+}
+
+/**
+ * A wall along X (`axis` 'x', from `t0` to `t1` thick) or along Z, from `a0` to `a1` along it and `y0` to `y1` up it,
+ * as boxes round its `openings`: cut into strips at every opening's sides, each strip whole but where openings are.
+ */
+function wallAround(axis: 'x' | 'z', a0: number, a1: number, t0: number, t1: number, y0: number, y1: number, openings: Opening[]) {
+  const pieces: THREE.BufferGeometry[] = [];
+  const piece = (pa: number, pb: number, py0: number, py1: number) => {
+    if (pb - pa < 1e-3 || py1 - py0 < 1e-3) return;
+    const [w, h, d] = [pb - pa, py1 - py0, t1 - t0];
+    const geometry = axis === 'x' ? new THREE.BoxGeometry(w, h, d) : new THREE.BoxGeometry(d, h, w);
+    const [mid, y, across] = [(pa + pb) / 2, (py0 + py1) / 2, (t0 + t1) / 2];
+    pieces.push(axis === 'x' ? geometry.translate(mid, y, across) : geometry.translate(across, y, mid));
+  };
+  const cuts = [...new Set([a0, a1, ...openings.flatMap(({ a0: o0, a1: o1 }) => [o0, o1])])].sort((p, q) => p - q);
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const [pa, pb] = [cuts[i]!, cuts[i + 1]!];
+    const holes = openings.filter(({ a0: o0, a1: o1 }) => o0 < pb - 1e-6 && o1 > pa + 1e-6).sort((p, q) => p.y0 - q.y0);
+    let at = y0;
+    for (const { y0: h0, y1: h1 } of holes) {
+      piece(pa, pb, at, h0);
+      at = h1;
+    }
+    piece(pa, pb, at, y1);
+  }
+  return pieces;
+}
+
+/** Windows along a wall from `a0` to `a1`, evenly spread, clear of its corners and of `doorways` (from–to along it). */
+function windowsAlong(a0: number, a1: number, y0: number, height: number, doorways: [number, number][] = [], width = WINDOW.width): Opening[] {
+  const free: [number, number][] = [];
+  let at = a0 + CLEAR;
+  for (const [d0, d1] of [...doorways].sort((p, q) => p[0] - q[0])) {
+    free.push([at, d0 - CLEAR]);
+    at = d1 + CLEAR;
+  }
+  free.push([at, a1 - CLEAR]);
+  return free.flatMap(([f0, f1]) => {
+    const spacing = WINDOW.spacing + width - WINDOW.width;
+    const count = Math.floor((f1 - f0 + (spacing - width)) / spacing);
+    if (count < 1) return [];
+    const step = (f1 - f0) / count;
+    return Array.from({ length: count }, (_, i) => {
+      const middle = f0 + step * (i + 0.5);
+      return { a0: middle - width / 2, a1: middle + width / 2, y0, y1: y0 + height };
+    });
+  });
+}
+
+/** The Home: see createHome. */
+export function createHomes(city: CityLayout): SolidScenery {
+  const group = new THREE.Group();
+  const obstacles: THREE.Object3D[] = [];
+  for (const home of city.homes) {
+    const built = createHome(home);
+    group.add(built.group);
+    obstacles.push(...built.obstacles);
+  }
+  return { group, obstacles };
+}
+
+/**
+ * The Player's Home, white and modern: a two-storey house under a flat roof, a neon line under its edge, with a
+ * one-storey garage at its east end. Windows of clear glass in slim dark frames all round, big picture windows on the
+ * ground floor's front; the front door standing open into the house, the garage door rolled up under its ceiling.
+ * Inside: wooden floors, the stairs up along the north wall to the upper floor, a glass railing round the stairwell,
+ * warm lights in the ceilings; the garage's concrete floor.
+ */
+function createHome(home: Home): SolidScenery {
+  const { floor, house, garage, door, garageDoor, innerDoor, upstairs } = home;
+  const { wall, storey } = HOME;
+  const parts = homeParts(home);
+  const [west, split, east] = [house.center.x - house.halfExtents.x, garage.center.x - garage.halfExtents.x, garage.center.x + garage.halfExtents.x];
+  const [north, south] = [house.center.z - house.halfExtents.z, house.center.z + house.halfExtents.z];
+  const [houseTop, garageTop] = [floor + 2 * storey, upstairs];
+  const [ground, first] = [floor + WINDOW.sill, upstairs + WINDOW.sill];
+
+  // Each wall's doorways and windows.
+  const frontDoor: Opening = { a0: door.from, a1: door.to, y0: floor, y1: floor + door.height };
+  const pictureWindows = windowsAlong(west, split - wall, floor + PICTURE_WINDOW.sill, PICTURE_WINDOW.height, [[door.from, door.to]], PICTURE_WINDOW.width);
+  const walls: { axis: 'x' | 'z'; a0: number; a1: number; t0: number; t1: number; top: number; doors: Opening[]; windows: Opening[] }[] = [
+    {
+      axis: 'x', a0: west, a1: split, t0: north, t1: north + wall, top: houseTop, doors: [],
+      windows: [...windowsAlong(west, split, ground, WINDOW.height), ...windowsAlong(west, split, first, WINDOW.height)],
+    },
+    {
+      axis: 'z', a0: north, a1: south, t0: west, t1: west + wall, top: houseTop, doors: [],
+      windows: [...windowsAlong(north, south, ground, WINDOW.height), ...windowsAlong(north, south, first, WINDOW.height)],
+    },
+    {
+      axis: 'x', a0: west, a1: split, t0: south - wall, t1: south, top: houseTop, doors: [frontDoor],
+      windows: [...pictureWindows, ...windowsAlong(west, split, first, WINDOW.height)],
+    },
+    {
+      // Between the house and the garage: the doorway through it; over the garage's roof, the upper floor's windows.
+      axis: 'z', a0: north, a1: south, t0: split - wall, t1: split, top: houseTop,
+      doors: [{ a0: innerDoor.from, a1: innerDoor.to, y0: floor, y1: floor + innerDoor.height }],
+      windows: windowsAlong(north, south, first, WINDOW.height),
+    },
+    {
+      axis: 'x', a0: split, a1: east, t0: north, t1: north + wall, top: garageTop, doors: [],
+      windows: windowsAlong(split, east, ground + 0.4, WINDOW.height - 0.6),
+    },
+    {
+      axis: 'z', a0: north, a1: south, t0: east - wall, t1: east, top: garageTop, doors: [],
+      windows: windowsAlong(north, south, ground + 0.4, WINDOW.height - 0.6),
+    },
+    {
+      axis: 'x', a0: split, a1: east, t0: south - wall, t1: south, top: garageTop,
+      doors: [{ a0: garageDoor.from, a1: garageDoor.to, y0: floor, y1: floor + garageDoor.height }],
+      windows: [],
+    },
+  ];
+
+  const white: THREE.BufferGeometry[] = [];
+  const frames: THREE.BufferGeometry[] = [];
+  const glass: THREE.BufferGeometry[] = [];
+  /** A box from (x0, y0, z0) to (x1, y1, z1), into `into`. */
+  const cuboid = (into: THREE.BufferGeometry[], x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) =>
+    into.push(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
+  for (const { axis, a0, a1, t0, t1, top, doors, windows } of walls) {
+    white.push(...wallAround(axis, a0, a1, t0, t1, floor, top, [...doors, ...windows]));
+    const middle = (t0 + t1) / 2;
+    /** A box along the wall from `b0` to `b1`, up from `y0` to `y1`, `depth` thick across it. */
+    const along = (into: THREE.BufferGeometry[], b0: number, b1: number, y0: number, y1: number, depth: number) =>
+      axis === 'x'
+        ? cuboid(into, b0, b1, y0, y1, middle - depth / 2, middle + depth / 2)
+        : cuboid(into, middle - depth / 2, middle + depth / 2, y0, y1, b0, b1);
+    for (const { a0: w0, a1: w1, y0, y1 } of windows) {
+      // The frame round it, set in the wall's thickness, a bar across its middle; the glass in it.
+      const depth = t1 - t0 - 0.04;
+      along(frames, w0, w0 + FRAME, y0, y1, depth);
+      along(frames, w1 - FRAME, w1, y0, y1, depth);
+      along(frames, w0, w1, y0, y0 + FRAME, depth);
+      along(frames, w0, w1, y1 - FRAME, y1, depth);
+      along(frames, (w0 + w1) / 2 - FRAME / 2, (w0 + w1) / 2 + FRAME / 2, y0, y1, depth);
+      const pane = new THREE.PlaneGeometry(w1 - w0, y1 - y0);
+      if (axis === 'z') pane.rotateY(Math.PI / 2);
+      glass.push(axis === 'x' ? pane.translate((w0 + w1) / 2, (y0 + y1) / 2, middle) : pane.translate(middle, (y0 + y1) / 2, (w0 + w1) / 2));
+    }
+    for (const { a0: d0, a1: d1, y1 } of doors) {
+      // The doorway's frame: its jambs and the head.
+      along(frames, d0 - FRAME, d0, floor, y1 + FRAME, t1 - t0 + 0.02);
+      along(frames, d1, d1 + FRAME, floor, y1 + FRAME, t1 - t0 + 0.02);
+      along(frames, d0 - FRAME, d1 + FRAME, y1, y1 + FRAME, t1 - t0 + 0.02);
+    }
+  }
+  white.push(...parts.roofs.map(boxGeometry));
+  // A low parapet round each roof's edge, in the trim's grey.
+  const trim: THREE.BufferGeometry[] = [];
+  for (const roof of parts.roofs) {
+    const { center: c, halfExtents: h } = roof;
+    const [y0, y1] = [c.y + h.y, c.y + h.y + 0.35];
+    const t = 0.2;
+    cuboid(trim, c.x - h.x, c.x + h.x, y0, y1, c.z - h.z, c.z - h.z + t);
+    cuboid(trim, c.x - h.x, c.x + h.x, y0, y1, c.z + h.z - t, c.z + h.z);
+    cuboid(trim, c.x - h.x, c.x - h.x + t, y0, y1, c.z - h.z, c.z + h.z);
+    cuboid(trim, c.x + h.x - t, c.x + h.x, y0, y1, c.z - h.z, c.z + h.z);
+  }
+  // The band between the storeys outside, round the house.
+  const band = 0.18;
+  cuboid(trim, west - 0.04, split + 0.001, upstairs - band, upstairs, south - 0.001, south + 0.04);
+  cuboid(trim, west - 0.04, split, upstairs - band, upstairs, north - 0.04, north + 0.001);
+  cuboid(trim, west - 0.04, west + 0.001, upstairs - band, upstairs, north - 0.04, south + 0.04);
+
+  // Inside: the floors, the upper floor's slab (white under, wood on top), the stairs, the lights in the ceilings.
+  const wood: THREE.BufferGeometry[] = [];
+  const concrete: THREE.BufferGeometry[] = [];
+  const floorPlane = (into: THREE.BufferGeometry[], x0: number, x1: number, z0: number, z1: number, y: number) =>
+    into.push(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, y, (z0 + z1) / 2));
+  floorPlane(wood, west + wall, split - wall, north + wall, south - wall, floor + 0.01);
+  floorPlane(concrete, split, east - wall, north + wall, south, floor + 0.01);
+  white.push(...parts.floors.map(boxGeometry));
+  for (const { center: c, halfExtents: h } of parts.floors) floorPlane(wood, c.x - h.x, c.x + h.x, c.z - h.z, c.z + h.z, c.y + h.y + 0.005);
+  wood.push(...parts.stairs.map((step: Box) => boxGeometry(step)));
+  const lights: THREE.BufferGeometry[] = [];
+  for (const [ceiling, x0, x1] of [
+    [upstairs - HOME.slab, west, split],
+    [houseTop, west, split],
+    [garageTop, split, east],
+  ] as const) {
+    for (let x = x0 + CEILING_LIGHT.every / 2; x < x1 - 1; x += CEILING_LIGHT.every) {
+      for (const z of [north + (south - north) * 0.3, north + (south - north) * 0.7]) {
+        const inStairwell = ceiling < upstairs && x > home.stairwell.west - 0.5 && x < home.stairwell.east + 0.5 && z < home.stairwell.south + 0.5;
+        if (!inStairwell) lights.push(new THREE.BoxGeometry(CEILING_LIGHT.size, 0.04, CEILING_LIGHT.size).translate(x, ceiling - 0.03, z));
+      }
+    }
+  }
+
+  // The railing: glass panels under a metal handrail.
+  const metal: THREE.BufferGeometry[] = [];
+  for (const { center: c, halfExtents: h } of parts.railing) {
+    const [x0, x1, z0, z1, y0, y1] = [c.x - h.x, c.x + h.x, c.z - h.z, c.z + h.z, c.y - h.y, c.y + h.y];
+    cuboid(metal, x0 - 0.02, x1 + 0.02, y1 - 0.05, y1, z0 - 0.02, z1 + 0.02);
+    const pane = h.x > h.z ? new THREE.PlaneGeometry(x1 - x0, y1 - y0 - 0.05) : new THREE.PlaneGeometry(z1 - z0, y1 - y0 - 0.05).rotateY(Math.PI / 2);
+    glass.push(pane.translate(c.x, (y0 + y1 - 0.05) / 2, c.z));
+  }
+
+  // The front door, open into the house off its hinge at the doorway's west side; the garage door rolled up.
+  const leafWidth = door.to - door.from - 0.02;
+  const leaf = new THREE.BoxGeometry(leafWidth, door.height - 0.02, DOOR.thickness)
+    .translate(leafWidth / 2, (door.height - 0.02) / 2, -DOOR.thickness / 2)
+    .rotateY(DOOR.open)
+    .translate(door.from + 0.01, floor, south - wall);
+  const handle = new THREE.BoxGeometry(0.04, 0.04, 0.14)
+    .translate(leafWidth - 0.1, 1.05, -DOOR.thickness - 0.07)
+    .rotateY(DOOR.open)
+    .translate(door.from + 0.01, floor, south - wall);
+  const rolledUp: THREE.BufferGeometry[] = [];
+  cuboid(rolledUp, garageDoor.from, garageDoor.to, floor + garageDoor.height + 0.05, floor + garageDoor.height + 0.12, south - wall - garageDoor.height, south - wall);
+  for (let z = south - wall - 0.3; z > south - wall - garageDoor.height; z -= 0.45) {
+    cuboid(metal, garageDoor.from + 0.05, garageDoor.to - 0.05, floor + garageDoor.height + 0.03, floor + garageDoor.height + 0.05, z - 0.02, z);
+  }
+
+  // The neon line round the top of the house's walls, under the parapet.
+  const neon: THREE.BufferGeometry[] = [];
+  const n = NEON;
+  cuboid(neon, west - n, split + n, houseTop - n, houseTop, south, south + n);
+  cuboid(neon, west - n, west, houseTop - n, houseTop, north - n, south + n);
+  cuboid(neon, split, split + n, houseTop - n, houseTop, north - n, south + n);
+  cuboid(neon, west - n, split + n, houseTop - n, houseTop, north - n, north);
+
+  const material = (color: string, options: THREE.MeshStandardMaterialParameters = {}) =>
+    new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...options });
+  const mesh = (geometries: THREE.BufferGeometry[], m: THREE.Material) => new THREE.Mesh(mergeGeometries(geometries), m);
+  // A touch of its own light, so it reads white under the sunset's pink.
+  const shell = mesh(white, material(COLOURS.wall, { emissive: COLOURS.wall, emissiveIntensity: WHITE_GLOW }));
+  const group = new THREE.Group();
+  group.add(
+    shell,
+    mesh(trim, material(COLOURS.trim, { emissive: COLOURS.trim, emissiveIntensity: WHITE_GLOW })),
+    mesh(frames, material(COLOURS.frame, { roughness: 0.5, metalness: 0.3 })),
+    mesh(glass, new THREE.MeshStandardMaterial({
+      color: COLOURS.glass, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false,
+    })),
+    mesh(wood, material(COLOURS.floor, { roughness: 0.7 })),
+    mesh(concrete, material(COLOURS.garageFloor, { roughness: 0.95 })),
+    mesh([leaf, handle], material(COLOURS.door, { roughness: 0.6 })),
+    mesh(rolledUp, material(COLOURS.garageDoor, { roughness: 0.6 })),
+    mesh(metal, material(COLOURS.metal, { roughness: 0.4, metalness: 0.6 })),
+    mesh(lights, glowMaterial(COLOURS.light, 1.4)),
+    mesh(neon, glowMaterial(COLOURS.neon, 2.2)),
+  );
+  return { group, obstacles: [shell] };
+}

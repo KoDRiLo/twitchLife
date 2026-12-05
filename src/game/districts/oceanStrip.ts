@@ -6,7 +6,7 @@ import type { DistrictDefinition } from '../district';
  * with one of every kind of Vehicle parked in two lines facing each other.
  *
  * Tiles: . road, - sidewalk, p park, = promenade, s beach, P pier, ~ shallow water, W deep water,
- * 1-9 building (digit × 4 m tall), M the Mall, L parking lot.
+ * 1-9 building (digit × 4 m tall), M the Mall, L parking lot. The Player's Home stands in the top row of blocks.
  */
 export const oceanStrip: DistrictDefinition = {
   name: 'Ocean Strip',
@@ -14,10 +14,10 @@ export const oceanStrip: DistrictDefinition = {
   rows: [
     '........................................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '........................................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..------------..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..-MMMMMMMMMM-..-34-..-55-..-23-..-44-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..-MMMMMMMMMM-..-24-..-66-..-32-..-45-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..-MMMMMMMMMM-..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '..------------..----..----..----------..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '..-MMMMMMMMMM-..-34-..-55-..-------44-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '..-MMMMMMMMMM-..-24-..-66-..-------45-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '..-MMMMMMMMMM-..----..----..----------..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..-MMMMMMMMMM-..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..-MMMMMMMMMM-..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..-MMMMMMMMMM-..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
@@ -39,8 +39,12 @@ export const oceanStrip: DistrictDefinition = {
     '........................................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '........................................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
   ],
+  home: { from: { col: 29, row: 3 }, to: { col: 33, row: 5 } },
   landmarks: [
-    { name: 'start', kind: 'player-start', at: { col: 40.5, row: 12.5 } },
+    // In front of the Home's door, looking at it; the sports car in its garage, facing out.
+    { name: 'start', kind: 'player-start', at: { col: 29.78, row: 5.5 } },
+    { name: 'home', kind: 'place', label: 'Дім', at: { col: 31, row: 4 } },
+    { name: 'home-car', kind: 'vehicle-parking', vehicle: 'sedan-sports', facing: 'south', at: { col: 32.42, row: 3.9 } },
     { name: 'parking', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 38.5, row: 10.5 } },
     { name: 'pier', kind: 'place', label: 'Пірс', at: { col: 46.5, row: 13.5 } },
     { name: 'beach-hotel', kind: 'place', label: 'Пляжний готель', at: { col: 37.6, row: 9.5 } },

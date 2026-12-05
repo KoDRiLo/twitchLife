@@ -10,6 +10,7 @@ import {
   type RopeBridgeDefinition,
 } from './island';
 import { PALM_KINDS, placeFixtures, type Fixture } from './fixtures';
+import { homeSolids, placeHome, type Home, type HomeDefinition } from './home';
 import { placeShip, shipSolids, type Ship, type ShipDefinition } from './ship';
 import { VEHICLE_KINDS, type VehicleKind } from './vehicleTypes';
 
@@ -73,6 +74,7 @@ export type SolidKind =
   | 'fountain-sculpture'
   | 'concrete-fence'
   | 'hospital-canopy'
+  | 'home'
   | 'pier-railing'
   | 'lighthouse'
   | 'rope-bridge'
@@ -119,6 +121,8 @@ export interface DistrictDefinition {
   ropeBridges?: RopeBridgeDefinition[];
   /** Ships moored in its deep water. */
   ships?: ShipDefinition[];
+  /** The Player's Home, on open ground (see HOME). */
+  home?: HomeDefinition;
   /** Chain-link fences across it, with a Checkpoint wherever a road comes through one. */
   chainLinkFences?: ChainLinkFenceDefinition[];
   /** Boulders set by hand, besides those strewn over its rocky shores. */
@@ -292,6 +296,8 @@ export interface WorldLayout {
   fountains: Box[];
   /** The hospitals, with their entrances (see hospitalSolids). */
   hospitals: Hospital[];
+  /** The Player's Home, if there is one here (see homeSolids). */
+  homes: Home[];
 }
 
 /** A District ready for the simulation and the renderer, in world coordinates. */
@@ -634,6 +640,7 @@ export function buildCity(definition: CityDefinition): CityLayout {
     flowerBeds: districts.flatMap(({ flowerBeds }) => flowerBeds),
     fountains: districts.flatMap(({ fountains }) => fountains),
     hospitals: districts.flatMap(({ hospitals }) => hospitals),
+    homes: districts.flatMap(({ homes }) => homes),
     bounds: {
       west: Math.min(...rectangles.map(({ west }) => west)),
       east: Math.max(...rectangles.map(({ east }) => east)),
@@ -783,6 +790,9 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
   });
   solids.push(...ships.flatMap((ship) => shipSolids(ship, WATER_LEVEL)));
 
+  const homes = definition.home ? [placeDistrictHome(definition.home, tiles, { toX, toZ }, fail)] : [];
+  solids.push(...homes.flatMap(homeSolids).map((box): Solid => ({ kind: 'home', box })));
+
   const benches = (definition.benches ?? []).map((bench, index) => placeBench(bench, index, tiles, { toX, toZ }, fail));
   solids.push(...benches.flatMap(benchSolids));
   const flowerBeds = (definition.flowerBeds ?? []).map(({ from, to }, index): Box => {
@@ -846,6 +856,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     flowerBeds,
     fountains,
     hospitals,
+    homes,
     grid: {
       tileSize,
       columns,
@@ -860,6 +871,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     ...benches.flatMap((bench) => benchSolids(bench).map(({ box }) => box)),
     ...flowerBeds,
     ...solids.filter(({ kind }) => kind === 'terrace-steps' || kind === 'hospital-canopy').map(({ box }) => box),
+    ...homes.flatMap(({ house, garage }) => [house, garage]),
   ];
   // Inside a concrete fence only the trees set by hand grow.
   const inGrounds = ({ x, z }: GroundPoint) => fenced.some(({ area }) => x > area.west && x < area.east && z > area.north && z < area.south);
@@ -1023,6 +1035,30 @@ function placeHospital(
       halfExtents: { x: (x1 - x0) / 2, y: (ceiling - floor) / 2, z: (z1 - z0) / 2 },
     },
   };
+}
+
+/** The Home on its tiles: whole ones inside the District, of open dry ground off the road, all at one height. */
+function placeDistrictHome(
+  { from, to }: HomeDefinition,
+  tiles: Tile[][],
+  { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
+  fail: (problem: string) => never,
+): Home {
+  const [c0, c1, r0, r1] = [Math.min(from.col, to.col), Math.max(from.col, to.col), Math.min(from.row, to.row), Math.max(from.row, to.row)];
+  const columns = tiles[0]?.length ?? 0;
+  if (![c0, c1, r0, r1].every(Number.isInteger) || c0 < 0 || r0 < 0 || c1 > columns || r1 > tiles.length || c0 === c1 || r0 === r1) {
+    fail('the Home must stand on whole tiles inside the District');
+  }
+  const tops = new Set<number>();
+  for (let row = r0; row < r1; row++) {
+    for (let col = c0; col < c1; col++) {
+      const ground = groundOf(tiles[row]![col]!);
+      if (!ground || ground.water || ground.on || ground.kind === 'road') fail('the Home must stand on open ground, off the road');
+      tops.add(ground!.top);
+    }
+  }
+  if (tops.size > 1) fail('the Home must stand on ground all at one height');
+  return placeHome(toX(c0), toX(c1), toZ(r0), toZ(r1), [...tops][0]!);
 }
 
 /** A hospital's solids besides its blocks: the canopy over its main entrance, on two posts; its passage's roof. */

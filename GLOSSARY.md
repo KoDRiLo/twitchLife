@@ -60,6 +60,10 @@ _Avoid_: Countryside, wasteland, outskirts
 A hospital in its own big grounds in western Coral Heights, closed in by a Concrete Fence, built of blocks: a tall one (eight storeys, a red cross and its name at the top, a helipad on its roof), a lower one in front with the main entrance at the end of a path from the street, and the one-storey emergency department (приймальне відділення) the drive runs right through: a vehicle pulls in under its roof, stops at the emergency entrance and drives on, round past the small car park (an ambulance in it) and out again. Shade Trees on its lawns; no palms round it. The Player cannot go inside.
 _Avoid_: Clinic, medical centre
 
+**Home**:
+The Player's own house in Ocean Strip, by the river, where the Player starts: white, two storeys under a flat roof, with a one-storey garage at its east end where a sports car waits. The Player walks in through its open front door, up the stairs to the upper floor and through into the garage; its windows are clear glass.
+_Avoid_: Player house, apartment
+
 **Concrete Fence**:
 A fence of precast concrete panels round a block of tiles (the Hospital's grounds): too high to jump, open only where a road or path goes in. No palms grow inside one; its trees are set by hand.
 _Avoid_: Wall, barrier

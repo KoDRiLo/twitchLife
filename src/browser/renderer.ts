@@ -21,6 +21,7 @@ import { createOcean } from './scenery/ocean';
 import { seabedHeight } from '../game/water';
 import { createBuildings } from './scenery/buildings';
 import { createMall } from './scenery/mall';
+import { createHomes } from './scenery/home';
 import { createHospitals } from './scenery/hospital';
 import { createStreetDressing } from './scenery/streetDressing';
 import { createBridgeAndFountains } from './scenery/bridgeAndFountain';
@@ -181,7 +182,8 @@ export function createRenderer(
   const checkpoints = createCheckpoints(city);
   const mall = createMall(city);
   const hospitals = createHospitals(city);
-  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, boulders.group, ships.group, yard.group, checkpoints.group, hospitals.group, createParkFurniture(city), createBeachLife(city));
+  const homes = createHomes(city);
+  scene.add(ground, buildings.group, ocean.object, createStreetDressing(city), createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, boulders.group, ships.group, yard.group, checkpoints.group, hospitals.group, homes.group, createParkFurniture(city), createBeachLife(city));
   if (mall) scene.add(mall.group);
 
   // The Player: an animated character with its origin at the feet, facing -Z.
@@ -214,6 +216,7 @@ export function createRenderer(
     ...yard.obstacles,
     ...checkpoints.obstacles,
     ...hospitals.obstacles,
+    ...homes.obstacles,
   ]);
 
   // 4x MSAA on the scene pass keeps edges clean without a separate antialiasing pass.
