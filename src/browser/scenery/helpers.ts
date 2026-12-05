@@ -28,6 +28,11 @@ export function cityLightOf(material: THREE.Material): { color?: number[]; emiss
   return undefined;
 }
 
+/** The lamps lighting `material` indoors, if any: their uniform, and how bright it is with the City's lights full on. */
+export function indoorLampsOf(material: THREE.Material): { uniform: { value: number }; full: number } | undefined {
+  return material.userData.indoorLamps;
+}
+
 /** A box geometry occupying a solid's box, turned with it (the Bridge's ramps are). */
 export function solidGeometry({ box: { center, halfExtents }, rotation }: Solid) {
   const geometry = new THREE.BoxGeometry(halfExtents.x * 2, halfExtents.y * 2, halfExtents.z * 2);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MINUTES_PER_DAY } from '../game/timeOfDay';
 import { createDaylight, daylightAt } from './scenery/daylight';
-import { cityLightOf } from './scenery/helpers';
+import { cityLightOf, indoorLampsOf } from './scenery/helpers';
 import { createSky } from './scenery/sky';
 
 /** Reflections (water, glass) are taken from the sky again once it has moved on this many minutes of the day. */
@@ -11,7 +11,7 @@ const LIGHTS_STEP = 0.005;
 
 /**
  * The scene as the Time of Day has it: the sky, the fog, the sun's (or the moon's) light and the sky's, the reflections,
- * and the City's lights, dim by day and bright by night.
+ * and the City's lights, dim by day and bright by night (the lamps indoors with them).
  */
 export function createDayAndNight(scene: THREE.Scene, webgl: THREE.WebGLRenderer, fog: THREE.Fog) {
   const sky = createSky();
@@ -30,6 +30,7 @@ export function createDayAndNight(scene: THREE.Scene, webgl: THREE.WebGLRenderer
 
   const glowing: { material: THREE.MeshBasicMaterial; color: THREE.Color }[] = [];
   const emissive: { material: THREE.MeshStandardMaterial; intensity: number }[] = [];
+  const lamps: { uniform: { value: number }; full: number }[] = [];
   let lightsAt = -1;
 
   const daylight = createDaylight();
@@ -43,6 +44,8 @@ export function createDayAndNight(scene: THREE.Scene, webgl: THREE.WebGLRenderer
         for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
           if (seen.has(material)) continue;
           seen.add(material);
+          const indoors = indoorLampsOf(material);
+          if (indoors) lamps.push(indoors);
           const light = cityLightOf(material);
           if (light?.color && material instanceof THREE.MeshBasicMaterial) {
             glowing.push({ material, color: new THREE.Color().fromArray(light.color) });
@@ -87,6 +90,7 @@ export function createDayAndNight(scene: THREE.Scene, webgl: THREE.WebGLRenderer
         lightsAt = daylight.cityLights;
         for (const { material, color } of glowing) material.color.copy(color).multiplyScalar(lightsAt);
         for (const { material, intensity } of emissive) material.emissiveIntensity = intensity * lightsAt;
+        for (const { uniform, full } of lamps) uniform.value = full * lightsAt;
       }
     },
   };

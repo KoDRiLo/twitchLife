@@ -29,6 +29,11 @@ const NEON = 0.08;
 const FURNITURE_GLOW = 1.6;
 /** How much the white walls light themselves, against the sunset's tint. */
 const WHITE_GLOW = 0.22;
+/**
+ * How much of the light outside reaches in: the sun's (or the moon's) straight in, and the sky's all round. Nothing
+ * casts shadows, so without this the rooms would be as bright as the walls out in the sun.
+ */
+const INDOORS = { direct: 0.15, sky: 0.5, lamps: 0.7 };
 /** The lights in the ceilings (m), square, one every so many metres along each floor. */
 const CEILING_LIGHT = { size: 0.6, every: 4 };
 
@@ -320,6 +325,70 @@ function createHome(home: Home): SolidScenery {
     ...[...furniture.glows].map(([colour, geometries]) => mesh(geometries, glowMaterial(colour, FURNITURE_GLOW))),
   );
   group.add(createPosters(home));
+  // Indoors: inside the house's walls up to its ceiling, and the garage's up to its own, half way into each wall (so
+  // the outer faces, and the house's wall over the garage's roof, are out of doors).
+  const rooms = [
+    { west: west + wall / 2, east: split - wall / 2, bottom: floor - 1, top: houseTop - 0.01, north: north + wall / 2, south: south - wall / 2 },
+    { west: split - wall / 2, east: east - wall / 2, bottom: floor - 1, top: garageTop - 0.01, north: north + wall / 2, south: south - wall / 2 },
+  ];
+  group.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    for (const m of Array.isArray(object.material) ? object.material : [object.material]) {
+      if (m instanceof THREE.MeshStandardMaterial && !m.transparent && !m.userData.indoors) dimIndoors(m, rooms);
+    }
+  });
   // The camera stays on the Player's side of the glass, as of the walls.
   return { group, obstacles: [shell, panes] };
+}
+
+/**
+ * Makes `material` darker wherever it is indoors (inside one of `rooms`, world boxes): only INDOORS of the light from
+ * outside reaches it there, and it does not light itself (unless by an emissive map: a poster); the lamps in the
+ * ceilings light it instead, as brightly as the City's lights are (see `indoorLampsOf`).
+ */
+function dimIndoors(material: THREE.MeshStandardMaterial, rooms: { west: number; east: number; bottom: number; top: number; north: number; south: number }[]) {
+  material.userData.indoors = true;
+  const lamps = { value: INDOORS.lamps };
+  material.userData.indoorLamps = { uniform: lamps, full: INDOORS.lamps };
+  const boxes = rooms.map(({ west, east, bottom, top, north, south }) => ({
+    min: new THREE.Vector3(west, bottom, north),
+    max: new THREE.Vector3(east, top, south),
+  }));
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.roomMin = { value: boxes.map(({ min }) => min) };
+    shader.uniforms.roomMax = { value: boxes.map(({ max }) => max) };
+    shader.uniforms.indoorLamps = lamps;
+    shader.uniforms.lampColour = { value: new THREE.Color(COLOURS.light) };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vIndoorsAt;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvIndoorsAt = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vIndoorsAt;
+        uniform vec3 roomMin[${boxes.length}];
+        uniform vec3 roomMax[${boxes.length}];
+        uniform float indoorLamps;
+        uniform vec3 lampColour;
+        float indoors() {
+          for (int i = 0; i < ${boxes.length}; i++) {
+            if (all(greaterThan(vIndoorsAt, roomMin[i])) && all(lessThan(vIndoorsAt, roomMax[i]))) return 1.0;
+          }
+          return 0.0;
+        }`,
+      )
+      // Only the white walls' own light goes out indoors: a poster still glows.
+      .replace('#include <emissivemap_fragment>', material.emissiveMap ? '#include <emissivemap_fragment>' : '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 1.0 - indoors();')
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        float inside = indoors();
+        reflectedLight.directDiffuse *= mix(1.0, ${INDOORS.direct.toFixed(2)}, inside);
+        reflectedLight.directSpecular *= mix(1.0, ${INDOORS.direct.toFixed(2)}, inside);
+        reflectedLight.indirectDiffuse *= mix(1.0, ${INDOORS.sky.toFixed(2)}, inside);
+        reflectedLight.indirectSpecular *= mix(1.0, ${INDOORS.sky.toFixed(2)}, inside);
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * lampColour * indoorLamps * inside;`,
+      );
+  };
 }
