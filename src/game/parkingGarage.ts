@@ -9,7 +9,8 @@ export interface ParkingGarageDefinition {
 /**
  * The Parking Garage's build (m): a storey, deck to deck; how thick its decks are; the parapet round each deck above
  * the ground, how high and thick; its columns, how thick, and how far apart at most across its interior; its ramps,
- * how wide, how long (along the garage's depth, centred in it) and how thick under their slope; the railing round
+ * how wide, how long (along the garage's depth, centred in it) and how thick under their slope (no thicker than a
+ * deck, so the foot of one rising from a deck does not stick out under it); the railing round
  * the opening a ramp comes up through, as high and thick as a parapet.
  */
 export const PARKING_GARAGE = {
@@ -17,7 +18,7 @@ export const PARKING_GARAGE = {
   slab: 0.35,
   parapet: { height: 1, thickness: 0.3 },
   column: { size: 0.6, every: 12 },
-  ramp: { width: 6, length: 30, thickness: 1.2 },
+  ramp: { width: 6, length: 30, thickness: 0.35 },
 };
 
 /** How many decks a Parking Garage has over its ground floor: one under a roof, and the open roof deck over it. */
@@ -196,8 +197,8 @@ export interface ParkingGarageParts {
   walls: Box[];
 }
 
-/** How long each step of the fill under a ramp is (m). */
-const FILL_STEP = 3;
+/** How long each step of the fill under a ramp is (m): short enough that each step's top stays inside the ramp's slab. */
+const FILL_STEP = 1;
 
 /**
  * The Parking Garage's solid parts: its decks, each but where a ramp comes up through it; its columns, round its edges

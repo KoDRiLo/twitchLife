@@ -3,8 +3,8 @@ import { coralBay } from './coralBay';
 import { buildCity, type CityDefinition, type LandmarkDefinition } from './district';
 import { oceanStrip as oceanStripDefinition } from './districts/oceanStrip';
 import { createGame, NO_INPUT } from './game';
-import { groundDistance } from './geometry';
-import { garageBays, PARKING_GARAGE } from './parkingGarage';
+import { groundDistance, rotate } from './geometry';
+import { garageBays, PARKING_GARAGE, parkingGarageParts } from './parkingGarage';
 import { driving, EAST, hold, NORTH, SOUTH, startingIn, travel, walking, WEST, where } from './testing';
 
 const city = buildCity(coralBay);
@@ -38,6 +38,18 @@ async function inTheSedan(definition: CityDefinition) {
 }
 
 describe('The Parking Garage', () => {
+  it("a ramp rising from a deck nowhere sticks out under it: the ground floor's ceiling stays flat", () => {
+    const { ramps, railings, fill } = parkingGarageParts(garage);
+    const lowest = ({ box: { center, halfExtents: h }, rotation }: (typeof ramps)[0]) =>
+      Math.min(...[-1, 1].flatMap((sy) => [-1, 1].map((sz) => center.y + rotate(rotation, { x: 0, y: sy * h.y, z: sz * h.z }).y)));
+    const underDeck = deck - PARKING_GARAGE.slab;
+    expect(lowest(ramps[1]!)).toBeGreaterThanOrEqual(underDeck - 1e-6);
+    expect(lowest(railings[1]!)).toBeGreaterThanOrEqual(deck - 1e-6);
+    for (const box of fill.filter(({ center }) => center.x < (garage.west + garage.east) / 2)) {
+      expect(box.center.y - box.halfExtents.y).toBeGreaterThanOrEqual(deck - 1e-6);
+    }
+  });
+
   it('stands over the parking lot south of the Mall: a deck under a roof, and the open roof deck over it', () => {
     expect(city.parkingGarages).toHaveLength(1);
     expect([garage.west, garage.east, garage.north, garage.south]).toEqual([x(2), x(14), z(14), z(24)]);
