@@ -96,6 +96,10 @@ _Avoid_: Planter, flowerbox
 A palm, Shade Tree, street lamp or boulder standing in a District: solid, so the Player and the Vehicle cannot pass through it, but nothing breaks, moves or knocks it down. Not a Breakable Prop (a lamp post on a Landmark is one).
 _Avoid_: Obstacle, decoration, scenery (for the solid ones)
 
+**Time of Day**:
+The City's own clock: one whole day in 24 minutes of play, starting at 18:00 whenever the game starts, shown on the screen; it stands still only while the game is paused, and jumps four hours on when the Player Respawns after Death. At night the City's lights (neon, street lamps, many windows) come on; otherwise, for now, it changes only how the City looks.
+_Avoid_: Clock, game time, daytime
+
 **Minimap**:
 A small plan of the City around the Player, in a corner of the screen, turning with the view so that ahead is always up.
 _Avoid_: Radar, map
