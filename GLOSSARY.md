@@ -147,7 +147,7 @@ The Player being out of their depth in water: controls stop, they struggle under
 _Avoid_: Going under, in deep water, swimming
 
 **Health**:
-The Player's remaining hit points shown in the HUD, worn down by Damage; it comes back to full only at the Player's Respawn.
+The Player's remaining hit points shown in the HUD, worn down by Damage; it comes back to full only at the Player's Respawn. A Pedestrian has Health too, unseen, worn down by the Player's hits.
 _Avoid_: HP, life
 
 **Damage**:
@@ -159,6 +159,14 @@ The Player's Health running out: the screen fades out on «ВІДКИНУВСЯ�
 _Avoid_: Wasted, killed, game over
 
 ## Vehicles
+
+**Pedestrian**:
+A person the game moves about the City on foot: they wander the sidewalks of its town Districts, crossing roads at junctions, a dozen or so about the Player at a time (half as many at night), coming and going out of the Player's sight. The Player's hits and bullets wear their Health down, Ramming knocks them down at once; knocked down, they lie there a while and are gone. Never fights back.
+_Avoid_: NPC, ped, civilian, passer-by, bystander
+
+**Fleeing**:
+A Pedestrian running away from the Player, until well clear, after a shot nearby, the Player hitting them or someone near them, or a Vehicle driven onto the sidewalk near them at speed.
+_Avoid_: Panic, scared
 
 **Entering / Exiting**:
 The short moments between On foot and In vehicle while the Player gets into or out of the Vehicle; Exiting waits for the Vehicle to stop.
@@ -190,19 +198,19 @@ The only firearm in the demo; aimed, with Reloads and unlimited reserve ammo. Th
 _Avoid_: Gun, handgun
 
 **Target Dummy**:
-A stationary training figure that reacts to and is knocked down by Fists and Pistol hits; the only "body" in the demo City. Knocked down, it lies there until its Respawn, which waits while its spot is taken.
-_Avoid_: NPC, enemy, pedestrian, ped
+A stationary training figure that reacts to and is knocked down by Fists and Pistol hits. Knocked down, it lies there until its Respawn, which waits while its spot is taken. Not a Pedestrian.
+_Avoid_: NPC, enemy
 
 **Terrace**:
 A block of tiles raised a few steps over the ground round it, with steps all round it on that ground: the plaza in Coral Heights stands on one, four steps up, its lawns, benches, Flower Beds and fountain with it.
 _Avoid_: Platform, podium
 
 **Target**:
-Anything on a Landmark that Fists and Pistol hits wear down and break: a Target Dummy or a Breakable Prop. Not a person; there are none in the demo City.
+Anything on a Landmark that Fists and Pistol hits wear down and break: a Target Dummy or a Breakable Prop. Not a Pedestrian.
 _Avoid_: Enemy, hittable
 
 **Ramming**:
-Driving the Vehicle into a Target at speed: it breaks the Target (knocks a Target Dummy down, destroys a Breakable Prop) and drives on. Slower, the Vehicle just bumps into it.
+Driving the Vehicle into a Target or a Pedestrian at speed: it breaks the Target (knocks a Target Dummy down, destroys a Breakable Prop) or knocks the Pedestrian down at once, and drives on. Slower, the Vehicle just bumps into it.
 _Avoid_: Crash, collision
 
 **Breakable Prop**:
