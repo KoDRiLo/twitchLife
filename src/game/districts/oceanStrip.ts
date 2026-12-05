@@ -43,6 +43,19 @@ export const oceanStrip: DistrictDefinition = {
   home: { from: { col: 29, row: 3 }, to: { col: 33, row: 5 } },
   parkingGarage: { from: { col: 2, row: 14 }, to: { col: 14, row: 24 } },
   landmarks: [
+    // Fire hydrants on the sidewalks, at the kerb (Breakable Props).
+    { name: 'strip-hydrant-1', kind: 'breakable-prop', prop: 'hydrant', at: { col: 2.5, row: 2.15 } },
+    { name: 'strip-hydrant-2', kind: 'breakable-prop', prop: 'hydrant', at: { col: 10.5, row: 2.15 } },
+    { name: 'strip-hydrant-3', kind: 'breakable-prop', prop: 'hydrant', at: { col: 18.5, row: 2.15 } },
+    { name: 'strip-hydrant-4', kind: 'breakable-prop', prop: 'hydrant', at: { col: 28.5, row: 2.15 } },
+    { name: 'strip-hydrant-5', kind: 'breakable-prop', prop: 'hydrant', at: { col: 36.5, row: 2.15 } },
+    { name: 'strip-hydrant-6', kind: 'breakable-prop', prop: 'hydrant', at: { col: 13.85, row: 9.5 } },
+    { name: 'strip-hydrant-7', kind: 'breakable-prop', prop: 'hydrant', at: { col: 22.15, row: 9.5 } },
+    { name: 'strip-hydrant-8', kind: 'breakable-prop', prop: 'hydrant', at: { col: 31.85, row: 9.5 } },
+    { name: 'strip-hydrant-9', kind: 'breakable-prop', prop: 'hydrant', at: { col: 2.15, row: 10.5 } },
+    { name: 'strip-hydrant-10', kind: 'breakable-prop', prop: 'hydrant', at: { col: 16.5, row: 17.85 } },
+    { name: 'strip-hydrant-11', kind: 'breakable-prop', prop: 'hydrant', at: { col: 24.5, row: 17.85 } },
+    { name: 'strip-hydrant-12', kind: 'breakable-prop', prop: 'hydrant', at: { col: 34.5, row: 20.15 } },
     // In front of the Home's door, looking at it; the sports car in its garage, facing out.
     { name: 'start', kind: 'player-start', at: { col: 29.78, row: 5.5 } },
     { name: 'home', kind: 'place', label: 'Дім', at: { col: 31, row: 4 } },
@@ -54,7 +67,6 @@ export const oceanStrip: DistrictDefinition = {
     { name: 'dummy-1', kind: 'target-dummy', at: { col: 35, row: 15 } },
     { name: 'dummy-2', kind: 'target-dummy', at: { col: 36.5, row: 15.2 } },
     { name: 'dummy-3', kind: 'target-dummy', at: { col: 35.8, row: 16.6 } },
-    { name: 'prop-3', kind: 'breakable-prop', prop: 'hydrant', at: { col: 40.5, row: 16.5 } },
     { name: 'prop-4', kind: 'breakable-prop', prop: 'lamp-post', at: { col: 37.6, row: 14.4 } },
     { name: 'mall', kind: 'place', label: 'Coral Bay Mall', at: { col: 8, row: 10.6 } },
     { name: 'mall-parking', kind: 'place', label: 'Стоянка ТЦ', at: { col: 8, row: 19 } },
