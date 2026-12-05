@@ -47,6 +47,8 @@ import { addTo, projectUVs, solidGeometry } from './scenery/helpers';
 
 /** Below this camera distance the Player turns see-through instead of filling the screen. */
 const SEE_THROUGH_DISTANCE = 1.2;
+/** Drowning, the camera turns about a point this far (m) over the water's surface. */
+const DROWNING_PIVOT_ABOVE_WATER = 0.6;
 
 /** Aiming: the camera sits close behind the aim point over the Player's shoulder, zoomed in. */
 const AIM_DISTANCE = 2.6;
@@ -284,6 +286,8 @@ export function createRenderer(
       else {
         // Between the usual orbit and the aiming view, whose centre is exactly the line shots fly along.
         onFootPivot.copy(player.position).y += ON_FOOT_FRAMING.pivotHeight;
+        // Drowning, the Player is held under the surface: the camera stays above it, looking at their arms.
+        if (current.player.movement === 'drowning') onFootPivot.y = Math.max(onFootPivot.y, city.waterLevel + DROWNING_PIVOT_ABOVE_WATER);
         aimPivot.lerpVectors(from.copy(previous.player.aimFrom), to.copy(current.player.aimFrom), alpha);
         cameraDistance = thirdPerson.update(onFootPivot.lerp(aimPivot, aimBlend), look, {
           pivotHeight: 0,

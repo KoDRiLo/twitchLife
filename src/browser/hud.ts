@@ -1,6 +1,8 @@
 import type { GameSnapshot, Weapon } from '../game/game';
 
 const WEAPON_LABELS: Record<Weapon, string> = { fists: '✊ Кулаки', pistol: '🔫 Пістолет' };
+/** Below this much Health the heart turns red and beats. */
+const LOW_HEALTH = 20;
 
 export interface Hud {
   update(snapshot: GameSnapshot): void;
@@ -24,6 +26,8 @@ function ammoText({ player }: GameSnapshot): string {
 /** Heads-up display; only reads snapshots. */
 export function createHud(elements: {
   health: HTMLElement;
+  heart: HTMLElement;
+  healthValue: HTMLElement;
   hint: HTMLElement;
   weapon: HTMLElement;
   ammo: HTMLElement;
@@ -36,9 +40,17 @@ export function createHud(elements: {
   let shownWeapon: Weapon | undefined;
   return {
     update(snapshot) {
-      if (snapshot.player.health !== shownHealth) {
-        shownHealth = snapshot.player.health;
-        elements.health.textContent = `♥ ${Math.round(shownHealth)}`;
+      const { health, movement } = snapshot.player;
+      if (health !== shownHealth) {
+        // A blow makes the heart jump (Drowning's steady loss does not).
+        if (shownHealth !== undefined && health < shownHealth && movement !== 'drowning') {
+          elements.heart.classList.remove('hit');
+          void elements.heart.offsetWidth; // to play it again
+          elements.heart.classList.add('hit');
+        }
+        shownHealth = health;
+        elements.healthValue.textContent = String(Math.round(health));
+        elements.health.classList.toggle('low', health < LOW_HEALTH);
       }
       if (snapshot.player.weapon !== shownWeapon) {
         shownWeapon = snapshot.player.weapon;

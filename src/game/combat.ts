@@ -37,6 +37,8 @@ export function createCombat(world: RAPIER.World, player: PlayerBody, targets: T
   const fists = createFists(world, player, targets);
   const pistol = createPistol(world, targets, seededRandom(SPREAD_SEED));
   let weapon: Weapon = 'fists';
+  /** The Weapons the Player has, in the mouse wheel's order: all of them, until Death takes the Pistol. */
+  let weapons: Weapon[] = [...WEAPONS];
   let attackHeld = false;
   let reloadHeld = false;
   let aiming = false;
@@ -49,7 +51,7 @@ export function createCombat(world: RAPIER.World, player: PlayerBody, targets: T
   };
 
   const switchTo = (next: Weapon) => {
-    if (next === weapon) return;
+    if (next === weapon || !weapons.includes(next)) return;
     weapon = next;
     fists.stop();
     pistol.cancelReload();
@@ -60,8 +62,8 @@ export function createCombat(world: RAPIER.World, player: PlayerBody, targets: T
     step(input: InputFrame, canFight: boolean, look: Look, tick: number, emit: (event: GameEvent) => void) {
       if (input.selectWeapon) switchTo(input.selectWeapon);
       else if (input.cycleWeapon !== 0) {
-        const index = WEAPONS.indexOf(weapon) + Math.sign(input.cycleWeapon);
-        switchTo(WEAPONS[(index + WEAPONS.length) % WEAPONS.length]!);
+        const index = weapons.indexOf(weapon) + Math.sign(input.cycleWeapon);
+        switchTo(weapons[(index + weapons.length) % weapons.length]!);
       }
 
       const attackPressed = input.attack && !attackHeld;
@@ -81,6 +83,12 @@ export function createCombat(world: RAPIER.World, player: PlayerBody, targets: T
       pistol.step(tick, emit);
     },
 
+    /** Death takes every Weapon but the Fists, and the Player is left holding those. */
+    loseWeapons() {
+      switchTo('fists');
+      weapons = ['fists'];
+    },
+
     /** How fighting limits movement this step: slower, no running, and the body keeps facing the fight. */
     restrain(input: InputFrame): { input: InputFrame; turn: boolean } {
       const pace = fists.punching ? PUNCHING_PACE : aiming ? AIMING_PACE : 1;
@@ -88,8 +96,9 @@ export function createCombat(world: RAPIER.World, player: PlayerBody, targets: T
       return { input: { ...input, run: false, move: { x: input.move.x * pace, z: input.move.z * pace } }, turn: false };
     },
 
-    snapshot: (look: Look): Pick<PlayerSnapshot, 'weapon' | 'combat' | 'aiming' | 'aimFrom' | 'pistol'> => ({
+    snapshot: (look: Look): Pick<PlayerSnapshot, 'weapon' | 'weapons' | 'combat' | 'aiming' | 'aimFrom' | 'pistol'> => ({
       weapon,
+      weapons: [...weapons],
       combat: fists.snapshot(),
       aiming,
       aimFrom: aimFrom(look),

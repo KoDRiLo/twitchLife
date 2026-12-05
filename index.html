@@ -36,6 +36,15 @@
       #sound-settings label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
       #volume { accent-color: #ff3d8b; width: 160px; }
       #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+      /* Damage: the edges of the screen flash red; Drowning, they pulse. */
+      #damage { position: fixed; inset: 0; pointer-events: none; opacity: 0;
+        background: radial-gradient(ellipse at center, transparent 50%, rgb(255 20 50 / 0.55) 80%, rgb(200 0 30 / 0.9) 100%); }
+      #damage.drowning { animation: damage-pulse 0.8s ease-in-out infinite; }
+      @keyframes damage-pulse { 0%, 100% { opacity: 0.2; } 50% { opacity: 0.85; } }
+      /* Death: «ВІДКИНУВСЯ» on black, in the neon of the title. */
+      #death { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; opacity: 0;
+        font-size: clamp(44px, 9vw, 110px); font-weight: 800; letter-spacing: 0.08em; color: #fff;
+        text-shadow: 0 0 14px #ff3d8b, 0 0 34px #ff3d8b, 0 0 70px #ff3d8b; }
       #hud { position: fixed; top: 16px; right: 20px; pointer-events: none; }
       #hud-hint { position: fixed; left: 50%; bottom: 12%; transform: translateX(-50%); padding: 6px 14px;
         font-size: 20px; font-weight: 800; color: #fff; background: rgba(40, 8, 60, 0.55); border: 2px solid #25d9e6;
@@ -58,14 +67,23 @@
         font-weight: 800; letter-spacing: 0.06em; color: #fff; text-shadow: 0 0 12px #ff3d8b, 0 0 28px #ff3d8b; }
       #map-hint { position: absolute; bottom: 2.5%; left: 0; right: 0; text-align: center; font-weight: 700;
         color: #ffe3f3; text-shadow: 0 0 8px #25d9e6; }
-      #hud-health { font-size: 24px; font-weight: 800; color: #ff7aa8; text-shadow: 0 0 8px #ff3d8b; }
+      #hud-health { font-size: 24px; font-weight: 800; color: #ff7aa8; text-shadow: 0 0 8px #ff3d8b; text-align: right; }
+      #hud-heart { display: inline-block; }
+      /* A blow: the heart jumps. Little Health left: it is red and beats slowly. */
+      #hud-heart.hit { animation: heart-hit 0.4s ease-out; }
+      @keyframes heart-hit { 0% { transform: scale(1.7); color: #fff; } 100% { transform: scale(1); } }
+      #hud-health.low { color: #ff2a3d; text-shadow: 0 0 10px #ff0022; }
+      #hud-health.low #hud-heart { animation: heart-low 1.1s ease-in-out infinite; }
+      @keyframes heart-low { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.35); } 30% { transform: scale(1); } }
     </style>
   </head>
   <body>
     <canvas id="game"></canvas>
+    <div id="damage"></div>
     <div id="fade"></div>
+    <div id="death">ВІДКИНУВСЯ</div>
     <canvas id="minimap" hidden></canvas>
-    <div id="hud"><div id="hud-health"></div><div id="hud-weapon"></div><div id="hud-ammo"></div></div>
+    <div id="hud"><div id="hud-health"><span id="hud-heart">♥</span> <span id="hud-health-value"></span></div><div id="hud-weapon"></div><div id="hud-ammo"></div></div>
     <div id="crosshair" hidden></div>
     <div id="hud-hint" hidden></div>
     <div id="map-screen" hidden>

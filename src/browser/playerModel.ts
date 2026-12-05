@@ -33,6 +33,11 @@ const LANDING_SECONDS = 0.35;
 const STAND_UP_SECONDS = 0.4;
 /** How much of the look's pitch the chest leans into while aiming. */
 const AIM_LEAN = 0.8;
+/**
+ * Drowning, the arms reach up out of the water and flail: how fast (rad/s) and how far (in the figure's own units,
+ * against an arm pointing straight up) they sway.
+ */
+const FLAIL = { pace: 7, upperSway: 0.15, lowerSway: 0.35 };
 
 /**
  * Bones of the upper body (from the waist up), animated by a layer of their own: punches and the Pistol play there
@@ -213,6 +218,13 @@ export function createPlayerModel(character: GLTF, moves: GLTF) {
   const head = part(PARTS.head) as THREE.Bone;
   const chest = part(PARTS.chest);
   const rightHand = part(PARTS.rightHand);
+  /** Each arm, shoulder to hand: which side (+1 the figure's left), the upper arm, the forearm, the hand. */
+  const arms = (['l', 'r'] as const).map((side) => ({
+    side: side === 'l' ? 1 : -1,
+    upper: part(`upperarm_${side}`),
+    lower: part(`lowerarm_${side}`),
+    hand: part(`hand_${side}`),
+  }));
 
   // Clothes and sunglasses, made in code on the character.
   putOnSunglasses(body, eyes, head);
@@ -298,6 +310,38 @@ export function createPlayerModel(character: GLTF, moves: GLTF) {
     return { name: MOVES.idle };
   };
 
+  const toFigure = new THREE.Quaternion();
+  const from = new THREE.Vector3();
+  const to = new THREE.Vector3();
+  const turn = new THREE.Quaternion();
+  const own = new THREE.Quaternion();
+  /**
+   * Turns `bone` so that it points from itself to `child` along `direction` (in the figure's own space): the arms'
+   * raised, flailing pose while Drowning, laid over whatever the animation does.
+   */
+  const point = (bone: THREE.Object3D, child: THREE.Object3D, direction: THREE.Vector3) => {
+    bone.updateWorldMatrix(true, true);
+    from.setFromMatrixPosition(child.matrixWorld).sub(to.setFromMatrixPosition(bone.matrixWorld)).normalize();
+    to.copy(direction).normalize().applyQuaternion(figure.getWorldQuaternion(toFigure));
+    turn.setFromUnitVectors(from, to);
+    bone.getWorldQuaternion(own).premultiply(turn);
+    bone.quaternion.copy(own.premultiply(bone.parent!.getWorldQuaternion(toFigure).invert()));
+  };
+  /** The arms as the animation posed them, before flailing (as with the lean, taken back before each update). */
+  const unflailed = arms.flatMap(({ upper, lower }) => [upper, lower]).map((bone) => ({ bone, pose: new THREE.Quaternion() }));
+  let flailed = false;
+  let flailTime = 0;
+  const flail = (seconds: number) => {
+    flailTime += seconds;
+    for (const { bone, pose } of unflailed) pose.copy(bone.quaternion);
+    flailed = true;
+    for (const { side, upper, lower, hand } of arms) {
+      const t = flailTime * FLAIL.pace + (side > 0 ? 0 : 2.1);
+      point(upper, lower, new THREE.Vector3(side * (0.12 + FLAIL.upperSway * Math.sin(t)), 1, 0.1 * Math.cos(t * 0.7)));
+      point(lower, hand, new THREE.Vector3(side * (0.05 + FLAIL.lowerSway * Math.sin(t * 1.6 + 1)), 1, 0.2 * Math.cos(t * 1.3)));
+    }
+  };
+
   return {
     object,
     /** The Pistol in the right hand (shown while it is the Weapon), and the point shots leave it from. */
@@ -359,8 +403,11 @@ export function createPlayerModel(character: GLTF, moves: GLTF) {
 
       if (leaned) chest.quaternion.copy(unleaned);
       leaned = false;
+      if (flailed) for (const { bone, pose } of unflailed) bone.quaternion.copy(pose);
+      flailed = false;
       mixer.update(seconds);
       if (player.aiming) lean(-pitch * AIM_LEAN);
+      if (player.movement === 'drowning') flail(seconds);
     },
   };
 }

@@ -1,4 +1,4 @@
-import { slabBetween, type Box, type Quat, type Vec3 } from './geometry';
+import { groundDistance, slabBetween, type Box, type Quat, type Vec3 } from './geometry';
 import {
   hillHeight,
   lighthouseSolids,
@@ -86,6 +86,8 @@ export type TileKind = SurfaceKind | 'building' | 'crane' | 'fountain' | 'gate' 
 
 export type LandmarkKind =
   | 'player-start'
+  /** Where the Player Respawns after Death (the nearest one), facing the way it faces: in front of a Hospital. */
+  | 'player-respawn'
   | 'vehicle-parking'
   | 'shore'
   | 'target-dummy'
@@ -244,8 +246,9 @@ export interface Landmark {
   position: Vec3;
   /** What stands there, on breakable-prop Landmarks. */
   prop?: PropKind;
-  /** What is parked there and its heading (rad; 0 faces -Z, positive turns left), on vehicle-parking Landmarks. */
+  /** What is parked there, on vehicle-parking Landmarks. */
   vehicle?: VehicleKind;
+  /** Which way (rad; 0 faces -Z, positive turns left) what is parked there, or the Respawning Player, faces. */
   heading?: number;
   /** What the Map Screen calls it, on place Landmarks. */
   label?: string;
@@ -824,6 +827,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     position: { x: toX(landmark.at.col), y: top, z: toZ(landmark.at.row) },
     ...(landmark.prop && { prop: landmark.prop }),
     ...(landmark.vehicle && { vehicle: landmark.vehicle, heading: HEADINGS[landmark.facing ?? 'north'] }),
+    ...(landmark.kind === 'player-respawn' && { heading: HEADINGS[landmark.facing!] }),
     ...(landmark.label !== undefined && { label: landmark.label }),
   });
 
@@ -1759,8 +1763,11 @@ function buildLandmarks(
     if (landmark.label !== undefined && landmark.kind !== 'place') {
       return fail(`Landmark "${landmark.name}": only place Landmarks carry a label`);
     }
-    if (landmark.facing && landmark.kind !== 'vehicle-parking') {
-      return fail(`Landmark "${landmark.name}": only a parked Vehicle faces a way`);
+    if (landmark.facing && landmark.kind !== 'vehicle-parking' && landmark.kind !== 'player-respawn') {
+      return fail(`Landmark "${landmark.name}": only a parked Vehicle, or the Player Respawning, faces a way`);
+    }
+    if (landmark.kind === 'player-respawn' && !landmark.facing) {
+      return fail(`Landmark "${landmark.name}": say which way the Player faces when they Respawn there`);
     }
     const { surface, lift } = tile as { surface: SurfaceKind; lift?: number };
     return { landmark, top: onHill ?? SURFACE_TOP[surface] + (lift ?? 0) };
@@ -1806,6 +1813,21 @@ function onlyLandmark(layout: WorldLayout, kind: LandmarkKind): Landmark {
 
 /** The Landmark the Player starts on. */
 export const playerStart = (layout: WorldLayout) => onlyLandmark(layout, 'player-start');
+
+/**
+ * Where the Player Respawns after a Death at `point`, and which way they face: the nearest player-respawn Landmark;
+ * where there is none, where they started.
+ */
+export function playerRespawn(layout: WorldLayout, point: GroundPoint): { name: string; position: Vec3; heading: number } {
+  let best: Landmark | undefined;
+  for (const landmark of layout.landmarks) {
+    if (landmark.kind !== 'player-respawn') continue;
+    const from = { ...point, y: 0 };
+    if (!best || groundDistance(landmark.position, from) < groundDistance(best.position, from)) best = landmark;
+  }
+  const { name, position, heading } = best ?? playerStart(layout);
+  return { name, position, heading: heading ?? 0 };
+}
 
 /** The Landmarks Vehicles are parked on, each with what is parked there and its heading. */
 export const vehicleParkings = (layout: WorldLayout) =>

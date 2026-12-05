@@ -94,7 +94,7 @@ describe('The lighthouse island', () => {
     }
   });
 
-  it("falling off its cliffs into the sea, the Player Respawns on the island's top", async () => {
+  it('falling off its cliffs into the sea, the Player Drowns, and Respawns at the Hospital', async () => {
     const col = (hill.centre.x - tilePoint(coralHeights, 0, 0).x) / coralHeights.grid.tileSize;
     const row = (hill.centre.z - 8 - tilePoint(coralHeights, 0, 0).z) / coralHeights.grid.tileSize;
     const game = await startingAt(col, row);
@@ -102,10 +102,11 @@ describe('The lighthouse island', () => {
     expect(where(game).y).toBeCloseTo(hill.height, 0);
     travel(game, NORTH, walking, () => game.snapshot().player.movement === 'drowning', 15);
     expect(game.snapshot().player.movement).toBe('drowning');
-    game.drainEvents();
-    hold(game, NO_INPUT, 4);
+    // The fall into the sea did them no harm: Drowning does.
+    expect(game.drainEvents().filter((event) => event.type === 'player-damaged' && event.cause === 'fall')).toEqual([]);
+    hold(game, NO_INPUT, 10);
     const respawn = game.drainEvents().find(({ type }) => type === 'respawn');
-    expect(respawn).toMatchObject({ subject: 'player', landmark: 'island-shore' });
+    expect(respawn).toMatchObject({ subject: 'player', landmark: 'heights-hospital-entrance' });
   });
 });
 

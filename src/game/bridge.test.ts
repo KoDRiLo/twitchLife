@@ -109,7 +109,7 @@ describe('Bridge', () => {
     expect(game.drainEvents().filter(({ type }) => type === 'respawn')).toEqual([]);
   });
 
-  it('the Player jumps over the railing into the river, and Respawns on the nearest shore, in Coral Heights', async () => {
+  it('the Player jumps over the railing into the river, Drowns, and Respawns at the Hospital in Coral Heights', async () => {
     // On Ocean Strip's road, in line with the Bridge's western sidewalk.
     const game = await gameStartingAt({ col: 37.5, row: 1.5 });
     look(game, 0);
@@ -124,8 +124,8 @@ describe('Bridge', () => {
     expect(game.snapshot().player.movement).toBe('drowning');
 
     game.drainEvents();
-    hold(game, NO_INPUT, 4);
+    hold(game, NO_INPUT, 10);
     const respawn = game.drainEvents().find(({ type }) => type === 'respawn');
-    expect(respawn).toMatchObject({ subject: 'player', landmark: 'river-south-bank' });
+    expect(respawn).toMatchObject({ subject: 'player', landmark: 'heights-hospital-entrance' });
   });
 });

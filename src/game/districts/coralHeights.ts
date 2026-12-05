@@ -133,6 +133,8 @@ export const coralHeights: DistrictDefinition = {
     { name: 'lighthouse', kind: 'place', label: 'Маяк', at: { col: 52.08, row: 33.3 } },
     { name: 'island-shore', kind: 'shore', at: { col: 51.5, row: 31.2 } },
     { name: 'heights-hospital', kind: 'place', label: 'Лікарня', at: { col: 10.5, row: 13.5 } },
+    // Where the Player Respawns after Death: under the canopy at the main entrance, facing away from the doors.
+    { name: 'heights-hospital-entrance', kind: 'player-respawn', facing: 'east', at: { col: 10.4, row: 15 } },
     { name: 'hospital-ambulance', kind: 'vehicle-parking', vehicle: 'ambulance', facing: 'north', at: { col: 5, row: 23 } },
     { name: 'hospital-sedan', kind: 'vehicle-parking', vehicle: 'sedan', facing: 'north', at: { col: 7.5, row: 23 } },
     { name: 'heights-taxi-1', kind: 'vehicle-parking', vehicle: 'taxi', facing: 'east', at: { col: 18, row: 6.6 } },

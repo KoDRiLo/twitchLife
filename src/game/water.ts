@@ -1,5 +1,5 @@
-import type { GroundPoint, Landmark, Solid, WorldLayout } from './district';
-import { groundDistance, rotate, type Vec3 } from './geometry';
+import type { GroundPoint, Solid, WorldLayout } from './district';
+import { rotate, type Vec3 } from './geometry';
 import { hillHeight } from './island';
 
 /** How far below the water surface the feet must be before the Player is out of their depth, in metres. */
@@ -12,22 +12,6 @@ export function isOutOfDepth(layout: WorldLayout, feet: Vec3): boolean {
     ({ center, halfExtents }) =>
       Math.abs(feet.x - center.x) <= halfExtents.x && Math.abs(feet.z - center.z) <= halfExtents.z,
   );
-}
-
-/** The shore Landmark closest to `point` (on the ground plane); the first listed wins ties. */
-export function nearestShore(layout: WorldLayout, point: Vec3): Landmark {
-  let best: Landmark | undefined;
-  let bestDistance = Infinity;
-  for (const landmark of layout.landmarks) {
-    if (landmark.kind !== 'shore') continue;
-    const distance = groundDistance(landmark.position, point);
-    if (distance < bestDistance) {
-      best = landmark;
-      bestDistance = distance;
-    }
-  }
-  if (!best) throw new Error(`"${layout.name}" has no shore Landmark`);
-  return best;
 }
 
 /** Ground distance from `point` to the nearest water (0 inside it). */

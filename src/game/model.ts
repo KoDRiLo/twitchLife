@@ -53,7 +53,7 @@ export const NO_INPUT: InputFrame = {
   look: { yaw: 0, pitch: 0 },
 };
 
-/** What the Player is doing: moving on foot, or Drowning (out of their depth, waiting for the Respawn). */
+/** What the Player is doing: moving on foot, or Drowning (out of their depth, losing Health until Death). */
 export type Movement = Locomotion | 'drowning';
 
 /** On foot ↔ Entering → In vehicle → Exiting → On foot. */
@@ -123,7 +123,11 @@ export interface PlayerSnapshot {
   /** The Vehicle the Player is in or getting in or out of (its id), if any. */
   vehicle?: LandmarkName;
   health: number;
+  /** Dead: Health ran out, and they wait for their Respawn. */
+  dead: boolean;
   weapon: Weapon;
+  /** The Weapons the Player has: Death takes the Pistol. */
+  weapons: Weapon[];
   combat: CombatSnapshot;
   /** Aiming the Pistol over the shoulder. */
   aiming: boolean;
@@ -163,9 +167,22 @@ export interface GameSnapshot {
   look: Look;
 }
 
+/** What a Player's Damage came from. */
+export type DamageCause = 'fall' | 'crash' | 'drowning';
+
+/**
+ * Death, in seconds: the screen fades out, then «ВІДКИНУВСЯ» shows on black; then the Player Respawns (and the screen
+ * fades back in there). Controls do nothing all the while.
+ */
+export const DEATH = { fadeOut: 1, caption: 2 };
+
 export type GameEvent =
   | { type: 'player-landed'; tick: number }
-  /** The Player went out of their depth in water: Drowning starts, a Respawn on the shore follows. */
+  /** The Player lost `amount` of Health. */
+  | { type: 'player-damaged'; tick: number; amount: number; cause: DamageCause }
+  /** The Player's Health ran out: Death, and a Respawn at a Hospital follows. */
+  | { type: 'player-died'; tick: number; cause: DamageCause }
+  /** The Player went out of their depth in water: Drowning starts, and Death follows. */
   | { type: 'player-drowning'; tick: number }
   /** Something came back at a Landmark. */
   | { type: 'respawn'; tick: number; subject: RespawnSubject; landmark: LandmarkName }

@@ -9,6 +9,7 @@ import { createHud } from './browser/hud';
 import { createMinimap } from './browser/minimap';
 import { connectMapScreen } from './browser/mapScreen';
 import { createFade } from './browser/fade';
+import { createDamageScreen } from './browser/damageScreen';
 import { createAudio } from './browser/audio';
 import { loadAssets } from './browser/assets';
 import { connectSoundSettings } from './browser/soundSettings';
@@ -34,13 +35,16 @@ async function main() {
   const input = createKeyboardMouseInput(canvas);
   const hud = createHud({
     health: element('#hud-health'),
+    heart: element('#hud-heart'),
+    healthValue: element('#hud-health-value'),
     hint: element('#hud-hint'),
     weapon: element('#hud-weapon'),
     ammo: element('#hud-ammo'),
     crosshair: element('#crosshair'),
   });
   const minimap = createMinimap(element<HTMLCanvasElement>('#minimap'), city);
-  const fade = createFade(element('#fade'));
+  const fade = createFade({ fade: element('#fade'), caption: element('#death') });
+  const damageScreen = createDamageScreen(element('#damage'));
   const audio = createAudio(city);
   connectSoundSettings(audio, {
     panel: element('#sound-settings'),
@@ -60,11 +64,13 @@ async function main() {
     render: (view) => {
       renderer.render(view);
       hud.update(view.current);
+      damageScreen.update(view.current);
       minimap.update(view.current);
       audio.update(view.current);
     },
     onEvents: (events: GameEvent[]) => {
       fade.handle(events);
+      damageScreen.handle(events);
       renderer.handle(events);
       audio.handle(events);
       debug?.record(events);

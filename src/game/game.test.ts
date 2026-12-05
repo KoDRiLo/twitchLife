@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createGame, NO_INPUT } from './game';
 import { flatLayout, hold } from './testing';
 
-const flatTestDistrict = flatLayout({ size: 40, start: { x: 0, y: 5, z: 0 } });
+// A little above the ground: not so high that the drop does harm.
+const flatTestDistrict = flatLayout({ size: 40, start: { x: 0, y: 3, z: 0 } });
 
 describe('Game core', () => {
   it('Player created above the ground falls and ends up standing on it', async () => {

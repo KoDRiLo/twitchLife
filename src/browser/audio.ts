@@ -23,6 +23,8 @@ const ENGINE_IDLE_PITCH = 42;
 const ENGINE_PITCH_PER_SPEED = 3.4;
 const ENGINE_IDLE_LOUDNESS = 0.07;
 const ENGINE_SPEED_LOUDNESS = 0.08;
+/** A Drowning Player struggles audibly this often (s). */
+const STRUGGLE_EVERY = 0.4;
 /** How quickly (s) continuous sounds follow changes. */
 const SMOOTHING = 0.08;
 
@@ -132,6 +134,20 @@ const EFFECTS = {
   splash(voice: Synth, out: AudioNode, at: number) {
     voice.noise(out, at, { filter: 'lowpass', frequency: 1800, sweepTo: 300, peak: 0.7, attack: 0.02, decay: 0.7 });
   },
+  /** The Player taking Damage: a heavy blow, a thud and a crack. */
+  damage(voice: Synth, out: AudioNode, at: number) {
+    voice.tone(out, at, { wave: 'sine', from: 120, to: 40, peak: 1, decay: 0.28 });
+    voice.noise(out, at, { filter: 'lowpass', frequency: 1200, sweepTo: 300, peak: 0.6, decay: 0.16 });
+    voice.tone(out, at + 0.02, { wave: 'triangle', from: 260, to: 150, peak: 0.25, decay: 0.12 });
+  },
+  /** A Drowning Player's struggle, a moment of it: arms slapping the water, and air bubbling up. */
+  struggle(voice: Synth, out: AudioNode, at: number) {
+    voice.noise(out, at, { filter: 'bandpass', frequency: 900 + Math.random() * 600, sweepTo: 350, q: 1.2, peak: 0.45, attack: 0.01, decay: 0.22 });
+    for (let i = 0; i < 3; i++) {
+      const from = 300 + Math.random() * 250;
+      voice.tone(out, at + 0.05 + Math.random() * 0.3, { wave: 'sine', from, to: from * 2.2, peak: 0.12, decay: 0.05 });
+    }
+  },
 } as const;
 
 /** Two seconds of white noise, the raw stuff of hisses, cracks and the sea. */
@@ -226,6 +242,8 @@ export function createAudio(layout: WorldLayout): GameAudio {
   let settings = loadSoundSettings();
   let paused = true;
   let latest: GameSnapshot | undefined;
+  /** When (AudioContext time) a Drowning Player next splashes. */
+  let nextStruggle = 0;
 
   let started:
     | {
@@ -337,6 +355,10 @@ export function createAudio(layout: WorldLayout): GameAudio {
           case 'player-drowning':
             play(player, (out, at) => EFFECTS.splash(voice, out, at));
             break;
+          case 'player-damaged':
+            // Drowning is heard as the struggle, not blow by blow.
+            if (event.cause !== 'drowning') play(player, (out, at) => EFFECTS.damage(voice, out, at));
+            break;
           default:
             break;
         }
@@ -351,6 +373,13 @@ export function createAudio(layout: WorldLayout): GameAudio {
       const vehicle = snapshot.vehicles.find((candidate) => candidate.id === player.vehicle);
       started.engine(vehicle !== undefined, vehicle?.speed ?? 0, vehicle ? distance(vehicle.position, player.position) : 0);
       started.waves(distanceToWater(layout, player.position));
+      // Drowning, they splash and gurgle until Death.
+      const now = started.context.currentTime;
+      if (player.movement === 'drowning' && !player.dead && !paused && now >= nextStruggle) {
+        nextStruggle = now + STRUGGLE_EVERY * (0.8 + Math.random() * 0.4);
+        const out = outputNear(undefined);
+        if (out) EFFECTS.struggle(started.voice, out, now);
+      }
     },
 
     settings: () => ({ ...settings }),

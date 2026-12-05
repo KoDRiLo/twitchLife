@@ -1,8 +1,8 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { angleBetween, lerpAngle } from './angles';
-import { playerStart, vehicleParkings, type WorldLayout } from './district';
-import { scaled, type Vec3 } from './geometry';
-import { canFight, GRAVITY, NO_INPUT, STEP_SECONDS, type GameEvent, type GameSnapshot, type InputFrame, type Look } from './model';
+import { playerRespawn, playerStart, vehicleParkings, type WorldLayout } from './district';
+import { scaled } from './geometry';
+import { canFight, DEATH, GRAVITY, NO_INPUT, STEP_SECONDS, type DamageCause, type GameEvent, type GameSnapshot, type InputFrame, type Look } from './model';
 import { clamp } from './numbers';
 import { createPlayerBody } from './player';
 import { createVehicleBody, type DriverControls } from './vehicle';
@@ -13,7 +13,8 @@ import { hillMesh } from './island';
 import { addFixtures } from './fixtures';
 import { createCombat } from './combat';
 import { createVehicleRespawn } from './vehicleRespawn';
-import { isOutOfDepth, nearestShore } from './water';
+import { isOutOfDepth } from './water';
+import { crashDamage, DROWNING_DAMAGE_PER_SECOND, fallDamage } from './damage';
 
 export * from './model';
 export { PLAYER_SHAPE, RUN_SPEED, WALK_SPEED } from './player';
@@ -24,10 +25,15 @@ export { FIXTURE_SHAPES, fixtureRotation, type Fixture, type FixtureKind } from 
 export type { Vec3 } from './geometry';
 
 const PLAYER_MAX_HEALTH = 100;
+/**
+ * Drowning, the Player struggles this far (m) under the water's surface, measured to their feet: their head just
+ * under it, their raised arms out of it. From deeper, they come straight up to it.
+ */
+const DROWNING_DEPTH = 1.5;
+/** How fast (m/s) a Drowning Player sinks to DROWNING_DEPTH. */
+const SINK_SPEED = 1.5;
 const PITCH_MIN = -1.0;
 const PITCH_MAX = 0.6;
-/** How long Drowning lasts (the screen fades) before the Respawn on the shore, in seconds. */
-const DROWNING_SECONDS = 1.2;
 /** At this ground speed (m/s) or more the Vehicle rams: it smashes through Breakable Props and knocks Target Dummies down. */
 const RAMMING_SPEED = 5;
 /** Ramming looks this many steps ahead along the Vehicle's way, so it breaks what it hits before bumping into it. */
@@ -94,14 +100,48 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     return { id: parking.name, body, sunk, usable: () => !sunk(), respawn: createVehicleRespawn(body, parking, sunk) };
   });
   const look: Look = { yaw: 0, pitch: 0 };
-  const health = PLAYER_MAX_HEALTH;
+  let health = PLAYER_MAX_HEALTH;
   let tick = 0;
   let events: GameEvent[] = [];
   const emit = (event: GameEvent) => events.push(event);
+  /** Set once the Player's Health runs out: how long until their Respawn. */
+  let death: { secondsLeft: number } | undefined;
+  /** Takes `amount` of the Player's Health away; at none left, Death. */
+  const takeDamage = (amount: number, cause: DamageCause) => {
+    if (amount <= 0 || death) return;
+    const taken = Math.min(amount, health);
+    health -= taken;
+    emit({ type: 'player-damaged', tick: tick + 1, amount: taken, cause });
+    if (health <= 0) {
+      death = { secondsLeft: DEATH.fadeOut + DEATH.caption };
+      combat.loseWeapons();
+      emit({ type: 'player-died', tick: tick + 1, cause });
+    }
+  };
+  /** After Death: the Player stands up again at the nearest player-respawn Landmark, with full Health. */
+  const respawn = () => {
+    // Out of the Vehicle they died in, which stays where it is.
+    seat.forceExit(tick + 1);
+    const spot = playerRespawn(layout, player.feet());
+    player.teleport(spot.position);
+    player.face(spot.heading);
+    look.yaw = spot.heading;
+    look.pitch = 0;
+    health = PLAYER_MAX_HEALTH;
+    drowning = false;
+    drowningFeetY = undefined;
+    death = undefined;
+    fallingFrom = undefined;
+    emit({ type: 'respawn', tick: tick + 1, subject: 'player', landmark: spot.name });
+  };
+  /** The highest the Player's feet have been since they last stood on the ground (where they stood, if higher). */
+  let fallingFrom: number | undefined;
   let interactHeld = false;
   let secondsSinceLook = 0;
-  /** Set while the Player is Drowning: where they went out of their depth and how long is left. */
-  let drowning: { at: Vec3; secondsLeft: number } | undefined;
+  /** The Player is Drowning: out of their depth, losing Health until Death. */
+  let drowning = false;
+  /** Drowning, the height (m) their feet are held at, sinking towards DROWNING_DEPTH under the surface. */
+  let drowningFeetY: number | undefined;
   const seat = createVehicleSeat({
     player,
     vehicles: vehicles satisfies SeatVehicle[],
@@ -125,24 +165,29 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   };
 
   const stepOnFoot = (input: InputFrame) => {
-    if (drowning) {
-      drowning.secondsLeft -= STEP_SECONDS;
-      if (drowning.secondsLeft <= 0) {
-        const shore = nearestShore(layout, drowning.at);
-        player.teleport(shore.position);
-        drowning = undefined;
-        emit({ type: 'respawn', tick: tick + 1, subject: 'player', landmark: shore.name });
-      }
-    }
+    if (drowning) takeDamage(DROWNING_DAMAGE_PER_SECOND * STEP_SECONDS, 'drowning');
 
-    const stand = drowning || seat.mode === 'entering';
+    const stand = drowning || death || seat.mode === 'entering';
     const fighting = combat.restrain(input);
     const { landed } = player.step(stand ? NO_INPUT : fighting.input, look.yaw, fighting.turn);
+    if (drowning) {
+      // Held just under the surface, whatever the seabed does.
+      const feet = player.feet();
+      const struggling = layout.waterLevel - DROWNING_DEPTH;
+      drowningFeetY = Math.max(struggling, (drowningFeetY ?? feet.y) - SINK_SPEED * STEP_SECONDS);
+      player.teleport({ ...feet, y: drowningFeetY });
+    }
     // Sinking onto the seabed while Drowning is not a landing worth telling anyone about.
-    if (landed && !drowning) emit({ type: 'player-landed', tick: tick + 1 });
+    if (landed && !drowning) {
+      emit({ type: 'player-landed', tick: tick + 1 });
+      // Into water too deep to stand in, the fall does no harm (Drowning does).
+      if (fallingFrom !== undefined && !isOutOfDepth(layout, player.feet())) takeDamage(fallDamage(fallingFrom - player.feet().y), 'fall');
+    }
+    // From where they last stood, or the highest they got since.
+    fallingFrom = player.onGround ? player.feet().y : Math.max(fallingFrom ?? -Infinity, player.feet().y);
 
-    if (!drowning && isOutOfDepth(layout, player.feet())) {
-      drowning = { at: player.feet(), secondsLeft: DROWNING_SECONDS };
+    if (!drowning && !death && isOutOfDepth(layout, player.feet())) {
+      drowning = true;
       seat.cancelEntering();
       emit({ type: 'player-drowning', tick: tick + 1 });
     }
@@ -164,6 +209,12 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
 
   return {
     step(input) {
+      if (death) {
+        death.secondsLeft -= STEP_SECONDS;
+        if (death.secondsLeft <= 0) respawn();
+        // Dead, the Player does nothing: as if no control were touched.
+        input = NO_INPUT;
+      }
       const wasSeated = seat.seated();
       updateLook(input);
 
@@ -184,6 +235,8 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         occupied.respawn.driverLeftInWater();
       }
       if (!seat.seated()) stepOnFoot(input);
+      // A fall counts from where they stood on foot, never from before they got into a Vehicle.
+      else fallingFrom = undefined;
       for (const vehicle of vehicles) {
         vehicle.respawn.step(tick + 1, { inVehicle: seat.vehicle === vehicle, feet: player.feet() }, emit);
       }
@@ -193,7 +246,14 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         ram(vehicle.body);
       }
 
+      // A crash: the driver's Vehicle's velocity changes all at once, by how much it had and lost (bouncing back too).
+      const driven = seat.seated() ? seat.vehicle : undefined;
+      const before = driven?.body.velocity();
       world.step();
+      if (driven && before) {
+        const after = driven.body.velocity();
+        takeDamage(crashDamage(Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z)), 'crash');
+      }
       tick++;
     },
 
@@ -216,6 +276,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
           canEnterVehicle: seat.canEnter(standing()),
           ...(seat.vehicle && { vehicle: seat.vehicle.id }),
           health,
+          dead: death !== undefined,
           ...combat.snapshot(look),
         },
         vehicles: vehicles.map((vehicle) => ({

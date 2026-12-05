@@ -111,7 +111,7 @@ describe('Coral Bay', () => {
     expect(game.snapshot().vehicles.find(({ id }) => id === 'test-sedan')!.flipped).toBe(false);
   });
 
-  it('the Player who walks into the canal drowns, and Respawns on the nearest shore', async () => {
+  it('the Player who walks into the canal Drowns, and Respawns at the Hospital', async () => {
     // In a yard on the canal's southern bank, nearer its south bank's shore than any other.
     const game = await createGame(buildCity(startingIn(coralBay, palmGroveDefinition, { col: 15.5, row: 49.5 })));
     hold(game, NO_INPUT, 1);
@@ -119,9 +119,9 @@ describe('Coral Bay', () => {
     expect(game.snapshot().player.movement).toBe('drowning');
 
     game.drainEvents();
-    hold(game, NO_INPUT, 4);
+    hold(game, NO_INPUT, 10);
     const respawn = game.drainEvents().find(({ type }) => type === 'respawn');
-    expect(respawn).toMatchObject({ subject: 'player', landmark: 'canal-south-bank' });
+    expect(respawn).toMatchObject({ subject: 'player', landmark: 'heights-hospital-entrance' });
   });
 
   it("where Coral Heights' roads reach Ocean Strip, Ocean Strip's road goes on", () => {

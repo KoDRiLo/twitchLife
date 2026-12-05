@@ -112,6 +112,27 @@ describe('The hospital in Coral Heights', () => {
     for (const { position } of parked) expect(kindAt(position)).toBe('parking-lot');
   });
 
+  it('the Player Respawns after Death just outside its main entrance, on open ground, facing away from the doors', () => {
+    const spots = city.landmarks.filter(({ kind }) => kind === 'player-respawn');
+    expect(spots.map(({ name }) => name)).toEqual(['heights-hospital-entrance']);
+    const [spot] = spots;
+    const { at, heading } = hospital!.main;
+    const out = { x: -Math.sin(heading), z: -Math.cos(heading) };
+    const ahead = (spot!.position.x - at.x) * out.x + (spot!.position.z - at.z) * out.z;
+    const aside = Math.abs((spot!.position.x - at.x) * out.z - (spot!.position.z - at.z) * out.x);
+    expect(ahead).toBeGreaterThan(1);
+    expect(ahead).toBeLessThan(4);
+    expect(aside).toBeLessThan(0.5);
+    expect(spot!.heading).toBeCloseTo(heading);
+    expect(kindAt(spot!.position)).toBe('plaza');
+    // Nothing solid where they stand, at any height a Player takes up.
+    const inside = city.solids.filter(
+      ({ box: { center: c, halfExtents: h } }) =>
+        Math.abs(spot!.position.x - c.x) < h.x + 0.4 && Math.abs(spot!.position.z - c.z) < h.z + 0.4 && c.y - h.y < spot!.position.y + 1.8 && c.y + h.y > spot!.position.y + 0.05,
+    );
+    expect(inside).toEqual([]);
+  });
+
   it('has big shade trees on its lawns, their crowns clear of its walls, and no palms anywhere round it', () => {
     const inside = city.fixtures.filter(({ position }) => inGrounds(position));
     const trees = inside.filter(({ kind }) => kind === 'shade-tree');
