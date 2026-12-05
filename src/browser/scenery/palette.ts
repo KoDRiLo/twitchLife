@@ -148,7 +148,6 @@ export const PALETTE = {
     deckNeon: '#22e5ff',
     sign: '#1f6dff',
     signText: '#ffffff',
-    fence: '#2f3442',
   },
   /** The sidewalks' paving: the joints, and the stones' tints (lightened by the sidewalk colour beneath). */
   paving: { joint: '#8f7f92', stones: ['#d6c6d3', '#cbb9c8', '#e0d2dc', '#c4b1c2', '#d9cbd0'] },

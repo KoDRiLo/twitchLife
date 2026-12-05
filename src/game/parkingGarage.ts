@@ -20,7 +20,7 @@ export const PARKING_GARAGE = {
   parapet: { height: 1, thickness: 0.3 },
   column: { size: 0.6, every: 12 },
   ramp: { width: 6, length: 30, thickness: 0.35 },
-  fence: { height: 1.2, thickness: 0.12, inset: 0.24 },
+  fence: { height: 1.2, thickness: 0.25, inset: 0.2 },
 };
 
 /** How many decks a Parking Garage has over its ground floor: one under a roof, and the open roof deck over it. */
