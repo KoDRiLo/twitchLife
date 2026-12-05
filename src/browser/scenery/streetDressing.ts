@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { tileCentre, tileKindAt, type CityLayout, type TileKind } from '../../game/district';
+import { PARKING_BAY, tileCentre, tileKindAt, type CityLayout, type TileKind } from '../../game/district';
+import { groundDistance, type Vec3 } from '../../game/geometry';
 import { FIXTURE_SHAPES, PALM_KINDS, fixtureRotation, type Fixture } from '../../game/fixtures';
 import { PALETTE } from './palette';
 import { glowMaterial } from './helpers';
@@ -13,7 +14,7 @@ const BRIDGE_EDGE_LINE = { width: 0.15, inset: 0.35 };
 /** How far markings sit above what they are painted on (m), clear of it. */
 const PAINT_LIFT = 0.012;
 /** Parking bays on an open parking lot: painted lines either side of each parked Vehicle, and across its back. */
-const BAY = { width: 4.2, length: 6.4, line: 0.14 };
+const BAY = { ...PARKING_BAY, line: 0.14 };
 const LAMP_HEIGHT = FIXTURE_SHAPES['street-lamp'].height;
 
 interface Placement {
@@ -53,10 +54,7 @@ export function createStreetDressing(city: CityLayout): THREE.Group {
   const dashes: THREE.Matrix4[] = [];
   const bayLines: THREE.Matrix4[] = [];
   const bayEnds: THREE.Matrix4[] = [];
-  for (const { kind, position, heading = 0 } of city.landmarks) {
-    if (kind !== 'vehicle-parking' || tileKindAt(city, position) !== 'parking-lot') continue;
-    // A Parking Garage has its own bays painted on every level (see createParkingGarages).
-    if (city.parkingGarages.some(({ west, east, north, south }) => position.x > west && position.x < east && position.z > north && position.z < south)) continue;
+  const paintBay = (position: Vec3, heading: number) => {
     // In the bay's own frame the Vehicle faces -z; its sides are at ±x and its back at +z.
     const bay = new THREE.Matrix4().compose(
       new THREE.Vector3(position.x, position.y + PAINT_LIFT, position.z),
@@ -65,6 +63,15 @@ export function createStreetDressing(city: CityLayout): THREE.Group {
     );
     for (const side of [-1, 1]) bayLines.push(bay.clone().multiply(new THREE.Matrix4().makeTranslation((side * BAY.width) / 2, 0, 0)));
     bayEnds.push(bay.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, BAY.length / 2)));
+  };
+  for (const { position, heading } of city.parkingBays) paintBay(position, heading);
+  for (const { kind, position, heading = 0 } of city.landmarks) {
+    if (kind !== 'vehicle-parking' || tileKindAt(city, position) !== 'parking-lot') continue;
+    // A Parking Garage has its own bays painted on every level (see createParkingGarages).
+    if (city.parkingGarages.some(({ west, east, north, south }) => position.x > west && position.x < east && position.z > north && position.z < south)) continue;
+    // One in a painted row of bays is painted already.
+    if (city.parkingBays.some((bay) => groundDistance(bay.position, position) < BAY.width / 2)) continue;
+    paintBay(position, heading);
   }
 
   for (const district of city.districts) {

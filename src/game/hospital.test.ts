@@ -112,6 +112,20 @@ describe('The hospital in Coral Heights', () => {
     for (const { position } of parked) expect(kindAt(position)).toBe('parking-lot');
   });
 
+  it('has its car park marked out right across, a row of seven bays, each Vehicle parked there in one of them', () => {
+    const bays = coralHeights.parkingBays.filter(({ position }) => inGrounds(position));
+    expect(bays).toHaveLength(7);
+    for (const { position, heading } of bays) {
+      expect(kindAt(position)).toBe('parking-lot');
+      expect(heading).toBe(0);
+    }
+    const parked = coralHeights.landmarks.filter(({ kind, position }) => kind === 'vehicle-parking' && inGrounds(position));
+    for (const { position, heading } of parked) {
+      const bay = bays.find((bay) => Math.hypot(bay.position.x - position.x, bay.position.z - position.z) < 0.3);
+      expect(bay?.heading).toBe(heading);
+    }
+  });
+
   it('the Player Respawns after Death just outside its main entrance, on open ground, facing away from the doors', () => {
     const spots = city.landmarks.filter(({ kind }) => kind === 'player-respawn');
     expect(spots.map(({ name }) => name)).toEqual(['heights-hospital-entrance']);
