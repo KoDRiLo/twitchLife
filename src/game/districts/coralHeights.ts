@@ -84,8 +84,8 @@ export const coralHeights: DistrictDefinition = {
       passage: { from: { col: 4, row: 18 }, to: { col: 9, row: 20 } },
     },
   ],
-  // The hospital's small car park, a row of bays painted right across it, opening onto the street to its south.
-  parkingBays: [{ from: { col: 4, row: 23 }, to: { col: 9, row: 23 }, facing: 'north' }],
+  // The hospital's small car park, a row of bays painted right across it, the Vehicles in them facing the street to its south.
+  parkingBays: [{ from: { col: 4, row: 23 }, to: { col: 9, row: 23 }, facing: 'south' }],
   // Big shade trees on the hospital's lawns, their crowns well clear of its walls.
   trees: [
     { at: { col: 2, row: 4 }, scale: 1.15 },
@@ -133,8 +133,8 @@ export const coralHeights: DistrictDefinition = {
     { name: 'heights-hospital', kind: 'place', label: 'Лікарня', at: { col: 10.5, row: 13.5 } },
     // Where the Player Respawns after Death: under the canopy at the main entrance, facing away from the doors.
     { name: 'heights-hospital-entrance', kind: 'player-respawn', facing: 'east', at: { col: 10.4, row: 15 } },
-    { name: 'hospital-ambulance', kind: 'vehicle-parking', vehicle: 'ambulance', facing: 'north', at: { col: 5.1, row: 23 } },
-    { name: 'hospital-sedan', kind: 'vehicle-parking', vehicle: 'sedan', facing: 'north', at: { col: 7.9, row: 23 } },
+    { name: 'hospital-ambulance', kind: 'vehicle-parking', vehicle: 'ambulance', facing: 'south', at: { col: 5.1, row: 23 } },
+    { name: 'hospital-sedan', kind: 'vehicle-parking', vehicle: 'sedan', facing: 'south', at: { col: 7.9, row: 23 } },
     { name: 'heights-taxi-1', kind: 'vehicle-parking', vehicle: 'taxi', facing: 'east', at: { col: 18, row: 6.6 } },
     { name: 'heights-taxi-2', kind: 'vehicle-parking', vehicle: 'taxi', facing: 'west', at: { col: 35, row: 25.4 } },
     { name: 'heights-taxi-3', kind: 'vehicle-parking', vehicle: 'taxi', facing: 'south', at: { col: 32.4, row: 33 } },

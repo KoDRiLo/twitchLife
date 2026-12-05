@@ -117,7 +117,7 @@ describe('The hospital in Coral Heights', () => {
     expect(bays).toHaveLength(7);
     for (const { position, heading } of bays) {
       expect(kindAt(position)).toBe('parking-lot');
-      expect(heading).toBe(0);
+      expect(heading).toBe(Math.PI);
     }
     const parked = coralHeights.landmarks.filter(({ kind, position }) => kind === 'vehicle-parking' && inGrounds(position));
     for (const { position, heading } of parked) {
