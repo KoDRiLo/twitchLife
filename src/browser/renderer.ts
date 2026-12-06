@@ -22,6 +22,8 @@ import { seabedHeight } from '../game/water';
 import { createBuildings } from './scenery/buildings';
 import { createMall } from './scenery/mall';
 import { createHomes } from './scenery/home';
+import { createMansions } from './scenery/mansion';
+import { createGarageDoors } from './scenery/garageDoors';
 import { createDayAndNight } from './dayAndNight';
 import { createParkingGarages } from './scenery/parkingGarage';
 import { createHospitals } from './scenery/hospital';
@@ -105,6 +107,8 @@ const TEXTURED_GROUND: Partial<Record<SolidKind, { texture: 'paving' | 'tiles' |
   'shallow-water': { texture: 'sand', colour: PALETTE.surfaces['shallow-water'] },
   pier: { texture: 'planks', colour: '#ffffff' },
   park: { texture: 'grass', colour: PALETTE.surfaces.park },
+  lawn: { texture: 'grass', colour: PALETTE.surfaces.lawn },
+  pool: { texture: 'tiles', colour: PALETTE.surfaces.pool },
   concrete: { texture: 'concrete', colour: PALETTE.surfaces.concrete },
   quay: { texture: 'concrete', colour: PALETTE.surfaces.quay },
   field: { texture: 'grass', colour: PALETTE.surfaces.field },
@@ -208,6 +212,9 @@ export function createRenderer(
   const mall = createMall(city);
   const hospitals = createHospitals(city);
   const homes = createHomes(city);
+  const mansions = createMansions(city, assets.mansionProps);
+  const garageDoors = createGarageDoors(city);
+  scene.add(mansions.group, garageDoors.group);
   const clubs = createClubs(city, assets.clubProps);
   const policeStations = createPoliceStations(city, assets.policeStation);
   scene.add(policeStations.group);
@@ -257,6 +264,7 @@ export function createRenderer(
     ...checkpoints.obstacles,
     ...hospitals.obstacles,
     ...homes.obstacles,
+    ...mansions.obstacles,
     ...clubs.obstacles,
     ...policeStations.obstacles,
     ...parkingGarages.obstacles,
@@ -321,7 +329,7 @@ export function createRenderer(
       pedestrians.update(previous.pedestrians, current.pedestrians, alpha, seconds);
       props.update(current.props, seconds);
       pickups.update(current.pickups, seconds);
-      homes.update(current.garageDoors);
+      garageDoors.update(current.garageDoors);
       effects.update(seconds);
       shots.update(seconds);
 

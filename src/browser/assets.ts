@@ -21,10 +21,12 @@ const MODELS = {
   clubProps: 'models/club/club-props.glb',
   /** The Pickups' models (but the Pistol's, which is drawn in code), each named after its kind. */
   pickups: 'models/pickups/pickups.glb',
+  /** The Mansion's furnishings and its terraces' tables, chairs and loungers, each named after its kind. */
+  mansionProps: 'models/mansion/mansion-props.glb',
   /** The Police Station's building, its canopy, roof and flagpoles. */
   policeStation: 'models/police/police-station.glb',
 } as Record<
-  'player' | 'playerMoves' | 'pedestrianMale' | 'pedestrianFemale' | 'seaRocks' | 'anchor' | 'clubProps' | 'pickups' | 'policeStation' | VehicleKind,
+  'player' | 'playerMoves' | 'pedestrianMale' | 'pedestrianFemale' | 'seaRocks' | 'anchor' | 'clubProps' | 'mansionProps' | 'pickups' | 'policeStation' | VehicleKind,
   string
 >;
 

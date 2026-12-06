@@ -26,13 +26,18 @@ describe('Coral Bay', () => {
   const northEdge = (district: typeof oceanStrip) => district!.centre.z - district!.depth / 2;
   const southEdge = (district: typeof oceanStrip) => district!.centre.z + district!.depth / 2;
 
-  it('is Ocean Strip; Coral Heights and Palm Grove north of it; Pelican Docks south of it; the Player in Ocean Strip', () => {
-    expect(city.districts.map(({ name }) => name)).toEqual(['Ocean Strip', 'Coral Heights', 'Pelican Docks', 'Palm Grove']);
+  it('is Ocean Strip; Coral Heights and Palm Grove north of it, Sunset Hills west of Palm Grove; Pelican Docks south of it; the Player in Ocean Strip', () => {
+    expect(city.districts.map(({ name }) => name)).toEqual(['Ocean Strip', 'Coral Heights', 'Pelican Docks', 'Palm Grove', 'Sunset Hills']);
     expect(oceanStrip!.landmarks).toContainEqual(playerStart(city));
     expect(coralHeights!.centre.z + coralHeights!.depth / 2).toBeCloseTo(oceanStrip!.centre.z - oceanStrip!.depth / 2);
     expect(northEdge(pelicanDocks)).toBeCloseTo(southEdge(oceanStrip));
     expect(southEdge(palmGrove)).toBeCloseTo(northEdge(coralHeights));
     expect(city.bounds.north).toBeCloseTo(northEdge(palmGrove));
+    // Sunset Hills: against Palm Grove's west side, along its north end, north of the canal.
+    const sunsetHills = city.districts[4]!;
+    expect(sunsetHills.centre.x + sunsetHills.width / 2).toBeCloseTo(palmGrove!.centre.x - palmGrove!.width / 2);
+    expect(northEdge(sunsetHills)).toBeCloseTo(northEdge(palmGrove));
+    expect(southEdge(sunsetHills)).toBeLessThan(northEdge(palmGrove) + 30 * 6 + 0.01);
     expect(city.bounds.south).toBeCloseTo(southEdge(pelicanDocks));
   });
 

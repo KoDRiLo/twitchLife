@@ -29,6 +29,8 @@ const SOLID_COLOURS: Partial<Record<SolidKind, string>> = {
   hospital: PALETTE.plan.hospital,
   'hospital-canopy': PALETTE.plan.hospital,
   home: PALETTE.plan.home,
+  mansion: PALETTE.plan.mansion,
+  hedge: PALETTE.plan.hedge,
   lighthouse: PALETTE.lighthouse.red,
   'ship-hull': PALETTE.ship.hull,
   'ship-bridge': PALETTE.ship.bridge,

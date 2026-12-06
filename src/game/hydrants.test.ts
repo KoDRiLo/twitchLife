@@ -12,7 +12,8 @@ describe('Fire hydrants', () => {
   it('stand in every District, a good way apart', () => {
     for (const district of city.districts) {
       const own = district.landmarks.filter(({ prop }) => prop === 'hydrant');
-      expect(own.length, district.name).toBeGreaterThan(8);
+      // Sunset Hills has only its one short street, past the Mansion.
+      expect(own.length, district.name).toBeGreaterThan(district.name === 'Sunset Hills' ? 2 : 8);
     }
     for (const hydrant of hydrants) {
       for (const other of hydrants) if (other !== hydrant) expect(groundDistance(other.position, hydrant.position)).toBeGreaterThan(30);

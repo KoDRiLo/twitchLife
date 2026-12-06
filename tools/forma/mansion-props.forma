@@ -1,0 +1,122 @@
+# The Mansion's furnishings and its terraces' tables, chairs, sunshades and loungers, each its own group, at the size
+# of its solid in the game (src/game/mansion.ts, MANSION's HEIGHTS): standing on z=0, centred on x and y, its front
+# (a seat, the foot of a bed, the cook's side of a counter) towards -y. A patio table's sunshade stands over it.
+# Metres, Z-up (the GLB comes out Y-up, the front towards +Z).
+
+# Sofa: 2.8 long, 0.95 deep, 0.85 high. Cream linen on a low dark plinth, three cushions, two grey ones to lean on.
+sofa_body = box(2.8, 0.95, 0.42) | align_z0(0.06) | bevel(vertical, 0.05) | add(box(2.8, 0.25, 0.85) | align_z0(0.06) | move(0, 0.35, 0) | bevel(top_rim, 0.08)) | add(box(0.22, 0.95, 0.62) | align_z0(0.06) | move(-1.29, 0, 0) | bevel(top_rim, 0.06)) | add(box(0.22, 0.95, 0.62) | align_z0(0.06) | move(1.29, 0, 0) | bevel(top_rim, 0.06)) | mat("linen", color=(0.92, 0.88, 0.8), roughness=0.95)
+sofa_plinth = box(2.7, 0.85, 0.06) | align_z0(0) | mat("dark-wood", color=(0.2, 0.13, 0.08), roughness=0.6)
+sofa_cushions = box(0.78, 0.65, 0.12) | move(-0.8, -0.08, 0.52) | add(box(0.78, 0.65, 0.12) | move(0, -0.08, 0.52)) | add(box(0.78, 0.65, 0.12) | move(0.8, -0.08, 0.52)) | bevel(top_rim, 0.04) | mat("linen-light", color=(0.97, 0.95, 0.9), roughness=0.95)
+sofa_pillows = box(0.45, 0.14, 0.4) | rot(-12, 0, 0) | move(-0.9, 0.12, 0.75) | add(box(0.45, 0.14, 0.4) | rot(-12, 0, 0) | move(0.9, 0.12, 0.75)) | bevel(all, 0.05) | mat("pillow-grey", color=(0.45, 0.5, 0.56), roughness=0.95)
+sofa = group("sofa", ["sofa_body", "sofa_plinth", "sofa_cushions", "sofa_pillows"])
+
+# Armchair: 0.95 square, 0.85 high. The sofa's linen, one seat.
+armchair_body = box(0.95, 0.95, 0.42) | align_z0(0.06) | bevel(vertical, 0.05) | add(box(0.95, 0.22, 0.85) | align_z0(0.06) | move(0, 0.365, 0) | bevel(top_rim, 0.08)) | add(box(0.16, 0.95, 0.6) | align_z0(0.06) | move(-0.395, 0, 0) | bevel(top_rim, 0.05)) | add(box(0.16, 0.95, 0.6) | align_z0(0.06) | move(0.395, 0, 0) | bevel(top_rim, 0.05)) | mat("linen", color=(0.92, 0.88, 0.8), roughness=0.95)
+armchair_seat = box(0.6, 0.68, 0.12) | move(0, -0.08, 0.52) | bevel(top_rim, 0.04) | mat("linen-light", color=(0.97, 0.95, 0.9), roughness=0.95)
+armchair_plinth = box(0.9, 0.85, 0.06) | align_z0(0) | mat("dark-wood", color=(0.2, 0.13, 0.08), roughness=0.6)
+armchair = group("armchair", ["armchair_body", "armchair_seat", "armchair_plinth"])
+
+# Low table: 1.6 long, 0.9 deep, 0.42 high. A white marble top on a dark wooden frame.
+coffee_frame = box(1.5, 0.8, 0.36) | align_z0(0) | shell(0.05, open_top=true) | mat("dark-wood", color=(0.2, 0.13, 0.08), roughness=0.6)
+coffee_top = box(1.6, 0.9, 0.06) | align_z0(0.36) | bevel(vertical, 0.04) | mat("marble", color=(0.95, 0.95, 0.94), roughness=0.2)
+coffee_bowl = revolve([(0, 0), (0.18, 0), (0.22, 0.08), (0, 0.08)]) | move(0.3, 0, 0.42) | mat("brass", color=(0.85, 0.65, 0.3), metallic=0.9, roughness=0.3)
+coffee_table = group("coffee-table", ["coffee_frame", "coffee_top", "coffee_bowl"])
+
+# Television: 2.6 long, 0.5 deep, 1.5 high. A long low cabinet, a big thin screen standing on it, softly lit.
+tv_cabinet = box(2.6, 0.5, 0.5) | align_z0(0) | bevel(vertical, 0.02) | mat("walnut", color=(0.35, 0.22, 0.13), roughness=0.5)
+tv_doors = box(0.6, 0.02, 0.36) | move(-0.9, -0.255, 0.25) | add(box(0.6, 0.02, 0.36) | move(-0.3, -0.255, 0.25)) | add(box(0.6, 0.02, 0.36) | move(0.3, -0.255, 0.25)) | add(box(0.6, 0.02, 0.36) | move(0.9, -0.255, 0.25)) | mat("walnut-light", color=(0.45, 0.3, 0.18), roughness=0.5)
+tv_frame = box(2.1, 0.06, 1.0) | align_z0(0.5) | mat("black-gloss", color=(0.02, 0.02, 0.03), roughness=0.2, metallic=0.4)
+tv_screen = box(2.0, 0.01, 0.9) | move(0, -0.035, 1.0) | mat("screen", color=(0.1, 0.25, 0.45), emissive=(0.2, 0.45, 0.8), roughness=0.1)
+tv_stand = group("tv-stand", ["tv_cabinet", "tv_doors", "tv_frame", "tv_screen"])
+
+# Dining table: 4 long, 1.4 wide, 0.76 high. A long oak top on two dark trestles.
+dining_top = box(4, 1.4, 0.06) | align_z0(0.7) | bevel(vertical, 0.03) | mat("oak", color=(0.68, 0.5, 0.32), roughness=0.55)
+dining_legs = box(0.12, 1.1, 0.7) | align_z0(0) | move(-1.6, 0, 0) | add(box(0.12, 1.1, 0.7) | align_z0(0) | move(1.6, 0, 0)) | add(box(3.2, 0.1, 0.1) | move(0, 0, 0.2)) | mat("dark-wood", color=(0.2, 0.13, 0.08), roughness=0.6)
+dining_vase = revolve([(0, 0), (0.08, 0), (0.12, 0.15), (0.05, 0.3), (0.06, 0.35), (0, 0.35)]) | move(0, 0, 0.76) | mat("vase", color=(0.85, 0.9, 0.95), roughness=0.15)
+dining_flowers = sphere(0.14) | move(0, 0, 1.2) | mat("flowers", color=(0.95, 0.4, 0.55), roughness=0.9)
+dining_table = group("dining-table", ["dining_top", "dining_legs", "dining_vase", "dining_flowers"])
+
+# Dining chair: 0.5 square, 0.95 high. A wooden frame, a grey seat and back, its back away from the table (+y).
+chair_frame = box(0.04, 0.04, 0.45) | align_z0(0) | move(-0.21, -0.21, 0) | add(box(0.04, 0.04, 0.45) | align_z0(0) | move(0.21, -0.21, 0)) | add(box(0.04, 0.04, 0.95) | align_z0(0) | move(-0.21, 0.21, 0)) | add(box(0.04, 0.04, 0.95) | align_z0(0) | move(0.21, 0.21, 0)) | mat("oak", color=(0.68, 0.5, 0.32), roughness=0.55)
+chair_seat = box(0.5, 0.48, 0.07) | align_z0(0.45) | bevel(top_rim, 0.02) | add(box(0.46, 0.05, 0.4) | align_z0(0.53) | move(0, 0.21, 0) | bevel(all, 0.02)) | mat("upholstery-grey", color=(0.5, 0.52, 0.55), roughness=0.9)
+dining_chair = group("dining-chair", ["chair_frame", "chair_seat"])
+
+# Kitchen counter: 7.5 long, 0.7 deep, 0.92 high. White cabinets under a dark stone top, a sink and a hob in it, tall
+# cabinets at the ends.
+counter_body = box(7.5, 0.66, 0.86) | align_z0(0) | move(0, 0.02, 0) | mat("lacquer-white", color=(0.95, 0.95, 0.96), roughness=0.3)
+counter_top = box(7.5, 0.7, 0.06) | align_z0(0.86) | mat("granite-dark", color=(0.12, 0.12, 0.14), roughness=0.25)
+counter_lines = box(7.4, 0.01, 0.01) | move(0, -0.315, 0.6) | add(box(0.01, 0.01, 0.8) | move(-1.85, -0.315, 0.43)) | add(box(0.01, 0.01, 0.8) | move(0, -0.315, 0.43)) | add(box(0.01, 0.01, 0.8) | move(1.85, -0.315, 0.43)) | mat("handle-steel", color=(0.7, 0.7, 0.72), metallic=0.9, roughness=0.3)
+counter_sink = box(0.6, 0.4, 0.02) | move(-1.2, 0, 0.925) | mat("steel", color=(0.75, 0.76, 0.78), metallic=0.9, roughness=0.25)
+counter_tap = arc_tube(center=(-1.2, 0.22, 0.92), rx=0.12, rz=0.3, start=0, end=180, r=0.015) | rot(0, 0, 90) | mat("steel", color=(0.75, 0.76, 0.78), metallic=0.9, roughness=0.25)
+counter_hob = box(0.7, 0.45, 0.01) | move(1.4, 0, 0.925) | mat("hob", color=(0.02, 0.02, 0.02), roughness=0.1)
+counter = group("kitchen-counter", ["counter_body", "counter_top", "counter_lines", "counter_sink", "counter_tap", "counter_hob"])
+
+# Kitchen island: 3.5 long, 1 deep, 0.92 high. The counter's white under a white marble top, a bowl of lemons on it.
+island_body = box(3.3, 0.9, 0.86) | align_z0(0) | mat("lacquer-white", color=(0.95, 0.95, 0.96), roughness=0.3)
+island_top = box(3.5, 1, 0.06) | align_z0(0.86) | bevel(vertical, 0.02) | mat("marble", color=(0.95, 0.95, 0.94), roughness=0.2)
+island_bowl = revolve([(0, 0), (0.15, 0), (0.2, 0.08), (0, 0.08)]) | move(0.8, 0, 0.92) | mat("brass", color=(0.85, 0.65, 0.3), metallic=0.9, roughness=0.3)
+island_lemons = sphere(0.05) | move(0.77, 0.02, 1.0) | add(sphere(0.05) | move(0.85, -0.03, 1.0)) | add(sphere(0.05) | move(0.82, 0.06, 1.02)) | mat("lemon", color=(0.98, 0.85, 0.2), roughness=0.6)
+kitchen_island = group("kitchen-island", ["island_body", "island_top", "island_bowl", "island_lemons"])
+
+# Double bed: 2.1 wide, 2.3 long, 1 high to its headboard's top (at +y). White sheets, a grey throw at its foot, pillows.
+bed_frame = box(2.1, 2.2, 0.3) | align_z0(0) | move(0, -0.05, 0) | bevel(vertical, 0.04) | mat("walnut", color=(0.35, 0.22, 0.13), roughness=0.5)
+bed_head = box(2.1, 0.1, 1) | align_z0(0) | move(0, 1.1, 0) | bevel(top_rim, 0.04) | mat("headboard", color=(0.55, 0.52, 0.6), roughness=0.95)
+bed_mattress = box(2, 2.05, 0.25) | align_z0(0.3) | move(0, -0.05, 0) | bevel(top_rim, 0.06) | mat("sheets", color=(0.98, 0.98, 0.98), roughness=0.9)
+bed_throw = box(2.04, 0.6, 0.27) | align_z0(0.3) | move(0, -0.8, 0.01) | bevel(top_rim, 0.05) | mat("throw", color=(0.35, 0.38, 0.45), roughness=0.95)
+bed_pillows = box(0.7, 0.4, 0.15) | move(-0.45, 0.75, 0.62) | add(box(0.7, 0.4, 0.15) | move(0.45, 0.75, 0.62)) | bevel(all, 0.06) | mat("sheets", color=(0.98, 0.98, 0.98), roughness=0.9)
+double_bed = group("double-bed", ["bed_frame", "bed_head", "bed_mattress", "bed_throw", "bed_pillows"])
+
+# Nightstand: 0.5 wide, 0.45 deep, 0.55 high. A walnut box with a drawer, a little lamp glowing on it.
+nightstand_box = box(0.5, 0.45, 0.45) | align_z0(0) | bevel(vertical, 0.02) | mat("walnut", color=(0.35, 0.22, 0.13), roughness=0.5)
+nightstand_drawer = box(0.4, 0.01, 0.15) | move(0, -0.23, 0.32) | mat("walnut-light", color=(0.45, 0.3, 0.18), roughness=0.5)
+nightstand_lamp = cyl(0.04, 0.05) | align_z0(0.45) | add(cone(0.09, 0.06, 0.06) | align_z0(0.5)) | mat("lamp-shade", color=(1, 0.92, 0.75), emissive=(1, 0.8, 0.5))
+nightstand = group("nightstand", ["nightstand_box", "nightstand_drawer", "nightstand_lamp"])
+
+# Wardrobe: 3.5 long, 0.6 deep, 2.3 high. Tall white doors with slim brass handles.
+wardrobe_body = box(3.5, 0.6, 2.3) | align_z0(0) | mat("lacquer-white", color=(0.95, 0.95, 0.96), roughness=0.3)
+wardrobe_lines = box(0.01, 0.01, 2.2) | move(-0.875, -0.305, 1.15) | add(box(0.01, 0.01, 2.2) | move(0, -0.305, 1.15)) | add(box(0.01, 0.01, 2.2) | move(0.875, -0.305, 1.15)) | mat("shadow", color=(0.5, 0.5, 0.52), roughness=0.6)
+wardrobe_handles = box(0.02, 0.03, 0.4) | move(-0.08, -0.31, 1.1) | add(box(0.02, 0.03, 0.4) | move(0.08, -0.31, 1.1)) | add(box(0.02, 0.03, 0.4) | move(-0.96, -0.31, 1.1)) | add(box(0.02, 0.03, 0.4) | move(0.96, -0.31, 1.1)) | mat("brass", color=(0.85, 0.65, 0.3), metallic=0.9, roughness=0.3)
+wardrobe = group("wardrobe", ["wardrobe_body", "wardrobe_lines", "wardrobe_handles"])
+
+# Desk: 1.6 long, 0.7 deep, 0.76 high. An oak top on slim black legs, a laptop open on it.
+desk_top = box(1.6, 0.7, 0.04) | align_z0(0.72) | mat("oak", color=(0.68, 0.5, 0.32), roughness=0.55)
+desk_legs = box(0.04, 0.04, 0.72) | align_z0(0) | move(-0.76, -0.31, 0) | add(box(0.04, 0.04, 0.72) | align_z0(0) | move(0.76, -0.31, 0)) | add(box(0.04, 0.04, 0.72) | align_z0(0) | move(-0.76, 0.31, 0)) | add(box(0.04, 0.04, 0.72) | align_z0(0) | move(0.76, 0.31, 0)) | mat("black-metal", color=(0.05, 0.05, 0.06), metallic=0.6, roughness=0.4)
+desk_laptop = box(0.36, 0.25, 0.015) | move(0, -0.05, 0.77) | add(box(0.36, 0.015, 0.24) | rot(-15, 0, 0) | move(0, 0.1, 0.88)) | mat("aluminium", color=(0.75, 0.76, 0.8), metallic=0.8, roughness=0.3)
+desk = group("desk", ["desk_top", "desk_legs", "desk_laptop"])
+
+# Bathtub: 2.6 long, 1.1 wide, 0.6 high. A white freestanding tub, its water pale blue, a chrome tap at one end.
+tub_body = box(2.6, 1.1, 0.6) | align_z0(0) | bevel(vertical, 0.4, segs=4) | shell(0.08, open_top=true) | mat("enamel", color=(0.98, 0.98, 1), roughness=0.15)
+tub_water = box(2.4, 0.9, 0.02) | bevel(vertical, 0.32, segs=4) | move(0, 0, 0.45) | mat("bath-water", color=(0.6, 0.85, 0.95), alpha=0.6, roughness=0.05)
+tub_tap = cyl(0.025, 0.9) | align_z0(0) | move(1.4, 0, 0) | add(box(0.16, 0.03, 0.03) | move(1.33, 0, 0.88)) | mat("chrome", color=(0.85, 0.85, 0.9), metallic=0.95, roughness=0.15)
+bathtub = group("bathtub", ["tub_body", "tub_water", "tub_tap"])
+
+# Plant: 0.6 square, 1.5 high. A tall white pot, a leafy bush on a stem.
+plant_pot = revolve([(0, 0), (0.22, 0), (0.28, 0.55), (0, 0.55)]) | mat("pot", color=(0.95, 0.94, 0.92), roughness=0.4)
+plant_stem = cyl(0.025, 0.5) | align_z0(0.5) | mat("stem", color=(0.3, 0.22, 0.14), roughness=0.8)
+plant_leaves = sphere(0.3) | scale(1, 1, 1.25) | move(0, 0, 1.12) | add(sphere(0.2) | move(0.12, 0.08, 1.38)) | add(sphere(0.18) | move(-0.14, -0.06, 0.95)) | mat("leaves", color=(0.2, 0.5, 0.22), roughness=0.9)
+plant = group("plant", ["plant_pot", "plant_stem", "plant_leaves"])
+
+# Patio table: 1.2 across, 0.74 high; over it, on its pole, a sunshade 3 across, its canopy's edge 2.25 high.
+patio_top = cyl(0.6, 0.04, segs=48) | align_z0(0.7) | mat("teak", color=(0.62, 0.42, 0.24), roughness=0.6)
+patio_legs = cyl(0.04, 0.7) | align_z0(0) | add(cyl(0.3, 0.03) | align_z0(0)) | mat("black-metal", color=(0.05, 0.05, 0.06), metallic=0.6, roughness=0.4)
+patio_pole = cyl(0.025, 2.0) | align_z0(0.74) | mat("teak", color=(0.62, 0.42, 0.24), roughness=0.6)
+patio_canopy = revolve([(0, 2.75), (1.5, 2.25), (1.5, 2.2), (0, 2.68)], segs=8) | mat("canvas", color=(0.97, 0.96, 0.92), roughness=0.95, double_sided=true)
+patio_valance = cyl(1.5, 0.12, segs=8) | shell(0.01, open_top=true) | align_z0(2.1) | mat("canvas-stripe", color=(0.1, 0.55, 0.6), roughness=0.95, double_sided=true)
+patio_table = group("patio-table", ["patio_top", "patio_legs", "patio_pole", "patio_canopy", "patio_valance"])
+
+# Patio chair: 0.56 square, 0.85 high. A teak frame, a white cushion, its back away from the table (+y).
+pchair_frame = box(0.05, 0.05, 0.42) | align_z0(0) | move(-0.24, -0.24, 0) | add(box(0.05, 0.05, 0.42) | align_z0(0) | move(0.24, -0.24, 0)) | add(box(0.05, 0.05, 0.85) | align_z0(0) | move(-0.24, 0.24, 0)) | add(box(0.05, 0.05, 0.85) | align_z0(0) | move(0.24, 0.24, 0)) | add(box(0.53, 0.04, 0.3) | align_z0(0.5) | move(0, 0.25, 0)) | add(box(0.04, 0.5, 0.04) | move(-0.25, 0, 0.62)) | add(box(0.04, 0.5, 0.04) | move(0.25, 0, 0.62)) | mat("teak", color=(0.62, 0.42, 0.24), roughness=0.6)
+pchair_cushion = box(0.5, 0.5, 0.08) | align_z0(0.42) | bevel(top_rim, 0.03) | mat("cushion-white", color=(0.97, 0.96, 0.92), roughness=0.95)
+patio_chair = group("patio-chair", ["pchair_frame", "pchair_cushion"])
+
+# Sun lounger: 0.75 wide, 2 long, 0.45 high to its seat (its back raised at +y, to 0.9). Teak slats, a white mattress.
+lounger_frame = box(0.75, 2, 0.08) | align_z0(0.25) | add(box(0.06, 0.06, 0.25) | align_z0(0) | move(-0.33, -0.9, 0)) | add(box(0.06, 0.06, 0.25) | align_z0(0) | move(0.33, -0.9, 0)) | add(box(0.06, 0.06, 0.25) | align_z0(0) | move(-0.33, 0.9, 0)) | add(box(0.06, 0.06, 0.25) | align_z0(0) | move(0.33, 0.9, 0)) | mat("teak", color=(0.62, 0.42, 0.24), roughness=0.6)
+lounger_mattress = box(0.7, 1.3, 0.1) | align_z0(0.33) | move(0, -0.33, 0) | bevel(top_rim, 0.03) | add(box(0.7, 0.62, 0.1) | rot(-40, 0, 0) | move(0, 0.62, 0.58) | bevel(top_rim, 0.03)) | mat("cushion-white", color=(0.97, 0.96, 0.92), roughness=0.95)
+lounger_towel = box(0.5, 0.5, 0.02) | move(0, -0.55, 0.44) | mat("towel", color=(0.1, 0.55, 0.6), roughness=0.95)
+sun_lounger = group("sun-lounger", ["lounger_frame", "lounger_mattress", "lounger_towel"])
+
+# Outdoor sofa: 3 long, 1 deep, 0.75 high. A low teak frame, deep white cushions, teal pillows.
+osofa_frame = box(3, 1, 0.3) | align_z0(0.05) | add(box(3, 0.12, 0.75) | align_z0(0) | move(0, 0.44, 0)) | add(box(0.12, 1, 0.55) | align_z0(0) | move(-1.44, 0, 0)) | add(box(0.12, 1, 0.55) | align_z0(0) | move(1.44, 0, 0)) | mat("teak", color=(0.62, 0.42, 0.24), roughness=0.6)
+osofa_cushions = box(2.7, 0.8, 0.14) | align_z0(0.35) | move(0, -0.05, 0) | bevel(top_rim, 0.04) | add(box(2.7, 0.15, 0.35) | align_z0(0.45) | move(0, 0.3, 0) | bevel(all, 0.05)) | mat("cushion-white", color=(0.97, 0.96, 0.92), roughness=0.95)
+osofa_pillows = box(0.45, 0.14, 0.38) | rot(-12, 0, 0) | move(-1, 0.15, 0.65) | add(box(0.45, 0.14, 0.38) | rot(-12, 0, 0) | move(1, 0.15, 0.65)) | bevel(all, 0.05) | mat("towel", color=(0.1, 0.55, 0.6), roughness=0.95)
+outdoor_sofa = group("outdoor-sofa", ["osofa_frame", "osofa_cushions", "osofa_pillows"])

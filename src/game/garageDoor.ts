@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { groundDistance, type Vec3 } from './geometry';
 import { HOME, type Home } from './home';
+import type { Mansion } from './mansion';
 import { STEP_SECONDS } from './model';
 
 /**
@@ -11,25 +12,42 @@ import { STEP_SECONDS } from './model';
  */
 export const GARAGE_DOOR = { reach: 8, above: 2, seconds: 1.5, clear: 3, thickness: 0.05 };
 
+/** A garage door's doorway: the middle of its foot, on the wall's outer face (it looks south), how wide and high. */
+export interface GarageDoorway {
+  x: number;
+  y: number;
+  z: number;
+  width: number;
+  height: number;
+}
+
 /** The garage doors: each opens as the Player comes near and shuts as they go away; shut, it is solid. */
 export interface GarageDoors {
   /** One step: `player` is where the Player is (or their Vehicle's seat), `vehicles` where every Vehicle is. */
   step(player: Vec3, vehicles: Vec3[]): void;
-  /** How far each Home's garage door is open, in the order of the homes: 0 shut, 1 all the way up. */
+  /** How far each garage door is open, in the order of garageDoorways: 0 shut, 1 all the way up. */
   snapshot(): number[];
 }
 
 /** Where a Home's garage door is: the middle of its doorway along the front wall, at the floor, and the wall's outer face. */
-export function garageDoorway({ garageDoor, floor, garage }: Home) {
+export function garageDoorway({ garageDoor, floor, garage }: Home): GarageDoorway {
   const south = garage.center.z + garage.halfExtents.z;
   return { x: (garageDoor.from + garageDoor.to) / 2, y: floor, z: south, width: garageDoor.to - garageDoor.from, height: garageDoor.height };
 }
 
-/** The Homes' garage doors in `world`, all shut. */
-export function createGarageDoors(world: RAPIER.World, homes: Home[]): GarageDoors {
-  const doors = homes.map((home) => {
-    const doorway = garageDoorway(home);
-    const z = doorway.z - HOME.wall / 4;
+/** Every garage door in the City, in order: each Home's, then each Mansion's from west to east. */
+export const garageDoorways = ({ homes, mansions }: { homes: Home[]; mansions: Mansion[] }): GarageDoorway[] => [
+  ...homes.map(garageDoorway),
+  ...mansions.flatMap(({ garageDoors }) => garageDoors),
+];
+
+/** How far into its wall (m, from the outer face) a garage door hangs. */
+export const GARAGE_DOOR_INSET = HOME.wall / 4;
+
+/** The garage doors of `doorways` in `world`, all shut. */
+export function createGarageDoors(world: RAPIER.World, doorways: GarageDoorway[]): GarageDoors {
+  const doors = doorways.map((doorway) => {
+    const z = doorway.z - GARAGE_DOOR_INSET;
     const collider = world.createCollider(
       RAPIER.ColliderDesc.cuboid(doorway.width / 2, doorway.height / 2, GARAGE_DOOR.thickness / 2).setTranslation(doorway.x, doorway.y + doorway.height / 2, z),
     );

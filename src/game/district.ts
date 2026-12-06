@@ -14,6 +14,7 @@ import {
 import { PALM_KINDS, placeFixtures, type Fixture } from './fixtures';
 import { homeSolids, placeHome, type Home, type HomeDefinition } from './home';
 import { clubSolids, placeClub, type Club, type ClubDefinition } from './club';
+import { MANSION, mansionParts, mansionSolids, placeMansion, type Mansion, type MansionDefinition } from './mansion';
 import { placePoliceStation, policeStationParts, type PoliceStation, type PoliceStationDefinition } from './policeStation';
 import { garageLevelTop, parkingGarageParts, placeParkingGarage, type ParkingGarage, type ParkingGarageDefinition } from './parkingGarage';
 import { placeShip, shipSolids, type Ship, type ShipDefinition } from './ship';
@@ -34,6 +35,8 @@ const SURFACE_BY_CODE = {
   L: 'parking-lot',
   '-': 'sidewalk',
   p: 'park',
+  l: 'lawn',
+  b: 'pool',
   '=': 'promenade',
   o: 'plaza',
   f: 'field',
@@ -86,6 +89,8 @@ export type SolidKind =
   | 'hospital-canopy'
   | 'home'
   | 'club'
+  | 'mansion'
+  | 'hedge'
   | 'police-station'
   | 'parking-garage'
   | 'pier-railing'
@@ -141,6 +146,8 @@ export interface DistrictDefinition {
   home?: HomeDefinition;
   /** A Club, on open ground (see CLUB). */
   club?: ClubDefinition;
+  /** A Mansion in its grounds: its house and garage on paving, its pool on pool tiles (see MANSION). */
+  mansion?: MansionDefinition;
   /** A Police Station on a whole block of open ground (see POLICE_STATION). */
   policeStation?: PoliceStationDefinition;
   /** A Parking Garage over its parking lot (see PARKING_GARAGE). */
@@ -155,7 +162,7 @@ export interface DistrictDefinition {
   chainLinkFences?: ChainLinkFenceDefinition[];
   /** Boulders set by hand, besides those strewn over its rocky shores. */
   boulders?: BoulderDefinition[];
-  /** Big broadleaf trees set by hand (a shade tree's size times `scale`): no palms grow where a concrete fence runs round. */
+  /** Big broadleaf trees set by hand on parks and lawns (a shade tree's size times `scale`): no palms grow where a concrete fence runs round. */
   trees?: { at: { col: number; row: number }; scale: number }[];
   /**
    * Concrete fences, each round a block of tiles from one corner to the other (whole tile units), along its edge just
@@ -348,6 +355,8 @@ export interface WorldLayout {
   homes: Home[];
   /** The Club, if there is one here (see clubSolids). */
   clubs: Club[];
+  /** The Mansion, if there is one here (see mansionParts). */
+  mansions: Mansion[];
   /** The Police Station, if there is one here (see policeStationParts). */
   policeStations: PoliceStation[];
   /** The Parking Garages (see parkingGarageParts). */
@@ -533,6 +542,9 @@ export const SURFACE_TOP: Record<SurfaceKind, number> = {
   beach: 0,
   sidewalk: 0.15,
   park: 0.15,
+  lawn: 0.15,
+  // A swimming pool's floor, under the paving round it: its water stands to the Player's chest (see MANSION).
+  pool: -1.25,
   promenade: 0.15,
   plaza: 0.15,
   field: 0,
@@ -711,6 +723,7 @@ export function buildCity(definition: CityDefinition): CityLayout {
     hospitals: districts.flatMap(({ hospitals }) => hospitals),
     homes: districts.flatMap(({ homes }) => homes),
     clubs: districts.flatMap(({ clubs }) => clubs),
+    mansions: districts.flatMap(({ mansions }) => mansions),
     policeStations: districts.flatMap(({ policeStations }) => policeStations),
     parkingGarages: districts.flatMap(({ parkingGarages }) => parkingGarages),
     parkingBays: districts.flatMap(({ parkingBays }) => parkingBays),
@@ -906,6 +919,11 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
   solids.push(...homes.flatMap(homeSolids).map((box): Solid => ({ kind: 'home', box })));
   const clubs = definition.club ? [placeDistrictClub(definition.club, tiles, { toX, toZ }, fail)] : [];
   solids.push(...clubs.flatMap(clubSolids).map((box): Solid => ({ kind: 'club', box })));
+  const mansions = definition.mansion ? [placeDistrictMansion(definition.mansion, tiles, { toX, toZ }, fail)] : [];
+  for (const mansion of mansions) {
+    solids.push(...mansionSolids(mansion).map((box): Solid => ({ kind: 'mansion', box })));
+    solids.push(...mansionParts(mansion).hedge.map((box): Solid => ({ kind: 'hedge', box })));
+  }
   const policeStations = definition.policeStation ? [placeDistrictPoliceStation(definition.policeStation, tiles, { toX, toZ }, fail)] : [];
   for (const station of policeStations) {
     const { building, fence } = policeStationParts(station);
@@ -1012,6 +1030,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     hospitals,
     homes,
     clubs,
+    mansions,
     policeStations,
     parkingGarages,
     parkingBays,
@@ -1050,7 +1069,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
   const trees = (definition.trees ?? []).map(({ at, scale }, index): Fixture => {
     const tile = tiles[Math.floor(at.row)]?.[Math.floor(at.col)];
     const ground = tile && groundOf(tile);
-    if (!ground || ground.on || ground.water || ground.kind !== 'park') return fail(`tree ${index} must stand on a park`);
+    if (!ground || ground.on || ground.water || (ground.kind !== 'park' && ground.kind !== 'lawn')) return fail(`tree ${index} must stand on a park or a lawn`);
     const yaw = ((at.col * 5.7 + at.row * 2.3) % 1) * Math.PI * 2;
     return { kind: 'shade-tree', position: { x: toX(at.col), y: ground.top, z: toZ(at.row) }, yaw, tilt: 0, scale };
   });
@@ -1263,6 +1282,39 @@ function placeDistrictHome(definition: HomeDefinition, tiles: Tile[][], at: { to
 function placeDistrictClub(definition: ClubDefinition, tiles: Tile[][], at: { toX: (col: number) => number; toZ: (row: number) => number }, fail: (problem: string) => never): Club {
   const { west, east, north, south, floor } = openGround('Club', definition, tiles, at, fail);
   return placeClub(west, east, north, south, floor);
+}
+
+/**
+ * The Mansion on its tiles: its grounds whole tiles inside the District, its house and garage on paving (plaza), its pool
+ * on pool tiles exactly, all of them; nothing of it on the road or in water.
+ */
+function placeDistrictMansion(
+  definition: MansionDefinition,
+  tiles: Tile[][],
+  { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
+  fail: (problem: string) => never,
+): Mansion {
+  const { from, to } = definition;
+  const [c0, c1, r0, r1] = [Math.min(from.col, to.col), Math.max(from.col, to.col), Math.min(from.row, to.row), Math.max(from.row, to.row)];
+  if (![c0, c1, r0, r1].every(Number.isInteger) || c0 < 0 || r0 < 0 || c1 > (tiles[0]?.length ?? 0) || r1 > tiles.length) {
+    fail('the Mansion must stand on whole tiles inside the District');
+  }
+  const tileSize = toX(1) - toX(0);
+  const kindAt = (x: number, z: number) => {
+    const tile = tiles[r0 + Math.floor(z / tileSize)]?.[c0 + Math.floor(x / tileSize)];
+    return tile && 'surface' in tile ? tile.surface : undefined;
+  };
+  for (let z = tileSize / 2; z < (r1 - r0) * tileSize; z += tileSize) {
+    for (let x = tileSize / 2; x < (c1 - c0) * tileSize; x += tileSize) {
+      const kind = kindAt(x, z);
+      const inside = (area: { west: number; east: number; north: number; south: number }) => x > area.west && x < area.east && z > area.north && z < area.south;
+      const { pool, house, garage } = MANSION;
+      if (kind === undefined || kind === 'road' || kind === 'shallow-water' || kind === 'deep-water') fail("the Mansion's grounds must be open ground, off the road");
+      if ((kind === 'pool') !== inside(pool)) fail("the Mansion's pool must lie on pool tiles, and only there");
+      if ((inside(house) || inside(garage)) && kind !== 'plaza') fail("the Mansion's house and garage must stand on paving");
+    }
+  }
+  return placeMansion(toX(c0), toX(c1), toZ(r0), toZ(r1), SURFACE_TOP.plaza, SURFACE_TOP.pool);
 }
 
 /** The Police Station on its tiles (see openGround). */

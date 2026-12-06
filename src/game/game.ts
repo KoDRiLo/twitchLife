@@ -21,7 +21,7 @@ import { DESTINATION_REACHED } from './destination';
 import { createPedestrians } from './pedestrians';
 import { hittables } from './hits';
 import { createPickups, PICKUP } from './pickups';
-import { createGarageDoors } from './garageDoor';
+import { createGarageDoors, garageDoorways } from './garageDoor';
 
 export * from './model';
 export { PLAYER_SHAPE, RUN_SPEED, WALK_SPEED } from './player';
@@ -214,7 +214,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   const struck = hittables(targets, pedestrians);
   const combat = createCombat(world, player, struck);
   const pickups = createPickups(layout);
-  const garageDoors = createGarageDoors(world, layout.homes);
+  const garageDoors = createGarageDoors(world, garageDoorways(layout));
   /** What a Pickup gives the Player, if it gives them anything: a Health Pack nothing at full Health. */
   const give = (kind: PickupKind) => {
     if (kind === 'pistol') {

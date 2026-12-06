@@ -13,6 +13,7 @@ export type PlaceIcon =
   | 'police'
   | 'houses'
   | 'home'
+  | 'mansion'
   | 'pier'
   | 'hotel'
   | 'club'
@@ -39,6 +40,7 @@ const ICONS: Record<LandmarkName, PlaceIcon> = {
   'grove-beach-place': 'beach',
   'grove-houses': 'houses',
   home: 'home',
+  mansion: 'mansion',
   pier: 'pier',
   'beach-hotel': 'hotel',
   club: 'club',
@@ -202,6 +204,19 @@ const GLYPHS: Record<PlaceIcon, (c: CanvasRenderingContext2D, under: string) => 
   },
   home(c, under) {
     house(c, 0, 0.1, 0.85, under);
+  },
+  mansion(c, under) {
+    // A wide flat-roofed house, a storey over its middle and a stair house on top, its door; the pool's wave under it.
+    c.fillRect(-0.95, -0.15, 1.9, 0.75);
+    c.fillRect(-0.6, -0.65, 1.2, 0.5);
+    c.fillRect(-0.45, -0.9, 0.35, 0.25);
+    c.fillStyle = under;
+    c.fillRect(-0.12, 0.2, 0.24, 0.4);
+    c.beginPath();
+    c.moveTo(-0.95, 0.85);
+    c.bezierCurveTo(-0.5, 0.65, -0.2, 1.05, 0.2, 0.85);
+    c.bezierCurveTo(0.5, 0.7, 0.75, 0.95, 0.95, 0.85);
+    c.stroke();
   },
   pier(c) {
     path(c, [[-0.95, -0.15], [0.95, -0.15]]);

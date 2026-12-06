@@ -3,7 +3,6 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { CityLayout } from '../../game/district';
 import type { Box } from '../../game/geometry';
 import { HOME, homeParts, type Home } from '../../game/home';
-import { GARAGE_DOOR, garageDoorway } from '../../game/garageDoor';
 import { boxGeometry, glowMaterial, type SolidScenery } from './helpers';
 import { furnitureGeometry } from './homeFurniture';
 import { createPosters } from './homePosters';
@@ -94,8 +93,8 @@ function windowsAlong(a0: number, a1: number, y0: number, height: number, doorwa
   });
 }
 
-/** The Homes (see createHome); `update` rolls their garage doors as far open as the snapshot has them, in its order. */
-export function createHomes(city: CityLayout): SolidScenery & { update(garageDoors: number[]): void } {
+/** The Homes (see createHome). */
+export function createHomes(city: CityLayout): SolidScenery {
   const group = new THREE.Group();
   const obstacles: THREE.Object3D[] = [];
   const built = city.homes.map(createHome);
@@ -103,17 +102,17 @@ export function createHomes(city: CityLayout): SolidScenery & { update(garageDoo
     group.add(home.group);
     obstacles.push(...home.obstacles);
   }
-  return { group, obstacles, update: (garageDoors) => built.forEach((home, index) => home.rollGarageDoor(garageDoors[index] ?? 0)) };
+  return { group, obstacles };
 }
 
 /**
  * The Player's Home, white and modern: a two-storey house under a flat roof, a neon line under its edge, with a
  * one-storey garage at its east end. Windows of clear glass in slim dark frames all round, big picture windows on the
- * ground floor's front; the front door standing open into the house, the garage door (see garageDoorSections) shut or rolled up under its ceiling.
+ * ground floor's front; the front door standing open into the house, the garage door (see garageDoors.ts) shut or rolled up under its ceiling.
  * Inside: wooden floors, the stairs up along the north wall to the upper floor, a glass railing round the stairwell,
  * warm lights in the ceilings; the garage's concrete floor.
  */
-function createHome(home: Home): SolidScenery & { rollGarageDoor(open: number): void } {
+function createHome(home: Home): SolidScenery {
   const { floor, house, garage, door, garageDoor, innerDoor, upstairs } = home;
   const { wall, storey } = HOME;
   const parts = homeParts(home);
@@ -283,11 +282,6 @@ function createHome(home: Home): SolidScenery & { rollGarageDoor(open: number): 
     .translate(leafWidth - 0.1, 1.05, -DOOR.thickness - 0.07)
     .rotateY(DOOR.open)
     .translate(door.from + 0.01, floor, south - wall);
-  // The garage door's tracks: along each side of the doorway, back under the ceiling as far as the door goes.
-  const trackTop = floor + garageDoor.height + GARAGE_DOOR_LOOK.track;
-  for (const x of [garageDoor.from, garageDoor.to - 0.05]) {
-    cuboid(metal, x, x + 0.05, trackTop - 0.06, trackTop, south - wall - garageDoor.height - 0.1, south - wall);
-  }
 
   // The neon line round the top of the house's walls, under the parapet.
   const neon: THREE.BufferGeometry[] = [];
@@ -325,8 +319,7 @@ function createHome(home: Home): SolidScenery & { rollGarageDoor(open: number): 
     ...[...furniture.glows].map(([colour, geometries]) => mesh(geometries, glowMaterial(colour, FURNITURE_GLOW))),
   );
   group.add(createPosters(home));
-  const garageDoorSections = createGarageDoorSections(home, material(COLOURS.garageDoor, { roughness: 0.6 }));
-  group.add(garageDoorSections.group);
+
   // Indoors: inside the house's walls up to its ceiling, and the garage's up to its own, half way into each wall (so
   // the outer faces, and the house's wall over the garage's roof, are out of doors).
   const rooms = [
@@ -340,39 +333,7 @@ function createHome(home: Home): SolidScenery & { rollGarageDoor(open: number): 
     }
   });
   // The camera stays on the Player's side of the glass, as of the walls.
-  return { group, obstacles: [shell, panes], rollGarageDoor: garageDoorSections.roll };
-}
-
-/** The garage door's look (m): how many sections it is made of, how wide the gap between them, how far over the doorway its tracks run. */
-const GARAGE_DOOR_LOOK = { sections: 6, gap: 0.03, track: 0.1 };
-
-/**
- * The garage door: sections one over another across the doorway, in the outer part of the wall. Rolling up, each runs
- * up the doorway and, past its top, back along the tracks under the ceiling, lying flat: `roll(open)` puts them there
- * for the door `open` of the way up (0 shut, 1 all the way).
- */
-function createGarageDoorSections(home: Home, material: THREE.Material) {
-  const { x, y, z: south, width, height } = garageDoorway(home);
-  const section = height / GARAGE_DOOR_LOOK.sections;
-  const geometry = new THREE.BoxGeometry(width - 0.04, section - GARAGE_DOOR_LOOK.gap, GARAGE_DOOR.thickness);
-  const group = new THREE.Group();
-  const sections = Array.from({ length: GARAGE_DOOR_LOOK.sections }, () => group.add(new THREE.Mesh(geometry, material)).children.at(-1)!);
-  const [top, inner, track] = [y + height, south - HOME.wall, y + height + GARAGE_DOOR_LOOK.track - 0.06 - GARAGE_DOOR.thickness];
-  const roll = (open: number) => {
-    sections.forEach((piece, index) => {
-      // How far down the doorway this section's middle is from its top; less than nothing, back along the tracks.
-      const down = (index + 0.5) * section - open * height;
-      if (down >= 0) {
-        piece.position.set(x, top - down, south - HOME.wall / 4);
-        piece.rotation.x = 0;
-      } else {
-        piece.position.set(x, track, inner + down);
-        piece.rotation.x = Math.PI / 2;
-      }
-    });
-  };
-  roll(0);
-  return { group, roll };
+  return { group, obstacles: [shell, panes] };
 }
 
 /**

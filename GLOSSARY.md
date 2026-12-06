@@ -9,12 +9,16 @@ Coral Bay, the whole fictional coastal city the game takes place in; an original
 _Avoid_: Map, island, level (the pictures of it on screen are the Minimap and the Map Screen)
 
 **District**:
-A self-contained part of the City (blocks, streets, beach, waterfront) that can be added independently; the City has Ocean Strip on the beach, Coral Heights north of it across the river, Palm Grove north of that across a canal, and Pelican Docks south of Ocean Strip across a Field.
+A self-contained part of the City (blocks, streets, beach, waterfront) that can be added independently; the City has Ocean Strip on the beach, Coral Heights north of it across the river, Palm Grove north of that across a canal, Sunset Hills west of Palm Grove's north end, and Pelican Docks south of Ocean Strip across a Field.
 _Avoid_: Zone, area, chunk
 
 **Palm Grove**:
 The City's quiet homes, north of Coral Heights across a canal: low pastel houses with yards of palms, and a little canal of its own with a short Bridge; beyond its streets to the north, at the City's north end, a Cornfield.
 _Avoid_: Suburb, residential zone
+
+**Sunset Hills**:
+New land west of the north end of Palm Grove, where the Mansion stands in its grounds; one street past its gates carries on Palm Grove's road west, with park south of it down to the canal's bank.
+_Avoid_: Suburb, estate (for the District)
 
 **Cornfield**:
 A field of tall corn at the City's north end, beyond Palm Grove's streets, closed in by a Wooden Fence: there to look at, nobody can get in. Its fence goes on across the promenade and the beach to the water, where a wall of big rocks runs out into the sea, so nobody gets round it either.
@@ -79,6 +83,18 @@ _Avoid_: Clinic, medical centre
 **Home**:
 The Player's own house in Ocean Strip, by the river, where the Player starts (at its front door, their back to it, looking out over the road): white, two storeys under a flat roof, with a one-storey garage at its east end where a sports car waits. Its garage door rolls up as the Player (on foot or driving) comes within 8 m of it and rolls down once they are farther (not onto a Vehicle standing in the doorway); shut, it is solid. The Player walks in through its open front door, up the stairs to the upper floor and through into the garage; its windows are clear glass.
 _Avoid_: Player house, apartment
+
+**Mansion**:
+The big white house in its own grounds in Sunset Hills: two storeys under a flat roof, with a garage wing for four cars at its east end, each bay behind a garage door that rolls up as the Player comes near (like the Home's). The Player walks in at the front door or the back door by the pool; inside, the living room and the kitchen with the dining room downstairs, the hall and three rooms upstairs, furnished. Two flights of stairs along its back wall go up to the upper floor and on to the roof, where a stair house opens onto the roof terrace: tables under sunshades, loungers, a parapet of glass round it; a door from the hall upstairs opens onto the garage's roof, a terrace of its own. Behind the house the Pool; round the grounds lawns with Shade Trees, benches and flower beds, closed in by a Hedge.
+_Avoid_: Villa, estate (for the house), palace
+
+**Pool**:
+The Mansion's swimming pool behind the house: its water stands to the Player's chest, so they wade in it (nobody drowns in it) and walk out up the steps at its west end; loungers and tables round it on the paving.
+_Avoid_: Swimming bath, pond
+
+**Hedge**:
+A thick clipped hedge round the Mansion's grounds: too high to jump, open only at its gates on the street (one for people before the front door, a wide one for vehicles before the garage), stone posts with lamps either side of each.
+_Avoid_: Bushes, shrubs, fence (that is something built)
 
 **Club**:
 The nightclub «Flamingo» beside the Home in Ocean Strip: a two-storey building in deep violet, its name in neon over its open door and «KARAOKE» over that. The door opens into a corridor, the cloakroom's counter in its wall, coats on racks behind; the corridor leads into the high hall: a round dance floor of tiles lighting up in colours under a disco ball, sofas and round tables round it on rugs, a stage at the back with the DJ's booth between speakers, a bar along one wall, a lounge in a corner, posters on the walls. Stairs up the hall's east wall lead to a gallery over its front and four karaoke rooms off it, each with a screen showing the song's words, microphones and sofas. Pedestrians do not go in.

@@ -184,7 +184,7 @@ export interface GameSnapshot {
   dummies: DummySnapshot[];
   props: PropSnapshot[];
   pickups: PickupSnapshot[];
-  /** How far each Home's garage door is open, in the order of the City's homes: 0 shut, 1 all the way up. */
+  /** How far each garage door is open, in the order of garageDoorways: 0 shut, 1 all the way up. */
   garageDoors: number[];
   /** The Pedestrians about the Player. */
   pedestrians: PedestrianSnapshot[];
