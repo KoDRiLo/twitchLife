@@ -84,6 +84,14 @@ _Avoid_: Player house, apartment
 The nightclub «Flamingo» beside the Home in Ocean Strip: a two-storey building in deep violet, its name in neon over its open door and «KARAOKE» over that. The door opens into a corridor, the cloakroom's counter in its wall, coats on racks behind; the corridor leads into the high hall: a round dance floor of tiles lighting up in colours under a disco ball, sofas and round tables round it on rugs, a stage at the back with the DJ's booth between speakers, a bar along one wall, a lounge in a corner, posters on the walls. Stairs up the hall's east wall lead to a gallery over its front and four karaoke rooms off it, each with a screen showing the song's words, microphones and sofas. Pedestrians do not go in.
 _Avoid_: Disco, bar
 
+**Police Station**:
+The police's two-storey building, white with a blue band, «ПОЛІЦІЯ» over its main entrance and blue-and-red lights, on a whole block of southern Coral Heights behind a Metal Fence: a yard before it, facing the road to the north, with police cars parked in it. The Player cannot go inside.
+_Avoid_: Police department, precinct, cop shop
+
+**Metal Fence**:
+A tall fence of spiked metal bars between posts (round the Hangar Yard, round the Police Station's grounds): too high to climb or jump, open only where a road or path goes in.
+_Avoid_: Railing (that is the low one round the plaza's lawns), chain-link (that is the fence at the Checkpoints)
+
 **Concrete Fence**:
 A fence of precast concrete panels round a block of tiles (the Hospital's grounds): too high to jump, open only where a road or path goes in. No palms grow inside one; its trees are set by hand.
 _Avoid_: Wall, barrier
