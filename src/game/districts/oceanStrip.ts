@@ -41,7 +41,7 @@ export const oceanStrip: DistrictDefinition = {
     '........................................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
   ],
   home: { from: { col: 29, row: 3 }, to: { col: 33, row: 5 } },
-  club: { from: { col: 35, row: 3 }, to: { col: 37, row: 5 } },
+  club: { from: { col: 34, row: 2 }, to: { col: 38, row: 5 } },
   parkingGarage: { from: { col: 2, row: 14 }, to: { col: 14, row: 24 } },
   landmarks: [
     // Fire hydrants on the sidewalks, at the kerb (Breakable Props).
@@ -49,7 +49,7 @@ export const oceanStrip: DistrictDefinition = {
     { name: 'strip-hydrant-2', kind: 'breakable-prop', prop: 'hydrant', at: { col: 10.5, row: 2.15 } },
     { name: 'strip-hydrant-3', kind: 'breakable-prop', prop: 'hydrant', at: { col: 18.5, row: 2.15 } },
     { name: 'strip-hydrant-4', kind: 'breakable-prop', prop: 'hydrant', at: { col: 28.5, row: 2.15 } },
-    { name: 'strip-hydrant-5', kind: 'breakable-prop', prop: 'hydrant', at: { col: 36.5, row: 2.15 } },
+    { name: 'strip-hydrant-5', kind: 'breakable-prop', prop: 'hydrant', at: { col: 37.5, row: 5.85 } },
     { name: 'strip-hydrant-6', kind: 'breakable-prop', prop: 'hydrant', at: { col: 13.85, row: 9.5 } },
     { name: 'strip-hydrant-7', kind: 'breakable-prop', prop: 'hydrant', at: { col: 22.15, row: 9.5 } },
     { name: 'strip-hydrant-8', kind: 'breakable-prop', prop: 'hydrant', at: { col: 31.85, row: 9.5 } },

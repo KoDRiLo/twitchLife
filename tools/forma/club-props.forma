@@ -54,3 +54,58 @@ table = group("table", ["table_stand", "table_top"])
 disco_ball_mirror = sphere(0.35) | flat() | mat("mirror", color=(0.9, 0.92, 1), metallic=1, roughness=0.08)
 disco_ball_rod = cyl(0.015, 0.9) | align_z0(0.35) | mat("chrome", color=(0.8, 0.8, 0.85), metallic=0.9, roughness=0.2)
 disco_ball = group("disco-ball", ["disco_ball_mirror", "disco_ball_rod"])
+
+# Round table: 0.8 across, 0.75 high. A chrome pedestal on a round foot, a dark glossy top ringed in pink neon, a lit candle glass on it.
+round_table_stand = cyl(0.04, 0.72) | align_z0(0) | add(cyl(0.25, 0.03) | align_z0(0)) | mat("chrome", color=(0.8, 0.8, 0.85), metallic=0.9, roughness=0.2)
+round_table_top = cyl(0.4, 0.04, segs=48) | align_z0(0.71) | bevel(top_rim, 0.012) | mat("table-top", color=(0.06, 0.03, 0.1), roughness=0.15, metallic=0.3)
+round_table_rim = torus(0.4, 0.012) | move(0, 0, 0.73) | mat("neon-pink", color=(1, 0.24, 0.55), emissive=(1, 0.24, 0.55))
+round_table_candle = cyl(0.04, 0.08) | align_z0(0.75) | mat("candle", color=(1, 0.75, 0.35), emissive=(1, 0.55, 0.15), alpha=0.8)
+round_table = group("round-table", ["round_table_stand", "round_table_top", "round_table_rim", "round_table_candle"])
+
+# Coat rack: 3.0 long, 0.6 deep, 1.8 high. A chrome rail on two posts, coats and jackets of many colours hanging from it.
+coat_rack_frame = cyl(0.025, 1.8) | align_z0(0) | move(-1.45, 0, 0) | add(cyl(0.025, 1.8) | align_z0(0) | move(1.45, 0, 0)) | add(cyl(0.02, 2.9, axis=x) | move(0, 0, 1.75)) | add(box(0.08, 0.6, 0.04) | align_z0(0) | move(-1.45, 0, 0)) | add(box(0.08, 0.6, 0.04) | align_z0(0) | move(1.45, 0, 0)) | mat("chrome", color=(0.8, 0.8, 0.85), metallic=0.9, roughness=0.2)
+_coat = box(0.1, 0.5, 0.95) | align_z0(0.72) | bevel(vertical, 0.04)
+inst(_coat | mat("coat-black", color=(0.05, 0.05, 0.06), roughness=0.9), at=[(-1.3, 0, 0), (-0.55, 0, 0), (0.35, 0, 0), (1.15, 0, 0)], group="coat-rack", name="coats_black")
+inst(_coat | mat("coat-red", color=(0.65, 0.08, 0.12), roughness=0.9), at=[(-1.05, 0, 0), (0.6, 0, 0)], group="coat-rack", name="coats_red")
+inst(_coat | mat("coat-beige", color=(0.72, 0.6, 0.44), roughness=0.9), at=[(-0.8, 0, 0), (0.05, 0, 0), (1.35, 0, 0)], group="coat-rack", name="coats_beige")
+inst(_coat | mat("coat-blue", color=(0.12, 0.2, 0.5), roughness=0.9), at=[(-0.3, 0, 0), (0.85, 0, 0)], group="coat-rack", name="coats_blue")
+coat_rack = group("coat-rack", ["coat_rack_frame"])
+
+# Cloakroom counter: 2.4 long, 0.8 deep, 1.1 high. A violet counter, a pale top, a cyan neon line along its front; a bell and numbered tags on top.
+cloak_body = box(2.4, 0.7, 1.02) | align_z0(0) | move(0, 0.05, 0) | bevel(vertical, 0.03) | mat("counter-body", color=(0.22, 0.08, 0.32), roughness=0.5)
+cloak_top = box(2.4, 0.8, 0.08) | move(0, 0, 1.06) | bevel(top_rim, 0.02) | mat("bar-top", color=(0.85, 0.85, 0.9), roughness=0.15, metallic=0.3)
+cloak_neon = box(2.3, 0.04, 0.05) | move(0, -0.32, 0.9) | add(box(2.3, 0.04, 0.05) | move(0, -0.32, 0.15)) | mat("neon-cyan", color=(0.15, 0.85, 0.9), emissive=(0.15, 0.85, 0.9))
+cloak_bell = sphere(0.06) | scale(1, 1, 0.6) | move(0.8, -0.1, 1.1) | mat("brass", color=(0.95, 0.75, 0.3), metallic=0.9, roughness=0.25)
+cloak_tags = box(0.06, 0.04, 0.09) | array(6, (0.09, 0, 0)) | move(-0.9, 0.2, 1.145) | mat("tags", color=(1, 0.85, 0.2), roughness=0.6)
+cloak_counter = group("cloak-counter", ["cloak_body", "cloak_top", "cloak_neon", "cloak_bell", "cloak_tags"])
+
+# Karaoke screen: 2.4 wide, 0.4 deep, 2.2 high. A low cabinet, a big screen over it on the wall, cyan light round the screen.
+karaoke_cabinet = box(2.4, 0.4, 0.6) | align_z0(0) | bevel(vertical, 0.03) | mat("cabinet", color=(0.04, 0.04, 0.05), roughness=0.7)
+karaoke_frame = box(2.2, 0.08, 1.3) | align_z0(0.8) | move(0, 0.16, 0) | mat("deck", color=(0.02, 0.02, 0.03), roughness=0.3, metallic=0.4)
+karaoke_glass = box(2.06, 0.02, 1.16) | align_z0(0.87) | move(0, 0.11, 0) | mat("screen", color=(0.05, 0.1, 0.3), emissive=(0.1, 0.25, 0.7), roughness=0.1)
+karaoke_glow = box(2.3, 0.04, 0.04) | move(0, 0.18, 2.14) | add(box(2.3, 0.04, 0.04) | move(0, 0.18, 0.76)) | mat("neon-cyan", color=(0.15, 0.85, 0.9), emissive=(0.15, 0.85, 0.9))
+karaoke_speakers = box(0.35, 0.3, 0.45) | align_z0(0.6) | move(-0.95, 0, 0) | add(box(0.35, 0.3, 0.45) | align_z0(0.6) | move(0.95, 0, 0)) | mat("cone", color=(0.16, 0.16, 0.2), roughness=0.5)
+karaoke_screen = group("karaoke-screen", ["karaoke_cabinet", "karaoke_frame", "karaoke_glass", "karaoke_glow", "karaoke_speakers"])
+
+# Microphone stand: 0.35 square, 1.5 high. A tripod foot, a chrome pole, the microphone at its top tipped towards the singer.
+mic_pole = cyl(0.012, 1.4) | align_z0(0) | add(cyl(0.16, 0.02, segs=3) | align_z0(0)) | mat("chrome", color=(0.8, 0.8, 0.85), metallic=0.9, roughness=0.2)
+mic_head = cyl(0.022, 0.14) | rot(-35, 0, 0) | move(0, -0.04, 1.43) | add(sphere(0.035) | move(0, -0.09, 1.49)) | mat("mic", color=(0.15, 0.15, 0.18), metallic=0.6, roughness=0.35)
+mic_ring = torus(0.026, 0.006) | rot(-35, 0, 0) | move(0, -0.06, 1.46) | mat("neon-pink", color=(1, 0.24, 0.55), emissive=(1, 0.24, 0.55))
+mic_stand = group("mic-stand", ["mic_pole", "mic_head", "mic_ring"])
+
+# Round rug: 1 across (stretched to each one), lying flat. Deep pink, a violet ring and a pink heart of it.
+rug_round_base = cyl(0.5, 0.012, segs=48) | align_z0(0) | mat("rug-pink", color=(0.55, 0.08, 0.3), roughness=1)
+rug_round_ring = pipe(0.42, 0.36, 0.004) | align_z0(0.012) | add(cyl(0.16, 0.004, segs=48) | align_z0(0.012)) | mat("rug-violet", color=(0.3, 0.1, 0.5), roughness=1)
+rug_round = group("rug-round", ["rug_round_base", "rug_round_ring"])
+
+# Long rug: 1 long, 1 wide (stretched to each one), lying flat. Violet, a pink border and stripes.
+rug_long_base = box(1, 1, 0.012) | align_z0(0) | mat("rug-violet", color=(0.3, 0.1, 0.5), roughness=1)
+rug_long_border = box(0.92, 0.04, 0.004) | align_z0(0.012) | move(0, -0.42, 0) | add(box(0.92, 0.04, 0.004) | align_z0(0.012) | move(0, 0.42, 0)) | add(box(0.04, 0.88, 0.004) | align_z0(0.012) | move(-0.44, 0, 0)) | add(box(0.04, 0.88, 0.004) | align_z0(0.012) | move(0.44, 0, 0)) | add(box(0.7, 0.06, 0.004) | align_z0(0.012)) | mat("rug-pink", color=(0.55, 0.08, 0.3), roughness=1)
+rug_long = group("rug-long", ["rug_long_base", "rug_long_border"])
+
+# Plant: 0.6 square, 1.5 high. A glossy black pot, a palm's leaves fanning out of it.
+plant_pot = revolve([(0, 0), (0.2, 0), (0.26, 0.45), (0.24, 0.47), (0, 0.47)]) | mat("pot", color=(0.05, 0.04, 0.07), roughness=0.2, metallic=0.3)
+plant_stem = cyl(0.03, 0.75) | align_z0(0.45) | mat("stem", color=(0.3, 0.2, 0.1), roughness=0.9)
+_leaf = box(0.12, 0.42, 0.02) | move(0, 0.2, 0) | rot(25, 0, 0)
+plant_leaves = _leaf | radial(7, r=0) | move(0, 0, 1.18) | add(_leaf | rot(-20, 0, 0) | radial(5, r=0) | rot(0, 0, 30) | move(0, 0, 0.95)) | mat("leaf", color=(0.1, 0.45, 0.2), roughness=0.6)
+plant = group("plant", ["plant_pot", "plant_stem", "plant_leaves"])

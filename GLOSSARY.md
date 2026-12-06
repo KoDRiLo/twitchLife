@@ -81,7 +81,7 @@ The Player's own house in Ocean Strip, by the river, where the Player starts (at
 _Avoid_: Player house, apartment
 
 **Club**:
-The nightclub «Flamingo» beside the Home in Ocean Strip: a one-storey building in deep violet, its name in neon over its open door. The Player walks in: a dark room lit violet, a dance floor of tiles lighting up in colours under a disco ball, a stage at the back with the DJ's booth between speakers, a bar with stools along one wall, sofas in a lounge along the other. Pedestrians do not go in.
+The nightclub «Flamingo» beside the Home in Ocean Strip: a two-storey building in deep violet, its name in neon over its open door and «KARAOKE» over that. The door opens into a corridor, the cloakroom's counter in its wall, coats on racks behind; the corridor leads into the high hall: a round dance floor of tiles lighting up in colours under a disco ball, sofas and round tables round it on rugs, a stage at the back with the DJ's booth between speakers, a bar along one wall, a lounge in a corner, posters on the walls. Stairs up the hall's east wall lead to a gallery over its front and four karaoke rooms off it, each with a screen showing the song's words, microphones and sofas. Pedestrians do not go in.
 _Avoid_: Disco, bar
 
 **Concrete Fence**:

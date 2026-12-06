@@ -265,6 +265,7 @@ export const PALETTE = {
     trim: '#45215f',
     inside: '#140b1f',
     floor: '#1b1326',
+    carpet: '#2a1040',
     stage: '#0c0812',
     lamps: '#a35cff',
     pink: '#ff2e88',

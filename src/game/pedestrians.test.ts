@@ -210,7 +210,7 @@ describe('Fleeing', () => {
   it('a shot into the air sends running from the Player everyone within reach of it, and no one further off', async () => {
     const game = await onOceanStrip(12 * 60, { col: 22.5, row: 9 });
     // Long enough for them to have walked in close.
-    hold(game, NO_INPUT, 25);
+    hold(game, NO_INPUT, 30);
     const from = game.snapshot().player.position;
     const before = new Map(game.snapshot().pedestrians.map(({ id, position }) => [id, ground(position, from)]));
     shootUp(game);
@@ -225,7 +225,7 @@ describe('Fleeing', () => {
 
   it('those Fleeing run from the Player along the sidewalks, crossing only at junctions, never stuck, then walk again once far enough off', async () => {
     const game = await onOceanStrip(12 * 60, { col: 22.5, row: 9 });
-    hold(game, NO_INPUT, 25);
+    hold(game, NO_INPUT, 30);
     shootUp(game);
     const player = game.snapshot().player.position;
     const runners = new Map(
@@ -270,7 +270,7 @@ describe('Fleeing', () => {
 
   it('a punch a Pedestrian stands up to sends it running, and those close by too', async () => {
     const game = await onOceanStrip(12 * 60, { col: 22.5, row: 9 });
-    hold(game, NO_INPUT, 25);
+    hold(game, NO_INPUT, 30);
     const them = game.snapshot().pedestrians[0]!;
     game.placePlayer({ x: them.position.x - Math.sin(them.facing) * 0.95, y: them.position.y, z: them.position.z - Math.cos(them.facing) * 0.95 });
     game.step({ ...NO_INPUT, look: lookTo(game, them.facing + Math.PI, 0) });
