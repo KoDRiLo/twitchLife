@@ -22,12 +22,8 @@ export function createPickupModels(pickups: PickupSnapshot[], models: GLTF) {
   const discGeometry = new THREE.CircleGeometry(LOOK.ring.radius - LOOK.ring.width, 48).rotateX(-Math.PI / 2);
   const model = (kind: PickupKind) => {
     if (kind === 'pistol') {
-      const pistol = createPistolModel().object;
-      // Lying on its side, the barrel across: seen whole as it turns.
-      pistol.rotation.z = Math.PI / 2;
-      const holder = new THREE.Group();
-      holder.add(pistol);
-      return holder;
+      // Upright, its grip down, as if held: seen whole as it turns.
+      return createPistolModel().object;
     }
     return childNamed(models.scene, kind, 'pickups.glb').clone();
   };
@@ -52,7 +48,8 @@ export function createPickupModels(pickups: PickupSnapshot[], models: GLTF) {
       part.material.emissive.lerp(new THREE.Color(RING[kind]), 0.35);
       part.material.emissiveIntensity = Math.max(part.material.emissiveIntensity, 0.3);
     });
-    // Centred over the ring, whatever the model's own origin.
+    // Centred over the ring, whatever the model's own origin: measured at its size, before it hangs anywhere.
+    shape.updateMatrixWorld(true);
     const middle = new THREE.Box3().setFromObject(shape).getCenter(new THREE.Vector3());
     shape.position.sub(middle);
     spinning.add(shape);
