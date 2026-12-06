@@ -24,7 +24,9 @@ export type MansionSide = 'north' | 'east' | 'south' | 'west';
  * the roof, its door in its west wall (from north to south). The Hedge round the grounds (how thick, how high), its
  * gates in the south side (from west to east): for people, before the front door, and for vehicles, before the garage.
  * The pool behind the house (inside its walls, from west to east and north to south; how deep its water stands; its
- * steps down at its west end, how many, how deep each).
+ * steps down at its west end, how many, how deep each). The hedge maze in the garden east of the pool: where its
+ * north-west corner is, how many cells across and down, how big each, how thick and high its hedges, and the seed it is
+ * laid out by (see mazeCells).
  */
 export const MANSION = {
   house: { west: 24, east: 60, north: 54, south: 78 },
@@ -44,6 +46,7 @@ export const MANSION = {
   partition: { thickness: 0.15 },
   hedge: { thickness: 1, height: 2.4, gates: [{ from: 40, to: 44 }, { from: 64, to: 80 }] },
   pool: { west: 30, east: 54, north: 36, south: 48, water: 1.25, steps: 5, tread: 0.5 },
+  maze: { west: 62.5, north: 4.5, columns: 11, rows: 13, cell: 3, thickness: 0.6, height: 2.2, seed: 1987 },
 };
 
 /** A doorway through one of the Mansion's walls: from its west (or north) side to its east (or south) side, from its foot up. */
@@ -58,14 +61,15 @@ export interface MansionDoorway {
  * The walls between the Mansion's rooms, in metres from its grounds' north-west corner: on which storey (0 the ground
  * floor), along X or Z, where across, from where to where along, and the doorways through them (from–to along, how high).
  * Downstairs the wall between the living room (west, the stairs along its back) and the kitchen and dining room (east),
- * a wide opening through it. Upstairs the hall along the back, round the stairs, and three bedrooms along the front, a
- * door from the hall into each.
+ * a wide opening through it. Upstairs the hall along the back, round the stairs, and along the front two bedrooms, the
+ * study and the bathroom, a door from the hall into each.
  */
 const PARTITIONS: { storey: 0 | 1; along: 'x' | 'z'; at: number; from: number; to: number; doors: [number, number, number][] }[] = [
   { storey: 0, along: 'z', at: 48, from: 54.3, to: 77.7, doors: [[62, 66, 2.8]] },
-  { storey: 1, along: 'x', at: 64, from: 24.3, to: 59.7, doors: [[30.5, 31.7, 2.3], [41, 42.2, 2.3], [53, 54.2, 2.3]] },
+  { storey: 1, along: 'x', at: 64, from: 24.3, to: 59.7, doors: [[30.5, 31.7, 2.3], [41, 42.2, 2.3], [51.5, 52.7, 2.3], [55.6, 56.8, 2.3]] },
   { storey: 1, along: 'z', at: 36, from: 64.08, to: 77.7, doors: [] },
   { storey: 1, along: 'z', at: 48, from: 64.08, to: 77.7, doors: [] },
+  { storey: 1, along: 'z', at: 54, from: 64.08, to: 77.7, doors: [] },
 ];
 
 /** What stands in the Mansion and on its terraces. */
@@ -83,11 +87,25 @@ export type MansionFurnitureKind =
   | 'wardrobe'
   | 'desk'
   | 'bathtub'
+  | 'shower'
+  | 'toilet'
+  | 'sink'
+  | 'mirror'
+  | 'bar'
+  | 'bar-shelf'
+  | 'bar-stool'
+  | 'floor-lamp'
+  | 'painting'
+  | 'bookcase'
+  | 'rug'
   | 'plant'
   | 'patio-table'
   | 'patio-chair'
   | 'sun-lounger'
   | 'outdoor-sofa';
+
+/** The furniture one walks over, not into: it is not solid. */
+export const FLAT_FURNITURE: ReadonlySet<MansionFurnitureKind> = new Set(['rug']);
 
 /** Where a piece of furniture stands: on which level (0 the ground floor and the gardens, 1 the upper floor and the garage's roof, 2 the house's roof). */
 type Level = 0 | 1 | 2;
@@ -108,6 +126,19 @@ const HEIGHTS: Record<MansionFurnitureKind, number> = {
   wardrobe: 2.3,
   desk: 0.76,
   bathtub: 0.6,
+  shower: 2.2,
+  toilet: 0.8,
+  sink: 0.9,
+  // Hung on the wall over the basin (see the model): its solid is a sliver against the wall, up to its top.
+  mirror: 2,
+  bar: 1.1,
+  'bar-shelf': 2,
+  'bar-stool': 0.78,
+  'floor-lamp': 1.7,
+  // Hung on the wall, likewise.
+  painting: 2.3,
+  bookcase: 2.2,
+  rug: 0.015,
   plant: 1.5,
   'patio-table': 0.74,
   'patio-chair': 0.85,
@@ -157,6 +188,12 @@ const FURNITURE: FurnitureSpec[] = [
   piece('plant', 0, 24.5, 77, 0.6, 0.6, 'east'),
   piece('plant', 0, 46.9, 77, 0.6, 0.6, 'west'),
   piece('plant', 0, 38.5, 57.4, 0.6, 0.6, 'south'),
+  piece('rug', 0, 26.3, 61.6, 4.4, 5.4, 'south'),
+  piece('floor-lamp', 0, 30.6, 66.4, 0.4, 0.4, 'west'),
+  piece('floor-lamp', 0, 25.2, 61.8, 0.4, 0.4, 'east'),
+  piece('painting', 0, 25.6, 54.3, 2, 0.04, 'south'),
+  piece('painting', 0, 47.885, 72, 0.04, 2, 'west'),
+  piece('bookcase', 0, 47.4, 56, 0.5, 3.5, 'west'),
   // The kitchen and the dining room.
   piece('kitchen-counter', 0, 59.0, 55.5, 0.7, 7.5, 'west'),
   piece('kitchen-island', 0, 54.5, 57.5, 1, 3.5, 'east'),
@@ -165,12 +202,17 @@ const FURNITURE: FurnitureSpec[] = [
   piece('dining-chair', 0, 50.3, 68.95, 0.5, 0.5, 'east'),
   piece('dining-chair', 0, 55.2, 68.95, 0.5, 0.5, 'west'),
   piece('plant', 0, 59, 77, 0.6, 0.6, 'west'),
-  // The hall upstairs.
+  // The hall upstairs: the bar along its back wall, sofas round a low table.
+  piece('bar-shelf', 1, 39.4, 54.3, 5.6, 0.4, 'south'),
+  piece('bar', 1, 39.4, 55.9, 5.6, 0.6, 'south'),
+  ...[40.2, 41.6, 43, 44.4].map((x) => piece('bar-stool', 1, x, 56.9, 0.4, 0.4, 'north')),
   piece('sofa', 1, 50, 57.2, 2.8, 0.95, 'south'),
   piece('coffee-table', 1, 50.6, 59.4, 1.6, 0.9, 'south'),
+  piece('rug', 1, 49.4, 56.9, 4, 4, 'south'),
+  piece('painting', 1, 33, 63.885, 2, 0.04, 'north'),
   piece('plant', 1, 24.5, 54.5, 0.6, 0.6, 'east'),
   piece('plant', 1, 59, 62.8, 0.6, 0.6, 'west'),
-  // The master bedroom, the second bedroom, the study and its bath.
+  // The master bedroom, the second bedroom, the study, the bathroom: a bath, a shower, a toilet, a basin under a mirror.
   piece('double-bed', 1, 27.5, 69, 2.1, 2.3, 'south'),
   piece('nightstand', 1, 26.8, 69.1, 0.5, 0.45, 'south'),
   piece('nightstand', 1, 29.7, 69.1, 0.5, 0.45, 'south'),
@@ -178,9 +220,18 @@ const FURNITURE: FurnitureSpec[] = [
   piece('double-bed', 1, 40, 69, 2.1, 2.3, 'south'),
   piece('nightstand', 1, 42.2, 69.1, 0.5, 0.45, 'south'),
   piece('wardrobe', 1, 36.3, 70, 0.6, 3.5, 'east'),
-  piece('desk', 1, 50, 64.6, 1.6, 0.7, 'south'),
-  piece('bathtub', 1, 56.8, 72.5, 2.6, 1.1, 'south'),
+  piece('rug', 1, 26.6, 68.4, 3.9, 4.2, 'south'),
+  piece('painting', 1, 35.885, 66, 0.04, 1.6, 'west'),
+  piece('desk', 1, 50.2, 76.4, 1.6, 0.7, 'north'),
+  piece('bookcase', 1, 48.2, 69.5, 0.5, 3.5, 'east'),
+  piece('floor-lamp', 1, 53.2, 76.9, 0.4, 0.4, 'west'),
   piece('plant', 1, 48.4, 77, 0.6, 0.6, 'east'),
+  piece('bathtub', 1, 56.8, 76.4, 2.6, 1.1, 'north'),
+  piece('shower', 1, 58.5, 64.3, 1.2, 1.2, 'west'),
+  piece('toilet', 1, 59.0, 67.2, 0.7, 0.5, 'west'),
+  piece('sink', 1, 59.1, 69.2, 0.55, 1.2, 'west'),
+  piece('mirror', 1, 59.68, 69.2, 0.02, 1.2, 'west'),
+  piece('plant', 1, 54.3, 77, 0.6, 0.6, 'east'),
   // The house's roof.
   ...patioSet(2, 42, 60),
   ...patioSet(2, 50, 60),
@@ -252,6 +303,8 @@ export interface Mansion {
   gates: { from: number; to: number }[];
   partitions: MansionPartition[];
   furniture: MansionFurniture[];
+  /** The hedge maze: its hedges, each from the ground up. */
+  maze: Box[];
 }
 
 const box = (west: number, east: number, north: number, south: number, bottom: number, top: number): Box => ({
@@ -331,7 +384,71 @@ export function placeMansion(west: number, east: number, north: number, south: n
     gates: hedge.gates.map(({ from, to }) => ({ from: x(from), to: x(to) })),
     partitions,
     furniture,
+    maze: mazeHedges(x(MANSION.maze.west), z(MANSION.maze.north), floor),
   };
+}
+
+/**
+ * The hedge maze's cells, `columns` across and `rows` down, and which way from each one is open: carved out by a walk
+ * that goes on to a cell it has not been to yet, at random by `seed`, and goes back when it has none, so every cell is
+ * reached from every other by one way only. The way in is from the south, into the middle of the bottom row; the way
+ * out to the north, from the middle of the top row.
+ */
+export function mazeCells({ columns, rows, seed } = MANSION.maze) {
+  /** open[row][col]: whether the way east, and the way south, from that cell are open. */
+  const east = Array.from({ length: rows }, () => Array<boolean>(columns).fill(false));
+  const south = Array.from({ length: rows }, () => Array<boolean>(columns).fill(false));
+  let state = seed;
+  const random = () => ((state = (state * 16807) % 2147483647) - 1) / 2147483646;
+  const seen = new Set<string>([`${rows - 1},${Math.floor(columns / 2)}`]);
+  const path: [number, number][] = [[rows - 1, Math.floor(columns / 2)]];
+  while (path.length > 0) {
+    const [r, c] = path[path.length - 1]!;
+    const next = ([[-1, 0], [1, 0], [0, -1], [0, 1]] as const)
+      .map(([dr, dc]) => [r + dr, c + dc] as [number, number])
+      .filter(([nr, nc]) => nr >= 0 && nr < rows && nc >= 0 && nc < columns && !seen.has(`${nr},${nc}`));
+    if (next.length === 0) {
+      path.pop();
+      continue;
+    }
+    const [nr, nc] = next[Math.floor(random() * next.length)]!;
+    if (nr === r) east[r]![Math.min(c, nc)] = true;
+    else south[Math.min(r, nr)]![c] = true;
+    seen.add(`${nr},${nc}`);
+    path.push([nr, nc]);
+  }
+  return { east, south, entrance: Math.floor(columns / 2), exit: Math.floor(columns / 2) };
+}
+
+/** The hedge maze's hedges, its north-west corner at (`west`, `north`), on the ground `floor` high: runs of hedge along the cells' sides where they are not open. */
+function mazeHedges(west: number, north: number, floor: number): Box[] {
+  const { columns, rows, cell, thickness: t, height } = MANSION.maze;
+  const { east, south, entrance, exit } = mazeCells();
+  const hedges: Box[] = [];
+  /** Runs of `wall(i)` true along `count` cells, each a box from `from(start)` to `from(end)`. */
+  const runs = (count: number, wall: (i: number) => boolean, make: (a: number, b: number) => Box) => {
+    let start: number | undefined;
+    for (let i = 0; i <= count; i++) {
+      if (i < count && wall(i)) start ??= i;
+      else if (start !== undefined) {
+        hedges.push(make(start, i));
+        start = undefined;
+      }
+    }
+  };
+  // Along X: the north edge, then under each row; along Z: the west edge, then east of each column.
+  for (let line = 0; line <= rows; line++) {
+    const z = north + line * cell;
+    const wall = (c: number) =>
+      line === 0 ? c !== exit : line === rows ? c !== entrance : !south[line - 1]![c];
+    runs(columns, wall, (a, b) => box(west + a * cell - t / 2, west + b * cell + t / 2, z - t / 2, z + t / 2, floor, floor + height));
+  }
+  for (let line = 0; line <= columns; line++) {
+    const x = west + line * cell;
+    const wall = (r: number) => (line === 0 || line === columns ? true : !east[r]![line - 1]);
+    runs(rows, wall, (a, b) => box(x - t / 2, x + t / 2, north + a * cell - t / 2, north + b * cell + t / 2, floor, floor + height));
+  }
+  return hedges;
 }
 
 /** The Mansion's solid parts, each a list of boxes: see mansionParts. */
@@ -346,13 +463,15 @@ export interface MansionParts {
   stairHouse: Box[];
   poolSteps: Box[];
   hedge: Box[];
+  maze: Box[];
 }
 
 /**
  * The Mansion's solid parts: the house's and the garage's walls, but their doorways (the garage doors' openings stay
  * open here: see garageDoor.ts); the upper floor and the roofs, but over the stairs; the stairs; the railing at the
  * stairwell's west end upstairs and the handrail between the two flights; the parapets round the roof terraces; the
- * stair house on the roof, its door open; the pool's steps; the Hedge round the grounds, but its gates. The windows are
+ * stair house on the roof, its door open; the pool's steps; the Hedge round the grounds, but its gates; the maze's
+ * hedges. Rugs are not solid (see FLAT_FURNITURE). The windows are
  * glass in the walls: solid.
  */
 export function mansionParts(mansion: Mansion): MansionParts {
@@ -389,7 +508,7 @@ export function mansionParts(mansion: Mansion): MansionParts {
       ...alongX(split, east - wall, garageSouth - wall, garageSouth, floor, l1 - slab, garageOpenings),
     ],
     partitions: mansion.partitions.flatMap(({ pieces }) => pieces),
-    furniture: mansion.furniture.map(({ box }) => box),
+    furniture: mansion.furniture.filter(({ kind }) => !FLAT_FURNITURE.has(kind)).map(({ box }) => box),
     floors: [
       // The upper floor, but over the first flight of stairs.
       box(west + wall, split - wall, flightSouth, south - wall, l1 - slab, l1),
@@ -407,12 +526,17 @@ export function mansionParts(mansion: Mansion): MansionParts {
     railings: [
       // Upstairs, across the stairwell's west end.
       box(stairsWest - railing.thickness, stairsWest, flightNorth, flightSouth, l1, l1 + railing.height),
-      // Between the two flights, over each step of the second.
-      ...stairs.slice(flight.steps).map(({ center: c, halfExtents: h }) => {
+      // Along both sides of the second flight, over each of its steps: between the flights, and over the hall below.
+      ...stairs.slice(flight.steps).flatMap(({ center: c, halfExtents: h }) => {
         const top = c.y + h.y;
         const tread = flight.tread;
-        return box(c.x + h.x - tread, c.x + h.x, flightSouth, flightSouth + railing.thickness, top, top + railing.height);
+        return [flightSouth, flightSouth + flight.width - railing.thickness].map((z0) =>
+          box(c.x + h.x - tread, c.x + h.x, z0, z0 + railing.thickness, top, top + railing.height),
+        );
       }),
+      // On the roof, in the stair house, round the stairwell but where the second flight comes up.
+      box(stairsWest, stairsEast, flightSouth - railing.thickness, flightSouth, l2, l2 + railing.height),
+      box(stairsEast, stairsEast + railing.thickness, flightSouth - railing.thickness, flightSouth + flight.width + flight.headroom, l2, l2 + railing.height),
     ],
     parapets: [
       // Round the house's roof, but where the stair house stands on its back edge.
@@ -441,6 +565,7 @@ export function mansionParts(mansion: Mansion): MansionParts {
       const top = bottom + ((step + 1) * (floor - bottom)) / (MANSION.pool.steps + 1);
       return box(poolWest, poolWest + (MANSION.pool.steps - step) * MANSION.pool.tread, poolNorth, poolSouth, bottom, top);
     }),
+    maze: mansion.maze,
     hedge: [
       box(grounds.west, grounds.east, grounds.north, grounds.north + hedge.thickness, floor, floor + hedge.height),
       box(grounds.west, grounds.west + hedge.thickness, grounds.north, grounds.south, floor, floor + hedge.height),
@@ -450,8 +575,8 @@ export function mansionParts(mansion: Mansion): MansionParts {
   };
 }
 
-/** All the Mansion's solids but its Hedge (see mansionParts). */
+/** All the Mansion's solids but its hedges: the Hedge round it and the maze's (see mansionParts). */
 export const mansionSolids = (mansion: Mansion): Box[] => {
-  const { hedge, ...rest } = mansionParts(mansion);
+  const { hedge, maze, ...rest } = mansionParts(mansion);
   return Object.values(rest).flat();
 };

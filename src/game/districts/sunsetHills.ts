@@ -45,17 +45,17 @@ export const sunsetHills: DistrictDefinition = {
     '--------------------',
   ],
   mansion: { from: { col: 1, row: 1 }, to: { col: 18, row: 17 } },
-  // The Mansion's park: Shade Trees over the lawns behind the house and along its sides.
+  // The Mansion's park: Shade Trees over the lawns behind the house and along its sides; the hedge maze (see MANSION)
+  // fills the garden east of the pool.
   trees: [
     { at: { col: 2.6, row: 2.6 }, scale: 1.1 },
     { at: { col: 5.5, row: 2.2 }, scale: 0.9 },
     { at: { col: 8.8, row: 2.8 }, scale: 1.2 },
-    { at: { col: 12.4, row: 2.3 }, scale: 1 },
-    { at: { col: 15.8, row: 3 }, scale: 1.15 },
     { at: { col: 2.6, row: 7.5 }, scale: 1 },
     { at: { col: 2.5, row: 11.5 }, scale: 1.1 },
     { at: { col: 2.8, row: 15.2 }, scale: 0.9 },
-    { at: { col: 13.5, row: 6.8 }, scale: 1 },
+    { at: { col: 11, row: 4.2 }, scale: 1 },
+    { at: { col: 17.3, row: 9 }, scale: 0.9 },
     { at: { col: 16.4, row: 9.5 }, scale: 1.1 },
     { at: { col: 16.4, row: 14.5 }, scale: 0.95 },
   ],
@@ -63,12 +63,11 @@ export const sunsetHills: DistrictDefinition = {
   benches: [
     { at: { col: 6.5, row: 5.2 }, facing: 'south' },
     { at: { col: 9.5, row: 5.2 }, facing: 'south' },
-    { at: { col: 12.5, row: 8.5 }, facing: 'west' },
+    { at: { col: 13.2, row: 8.75 }, facing: 'north' },
   ],
   flowerBeds: [
     { from: { col: 5.4, row: 14.4 }, to: { col: 6.7, row: 16.4 } },
     { from: { col: 9.3, row: 14.4 }, to: { col: 10.6, row: 16.4 } },
-    { from: { col: 11.6, row: 7 }, to: { col: 12.9, row: 7.9 } },
   ],
   landmarks: [
     { name: 'mansion', kind: 'place', label: 'Маєток', at: { col: 8, row: 17.5 } },

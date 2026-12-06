@@ -85,12 +85,16 @@ The Player's own house in Ocean Strip, by the river, where the Player starts (at
 _Avoid_: Player house, apartment
 
 **Mansion**:
-The big white house in its own grounds in Sunset Hills: two storeys under a flat roof, with a garage wing for four cars at its east end, each bay behind a garage door that rolls up as the Player comes near (like the Home's). The Player walks in at the front door or the back door by the pool; inside, the living room and the kitchen with the dining room downstairs, the hall and three rooms upstairs, furnished. Two flights of stairs along its back wall go up to the upper floor and on to the roof, where a stair house opens onto the roof terrace: tables under sunshades, loungers, a parapet of glass round it; a door from the hall upstairs opens onto the garage's roof, a terrace of its own. Behind the house the Pool; round the grounds lawns with Shade Trees, benches and flower beds, closed in by a Hedge.
+The big white house in its own grounds in Sunset Hills: two storeys under a flat roof, with a garage wing for four cars at its east end, each bay behind a garage door that rolls up as the Player comes near (like the Home's). The Player walks in at the front door or the back door by the pool; inside, the living room and the kitchen with the dining room downstairs; upstairs the hall with its bar, two bedrooms, the study and the bathroom (a bath, a shower, a toilet, a basin under a mirror), all furnished, parquet underfoot. Two flights of stairs along its back wall go up to the upper floor and on to the roof, where a stair house opens onto the roof terrace: tables under sunshades, loungers, a parapet of glass round it; a door from the hall upstairs opens onto the garage's roof, a terrace of its own. Behind the house the Pool, east of it the Maze; round the grounds lawns with Shade Trees, benches and flower beds, closed in by a Hedge.
 _Avoid_: Villa, estate (for the house), palace
 
 **Pool**:
 The Mansion's swimming pool behind the house: its water stands to the Player's chest, so they wade in it (nobody drowns in it) and walk out up the steps at its west end; loungers and tables round it on the paving.
 _Avoid_: Swimming bath, pond
+
+**Maze**:
+The hedge maze in the Mansion's garden, east of the Pool: clipped hedges too high to jump, one way in from the south and one way out to the north, every corner of it reachable by one way only.
+_Avoid_: Labyrinth, puzzle
 
 **Hedge**:
 A thick clipped hedge round the Mansion's grounds: too high to jump, open only at its gates on the street (one for people before the front door, a wide one for vehicles before the garage), stone posts with lamps either side of each.

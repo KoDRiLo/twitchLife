@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CityLayout } from '../../game/district';
 import type { Box } from '../../game/geometry';
-import { MANSION, mansionParts, type Mansion, type MansionSide } from '../../game/mansion';
+import { FLAT_FURNITURE, MANSION, mansionParts, type Mansion, type MansionSide } from '../../game/mansion';
 import { childNamed } from '../assets';
 import { boxGeometry, canvasTexture, glowMaterial, type SolidScenery } from './helpers';
 import { dimIndoors, wallAround, type Opening } from './home';
@@ -18,6 +18,9 @@ const THRESHOLD = 0.03;
 const CEILING_LIGHT = { size: 0.5, every: 4 };
 /** The parapets round the roof terraces (m): a white wall this high, glass over it up to the solid's top. */
 const PARAPET_WALL = 0.45;
+/** How many metres one repeat of the parquet's texture covers, and of the bathroom's marble tiles. */
+const PARQUET_METRES = 2.4;
+const MARBLE_METRES = 1.2;
 /** The Hedge's leaves: how many metres one repeat of their texture covers. */
 const HEDGE_METRES = 2;
 /** The stone posts either side of each gate (m): how wide, how high, and the lamp on top. */
@@ -72,22 +75,22 @@ function createMansion(mansion: Mansion, props: GLTF) {
     // Its back: the back door out to the pool, windows over the garden.
     {
       axis: 'x', a0: west, a1: split, t0: north, t1: north + wall, bottom: l0, top: l2, doors: [door(mansion.backDoor)],
-      windows: [...windows(X, l0, [[38, 43.2], [48.6, 53], [54.5, 59]]), ...upper([[39, 47], [48.6, 58.5]], X)],
+      windows: [...windows(X, l0, [[38, 43.2], [48.6, 53], [54.5, 59]]), ...upper([[46, 58.5]], X)],
     },
     {
-      axis: 'z', a0: north, a1: south, t0: west, t1: west + wall, bottom: l0, top: l2, doors: [],
+      axis: 'z', a0: north + wall, a1: south - wall, t0: west, t1: west + wall, bottom: l0, top: l2, doors: [],
       windows: [...windows(Z, l0, [[57, 63], [66, 76.5]]), ...upper([[57.5, 63.4], [64.6, 70.5], [71.5, 77]], Z)],
     },
     // Between the house and the garage: the doorway into it, the door out onto its roof upstairs.
     {
-      axis: 'z', a0: north, a1: south, t0: split - wall, t1: split, bottom: l0, top: l2, doors: [door(mansion.garageDoorway), door(mansion.roofDoorway)],
-      windows: [...windows(Z, l0, [[73, 77]], 0.9), ...upper([[55, 59], [66, 70.5], [73, 77]], Z)],
+      axis: 'z', a0: north + wall, a1: south - wall, t0: split - wall, t1: split, bottom: l0, top: l2, doors: [door(mansion.garageDoorway), door(mansion.roofDoorway)],
+      windows: [...windows(Z, l0, [[73, 77]], 0.9), ...upper([[55, 59], [73, 77]], Z)],
     },
     // The garage: high windows along its back and east side; its doors along its front.
     { axis: 'x', a0: split, a1: east, t0: north, t1: north + wall, bottom: l0, top: l1 - slab, doors: [], windows: windows(X, l0, [[62, 72], [73, 82]], 2, 2.9) },
-    { axis: 'z', a0: north, a1: garageSouth, t0: east - wall, t1: east, bottom: l0, top: l1 - slab, doors: [], windows: windows(Z, l0, [[56, 70]], 2, 2.9) },
+    { axis: 'z', a0: north + wall, a1: garageSouth - wall, t0: east - wall, t1: east, bottom: l0, top: l1 - slab, doors: [], windows: windows(Z, l0, [[56, 70]], 2, 2.9) },
     {
-      axis: 'x', a0: split, a1: east - wall, t0: garageSouth - wall, t1: garageSouth, bottom: l0, top: l1 - slab, windows: [],
+      axis: 'x', a0: split, a1: east, t0: garageSouth - wall, t1: garageSouth, bottom: l0, top: l1 - slab, windows: [],
       doors: mansion.garageDoors.map(({ x, width, height }) => ({ a0: x - width / 2, a1: x + width / 2, y0: l0, y1: l0 + height })),
     },
     // Inside, the walls between the rooms.
@@ -144,6 +147,9 @@ function createMansion(mansion: Mansion, props: GLTF) {
   const plane = (into: THREE.BufferGeometry[], x0: number, x1: number, z0: number, z1: number, y: number) =>
     into.push(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, y, (z0 + z1) / 2));
   plane(wood, west + wall, split - wall, north + wall, south - wall, l0 + 0.01);
+  // The bathroom's floor: marble tiles over the boards.
+  const marble: THREE.BufferGeometry[] = [];
+  plane(marble, X(54.075), split - wall, Z(64.075), south - wall, l1 + 0.01);
   plane(concrete, split, east - wall, north + wall, garageSouth, l0 + 0.01);
   white.push(...parts.floors.map(boxGeometry));
   for (const { center: c, halfExtents: h } of parts.floors) {
@@ -171,7 +177,43 @@ function createMansion(mansion: Mansion, props: GLTF) {
     const pane = x1 - x0 > z1 - z0 ? new THREE.PlaneGeometry(x1 - x0, top - 0.05 - from) : new THREE.PlaneGeometry(z1 - z0, top - 0.05 - from).rotateY(Math.PI / 2);
     glass.push(pane.translate(b.center.x, (from + top - 0.05) / 2, b.center.z));
   };
-  for (const rail of parts.railings) glassOver(rail, rail.center.y - rail.halfExtents.y);
+  // Over each step of the second flight a piece of railing: drawn as one sloping glass panel under a sloping rail along
+  // each side, a post at each end; the others level.
+  const flight = MANSION.stairs.tread;
+  const sloping = new Map<number, Box[]>();
+  for (const rail of parts.railings) {
+    const steps = Math.abs(2 * rail.halfExtents.x - flight) < 1e-6 && rail.halfExtents.z < 0.05;
+    if (steps) sloping.set(rail.center.z, [...(sloping.get(rail.center.z) ?? []), rail]);
+    else glassOver(rail, rail.center.y - rail.halfExtents.y);
+  }
+  for (const [z, pieces] of sloping) {
+    pieces.sort((a, b) => a.center.x - b.center.x);
+    const [first, last] = [pieces[0]!, pieces[pieces.length - 1]!];
+    // Along the steps' nosings: from the low end's top step edge to the high end's.
+    const bottomOf = (b: Box) => b.center.y - b.halfExtents.y;
+    const [xHigh, xLow] = [first.center.x - first.halfExtents.x, last.center.x + last.halfExtents.x];
+    const [yHigh, yLow] = [bottomOf(first), bottomOf(last)];
+    const height = MANSION.railing.height;
+    const [run, climb] = [xLow - xHigh, yLow - yHigh];
+    const pane = new THREE.PlaneGeometry(run, height - 0.05);
+    const position = pane.getAttribute('position');
+    for (let i = 0; i < position.count; i++) position.setY(i, position.getY(i) + (position.getX(i) / run) * climb);
+    pane.computeVertexNormals();
+    glass.push(pane.translate((xHigh + xLow) / 2, (yHigh + yLow + height - 0.05) / 2, z));
+    metal.push(
+      new THREE.BoxGeometry(Math.hypot(run, climb) + 0.04, 0.05, 0.08).rotateZ(Math.atan2(climb, run)).translate((xHigh + xLow) / 2, (yHigh + yLow) / 2 + height - 0.025, z),
+    );
+    cuboid(metal, xHigh - 0.03, xHigh + 0.03, yHigh, yHigh + height, z - 0.03, z + 0.03);
+    cuboid(metal, xLow - 0.03, xLow + 0.03, yLow, yLow + height, z - 0.03, z + 0.03);
+  }
+  // A wooden handrail on brackets along the back wall, up the first flight.
+  {
+    const [x0, x1] = [X(MANSION.stairs.west), X(MANSION.stairs.west + MANSION.stairs.steps * flight)];
+    const [y0, y1] = [l0 + 0.9, l1 + 0.9];
+    const z = north + wall + 0.06;
+    stairs.push(new THREE.BoxGeometry(Math.hypot(x1 - x0, y1 - y0), 0.05, 0.05).rotateZ(Math.atan2(y1 - y0, x1 - x0)).translate((x0 + x1) / 2, (y0 + y1) / 2, z));
+    for (let x = x0 + 0.5; x < x1; x += 1.5) cuboid(metal, x - 0.015, x + 0.015, y0 + ((x - x0) / (x1 - x0)) * (y1 - y0) - 0.1, y0 + ((x - x0) / (x1 - x0)) * (y1 - y0), north + wall, z);
+  }
   for (const parapet of parts.parapets) {
     const [x0, x1, z0, z1] = edges(parapet);
     const bottom = parapet.center.y - parapet.halfExtents.y;
@@ -194,14 +236,15 @@ function createMansion(mansion: Mansion, props: GLTF) {
   );
 
   // The Hedge, its leaves; the stone posts at its gates, a lamp on each.
-  const hedge = mergeGeometries(parts.hedge.map((box) => worldUV(boxGeometry(box), HEDGE_METRES)));
+  const hedge = mergeGeometries([...parts.hedge, ...parts.maze].map((box) => worldUV(boxGeometry(box), HEDGE_METRES)));
   const posts: THREE.BufferGeometry[] = [];
   const lamps: THREE.BufferGeometry[] = [];
   const t = MANSION.hedge.thickness;
   for (const { from, to } of mansion.gates) {
     for (const x of [from, to]) {
       const w = GATE_POST.width / 2;
-      const [x0, x1] = x === from ? [x - w * 2, x] : [x, x + w * 2];
+      // Over the Hedge's end, a little into the gate, so no face of it lies on one of the Hedge's.
+      const [x0, x1] = x === from ? [x - w * 2, x + 0.03] : [x - 0.03, x + w * 2];
       cuboid(posts, x0, x1, floor, floor + GATE_POST.height, grounds.south - t - 0.05, grounds.south + 0.05);
       lamps.push(new THREE.SphereGeometry(0.18, 12, 8).translate((x0 + x1) / 2, floor + GATE_POST.height + 0.18, grounds.south - t / 2));
     }
@@ -218,7 +261,8 @@ function createMansion(mansion: Mansion, props: GLTF) {
     panes,
     mesh(trim, material(COLOURS.trim, { roughness: 0.7 })),
     mesh(frames, material(COLOURS.frame, { roughness: 0.4, metalness: 0.4 })),
-    mesh(wood, material(COLOURS.floor, { roughness: 0.6 })),
+    mesh(wood.map((plane) => worldUV(plane, PARQUET_METRES)), new THREE.MeshStandardMaterial({ map: parquetTexture(), roughness: 0.55 })),
+    mesh(marble.map((plane) => worldUV(plane, MARBLE_METRES)), new THREE.MeshStandardMaterial({ map: marbleTilesTexture(), roughness: 0.25 })),
     mesh(deck, material(COLOURS.deck, { roughness: 0.8 })),
     mesh(concrete, material(COLOURS.garageFloor, { roughness: 0.95 })),
     mesh(stairs, material(COLOURS.stairs, { roughness: 0.6 })),
@@ -236,6 +280,11 @@ function createMansion(mansion: Mansion, props: GLTF) {
     const model = childNamed(props.scene, kind, 'mansion-props.glb').clone();
     model.position.set(0, 0, 0);
     model.rotation.set(0, 0, 0);
+    // A rug's model is a metre square: stretched to its size. Every other model is made at its piece's size.
+    if (FLAT_FURNITURE.has(kind)) {
+      const sideways = facing === 'east' || facing === 'west';
+      model.scale.set(2 * (sideways ? box.halfExtents.z : box.halfExtents.x), 1, 2 * (sideways ? box.halfExtents.x : box.halfExtents.z));
+    }
     const holder = new THREE.Group();
     holder.add(model);
     holder.rotation.y = TURN[facing];
@@ -293,4 +342,54 @@ function hedgeTexture() {
     }
   });
   return texture;
+}
+
+/** Oak parquet: warm boards of many tones in staggered rows, their grain along them; a repeat 512 pixels square. */
+function parquetTexture() {
+  const size = 512;
+  return canvasTexture(size, size, (c) => {
+    c.fillStyle = '#a87a4f';
+    c.fillRect(0, 0, size, size);
+    let seed = 11;
+    const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const [long, short] = [128, 32];
+    for (let row = -2; row < size / short + 2; row++) {
+      for (let col = -2; col < size / long + 2; col++) {
+        const tone = 0.93 + random() * 0.14;
+        c.fillStyle = `rgb(${Math.round(168 * tone)}, ${Math.round(122 * tone)}, ${Math.round(79 * tone)})`;
+        c.save();
+        // Each row half a board along from the last.
+        c.translate(col * long + ((row % 2) * long) / 2, row * short);
+        c.fillRect(0, 0, long - 2, short - 2);
+        c.fillStyle = 'rgba(60, 35, 18, 0.18)';
+        for (let grain = 4; grain < short - 2; grain += 6) c.fillRect(0, grain, long - 2, 1);
+        c.restore();
+      }
+    }
+  });
+}
+
+/** White marble tiles, grey veins over them, thin grout between, a repeat of four tiles. */
+function marbleTilesTexture() {
+  const size = 512;
+  return canvasTexture(size, size, (c) => {
+    c.fillStyle = '#f1efec';
+    c.fillRect(0, 0, size, size);
+    let seed = 5;
+    const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    c.strokeStyle = 'rgba(120, 120, 130, 0.35)';
+    for (let vein = 0; vein < 14; vein++) {
+      c.lineWidth = 0.5 + random() * 1.5;
+      c.beginPath();
+      let [x, y] = [random() * size, random() * size];
+      c.moveTo(x, y);
+      for (let step = 0; step < 8; step++) c.lineTo((x += (random() - 0.3) * 60), (y += (random() - 0.5) * 60));
+      c.stroke();
+    }
+    c.fillStyle = '#c9c5bf';
+    for (const at of [0, size / 2]) {
+      c.fillRect(at, 0, 3, size);
+      c.fillRect(0, at, size, 3);
+    }
+  });
 }

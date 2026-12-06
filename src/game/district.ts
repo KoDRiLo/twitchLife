@@ -922,7 +922,8 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
   const mansions = definition.mansion ? [placeDistrictMansion(definition.mansion, tiles, { toX, toZ }, fail)] : [];
   for (const mansion of mansions) {
     solids.push(...mansionSolids(mansion).map((box): Solid => ({ kind: 'mansion', box })));
-    solids.push(...mansionParts(mansion).hedge.map((box): Solid => ({ kind: 'hedge', box })));
+    const { hedge, maze } = mansionParts(mansion);
+    solids.push(...[...hedge, ...maze].map((box): Solid => ({ kind: 'hedge', box })));
   }
   const policeStations = definition.policeStation ? [placeDistrictPoliceStation(definition.policeStation, tiles, { toX, toZ }, fail)] : [];
   for (const station of policeStations) {

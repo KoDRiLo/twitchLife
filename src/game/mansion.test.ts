@@ -5,7 +5,7 @@ import { sunsetHills as sunsetHillsDefinition } from './districts/sunsetHills';
 import { createGame, NO_INPUT, type Game } from './game';
 import { GARAGE_DOOR } from './garageDoor';
 import type { Box } from './geometry';
-import { MANSION, mansionParts } from './mansion';
+import { FLAT_FURNITURE, MANSION, mazeCells, mansionParts } from './mansion';
 import { EAST, hold, NORTH, SOUTH, startingIn, tilePoint, travel, walking, WEST, where, driving } from './testing';
 
 const city = buildCity(coralBay);
@@ -96,14 +96,80 @@ describe('Sunset Hills and its Mansion', () => {
     expect(within(where(game), garage)).toBe(true);
   });
 
-  it('furniture stands clear of the walls, the stairs, the parapets and each other', () => {
+  it('furniture stands clear of the walls, the stairs, the parapets and each other; rugs lie under it, not solid', () => {
     const solid = [...parts.walls, ...parts.partitions, ...parts.stairs, ...parts.railings, ...parts.parapets, ...parts.stairHouse, ...parts.poolSteps];
-    mansion!.furniture.forEach(({ kind, box }, i) => {
+    const standing = mansion!.furniture.filter(({ kind }) => !FLAT_FURNITURE.has(kind));
+    standing.forEach(({ kind, box }, i) => {
       for (const other of solid) expect(overlap(box, other, -0.001), `${kind} ${i}`).toBe(false);
-      mansion!.furniture.forEach((other, j) => {
+      standing.forEach((other, j) => {
         if (j !== i) expect(overlap(box, other.box, -0.001), `${kind} ${i} and ${other.kind} ${j}`).toBe(false);
       });
     });
+    const rugs = mansion!.furniture.filter(({ kind }) => FLAT_FURNITURE.has(kind));
+    expect(rugs.length).toBeGreaterThan(0);
+    for (const { box } of rugs) expect(parts.furniture).not.toContainEqual(box);
+  });
+
+  it('upstairs, a bar in the hall and a bathroom with a bath, a shower, a toilet and a basin under a mirror', () => {
+    const upstairs = (kind: string) => mansion!.furniture.filter((piece) => piece.kind === kind && Math.abs(piece.box.center.y - piece.box.halfExtents.y - levels[1]) < 0.01);
+    for (const kind of ['bar', 'bar-shelf', 'bathtub', 'shower', 'toilet', 'sink', 'mirror']) expect(upstairs(kind), kind).toHaveLength(1);
+    expect(upstairs('bar-stool').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('a railing runs along both sides of the flight up to the roof, and round the stairwell up there', async () => {
+    const { stairs } = MANSION;
+    const flight2 = 54 + MANSION.wall + stairs.width * 1.5;
+    // Half way up the second flight, walking off its open side towards the hall's front: the railing holds them on it.
+    const game = await startingAt(at(stairs.west + 3, flight2));
+    game.placePlayer({ ...at(stairs.west + 3, flight2), y: levels[1] + 1.9 });
+    hold(game, NO_INPUT, 0.3);
+    travel(game, SOUTH, walking, () => false, 1.5);
+    expect(feet(game).y).toBeGreaterThan(levels[1] + 1);
+  });
+
+  it('a hedge maze fills the garden east of the pool: one way in from the south, one way out to the north, every corner of it reachable', () => {
+    const { west, north, columns, rows, cell } = MANSION.maze;
+    const { east, south, entrance, exit } = mazeCells();
+    const seen = new Set<string>([`${rows - 1},${entrance}`]);
+    const queue: [number, number][] = [[rows - 1, entrance]];
+    while (queue.length) {
+      const [r, c] = queue.shift()!;
+      const ways: [number, number, boolean][] = [
+        [r, c + 1, east[r]![c] ?? false],
+        [r, c - 1, c > 0 && east[r]![c - 1]!],
+        [r + 1, c, r < rows - 1 && south[r]![c]!],
+        [r - 1, c, r > 0 && south[r - 1]![c]!],
+      ];
+      for (const [nr, nc, open] of ways) {
+        if (open && !seen.has(`${nr},${nc}`)) {
+          seen.add(`${nr},${nc}`);
+          queue.push([nr, nc]);
+        }
+      }
+    }
+    expect(seen.size).toBe(columns * rows);
+    expect(seen.has(`0,${exit}`)).toBe(true);
+    // Its hedges stand clear of the pool's paving and of the Hedge round the grounds, too high to jump.
+    for (const hedge of mansion!.maze) {
+      expect(hedge.center.x - hedge.halfExtents.x).toBeGreaterThan(grounds.west + MANSION.house.east);
+      expect(hedge.center.z - hedge.halfExtents.z).toBeGreaterThan(grounds.north + MANSION.hedge.thickness);
+      expect(2 * hedge.halfExtents.y).toBeGreaterThan(2);
+    }
+    // No tree grows in it.
+    const [x0, z0] = [grounds.west + west, grounds.north + north];
+    const trees = city.fixtures.filter(({ kind, position: p }) => kind === 'shade-tree' && p.x > x0 - 1 && p.x < x0 + columns * cell + 1 && p.z > z0 - 1 && p.z < z0 + rows * cell + 1);
+    expect(trees).toEqual([]);
+  });
+
+  it('the Player walks into the maze from the south, and cannot walk straight through it', async () => {
+    const { west, north, rows, cell } = MANSION.maze;
+    const { entrance } = mazeCells();
+    const middle = west + (entrance + 0.5) * cell;
+    const game = await startingAt(at(middle, north + rows * cell + 2));
+    travel(game, NORTH, walking, () => false, 6);
+    const { z } = where(game);
+    expect(z).toBeLessThan(grounds.north + north + rows * cell);
+    expect(z).toBeGreaterThan(grounds.north + north + cell);
   });
 
   it('has tables on its terraces: on the roof and on the garage roof', () => {

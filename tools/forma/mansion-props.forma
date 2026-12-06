@@ -120,3 +120,81 @@ osofa_frame = box(3, 1, 0.3) | align_z0(0.05) | add(box(3, 0.12, 0.75) | align_z
 osofa_cushions = box(2.7, 0.8, 0.14) | align_z0(0.35) | move(0, -0.05, 0) | bevel(top_rim, 0.04) | add(box(2.7, 0.15, 0.35) | align_z0(0.45) | move(0, 0.3, 0) | bevel(all, 0.05)) | mat("cushion-white", color=(0.97, 0.96, 0.92), roughness=0.95)
 osofa_pillows = box(0.45, 0.14, 0.38) | rot(-12, 0, 0) | move(-1, 0.15, 0.65) | add(box(0.45, 0.14, 0.38) | rot(-12, 0, 0) | move(1, 0.15, 0.65)) | bevel(all, 0.05) | mat("towel", color=(0.1, 0.55, 0.6), roughness=0.95)
 outdoor_sofa = group("outdoor-sofa", ["osofa_frame", "osofa_cushions", "osofa_pillows"])
+
+# Shower: 1.2 square, 2.2 high, in a corner (its back, +y, and its -x side against the walls). A white tray, clear glass
+# on its open sides in slim black frames, a rain head on an arm from the back wall, a chrome bar.
+shower_tray = box(1.2, 1.2, 0.08) | align_z0(0) | bevel(top_rim, 0.02) | mat("enamel", color=(0.98, 0.98, 1), roughness=0.15)
+shower_glass = box(1.2, 0.01, 2.0) | align_z0(0.08) | move(0, -0.595, 0) | add(box(0.01, 1.2, 2.0) | align_z0(0.08) | move(0.595, 0, 0)) | mat("shower-glass", color=(0.8, 0.95, 1), alpha=0.25, roughness=0.05)
+shower_frame = box(1.2, 0.03, 0.03) | move(0, -0.595, 2.08) | add(box(0.03, 1.2, 0.03) | move(0.595, 0, 2.08)) | add(box(0.03, 0.03, 2.08) | align_z0(0) | move(0.595, -0.595, 0)) | mat("black-metal", color=(0.05, 0.05, 0.06), metallic=0.6, roughness=0.4)
+shower_head = cyl(0.015, 0.4, axis=y) | move(0, 0.4, 2.1) | add(cyl(0.15, 0.02) | move(0, 0.2, 2.08)) | add(cyl(0.012, 1.0) | align_z0(1.0) | move(0, 0.58, 0)) | mat("chrome", color=(0.85, 0.85, 0.9), metallic=0.95, roughness=0.15)
+shower = group("shower", ["shower_tray", "shower_glass", "shower_frame", "shower_head"])
+
+# Toilet: 0.5 wide, 0.7 deep, 0.8 high to its cistern's top (at +y). White china, a seat, a chrome button.
+toilet_bowl = revolve([(0, 0), (0.15, 0), (0.17, 0.25), (0.22, 0.4), (0, 0.4)], segs=32) | scale(1, 1.3, 1) | move(0, -0.08, 0) | mat("china", color=(0.98, 0.98, 0.99), roughness=0.15)
+toilet_seat = cyl(0.21, 0.03) | scale(1, 1.3, 1) | move(0, -0.08, 0.42) | mat("seat-white", color=(0.95, 0.95, 0.95), roughness=0.3)
+toilet_tank = box(0.42, 0.18, 0.4) | align_z0(0.4) | move(0, 0.26, 0) | bevel(vertical, 0.04) | mat("china", color=(0.98, 0.98, 0.99), roughness=0.15)
+toilet_button = cyl(0.03, 0.01) | move(0, 0.26, 0.805) | mat("chrome", color=(0.85, 0.85, 0.9), metallic=0.95, roughness=0.15)
+toilet = group("toilet", ["toilet_bowl", "toilet_seat", "toilet_tank", "toilet_button"])
+
+# Basin: 1.2 wide, 0.55 deep, 0.9 high. A walnut vanity under a white stone top, a round white basin on it, a tall tap.
+sink_vanity = box(1.2, 0.5, 0.75) | align_z0(0.1) | move(0, 0.025, 0) | mat("walnut", color=(0.35, 0.22, 0.13), roughness=0.5)
+sink_top = box(1.2, 0.55, 0.05) | align_z0(0.85) | mat("marble", color=(0.95, 0.95, 0.94), roughness=0.2)
+sink_bowl = revolve([(0, 0), (0.2, 0), (0.22, 0.13), (0.19, 0.13), (0.17, 0.03), (0, 0.03)], segs=40) | move(0, -0.02, 0.9) | mat("china", color=(0.98, 0.98, 0.99), roughness=0.15)
+sink_tap = cyl(0.015, 0.3) | align_z0(0.9) | move(0, 0.2, 0) | add(cyl(0.012, 0.16, axis=y) | move(0, 0.13, 1.19)) | mat("chrome", color=(0.85, 0.85, 0.9), metallic=0.95, roughness=0.15)
+sink = group("sink", ["sink_vanity", "sink_top", "sink_bowl", "sink_tap"])
+
+# Mirror: 1.2 wide, flat on the wall (its back at +y), over the basin from 1.1 up to 1.95; a strip of light round it.
+mirror_glass = box(1.1, 0.015, 0.8) | move(0, 0, 1.525) | mat("mirror", color=(0.9, 0.93, 0.97), metallic=1, roughness=0.04)
+mirror_light = box(1.2, 0.01, 0.9) | move(0, 0.006, 1.525) | mat("mirror-light", color=(1, 0.95, 0.85), emissive=(1, 0.9, 0.75))
+mirror = group("mirror", ["mirror_glass", "mirror_light"])
+
+# Bar: 5.6 long, 0.6 deep, 1.1 high. Fluted walnut front, a white marble top, a brass foot rail along its front.
+bar_front = box(5.6, 0.5, 1.04) | align_z0(0) | move(0, 0.05, 0) | mat("walnut", color=(0.35, 0.22, 0.13), roughness=0.5)
+inst(box(0.06, 0.03, 0.95) | mat("walnut-light", color=(0.45, 0.3, 0.18), roughness=0.5), at=[(x * 0.14 - 2.73, -0.21, 0.5) for x in range(40)], group="bar", name="bar_flutes")
+bar_counter = box(5.7, 0.66, 0.06) | align_z0(1.04) | bevel(vertical, 0.03) | mat("marble", color=(0.95, 0.95, 0.94), roughness=0.2)
+bar_rail = cyl(0.025, 5.4, axis=x) | move(0, -0.33, 0.22) | mat("brass", color=(0.85, 0.65, 0.3), metallic=0.9, roughness=0.3)
+bar_glow = box(5.5, 0.02, 0.03) | move(0, -0.255, 1.0) | mat("bar-glow", color=(1, 0.75, 0.4), emissive=(1, 0.7, 0.35))
+bar = group("bar", ["bar_front", "bar_counter", "bar_rail", "bar_glow"])
+
+# Bar shelf: 5.6 long, 0.4 deep, 2 high, against the wall (its back at +y). Glass shelves lit warm, bottles on them, a
+# cupboard under them.
+barshelf_back = box(5.6, 0.04, 2) | align_z0(0) | move(0, 0.18, 0) | mat("walnut", color=(0.35, 0.22, 0.13), roughness=0.5)
+barshelf_cupboard = box(5.6, 0.4, 0.8) | align_z0(0) | mat("walnut-light", color=(0.45, 0.3, 0.18), roughness=0.5)
+barshelf_glass = box(5.5, 0.32, 0.02) | align_z0(1.2) | add(box(5.5, 0.32, 0.02) | align_z0(1.6)) | add(box(5.5, 0.32, 0.02) | align_z0(1.98)) | mat("shelf-glass", color=(1, 0.85, 0.6), emissive=(0.6, 0.4, 0.15), alpha=0.7)
+_mbottle = revolve([(0, 0), (0.045, 0), (0.045, 0.2), (0.016, 0.26), (0.016, 0.33), (0, 0.33)])
+inst(_mbottle | mat("bottle-amber", color=(1, 0.6, 0.15), emissive=(0.35, 0.18, 0.02), alpha=0.85), at=[(x * 0.3 - 2.55, 0, 0.8) for x in range(18)], group="bar-shelf", name="mbottles_a")
+inst(_mbottle | mat("bottle-green", color=(0.3, 0.8, 0.45), emissive=(0.06, 0.25, 0.1), alpha=0.85), at=[(x * 0.3 - 2.45, 0, 1.22) for x in range(17)], group="bar-shelf", name="mbottles_b")
+inst(_mbottle | mat("bottle-clear", color=(0.85, 0.92, 1), emissive=(0.15, 0.15, 0.2), alpha=0.6), at=[(x * 0.3 - 2.55, 0, 1.62) for x in range(18)], group="bar-shelf", name="mbottles_c")
+bar_shelf = group("bar-shelf", ["barshelf_back", "barshelf_cupboard", "barshelf_glass"])
+
+# Bar stool: 0.4 across, 0.78 high. A brass post on a round foot, a cognac leather seat.
+mstool_post = cyl(0.025, 0.72) | align_z0(0) | add(cyl(0.18, 0.025) | align_z0(0)) | add(torus(0.14, 0.012) | move(0, 0, 0.3)) | mat("brass", color=(0.85, 0.65, 0.3), metallic=0.9, roughness=0.3)
+mstool_seat = cyl(0.2, 0.07) | align_z0(0.71) | bevel(top_rim, 0.025) | mat("leather", color=(0.55, 0.27, 0.12), roughness=0.5)
+bar_stool = group("bar-stool", ["mstool_post", "mstool_seat"])
+
+# Floor lamp: 0.4 across, 1.7 high. A black stem on a round foot, a glowing cream shade.
+lamp_stem = cyl(0.015, 1.4) | align_z0(0) | add(cyl(0.17, 0.02) | align_z0(0)) | mat("black-metal", color=(0.05, 0.05, 0.06), metallic=0.6, roughness=0.4)
+lamp_shade = cone(0.2, 0.14, 0.3) | align_z0(1.4) | mat("lamp-shade", color=(1, 0.92, 0.75), emissive=(1, 0.8, 0.5))
+floor_lamp = group("floor-lamp", ["lamp_stem", "lamp_shade"])
+
+# Painting: 2 wide, flat on the wall (its back at +y), from 1.2 up to 2.2. Blocks of sunset colours on canvas in a thin
+# oak frame.
+painting_frame = box(1.5, 0.03, 1.0) | move(0, 0, 1.7) | mat("oak", color=(0.68, 0.5, 0.32), roughness=0.55)
+painting_sky = box(1.4, 0.035, 0.45) | move(0, 0, 1.92) | mat("paint-pink", color=(1, 0.55, 0.6), roughness=0.9)
+painting_sea = box(1.4, 0.035, 0.45) | move(0, 0, 1.47) | mat("paint-teal", color=(0.1, 0.55, 0.65), roughness=0.9)
+painting_sun = cyl(0.18, 0.04, axis=y) | move(0.3, 0, 1.75) | mat("paint-sun", color=(1, 0.8, 0.25), roughness=0.9)
+painting = group("painting", ["painting_frame", "painting_sky", "painting_sea", "painting_sun"])
+
+# Bookcase: 3.5 long, 0.5 deep, 2.2 high (its back at +y). White shelves, rows of books in many colours.
+books_case = box(3.5, 0.5, 2.2) | align_z0(0) | shell(0.04, open_top=false) | cut(box(3.42, 0.5, 2.12) | align_z0(0.04) | move(0, -0.04, 0)) | mat("lacquer-white", color=(0.95, 0.95, 0.96), roughness=0.3)
+books_shelves = box(3.42, 0.44, 0.03) | align_z0(0.55) | add(box(3.42, 0.44, 0.03) | align_z0(1.05)) | add(box(3.42, 0.44, 0.03) | align_z0(1.55)) | mat("lacquer-white", color=(0.95, 0.95, 0.96), roughness=0.3)
+inst(box(0.05, 0.3, 0.32) | mat("book-red", color=(0.7, 0.15, 0.15), roughness=0.8), at=[(x * 0.17 - 1.6, -0.02, 0.21) for x in range(19)], group="bookcase", name="books_a")
+inst(box(0.05, 0.3, 0.3) | mat("book-blue", color=(0.15, 0.3, 0.6), roughness=0.8), at=[(x * 0.15 - 1.55, -0.02, 0.73) for x in range(21)], group="bookcase", name="books_b")
+inst(box(0.05, 0.3, 0.34) | mat("book-green", color=(0.2, 0.45, 0.3), roughness=0.8), at=[(x * 0.19 - 1.6, -0.02, 1.25) for x in range(17)], group="bookcase", name="books_c")
+inst(box(0.05, 0.3, 0.28) | mat("book-sand", color=(0.85, 0.75, 0.55), roughness=0.8), at=[(x * 0.16 - 1.55, -0.02, 1.72) for x in range(20)], group="bookcase", name="books_d")
+bookcase = group("bookcase", ["books_case", "books_shelves"])
+
+# Rug: 1 square (stretched to each one), 0.015 thick. Soft cream wool, a teal border.
+rug_field = box(0.9, 0.9, 0.016) | align_z0(0) | mat("wool", color=(0.92, 0.88, 0.8), roughness=1)
+rug_border = box(1, 1, 0.012) | align_z0(0) | mat("wool-teal", color=(0.1, 0.45, 0.5), roughness=1)
+rug = group("rug", ["rug_field", "rug_border"])
