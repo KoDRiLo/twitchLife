@@ -14,6 +14,7 @@ import {
 import { PALM_KINDS, placeFixtures, type Fixture } from './fixtures';
 import { homeSolids, placeHome, type Home, type HomeDefinition } from './home';
 import { clubSolids, placeClub, type Club, type ClubDefinition } from './club';
+import { placePoliceStation, policeStationParts, type PoliceStation, type PoliceStationDefinition } from './policeStation';
 import { garageLevelTop, parkingGarageParts, placeParkingGarage, type ParkingGarage, type ParkingGarageDefinition } from './parkingGarage';
 import { placeShip, shipSolids, type Ship, type ShipDefinition } from './ship';
 import { rockyShore, type Rect, type RockyShore } from './rockyShore';
@@ -85,6 +86,7 @@ export type SolidKind =
   | 'hospital-canopy'
   | 'home'
   | 'club'
+  | 'police-station'
   | 'parking-garage'
   | 'pier-railing'
   | 'bollard'
@@ -139,6 +141,8 @@ export interface DistrictDefinition {
   home?: HomeDefinition;
   /** A Club, on open ground (see CLUB). */
   club?: ClubDefinition;
+  /** A Police Station on a whole block of open ground (see POLICE_STATION). */
+  policeStation?: PoliceStationDefinition;
   /** A Parking Garage over its parking lot (see PARKING_GARAGE). */
   parkingGarage?: ParkingGarageDefinition;
   /**
@@ -344,6 +348,8 @@ export interface WorldLayout {
   homes: Home[];
   /** The Club, if there is one here (see clubSolids). */
   clubs: Club[];
+  /** The Police Station, if there is one here (see policeStationParts). */
+  policeStations: PoliceStation[];
   /** The Parking Garages (see parkingGarageParts). */
   parkingGarages: ParkingGarage[];
   /** Every bay painted on an open parking lot (see PARKING_BAY): its middle, the way a Vehicle parked in it faces. */
@@ -705,6 +711,7 @@ export function buildCity(definition: CityDefinition): CityLayout {
     hospitals: districts.flatMap(({ hospitals }) => hospitals),
     homes: districts.flatMap(({ homes }) => homes),
     clubs: districts.flatMap(({ clubs }) => clubs),
+    policeStations: districts.flatMap(({ policeStations }) => policeStations),
     parkingGarages: districts.flatMap(({ parkingGarages }) => parkingGarages),
     parkingBays: districts.flatMap(({ parkingBays }) => parkingBays),
     bounds: {
@@ -899,6 +906,11 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
   solids.push(...homes.flatMap(homeSolids).map((box): Solid => ({ kind: 'home', box })));
   const clubs = definition.club ? [placeDistrictClub(definition.club, tiles, { toX, toZ }, fail)] : [];
   solids.push(...clubs.flatMap(clubSolids).map((box): Solid => ({ kind: 'club', box })));
+  const policeStations = definition.policeStation ? [placeDistrictPoliceStation(definition.policeStation, tiles, { toX, toZ }, fail)] : [];
+  for (const station of policeStations) {
+    const { building, fence } = policeStationParts(station);
+    solids.push(...building.map((box): Solid => ({ kind: 'police-station', box })), ...fence.map((box): Solid => ({ kind: 'metal-fence', box })));
+  }
   const parkingGarages = definition.parkingGarage ? [placeDistrictParkingGarage(definition.parkingGarage, tiles, { toX, toZ }, fail)] : [];
   solids.push(...parkingGarages.flatMap(parkingGarageSolids));
   const parkingBays = (definition.parkingBays ?? []).flatMap((row, index) => placeParkingBays(row, index, tiles, { toX, toZ }, fail));
@@ -1000,6 +1012,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     hospitals,
     homes,
     clubs,
+    policeStations,
     parkingGarages,
     parkingBays,
     grid: {
@@ -1018,6 +1031,11 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     ...solids.filter(({ kind }) => kind === 'terrace-steps' || kind === 'hospital-canopy').map(({ box }) => box),
     ...homes.flatMap(({ house, garage }) => [house, garage]),
     ...clubs.map(({ building }) => building),
+    // Nothing of the street's stands in a Police Station's grounds.
+    ...policeStations.map(({ grounds: { west, east, north, south } }) => ({
+      center: { x: (west + east) / 2, y: 0, z: (north + south) / 2 },
+      halfExtents: { x: (east - west) / 2, y: 50, z: (south - north) / 2 },
+    })),
     ...parkingGarages.map(({ west, east, north, south, levels }) => ({
       center: { x: (west + east) / 2, y: levels[levels.length - 1]! / 2, z: (north + south) / 2 },
       halfExtents: { x: (east - west) / 2, y: levels[levels.length - 1]! / 2, z: (south - north) / 2 },
@@ -1245,6 +1263,17 @@ function placeDistrictHome(definition: HomeDefinition, tiles: Tile[][], at: { to
 function placeDistrictClub(definition: ClubDefinition, tiles: Tile[][], at: { toX: (col: number) => number; toZ: (row: number) => number }, fail: (problem: string) => never): Club {
   const { west, east, north, south, floor } = openGround('Club', definition, tiles, at, fail);
   return placeClub(west, east, north, south, floor);
+}
+
+/** The Police Station on its tiles (see openGround). */
+function placeDistrictPoliceStation(
+  definition: PoliceStationDefinition,
+  tiles: Tile[][],
+  at: { toX: (col: number) => number; toZ: (row: number) => number },
+  fail: (problem: string) => never,
+): PoliceStation {
+  const { west, east, north, south, floor } = openGround('Police Station', definition, tiles, at, fail);
+  return placePoliceStation(west, east, north, south, floor);
 }
 
 /** A row of bays on a parking lot (see DistrictDefinition.parkingBays): every one of them all on parking lot. */

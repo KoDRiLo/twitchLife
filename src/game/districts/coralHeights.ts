@@ -6,7 +6,7 @@ import type { DistrictDefinition } from '../district';
  * shore towards the river. Off the rocks the Lighthouse Island rises from the sea, its sides cliffs, and a Rope Bridge
  * reaches its top from a platform on the rocks. Along its southern edge a river runs into the sea, and the Bridge
  * carries the road along the promenade over it from Ocean Strip. At the west end of the road from the plaza stands the
- * hospital in its grounds.
+ * hospital in its grounds; on the big block in the south-west, the Police Station behind its Metal Fence.
  *
  * Tiles: . road, - sidewalk, p park, o plaza, * fountain, = promenade, s beach, r rocks, ~ shallow water, W deep water,
  * L parking lot, x u v the hospital's tall, middle and one-storey blocks, A-K tower (10 to 20 storeys); the Bridge: # roadway and | sidewalk over the river, / roadway and : sidewalk of the
@@ -49,10 +49,10 @@ export const coralHeights: DistrictDefinition = {
     '........................................=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '........................................=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '..----..------..----..----..----..----..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
-    '..-AC-..-BACB-..-BA-..-DE-..-FE-..-CB-..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
-    '..-BA-..-CBAD-..-AC-..-CD-..-ED-..-DC-..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
-    '..-CB-..-ADCA-..-CB-..-EC-..-GF-..-BA-..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
-    '..-AB-..-BCDB-..-AB-..-DB-..-DE-..-CD-..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..-AC-..------..-BA-..-DE-..-FE-..-CB-..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..-BA-..------..-AC-..-CD-..-ED-..-DC-..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..-CB-..------..-CB-..-EC-..-GF-..-BA-..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..-AB-..------..-AB-..-DB-..-DE-..-CD-..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '..----..------..----..----..----..----..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '........................................=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '........................................=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
@@ -77,6 +77,8 @@ export const coralHeights: DistrictDefinition = {
   // department, the drive in off that road running right through it: an ambulance pulls in under its roof, drops off
   // at the emergency entrance and drives on, round past the small car park and out again onto the street.
   concreteFences: [{ from: { col: 1, row: 3 }, to: { col: 13, row: 29 } }],
+  // The Police Station on the whole block south of the road from the Bridge, behind its Metal Fence, facing north.
+  policeStation: { from: { col: 8, row: 32 }, to: { col: 14, row: 38 } },
   hospitals: [
     {
       main: { at: { col: 10, row: 15 }, facing: 'east' },
@@ -142,7 +144,7 @@ export const coralHeights: DistrictDefinition = {
     { name: 'heights-hydrant-14', kind: 'breakable-prop', prop: 'hydrant', at: { col: 22.5, row: 26.15 } },
     { name: 'heights-hydrant-15', kind: 'breakable-prop', prop: 'hydrant', at: { col: 0.5, row: 29.85 } },
     { name: 'heights-hydrant-16', kind: 'breakable-prop', prop: 'hydrant', at: { col: 30.5, row: 29.85 } },
-    { name: 'heights-hydrant-17', kind: 'breakable-prop', prop: 'hydrant', at: { col: 8.5, row: 32.15 } },
+    { name: 'heights-hydrant-17', kind: 'breakable-prop', prop: 'hydrant', at: { col: 8.5, row: 29.85 } },
     { name: 'heights-hydrant-18', kind: 'breakable-prop', prop: 'hydrant', at: { col: 16.5, row: 32.15 } },
     { name: 'heights-hydrant-19', kind: 'breakable-prop', prop: 'hydrant', at: { col: 37.85, row: 33.5 } },
     { name: 'heights-hydrant-20', kind: 'breakable-prop', prop: 'hydrant', at: { col: 25.85, row: 36.5 } },
@@ -157,6 +159,10 @@ export const coralHeights: DistrictDefinition = {
     // A Pistol Pickup on the plaza, west of the fountain; a Health Pack by the Hospital's main entrance.
     { name: 'heights-plaza-pistol', kind: 'pickup', pickup: 'pistol', at: { col: 24.5, row: 18.5 } },
     { name: 'heights-hospital-health-pack', kind: 'pickup', pickup: 'health-pack', at: { col: 11.2, row: 15 } },
+    // The Police Station, and the two police cars in its yard, facing the driveway out.
+    { name: 'police-station', kind: 'place', label: 'Поліція', at: { col: 11, row: 32.5 } },
+    { name: 'police-car-1', kind: 'vehicle-parking', vehicle: 'police', facing: 'north', at: { col: 8.75, row: 34 } },
+    { name: 'police-car-2', kind: 'vehicle-parking', vehicle: 'police', facing: 'north', at: { col: 9.25, row: 34 } },
     { name: 'heights-hospital', kind: 'place', label: 'Лікарня', at: { col: 10.5, row: 13.5 } },
     // Where the Player Respawns after Death: under the canopy at the main entrance, facing away from the doors.
     { name: 'heights-hospital-entrance', kind: 'player-respawn', facing: 'east', at: { col: 10.4, row: 15 } },

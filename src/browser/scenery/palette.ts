@@ -273,6 +273,17 @@ export const PALETTE = {
     violet: '#b04dff',
     danceFloor: ['#ff2e88', '#22e5ff', '#b04dff', '#ffe14d', '#3dff9a'],
   },
+  /** The Police Station: white walls, police blue bands and sign, dark glass; its yard's paving and asphalt; its beacons. */
+  policeStation: {
+    wall: '#f4f6f8',
+    band: '#1f4fa8',
+    glass: '#5a7ea8',
+    frame: '#2c3340',
+    paving: '#c9c4bb',
+    asphalt: '#3a3d44',
+    beaconBlue: '#2f6bff',
+    beaconRed: '#ff2d3a',
+  },
   home: {
     wall: '#f8f6f1',
     trim: '#dfe2e8',

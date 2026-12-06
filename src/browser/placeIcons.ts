@@ -10,6 +10,7 @@ export type PlaceIcon =
   | 'beach'
   | 'lighthouse'
   | 'hospital'
+  | 'police'
   | 'houses'
   | 'home'
   | 'pier'
@@ -32,6 +33,7 @@ const ICONS: Record<LandmarkName, PlaceIcon> = {
   'heights-beach-place': 'beach',
   lighthouse: 'lighthouse',
   'heights-hospital': 'hospital',
+  'police-station': 'police',
   'grove-canal': 'water',
   'grove-little-bridge': 'bridge',
   'grove-beach-place': 'beach',
@@ -175,6 +177,24 @@ const GLYPHS: Record<PlaceIcon, (c: CanvasRenderingContext2D, under: string) => 
   hospital(c) {
     c.fillRect(-0.25, -0.85, 0.5, 1.7);
     c.fillRect(-0.85, -0.25, 1.7, 0.5);
+  },
+  police(c, under) {
+    // A police badge: a shield, a star on it.
+    c.beginPath();
+    c.moveTo(0, -0.9);
+    c.lineTo(0.75, -0.6);
+    c.quadraticCurveTo(0.75, 0.45, 0, 0.92);
+    c.quadraticCurveTo(-0.75, 0.45, -0.75, -0.6);
+    c.closePath();
+    c.fill();
+    c.fillStyle = under;
+    c.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const [r, a] = [i % 2 ? 0.17 : 0.42, -Math.PI / 2 + (i * Math.PI) / 5];
+      c.lineTo(Math.cos(a) * r, 0.02 + Math.sin(a) * r);
+    }
+    c.closePath();
+    c.fill();
   },
   houses(c) {
     house(c, -0.42, 0.15, 0.5);

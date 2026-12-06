@@ -62,6 +62,7 @@ export function flatLayout(options: {
     hospitals: [],
     homes: [],
     clubs: [],
+    policeStations: [],
     parkingGarages: [],
     parkingBays: [],
     landmarks: [

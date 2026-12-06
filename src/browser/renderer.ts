@@ -32,6 +32,7 @@ import { createCornfields } from './scenery/cornfields';
 import { createPierPosts } from './scenery/pier';
 import { createIsland } from './scenery/island';
 import { createClubs } from './scenery/club';
+import { createPoliceStations } from './scenery/policeStation';
 import { createPickupModels } from './pickupModels';
 import { createHarbour } from './scenery/harbour';
 import { createHouses } from './scenery/houses';
@@ -208,6 +209,8 @@ export function createRenderer(
   const hospitals = createHospitals(city);
   const homes = createHomes(city);
   const clubs = createClubs(city, assets.clubProps);
+  const policeStations = createPoliceStations(city);
+  scene.add(policeStations.group);
   const parkingGarages = createParkingGarages(city);
   const streetDressing = createStreetDressing(city);
   scene.add(ground, buildings.group, ocean.object, streetDressing.group, createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, rockyShores.group, quaysides.group, boulders.group, seaRocks.group, ships.group, yard.group, checkpoints.group, hospitals.group, homes.group, clubs.group, parkingGarages.group, createParkFurniture(city), createBeachLife(city), createCornfields(city));
@@ -255,6 +258,7 @@ export function createRenderer(
     ...hospitals.obstacles,
     ...homes.obstacles,
     ...clubs.obstacles,
+    ...policeStations.obstacles,
     ...parkingGarages.obstacles,
   ]);
 
@@ -359,6 +363,7 @@ export function createRenderer(
       ocean.update(sinceStart);
       island.update(sinceStart);
       clubs.update(sinceStart);
+      policeStations.update(sinceStart);
       ships.update(sinceStart);
       composer.render();
     },

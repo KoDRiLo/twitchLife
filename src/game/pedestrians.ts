@@ -99,7 +99,15 @@ export function sidewalkGraph(layout: WorldLayout): SidewalkNode[] {
   const nodes: SidewalkNode[] = [];
   for (const district of districtsOf(layout)) {
     const { kinds, lifts } = district.grid;
-    const buildings = [...district.homes.flatMap(({ house, garage }) => [house, garage]), ...district.clubs.map(({ building }) => building)];
+    const buildings = [
+      ...district.homes.flatMap(({ house, garage }) => [house, garage]),
+      ...district.clubs.map(({ building }) => building),
+      // A Police Station's grounds, all of them: its fence closes them off.
+      ...district.policeStations.map(({ grounds: { west, east, north, south } }) => ({
+        center: { x: (west + east) / 2, z: (north + south) / 2 },
+        halfExtents: { x: (east - west) / 2, z: (south - north) / 2 },
+      })),
+    ];
     const built = (row: number, col: number) => {
       const { x, z } = tileCentre(district, row, col);
       return buildings.some(({ center: c, halfExtents: h }) => Math.abs(x - c.x) < h.x && Math.abs(z - c.z) < h.z);
