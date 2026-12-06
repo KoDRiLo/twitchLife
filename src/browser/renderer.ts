@@ -209,7 +209,7 @@ export function createRenderer(
   const hospitals = createHospitals(city);
   const homes = createHomes(city);
   const clubs = createClubs(city, assets.clubProps);
-  const policeStations = createPoliceStations(city);
+  const policeStations = createPoliceStations(city, assets.policeStation);
   scene.add(policeStations.group);
   const parkingGarages = createParkingGarages(city);
   const streetDressing = createStreetDressing(city);
@@ -363,7 +363,6 @@ export function createRenderer(
       ocean.update(sinceStart);
       island.update(sinceStart);
       clubs.update(sinceStart);
-      policeStations.update(sinceStart);
       ships.update(sinceStart);
       composer.render();
     },

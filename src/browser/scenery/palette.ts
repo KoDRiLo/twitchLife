@@ -273,16 +273,11 @@ export const PALETTE = {
     violet: '#b04dff',
     danceFloor: ['#ff2e88', '#22e5ff', '#b04dff', '#ffe14d', '#3dff9a'],
   },
-  /** The Police Station: white walls, police blue bands and sign, dark glass; its yard's paving and asphalt; its beacons. */
+  /** The Police Station (its building is a model): its sign's blue; its yard's paving and asphalt. */
   policeStation: {
-    wall: '#f4f6f8',
-    band: '#1f4fa8',
-    glass: '#5a7ea8',
-    frame: '#2c3340',
+    band: '#1a479f',
     paving: '#c9c4bb',
     asphalt: '#3a3d44',
-    beaconBlue: '#2f6bff',
-    beaconRed: '#ff2d3a',
   },
   home: {
     wall: '#f8f6f1',

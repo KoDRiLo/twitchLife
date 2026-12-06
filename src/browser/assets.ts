@@ -21,7 +21,12 @@ const MODELS = {
   clubProps: 'models/club/club-props.glb',
   /** The Pickups' models (but the Pistol's, which is drawn in code), each named after its kind. */
   pickups: 'models/pickups/pickups.glb',
-} as Record<'player' | 'playerMoves' | 'pedestrianMale' | 'pedestrianFemale' | 'seaRocks' | 'anchor' | 'clubProps' | 'pickups' | VehicleKind, string>;
+  /** The Police Station's building, its canopy, roof and flagpoles. */
+  policeStation: 'models/police/police-station.glb',
+} as Record<
+  'player' | 'playerMoves' | 'pedestrianMale' | 'pedestrianFemale' | 'seaRocks' | 'anchor' | 'clubProps' | 'pickups' | 'policeStation' | VehicleKind,
+  string
+>;
 
 export type Assets = Record<keyof typeof MODELS, GLTF>;
 
