@@ -41,7 +41,7 @@ const POSTERS: { design: Design; storey: 0 | 1; x: number; z: number; y: number;
     design: (['dj-night', 'flamingo', 'vinyl', 'cocktail'] as const)[i]!, storey: 1 as const, x, z: 12.9, y: 1.5, facing: 'north' as const, width: 0.9, height: 1.25,
   })),
   ...[3.2, 9.1, 14.9, 20.8].map((x, i) => ({
-    design: `room-${i + 1}` as Design, storey: 1 as const, x, z: 12.9, y: 2.6, facing: 'north' as const, width: 1.3, height: 0.5,
+    design: `room-${i + 1}` as Design, storey: 1 as const, x, z: 12.9, y: 2.6, facing: 'north' as const, width: 1.6, height: 0.45,
   })),
   ...[[0.3, 6.05], [6.25, 11.9], [12.1, 17.75], [17.95, 23.7]].flatMap(([w, e], i) => [
     { design: 'karaoke' as Design, storey: 1 as const, x: w!, z: 14.8, y: 1.7, facing: 'east' as const, width: 0.9, height: 1.2 },
@@ -282,7 +282,11 @@ function draw(design: Design, w: number, h: number): HTMLCanvasElement {
       g.fillRect(0, 0, w, h);
       const n = design.slice('room-'.length);
       const colour = [COLOURS.pink, COLOURS.cyan, COLOURS.violet, '#ffe14d'][(Number(n) - 1) % 4]!;
-      text(`KARAOKE ${n}`, w / 2, h / 2, '#ffffff', h * 0.55, colour);
+      // As big as fits: within the sign's height, and its width less a margin for the glow at either end.
+      const words = `KARAOKE ${n}`;
+      g.font = `italic 800 100px system-ui, sans-serif`;
+      const size = Math.min(h * 0.55, (100 * w * 0.82) / g.measureText(words).width);
+      text(words, w / 2, h / 2, '#ffffff', size, colour);
     }
   }
   return canvas;
