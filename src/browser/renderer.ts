@@ -32,6 +32,7 @@ import { createCornfields } from './scenery/cornfields';
 import { createPierPosts } from './scenery/pier';
 import { createIsland } from './scenery/island';
 import { createClubs } from './scenery/club';
+import { createPickupModels } from './pickupModels';
 import { createHarbour } from './scenery/harbour';
 import { createHouses } from './scenery/houses';
 import { PAVING_METRES, pavingTexture } from './scenery/paving';
@@ -225,6 +226,8 @@ export function createRenderer(
 
   const dummies = createDummyModels(initial.dummies);
   const props = createPropModels(initial.props);
+  const pickups = createPickupModels(initial.pickups, assets.pickups);
+  scene.add(pickups.object);
   const effects = createEffects();
   const shots = createShotEffects();
   scene.add(dummies.object, props.object, effects.object, shots.object);
@@ -313,6 +316,7 @@ export function createRenderer(
       dummies.update(current.dummies, seconds);
       pedestrians.update(previous.pedestrians, current.pedestrians, alpha, seconds);
       props.update(current.props, seconds);
+      pickups.update(current.pickups, seconds);
       effects.update(seconds);
       shots.update(seconds);
 

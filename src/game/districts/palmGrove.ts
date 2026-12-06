@@ -150,6 +150,8 @@ export const palmGrove: DistrictDefinition = {
     { name: 'grove-hydrant-14', kind: 'breakable-prop', prop: 'hydrant', at: { col: 17.85, row: 47.5 } },
     { name: 'grove-hydrant-15', kind: 'breakable-prop', prop: 'hydrant', at: { col: 0.5, row: 53.15 } },
     { name: 'grove-hydrant-16', kind: 'breakable-prop', prop: 'hydrant', at: { col: 8.5, row: 53.15 } },
+    // A Pistol Pickup in the park along the north, before the cornfields.
+    { name: 'grove-park-pistol', kind: 'pickup', pickup: 'pistol', at: { col: 12.5, row: 12.5 } },
     { name: 'grove-canal', kind: 'place', label: 'Канал', at: { col: 10.5, row: 54.5 } },
     { name: 'grove-little-bridge', kind: 'place', label: 'Місток', at: { col: 16.5, row: 27.5 } },
     { name: 'grove-beach-place', kind: 'place', label: 'Пляж Палм-Гроув', at: { col: 28.5, row: 34.5 } },

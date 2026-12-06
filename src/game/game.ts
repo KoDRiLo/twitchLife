@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { angleBetween, lerpAngle } from './angles';
 import { namedPlaces, playerRespawn, playerStart, vehicleParkings, type WorldLayout } from './district';
 import { groundDistance, scaled, type Vec3 } from './geometry';
-import { canFight, DEATH, GRAVITY, NO_INPUT, STEP_SECONDS, type DamageCause, type GameEvent, type GameSnapshot, type InputFrame, type LandmarkName, type Look } from './model';
+import { canFight, DEATH, GRAVITY, NO_INPUT, STEP_SECONDS, type DamageCause, type GameEvent, type GameSnapshot, type InputFrame, type LandmarkName, type Look, type PickupKind } from './model';
 import { clamp } from './numbers';
 import { createPlayerBody } from './player';
 import { createVehicleBody, type DriverControls } from './vehicle';
@@ -20,6 +20,7 @@ import { createTimeOfDay, TIME_OF_DAY } from './timeOfDay';
 import { DESTINATION_REACHED } from './destination';
 import { createPedestrians } from './pedestrians';
 import { hittables } from './hits';
+import { createPickups, PICKUP } from './pickups';
 
 export * from './model';
 export { PLAYER_SHAPE, RUN_SPEED, WALK_SPEED } from './player';
@@ -28,6 +29,8 @@ export { DUMMY_SHAPE, PROP_SHAPES, type PropShape } from './targets';
 export type { PropKind } from './district';
 export { FIXTURE_SHAPES, fixtureRotation, type Fixture, type FixtureKind } from './fixtures';
 export type { Vec3 } from './geometry';
+export { PICKUP } from './pickups';
+export { AMMO } from './pistol';
 export { FLEEING as PEDESTRIAN_FLEEING, PEDESTRIAN_SHAPE, WALKING as PEDESTRIAN_WALKING, type PedestrianSnapshot, type PedestrianState } from './pedestrians';
 
 const PLAYER_MAX_HEALTH = 100;
@@ -200,6 +203,17 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   /** What Fists, the Pistol and Ramming hit: the Targets and the Pedestrians. */
   const struck = hittables(targets, pedestrians);
   const combat = createCombat(world, player, struck);
+  const pickups = createPickups(layout);
+  /** What a Pickup gives the Player, if it gives them anything: a Health Pack nothing at full Health. */
+  const give = (kind: PickupKind) => {
+    if (kind === 'pistol') {
+      combat.takePistol(PICKUP.pistolRounds);
+      return true;
+    }
+    if (health >= PLAYER_MAX_HEALTH) return false;
+    health = Math.min(PLAYER_MAX_HEALTH, health + PICKUP.health);
+    return true;
+  };
   const updateLook = (input: InputFrame) => {
     look.yaw = angleBetween(0, look.yaw + input.look.yaw);
     look.pitch = clamp(look.pitch + input.look.pitch, PITCH_MIN, PITCH_MAX);
@@ -291,6 +305,9 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         vehicle.respawn.step(tick + 1, { inVehicle: seat.vehicle === vehicle, feet: player.feet() }, emit);
       }
       targets.step(tick + 1, emit);
+      // Only on foot, alive and not Drowning does the Player take a Pickup they walk into.
+      const takes = seat.mode === 'on-foot' && !death && !drowning;
+      pickups.step(tick + 1, takes ? player.feet() : undefined, give, emit);
       pedestrians.step(
         { feet: seat.seated() ? seat.seatPosition() : player.feet(), look, ...(!seat.seated() && { collider: player.collider }) },
         timeOfDay.minutes,
@@ -362,6 +379,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         })),
         dummies: targets.dummies(),
         props: targets.props(),
+        pickups: pickups.snapshot(),
         pedestrians: pedestrians.snapshot(),
         look: { ...look },
         timeOfDay: timeOfDay.minutes,

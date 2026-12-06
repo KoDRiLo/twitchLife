@@ -3,7 +3,9 @@ import { along, cross, scaled, unit, type Vec3 } from './geometry';
 import { STEP_SECONDS, type GameEvent, type PistolSnapshot } from './model';
 import { hitEvent, type Hittables } from './hits';
 
-const CAPACITY = 12;
+/** The Pistol's Ammo: how many rounds its magazine holds; what it has at the start, in the magazine and in reserve. */
+export const AMMO = { capacity: 12, start: { magazine: 12, reserve: 12 } };
+const CAPACITY = AMMO.capacity;
 const RELOAD_SECONDS = 1.5;
 /** Shortest time between shots. */
 const FIRE_INTERVAL = 0.15;
@@ -21,17 +23,18 @@ function across(forward: Vec3): [Vec3, Vec3] {
 }
 
 /**
- * The Pistol: a 12-round magazine with unlimited reserve; Reloads on R or by itself when empty; fires a ray that stops
- * at the first thing in its way; from the hip, shots stray a little.
+ * The Pistol: a 12-round magazine, Reloaded from the Ammo in reserve, on R or by itself when empty; with no Ammo left
+ * at all it only clicks. It fires a ray that stops at the first thing in its way; from the hip, shots stray a little.
  */
 export function createPistol(world: RAPIER.World, hittables: Hittables, random: () => number) {
-  let magazine = CAPACITY;
+  let magazine = AMMO.start.magazine;
+  let reserve = AMMO.start.reserve;
   /** Seconds of the current Reload left; null when not reloading. */
   let reloadLeft: number | null = null;
   let cooldown = 0;
 
   const startReload = (tick: number, emit: (event: GameEvent) => void) => {
-    if (reloadLeft !== null || magazine === CAPACITY) return;
+    if (reloadLeft !== null || magazine === CAPACITY || reserve === 0) return;
     reloadLeft = RELOAD_SECONDS;
     emit({ type: 'reload-started', tick });
   };
@@ -39,9 +42,11 @@ export function createPistol(world: RAPIER.World, hittables: Hittables, random: 
   return {
     /**
      * Pulls the trigger: fires from `from` along `forward` (unit), unless reloading or too soon after a shot; on an
-     * empty magazine (its Reload cancelled by a Weapon switch) it starts the Reload instead.
+     * empty magazine (its Reload cancelled by a Weapon switch) it starts the Reload instead, and with none in reserve
+     * either it clicks.
      */
     fire(from: Vec3, forward: Vec3, aimed: boolean, tick: number, emit: (event: GameEvent) => void) {
+      if (magazine === 0 && reserve === 0) return emit({ type: 'dry-fire', tick });
       if (magazine === 0) return startReload(tick, emit);
       if (reloadLeft !== null || cooldown > 0) return;
       let direction = forward;
@@ -84,12 +89,34 @@ export function createPistol(world: RAPIER.World, hittables: Hittables, random: 
       reloadLeft -= STEP_SECONDS;
       if (reloadLeft > 0) return;
       reloadLeft = null;
-      magazine = CAPACITY;
+      const moved = Math.min(CAPACITY - magazine, reserve);
+      magazine += moved;
+      reserve -= moved;
       emit({ type: 'reload-finished', tick });
+    },
+
+    /** Puts `rounds` of Ammo in the Pistol: what the magazine takes, the rest in reserve. */
+    load(rounds: number) {
+      reloadLeft = null;
+      magazine = Math.min(CAPACITY, rounds);
+      reserve = rounds - magazine;
+    },
+
+    /** Adds `rounds` of Ammo to the reserve. */
+    addAmmo(rounds: number) {
+      reserve += rounds;
+    },
+
+    /** Lost at Death: no Ammo left in it. */
+    empty() {
+      reloadLeft = null;
+      magazine = 0;
+      reserve = 0;
     },
 
     snapshot: (): PistolSnapshot => ({
       magazine,
+      reserve,
       capacity: CAPACITY,
       reloading: reloadLeft === null ? null : 1 - reloadLeft / RELOAD_SECONDS,
     }),

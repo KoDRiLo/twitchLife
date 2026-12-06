@@ -83,10 +83,21 @@ export function createCombat(world: RAPIER.World, player: PlayerBody, hittables:
       pistol.step(tick, emit);
     },
 
-    /** Death takes every Weapon but the Fists, and the Player is left holding those. */
+    /** Death takes every Weapon but the Fists, and the Player is left holding those; the Pistol's Ammo goes with it. */
     loseWeapons() {
       switchTo('fists');
       weapons = ['fists'];
+      pistol.empty();
+    },
+
+    /**
+     * A Pistol Pickup's `rounds` of Ammo: with the Pistol, into its reserve; without it, the Pistol comes back loaded
+     * with them (as many as its magazine takes, the rest in reserve).
+     */
+    takePistol(rounds: number) {
+      if (weapons.includes('pistol')) return pistol.addAmmo(rounds);
+      weapons = WEAPONS.filter((each) => each === 'pistol' || weapons.includes(each));
+      pistol.load(rounds);
     },
 
     /** How fighting limits movement this step: slower, no running, and the body keeps facing the fight. */

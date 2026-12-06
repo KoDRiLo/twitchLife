@@ -2,7 +2,7 @@ import type { CityDefinition, DistrictDefinition, DistrictLayout, GroundPoint, L
 import type { Box, Vec3 } from './geometry';
 import type { Fixture } from './fixtures';
 import type { VehicleKind } from './vehicleTypes';
-import { NO_INPUT, STEP_SECONDS, type Game, type InputFrame } from './game';
+import { NO_INPUT, STEP_SECONDS, type Game, type InputFrame, type PickupKind } from './game';
 
 /** A Breakable Prop for a test layout: what it is and where it stands. */
 export interface PropSpot {
@@ -33,6 +33,8 @@ export function flatLayout(options: {
   props?: PropSpot[];
   /** Named places (for the Map Screen and a Destination), by name and what the Map Screen calls them. */
   places?: { name: string; label: string; at: Vec3 }[];
+  /** Pickups, named pickup-1, pickup-2… */
+  pickups?: { at: Vec3; pickup: PickupKind }[];
   solids?: (Box & { kind?: SolidKind })[];
   fixtures?: Fixture[];
 }): DistrictLayout {
@@ -88,6 +90,12 @@ export function flatLayout(options: {
         kind: 'breakable-prop' as const,
         position: at,
         prop,
+      })),
+      ...(options.pickups ?? []).map(({ at, pickup }, index) => ({
+        name: `pickup-${index + 1}`,
+        kind: 'pickup' as const,
+        position: at,
+        pickup,
       })),
       ...(options.places ?? []).map(({ name, label, at }) => ({ name, kind: 'place' as const, position: at, label })),
     ],

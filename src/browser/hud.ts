@@ -16,11 +16,11 @@ function interactHint({ player }: GameSnapshot): string {
   return '';
 }
 
-/** "magazine / ∞" for the Pistol, with the Reload's progress while reloading; nothing for Fists. */
+/** "magazine / reserve" for the Pistol's Ammo, with the Reload's progress while reloading; nothing for Fists. */
 function ammoText({ player }: GameSnapshot): string {
   if (player.weapon !== 'pistol') return '';
-  const { magazine, reloading } = player.pistol;
-  const ammo = `${magazine} / ∞`;
+  const { magazine, reserve, reloading } = player.pistol;
+  const ammo = `${magazine} / ${reserve}`;
   return reloading === null ? ammo : `${ammo}  ⟳ ${Math.round(reloading * 100)}%`;
 }
 

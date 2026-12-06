@@ -19,7 +19,9 @@ const MODELS = {
   anchor: 'models/ship/anchor.glb',
   /** The Club's furnishings, each its own part, named after its kind; and its disco ball. */
   clubProps: 'models/club/club-props.glb',
-} as Record<'player' | 'playerMoves' | 'pedestrianMale' | 'pedestrianFemale' | 'seaRocks' | 'anchor' | 'clubProps' | VehicleKind, string>;
+  /** The Pickups' models (but the Pistol's, which is drawn in code), each named after its kind. */
+  pickups: 'models/pickups/pickups.glb',
+} as Record<'player' | 'playerMoves' | 'pedestrianMale' | 'pedestrianFemale' | 'seaRocks' | 'anchor' | 'clubProps' | 'pickups' | VehicleKind, string>;
 
 export type Assets = Record<keyof typeof MODELS, GLTF>;
 

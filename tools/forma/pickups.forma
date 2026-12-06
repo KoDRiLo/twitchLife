@@ -1,0 +1,12 @@
+# The Pickups' models (src/browser/pickupModels.ts), each its own group, standing on z=0, centred on x and y, its
+# front towards -y. Metres, Z-up (the GLB comes out Y-up, the front towards +Z).
+
+# Health Pack: 0.46 wide, 0.3 deep, 0.32 high. A white case, rounded, a red cross on its front, back and lid, a
+# grey handle on top, a grey seam round its middle and two latches.
+health_case = box(0.46, 0.3, 0.3) | align_z0(0) | bevel(all, 0.035, segs=2) | mat("case", color=(0.95, 0.95, 0.97), roughness=0.35)
+health_seam = box(0.465, 0.305, 0.02) | move(0, 0, 0.2) | mat("seam", color=(0.45, 0.47, 0.52), roughness=0.5)
+health_latches = box(0.05, 0.02, 0.05) | move(-0.13, -0.155, 0.2) | add(box(0.05, 0.02, 0.05) | move(0.13, -0.155, 0.2)) | mat("latch", color=(0.7, 0.72, 0.76), metallic=0.8, roughness=0.3)
+_cross = box(0.16, 0.012, 0.05) | add(box(0.05, 0.012, 0.16))
+health_cross = _cross | move(0, -0.152, 0.11) | add(_cross | move(0, 0.152, 0.11)) | add(box(0.16, 0.05, 0.012) | add(box(0.05, 0.16, 0.012)) | move(0, 0, 0.302)) | mat("cross", color=(0.9, 0.08, 0.1), emissive=(0.35, 0.02, 0.02), roughness=0.4)
+health_handle = box(0.03, 0.03, 0.05) | move(-0.08, 0, 0.32) | add(box(0.03, 0.03, 0.05) | move(0.08, 0, 0.32)) | add(box(0.2, 0.035, 0.025) | move(0, 0, 0.355)) | mat("handle", color=(0.3, 0.32, 0.36), roughness=0.6)
+health_pack = group("health-pack", ["health_case", "health_seam", "health_latches", "health_cross", "health_handle"])

@@ -154,6 +154,9 @@ export const coralHeights: DistrictDefinition = {
     { name: 'heights-bridge', kind: 'place', label: 'Міст', at: { col: 36.5, row: 42.5 } },
     { name: 'heights-beach-place', kind: 'place', label: 'Пляж Хайтс', at: { col: 42.5, row: 20.5 } },
     { name: 'lighthouse', kind: 'place', label: 'Маяк', at: { col: 52.08, row: 33.3 } },
+    // A Pistol Pickup on the plaza, west of the fountain; a Health Pack by the Hospital's main entrance.
+    { name: 'heights-plaza-pistol', kind: 'pickup', pickup: 'pistol', at: { col: 24.5, row: 18.5 } },
+    { name: 'heights-hospital-health-pack', kind: 'pickup', pickup: 'health-pack', at: { col: 11.2, row: 15 } },
     { name: 'heights-hospital', kind: 'place', label: 'Лікарня', at: { col: 10.5, row: 13.5 } },
     // Where the Player Respawns after Death: under the canopy at the main entrance, facing away from the doors.
     { name: 'heights-hospital-entrance', kind: 'player-respawn', facing: 'east', at: { col: 10.4, row: 15 } },

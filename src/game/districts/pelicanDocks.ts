@@ -146,6 +146,8 @@ export const pelicanDocks: DistrictDefinition = {
     { name: 'docks-hydrant-9', kind: 'breakable-prop', prop: 'hydrant', at: { col: 2.15, row: 44.5 } },
     { name: 'docks-hydrant-10', kind: 'breakable-prop', prop: 'hydrant', at: { col: 8.5, row: 50.15 } },
     { name: 'docks-hydrant-11', kind: 'breakable-prop', prop: 'hydrant', at: { col: 16.5, row: 50.15 } },
+    // A Pistol Pickup on the quay, at the foot of the pier.
+    { name: 'docks-quay-pistol', kind: 'pickup', pickup: 'pistol', at: { col: 28.5, row: 19.5 } },
     { name: 'docks-pier', kind: 'place', label: 'Причал', at: { col: 32.5, row: 44.5 } },
     { name: 'docks-ship', kind: 'place', label: 'Контейнеровоз', at: { col: 28.5, row: 31.5 } },
     { name: 'docks-warehouses', kind: 'place', label: 'Склади', at: { col: 6.5, row: 13.5 } },

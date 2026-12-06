@@ -103,6 +103,11 @@ const EFFECTS = {
     voice.noise(out, at, { filter: 'bandpass', frequency: 1500, sweepTo: 900, q: 2, peak: 0.35, decay: 0.1 }); // slide
     EFFECTS.click(voice, out, at + 0.1);
   },
+  /** Taking a Pickup: two quick rising notes. */
+  pickup(voice: Synth, out: AudioNode, at: number) {
+    voice.tone(out, at, { wave: 'triangle', from: 660, to: 700, peak: 0.25, decay: 0.09 });
+    voice.tone(out, at + 0.08, { wave: 'triangle', from: 990, to: 1050, peak: 0.25, decay: 0.16 });
+  },
   whoosh(voice: Synth, out: AudioNode, at: number) {
     voice.noise(out, at, { filter: 'bandpass', frequency: 350, sweepTo: 1400, q: 1.5, peak: 0.3, attack: 0.05, decay: 0.18 });
   },
@@ -325,6 +330,12 @@ export function createAudio(layout: WorldLayout): GameAudio {
             break;
           case 'reload-finished':
             play(player, (out, at) => EFFECTS.reloadFinished(voice, out, at));
+            break;
+          case 'dry-fire':
+            play(player, (out, at) => EFFECTS.click(voice, out, at));
+            break;
+          case 'pickup-taken':
+            play(player, (out, at) => EFFECTS.pickup(voice, out, at));
             break;
           case 'punch':
             if (!event.hit) play(event.point, (out, at) => EFFECTS.whoosh(voice, out, at));

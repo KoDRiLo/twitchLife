@@ -60,6 +60,9 @@ export const oceanStrip: DistrictDefinition = {
     // In front of the Home's door, looking at it; the sports car in its garage, facing out.
     { name: 'start', kind: 'player-start', facing: 'south', at: { col: 29.78, row: 5.9 } },
     { name: 'home', kind: 'place', label: 'Дім', at: { col: 31, row: 4 } },
+    // Pistol Pickups: in the Home's hall, a few steps in from its front door; on the Parking Garage's roof deck.
+    { name: 'home-pistol', kind: 'pickup', pickup: 'pistol', at: { col: 30.08, row: 4.58 } },
+    { name: 'garage-roof-pistol', kind: 'pickup', pickup: 'pistol', level: 2, at: { col: 11, row: 19 } },
     { name: 'club', kind: 'place', label: 'Клуб «Фламінго»', at: { col: 36, row: 5.4 } },
     { name: 'home-car', kind: 'vehicle-parking', vehicle: 'sedan-sports', facing: 'south', at: { col: 32.42, row: 3.9 } },
     { name: 'parking', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 38.5, row: 10.5 } },

@@ -71,7 +71,9 @@ export const WEAPONS = ['fists', 'pistol'] as const;
 export type Weapon = (typeof WEAPONS)[number];
 
 export interface PistolSnapshot {
+  /** Ammo in the magazine, and in reserve (see AMMO). */
   magazine: number;
+  reserve: number;
   capacity: number;
   /** How far through a Reload, 0..1; null when not reloading. */
   reloading: number | null;
@@ -108,6 +110,21 @@ export interface PropSnapshot {
   position: Vec3;
   state: 'intact' | 'destroyed';
   /** Seconds until it may Respawn while destroyed (it waits longer if its spot is taken); 0 when intact. */
+  respawnIn: number;
+}
+
+/** What a Pickup gives: the Pistol with Ammo, or Health. */
+export type PickupKind = 'pistol' | 'health-pack';
+
+export interface PickupSnapshot {
+  /** The name of the Landmark it lies on. */
+  id: LandmarkName;
+  kind: PickupKind;
+  /** Its spot on the ground. */
+  position: Vec3;
+  /** Lying there to be taken; false while it waits for its Respawn. */
+  available: boolean;
+  /** Seconds until its Respawn, once taken; 0 while it lies there. */
   respawnIn: number;
 }
 
@@ -164,6 +181,7 @@ export interface GameSnapshot {
   vehicles: VehicleSnapshot[];
   dummies: DummySnapshot[];
   props: PropSnapshot[];
+  pickups: PickupSnapshot[];
   /** The Pedestrians about the Player. */
   pedestrians: PedestrianSnapshot[];
   /** Where the Player looks. */
@@ -241,8 +259,12 @@ export type GameEvent =
       pedestrian?: number;
     }
   | { type: 'reload-started'; tick: number }
+  /** The trigger pulled with no Ammo left at all: the Pistol only clicks. */
+  | { type: 'dry-fire'; tick: number }
+  /** The Player took the Pickup `pickup`. */
+  | { type: 'pickup-taken'; tick: number; pickup: LandmarkName; kind: PickupKind }
   | { type: 'reload-finished'; tick: number };
 
 /** What can Respawn. */
-export type RespawnSubject = 'player' | 'vehicle' | 'target-dummy' | 'breakable-prop' | 'street-lamp';
+export type RespawnSubject = 'player' | 'vehicle' | 'target-dummy' | 'breakable-prop' | 'street-lamp' | 'pickup';
 export type LandmarkName = string;

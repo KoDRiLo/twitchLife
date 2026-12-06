@@ -19,6 +19,7 @@ import { placeShip, shipSolids, type Ship, type ShipDefinition } from './ship';
 import { rockyShore, type Rect, type RockyShore } from './rockyShore';
 import { bollardBox, bollardFeet, BOLLARD, findQuaysides, type Quayside } from './quayside';
 import { VEHICLE_KINDS, type VehicleKind } from './vehicleTypes';
+import type { PickupKind } from './model';
 
 /**
  * Tile codes of a District's tile grid, one character per tile.
@@ -105,7 +106,9 @@ export type LandmarkKind =
   | 'target-dummy'
   | 'breakable-prop'
   /** A named place (pier, hotel, park) for missions to refer to. */
-  | 'place';
+  | 'place'
+  /** Where a Pickup lies. */
+  | 'pickup';
 
 /** What a Breakable Prop is. */
 export type PropKind = 'crate' | 'hydrant' | 'lamp-post';
@@ -270,6 +273,8 @@ export interface LandmarkDefinition {
   facing?: Facing;
   /** What the Map Screen calls it: only on place Landmarks. */
   label?: string;
+  /** What lies there: required on pickup Landmarks, and only there. */
+  pickup?: PickupKind;
   /** On which level of the Parking Garage over it: 0, the default, is the ground (floor); 1 its deck, 2 its roof deck. */
   level?: number;
 }
@@ -287,6 +292,8 @@ export interface Landmark {
   heading?: number;
   /** What the Map Screen calls it, on place Landmarks. */
   label?: string;
+  /** What lies there, on pickup Landmarks. */
+  pickup?: PickupKind;
 }
 
 export interface Solid {
@@ -969,6 +976,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     ...(landmark.kind === 'player-respawn' && { heading: HEADINGS[landmark.facing!] }),
     ...(landmark.kind === 'player-start' && { heading: HEADINGS[landmark.facing ?? 'north'] }),
     ...(landmark.label !== undefined && { label: landmark.label }),
+    ...(landmark.pickup && { pickup: landmark.pickup }),
   });
 
   const layout = {
@@ -2046,6 +2054,9 @@ function buildLandmarks(
     }
     if (landmark.vehicle && !VEHICLE_KINDS.includes(landmark.vehicle)) {
       return fail(`Landmark "${landmark.name}": unknown Vehicle "${landmark.vehicle}"`);
+    }
+    if ((landmark.kind === 'pickup') !== (landmark.pickup !== undefined)) {
+      return fail(`Landmark "${landmark.name}": only pickup Landmarks say what lies there, and they must`);
     }
     if (landmark.label !== undefined && landmark.kind !== 'place') {
       return fail(`Landmark "${landmark.name}": only place Landmarks carry a label`);
