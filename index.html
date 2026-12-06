@@ -99,10 +99,9 @@
         text-align: right; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
       #hud-health { font-size: 24px; font-weight: 800; color: #ff7aa8; text-shadow: 0 0 8px #ff3d8b; text-align: right; }
       #hud-heart { display: inline-block; }
-      #hud-armor { width: 120px; height: 8px; margin: 4px 0 0 auto; border: 1px solid #7fb0ff; border-radius: 4px;
-        background: rgba(10, 20, 50, 0.55); box-shadow: 0 0 8px #3d7bff; overflow: hidden; }
+      #hud-armor { margin-right: 14px; color: #8fc0ff; text-shadow: 0 0 8px #3d7bff; }
       #hud-armor[hidden] { display: none; }
-      #hud-armor-fill { height: 100%; background: linear-gradient(90deg, #2f6bff, #8fc0ff); transition: width 0.2s; }
+      #hud-shield { width: 0.8em; height: 0.88em; vertical-align: -0.08em; fill: currentColor; filter: drop-shadow(0 0 4px #3d7bff); }
       /* A blow: the heart jumps. Little Health left: it is red and beats slowly. */
       #hud-heart.hit { animation: heart-hit 0.4s ease-out; }
       @keyframes heart-hit { 0% { transform: scale(1.7); color: #fff; } 100% { transform: scale(1); } }
@@ -118,7 +117,7 @@
     <div id="death">ВІДКИНУВСЯ</div>
     <canvas id="minimap" hidden></canvas>
     <div id="minimap-destination" hidden></div>
-    <div id="hud"><div id="hud-clock"></div><div id="hud-health"><span id="hud-heart">♥</span> <span id="hud-health-value"></span></div><div id="hud-armor" hidden><div id="hud-armor-fill"></div></div><div id="hud-weapon"></div><div id="hud-ammo"></div></div>
+    <div id="hud"><div id="hud-clock"></div><div id="hud-health"><span id="hud-armor" hidden><svg id="hud-shield" viewBox="0 0 20 22" aria-hidden="true"><path d="M10 1 L18.5 4 Q18.5 15 10 21 Q1.5 15 1.5 4 Z" /></svg> <span id="hud-armor-value"></span></span><span id="hud-heart">♥</span> <span id="hud-health-value"></span></div><div id="hud-weapon"></div><div id="hud-ammo"></div></div>
     <div id="crosshair" hidden></div>
     <div id="hud-hint" hidden></div>
     <div id="map-screen" hidden>

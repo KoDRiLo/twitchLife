@@ -30,9 +30,9 @@ export function createHud(elements: {
   health: HTMLElement;
   heart: HTMLElement;
   healthValue: HTMLElement;
-  /** Armor's bar, under Health, shown only while there is some; and its fill. */
+  /** Armor, left of Health, shown only while there is some; and its number. */
   armor: HTMLElement;
-  armorFill: HTMLElement;
+  armorValue: HTMLElement;
   hint: HTMLElement;
   weapon: HTMLElement;
   ammo: HTMLElement;
@@ -68,7 +68,7 @@ export function createHud(elements: {
       if (armor !== shownArmor) {
         shownArmor = armor;
         elements.armor.hidden = armor <= 0;
-        elements.armorFill.style.width = `${armor}%`;
+        elements.armorValue.textContent = String(armor);
       }
       if (snapshot.player.weapon !== shownWeapon) {
         shownWeapon = snapshot.player.weapon;
