@@ -151,16 +151,20 @@ The Player being out of their depth in water: controls stop, they struggle under
 _Avoid_: Going under, in deep water, swimming
 
 **Health**:
-The Player's remaining hit points shown in the HUD, worn down by Damage; it comes back to full only at the Player's Respawn. A Pedestrian has Health too, unseen, worn down by the Player's hits.
+The Player's remaining hit points shown in the HUD, worn down by Damage; a Health Pack gives some back, and it comes back to full at the Player's Respawn. A Pedestrian has Health too, unseen, worn down by the Player's hits.
 _Avoid_: HP, life
 
 **Damage**:
-Health the Player loses at once (a hard fall, a crash at the wheel) or steadily (Drowning); each time, the edges of the screen flash red.
+Health the Player loses at once (a hard fall, a crash at the wheel), taken from their Armor first while it lasts, or steadily (Drowning), which Armor does not stop; each time, the edges of the screen flash red.
 _Avoid_: Hurt, hit (that is for what the Player does to Targets)
 
 **Death**:
-The Player's Health running out: the screen fades out on «ВІДКИНУВСЯ» and the Player Respawns at a Hospital, having lost every Weapon but their Fists.
+The Player's Health running out: the screen fades out on «ВІДКИНУВСЯ» and the Player Respawns at a Hospital, having lost every Weapon but their Fists, and their Armor.
 _Avoid_: Wasted, killed, game over
+
+**Armor**:
+What the Player wears over their Health, shown in the HUD under it: it takes the Damage of falls and crashes until it is worn through. The Player has none until they take an Armor Pickup.
+_Avoid_: Shield, vest (that is how it looks), defence
 
 ## Vehicles
 
@@ -198,8 +202,20 @@ _Avoid_: Melee weapon, hands
 A chain of up to three consecutive Fists punches, kept going by pressing again during a punch or shortly after it; the last punch knocks back. A longer pause starts a new Combo.
 
 **Pistol**:
-The only firearm in the demo; aimed, with Reloads and unlimited reserve ammo. The Player starts with it and loses it at Death, with no way yet to get it back.
+The only firearm in the demo; aimed, with Reloads from its Ammo. The Player starts with it and loses it at Death; a Pistol Pickup gives it back.
 _Avoid_: Gun, handgun
+
+**Ammo**:
+The Pistol's rounds: those in its magazine and those in reserve, both shown in the HUD. Shots use up the magazine, Reloads fill it from the reserve; with both empty the Pistol only clicks. Pistol Pickups add to it.
+_Avoid_: Bullets, rounds, munitions
+
+**Pickup**:
+A spot on a Landmark where the Player, on foot, takes something by walking into it: a Pistol (with Ammo), a Health Pack or Armor. Taken, it is gone a while and then Respawns; one that would give nothing stays where it is.
+_Avoid_: Item, loot, drop, power-up
+
+**Health Pack**:
+The Pickup that gives the Player back some Health, by the Hospital's main entrance.
+_Avoid_: Medkit, first aid
 
 **Target Dummy**:
 A stationary training figure that reacts to and is knocked down by Fists and Pistol hits. Knocked down, it lies there until its Respawn, which waits while its spot is taken. Not a Pedestrian.
