@@ -77,7 +77,7 @@ A hospital in its own big grounds in western Coral Heights, closed in by a Concr
 _Avoid_: Clinic, medical centre
 
 **Home**:
-The Player's own house in Ocean Strip, by the river, where the Player starts (at its front door, their back to it, looking out over the road): white, two storeys under a flat roof, with a one-storey garage at its east end where a sports car waits. The Player walks in through its open front door, up the stairs to the upper floor and through into the garage; its windows are clear glass.
+The Player's own house in Ocean Strip, by the river, where the Player starts (at its front door, their back to it, looking out over the road): white, two storeys under a flat roof, with a one-storey garage at its east end where a sports car waits. Its garage door rolls up as the Player (on foot or driving) comes within 8 m of it and rolls down once they are farther (not onto a Vehicle standing in the doorway); shut, it is solid. The Player walks in through its open front door, up the stairs to the upper floor and through into the garage; its windows are clear glass.
 _Avoid_: Player house, apartment
 
 **Club**:

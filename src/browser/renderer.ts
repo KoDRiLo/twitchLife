@@ -321,6 +321,7 @@ export function createRenderer(
       pedestrians.update(previous.pedestrians, current.pedestrians, alpha, seconds);
       props.update(current.props, seconds);
       pickups.update(current.pickups, seconds);
+      homes.update(current.garageDoors);
       effects.update(seconds);
       shots.update(seconds);
 

@@ -21,6 +21,7 @@ import { DESTINATION_REACHED } from './destination';
 import { createPedestrians } from './pedestrians';
 import { hittables } from './hits';
 import { createPickups, PICKUP } from './pickups';
+import { createGarageDoors } from './garageDoor';
 
 export * from './model';
 export { PLAYER_SHAPE, RUN_SPEED, WALK_SPEED } from './player';
@@ -30,6 +31,7 @@ export type { PropKind } from './district';
 export { FIXTURE_SHAPES, fixtureRotation, type Fixture, type FixtureKind } from './fixtures';
 export type { Vec3 } from './geometry';
 export { PICKUP } from './pickups';
+export { GARAGE_DOOR } from './garageDoor';
 export { AMMO } from './pistol';
 export { FLEEING as PEDESTRIAN_FLEEING, PEDESTRIAN_SHAPE, WALKING as PEDESTRIAN_WALKING, type PedestrianSnapshot, type PedestrianState } from './pedestrians';
 
@@ -212,6 +214,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   const struck = hittables(targets, pedestrians);
   const combat = createCombat(world, player, struck);
   const pickups = createPickups(layout);
+  const garageDoors = createGarageDoors(world, layout.homes);
   /** What a Pickup gives the Player, if it gives them anything: a Health Pack nothing at full Health. */
   const give = (kind: PickupKind) => {
     if (kind === 'pistol') {
@@ -333,6 +336,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         },
       );
       unheard = [];
+      garageDoors.step(seat.seated() ? seat.seatPosition() : player.feet(), vehicles.map(({ body }) => body.position()));
       for (const vehicle of vehicles) {
         vehicle.body.step(driving(input, vehicle));
         ram(vehicle.body);
@@ -394,6 +398,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         dummies: targets.dummies(),
         props: targets.props(),
         pickups: pickups.snapshot(),
+        garageDoors: garageDoors.snapshot(),
         pedestrians: pedestrians.snapshot(),
         look: { ...look },
         timeOfDay: timeOfDay.minutes,

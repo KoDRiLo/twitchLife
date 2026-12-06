@@ -5,6 +5,7 @@ import { buildCity, tileKindAt } from './district';
 import { oceanStrip as oceanStripDefinition } from './districts/oceanStrip';
 import { createGame, NO_INPUT } from './game';
 import { HOME, homeParts } from './home';
+import { GARAGE_DOOR } from './garageDoor';
 import { EAST, hold, NORTH, SOUTH, startingIn, tilePoint, travel, walking, WEST, where, driving } from './testing';
 
 const city = buildCity(coralBay);
@@ -137,6 +138,45 @@ describe('The Home', () => {
     const { position, flipped } = game.snapshot().vehicles.find(({ id }) => id === 'home-car')!;
     expect(position.z).toBeGreaterThan(south + 4);
     expect(flipped).toBe(false);
+  });
+});
+
+describe("The Home's garage door", () => {
+  const doorway = (home!.garageDoor.from + home!.garageDoor.to) / 2;
+  const open = (game: Awaited<ReturnType<typeof createGame>>) => game.snapshot().garageDoors[0]!;
+
+  it('is shut while the Player is farther from it than it opens from', async () => {
+    const game = await startingAt({ x: doorway, z: south + GARAGE_DOOR.reach + 6 });
+    hold(game, NO_INPUT, 0.5);
+    expect(open(game)).toBe(0);
+    // Up towards it, but no nearer than it opens from: it stays shut.
+    travel(game, NORTH, walking, ({ z }) => z < south + GARAGE_DOOR.reach + 0.5, 3);
+    expect(open(game)).toBe(0);
+  });
+
+  it('opens as the Player comes near, lets them walk in, and shuts once they walk away', async () => {
+    const game = await startingAt({ x: doorway, z: south + GARAGE_DOOR.reach + 6 });
+    hold(game, NO_INPUT, 0.5);
+    travel(game, NORTH, walking, ({ z }) => z < south + 2, 4);
+    hold(game, NO_INPUT, GARAGE_DOOR.seconds + 0.2);
+    expect(open(game)).toBe(1);
+    travel(game, NORTH, walking, ({ z }) => z < south - 2, 2);
+    expect(inside(where(game), garage)).toBe(true);
+    // Back out and away down the street: it rolls down behind them.
+    travel(game, SOUTH, walking, ({ z }) => z > south + GARAGE_DOOR.reach + 4, 4);
+    hold(game, NO_INPUT, GARAGE_DOOR.seconds + 0.2);
+    expect(open(game)).toBe(0);
+  });
+
+  it('shut, it keeps the Player out of the garage', async () => {
+    const game = await startingAt({ x: doorway, z: south + 1 });
+    // Away from it, it shuts; put right at it again, it has barely begun to open, and they bump into it.
+    game.placePlayer({ x: doorway, y: home!.floor, z: south + GARAGE_DOOR.reach + 5 });
+    hold(game, NO_INPUT, GARAGE_DOOR.seconds + 0.5);
+    expect(open(game)).toBe(0);
+    game.placePlayer({ x: doorway, y: home!.floor, z: south + 0.6 });
+    travel(game, NORTH, walking, () => false, 0.3);
+    expect(where(game).z).toBeGreaterThan(south - HOME.wall / 2);
   });
 });
 
