@@ -30,6 +30,9 @@ export function createHud(elements: {
   health: HTMLElement;
   heart: HTMLElement;
   healthValue: HTMLElement;
+  /** Armor's bar, under Health, shown only while there is some; and its fill. */
+  armor: HTMLElement;
+  armorFill: HTMLElement;
   hint: HTMLElement;
   weapon: HTMLElement;
   ammo: HTMLElement;
@@ -38,6 +41,7 @@ export function createHud(elements: {
   let shownAmmo: string | undefined;
   let shownAiming: boolean | undefined;
   let shownHealth: number | undefined;
+  let shownArmor: number | undefined;
   let shownHint: string | undefined;
   let shownWeapon: Weapon | undefined;
   let shownClock: string | undefined;
@@ -59,6 +63,12 @@ export function createHud(elements: {
         shownHealth = health;
         elements.healthValue.textContent = String(Math.round(health));
         elements.health.classList.toggle('low', health < LOW_HEALTH);
+      }
+      const armor = Math.round(snapshot.player.armor);
+      if (armor !== shownArmor) {
+        shownArmor = armor;
+        elements.armor.hidden = armor <= 0;
+        elements.armorFill.style.width = `${armor}%`;
       }
       if (snapshot.player.weapon !== shownWeapon) {
         shownWeapon = snapshot.player.weapon;

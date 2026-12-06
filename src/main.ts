@@ -39,6 +39,8 @@ async function main() {
     health: element('#hud-health'),
     heart: element('#hud-heart'),
     healthValue: element('#hud-health-value'),
+    armor: element('#hud-armor'),
+    armorFill: element('#hud-armor-fill'),
     hint: element('#hud-hint'),
     weapon: element('#hud-weapon'),
     ammo: element('#hud-ammo'),

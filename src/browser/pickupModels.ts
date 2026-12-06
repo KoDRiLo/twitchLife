@@ -10,8 +10,8 @@ import { glowMaterial } from './scenery/helpers';
  * bobbing this much up and down this often, turning this fast; the neon ring under it, its colour by what it gives.
  */
 const LOOK = { hover: 0.75, bob: 0.1, bobSeconds: 1.6, spin: 1.6, ring: { radius: 0.55, width: 0.07 } };
-const SIZE: Record<PickupKind, number> = { pistol: 3.2, 'health-pack': 1.3 };
-const RING: Record<PickupKind, string> = { pistol: '#ffd23d', 'health-pack': '#ff3344' };
+const SIZE: Record<PickupKind, number> = { pistol: 3.2, 'health-pack': 1.3, armor: 1.2 };
+const RING: Record<PickupKind, string> = { pistol: '#ffd23d', 'health-pack': '#ff3344', armor: '#3d7bff' };
 const GLOW = 2.2;
 /** How much a Pickup's model lights itself, in its own colours. */
 const OWN_GLOW = 0.3;

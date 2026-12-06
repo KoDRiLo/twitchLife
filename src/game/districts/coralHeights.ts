@@ -162,6 +162,8 @@ export const coralHeights: DistrictDefinition = {
     // The Police Station, and the two police cars in its yard, facing the driveway out.
     { name: 'police-station', kind: 'place', label: 'Поліція', at: { col: 11, row: 32.5 } },
     { name: 'police-car-1', kind: 'vehicle-parking', vehicle: 'police', facing: 'north', at: { col: 8.75, row: 34 } },
+    // Armor on the path up to the Police Station's doors.
+    { name: 'police-armor', kind: 'pickup', pickup: 'armor', at: { col: 11, row: 34.5 } },
     { name: 'police-car-2', kind: 'vehicle-parking', vehicle: 'police', facing: 'north', at: { col: 9.25, row: 34 } },
     { name: 'heights-hospital', kind: 'place', label: 'Лікарня', at: { col: 10.5, row: 13.5 } },
     // Where the Player Respawns after Death: under the canopy at the main entrance, facing away from the doors.

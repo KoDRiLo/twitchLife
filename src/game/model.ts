@@ -113,8 +113,8 @@ export interface PropSnapshot {
   respawnIn: number;
 }
 
-/** What a Pickup gives: the Pistol with Ammo, or Health. */
-export type PickupKind = 'pistol' | 'health-pack';
+/** What a Pickup gives: the Pistol with Ammo, Health, or Armor. */
+export type PickupKind = 'pistol' | 'health-pack' | 'armor';
 
 export interface PickupSnapshot {
   /** The name of the Landmark it lies on. */
@@ -141,6 +141,8 @@ export interface PlayerSnapshot {
   /** The Vehicle the Player is in or getting in or out of (its id), if any. */
   vehicle?: LandmarkName;
   health: number;
+  /** Armor, 0–100: takes the Damage of falls and crashes before Health does. */
+  armor: number;
   /** Dead: Health ran out, and they wait for their Respawn. */
   dead: boolean;
   weapon: Weapon;
@@ -203,8 +205,8 @@ export const DEATH = { fadeOut: 1, caption: 2 };
 
 export type GameEvent =
   | { type: 'player-landed'; tick: number }
-  /** The Player lost `amount` of Health. */
-  | { type: 'player-damaged'; tick: number; amount: number; cause: DamageCause }
+  /** The Player lost `amount` of Health, and `absorbed` of Armor (if any) took the rest of the Damage. */
+  | { type: 'player-damaged'; tick: number; amount: number; absorbed?: number; cause: DamageCause }
   /** The Player's Health ran out: Death, and a Respawn at a Hospital follows. */
   | { type: 'player-died'; tick: number; cause: DamageCause }
   /** The Player went out of their depth in water: Drowning starts, and Death follows. */

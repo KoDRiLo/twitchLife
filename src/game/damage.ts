@@ -18,3 +18,13 @@ export const CRASH_DAMAGE_PER_SPEED = 1;
 
 /** The Health a crash that changes the driver's Vehicle's velocity by `speedChange` m/s takes. */
 export const crashDamage = (speedChange: number) => Math.max(0, speedChange - SAFE_CRASH_SPEED) * CRASH_DAMAGE_PER_SPEED;
+
+/**
+ * How `amount` of Damage from `cause` falls on the Player with `armor` and `health`: from a fall or a crash Armor
+ * takes what it can first, and Health the rest; Drowning takes Health only.
+ */
+export function sufferDamage(amount: number, cause: 'fall' | 'crash' | 'drowning', { armor, health }: { armor: number; health: number }) {
+  const absorbed = cause === 'drowning' ? 0 : Math.min(amount, armor);
+  const taken = Math.min(amount - absorbed, health);
+  return { armor: armor - absorbed, health: health - taken, absorbed, taken };
+}

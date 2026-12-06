@@ -15,7 +15,7 @@ import { addFixtures } from './fixtures';
 import { createCombat } from './combat';
 import { createVehicleRespawn } from './vehicleRespawn';
 import { isOutOfDepth } from './water';
-import { crashDamage, DROWNING_DAMAGE_PER_SECOND, fallDamage } from './damage';
+import { crashDamage, DROWNING_DAMAGE_PER_SECOND, fallDamage, sufferDamage } from './damage';
 import { createTimeOfDay, TIME_OF_DAY } from './timeOfDay';
 import { DESTINATION_REACHED } from './destination';
 import { createPedestrians } from './pedestrians';
@@ -34,6 +34,8 @@ export { AMMO } from './pistol';
 export { FLEEING as PEDESTRIAN_FLEEING, PEDESTRIAN_SHAPE, WALKING as PEDESTRIAN_WALKING, type PedestrianSnapshot, type PedestrianState } from './pedestrians';
 
 const PLAYER_MAX_HEALTH = 100;
+/** The most Armor the Player can have: what an Armor Pickup gives. */
+export const PLAYER_MAX_ARMOR = 100;
 /**
  * Drowning, the Player struggles this far (m) under the water's surface, measured to their feet: their head just
  * under it, their raised arms out of it. From deeper, they come straight up to it.
@@ -136,6 +138,8 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   /** The Player starts looking the way they face. */
   const look: Look = { yaw: start.heading ?? 0, pitch: 0 };
   let health = PLAYER_MAX_HEALTH;
+  /** The Player starts without Armor. */
+  let armor = 0;
   let tick = 0;
   let events: GameEvent[] = [];
   /** The events since the Pedestrians last heard: what may scare them. */
@@ -146,15 +150,19 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   };
   /** Set once the Player's Health runs out: how long until their Respawn. */
   let death: { secondsLeft: number } | undefined;
-  /** Takes `amount` of the Player's Health away; at none left, Death. */
+  /**
+   * Takes `amount` of Damage: from a fall or a crash Armor takes what it can first, and Health the rest; Drowning takes
+   * Health only. At no Health left, Death.
+   */
   const takeDamage = (amount: number, cause: DamageCause) => {
     if (amount <= 0 || death) return;
-    const taken = Math.min(amount, health);
-    health -= taken;
-    emit({ type: 'player-damaged', tick: tick + 1, amount: taken, cause });
+    const { absorbed, taken, ...left } = sufferDamage(amount, cause, { armor, health });
+    ({ armor, health } = left);
+    emit({ type: 'player-damaged', tick: tick + 1, amount: taken, ...(absorbed > 0 && { absorbed }), cause });
     if (health <= 0) {
       death = { secondsLeft: DEATH.fadeOut + DEATH.caption };
       combat.loseWeapons();
+      armor = 0;
       emit({ type: 'player-died', tick: tick + 1, cause });
     }
   };
@@ -208,6 +216,11 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   const give = (kind: PickupKind) => {
     if (kind === 'pistol') {
       combat.takePistol(PICKUP.pistolRounds);
+      return true;
+    }
+    if (kind === 'armor') {
+      if (armor >= PLAYER_MAX_ARMOR) return false;
+      armor = PLAYER_MAX_ARMOR;
       return true;
     }
     if (health >= PLAYER_MAX_HEALTH) return false;
@@ -362,6 +375,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
           canEnterVehicle: seat.canEnter(standing()),
           ...(seat.vehicle && { vehicle: seat.vehicle.id }),
           health,
+          armor,
           dead: death !== undefined,
           ...combat.snapshot(look),
         },
