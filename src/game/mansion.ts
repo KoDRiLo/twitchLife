@@ -82,6 +82,7 @@ export type MansionFurnitureKind =
   | 'dining-chair'
   | 'kitchen-counter'
   | 'kitchen-island'
+  | 'fridge'
   | 'double-bed'
   | 'nightstand'
   | 'wardrobe'
@@ -121,6 +122,7 @@ const HEIGHTS: Record<MansionFurnitureKind, number> = {
   'dining-chair': 0.95,
   'kitchen-counter': 0.92,
   'kitchen-island': 0.92,
+  fridge: 2.1,
   'double-bed': 1,
   nightstand: 0.55,
   wardrobe: 2.3,
@@ -172,8 +174,8 @@ const lounger = (level: Level, x: number, z: number, facing: MansionSide): Furni
 
 /**
  * The Mansion's furniture, in metres from its grounds' north-west corner. Downstairs: the living room, two sofas and an
- * armchair round a low table before the television, plants; the kitchen along the east wall, an island before it, the
- * dining table with eight chairs. Upstairs: the hall along the back, sofas by the door onto the garage's roof; the
+ * armchair round a low table before the television, plants; the kitchen along the east wall (the fridge at its end), an
+ * island before it with stools at its far side, the dining table with eight chairs. Upstairs: the hall along the back, sofas by the door onto the garage's roof; the
  * master bedroom in the west, the second in the middle, a study with a bath in the east. On the roof: four patio tables
  * with their chairs and sunshades, an outdoor sofa, sun loungers; on the garage's roof two more tables and loungers. Round
  * the pool: loungers along its sides (but before the back door), patio tables at its ends.
@@ -197,6 +199,8 @@ const FURNITURE: FurnitureSpec[] = [
   // The kitchen and the dining room.
   piece('kitchen-counter', 0, 59.0, 55.5, 0.7, 7.5, 'west'),
   piece('kitchen-island', 0, 54.5, 57.5, 1, 3.5, 'east'),
+  piece('fridge', 0, 59.0, 63.4, 0.7, 1, 'west'),
+  ...[58.1, 59.25, 60.4].map((z) => piece('bar-stool', 0, 53.6, z - 0.2, 0.4, 0.4, 'east')),
   piece('dining-table', 0, 51, 68.5, 4, 1.4, 'south'),
   ...[51.4, 52.6, 53.8].flatMap((x) => [piece('dining-chair', 0, x, 67.7, 0.5, 0.5, 'south'), piece('dining-chair', 0, x, 70.2, 0.5, 0.5, 'north')]),
   piece('dining-chair', 0, 50.3, 68.95, 0.5, 0.5, 'east'),

@@ -41,22 +41,49 @@ chair_frame = box(0.04, 0.04, 0.45) | align_z0(0) | move(-0.21, -0.21, 0) | add(
 chair_seat = box(0.5, 0.48, 0.07) | align_z0(0.45) | bevel(top_rim, 0.02) | add(box(0.46, 0.05, 0.4) | align_z0(0.53) | move(0, 0.21, 0) | bevel(all, 0.02)) | mat("upholstery-grey", color=(0.5, 0.52, 0.55), roughness=0.9)
 dining_chair = group("dining-chair", ["chair_frame", "chair_seat"])
 
-# Kitchen counter: 7.5 long, 0.7 deep, 0.92 high. White cabinets under a dark stone top, a sink and a hob in it, tall
-# cabinets at the ends.
-counter_body = box(7.5, 0.66, 0.86) | align_z0(0) | move(0, 0.02, 0) | mat("lacquer-white", color=(0.95, 0.95, 0.96), roughness=0.3)
-counter_top = box(7.5, 0.7, 0.06) | align_z0(0.86) | mat("granite-dark", color=(0.12, 0.12, 0.14), roughness=0.25)
-counter_lines = box(7.4, 0.01, 0.01) | move(0, -0.315, 0.6) | add(box(0.01, 0.01, 0.8) | move(-1.85, -0.315, 0.43)) | add(box(0.01, 0.01, 0.8) | move(0, -0.315, 0.43)) | add(box(0.01, 0.01, 0.8) | move(1.85, -0.315, 0.43)) | mat("handle-steel", color=(0.7, 0.7, 0.72), metallic=0.9, roughness=0.3)
-counter_sink = box(0.6, 0.4, 0.02) | move(-1.2, 0, 0.925) | mat("steel", color=(0.75, 0.76, 0.78), metallic=0.9, roughness=0.25)
-counter_tap = arc_tube(center=(-1.2, 0.22, 0.92), rx=0.12, rz=0.3, start=0, end=180, r=0.015) | rot(0, 0, 90) | mat("steel", color=(0.75, 0.76, 0.78), metallic=0.9, roughness=0.25)
-counter_hob = box(0.7, 0.45, 0.01) | move(1.4, 0, 0.925) | mat("hob", color=(0.02, 0.02, 0.02), roughness=0.1)
-counter = group("kitchen-counter", ["counter_body", "counter_top", "counter_lines", "counter_sink", "counter_tap", "counter_hob"])
+# Kitchen counter: 7.5 long, 0.7 deep, 0.92 high, against the wall (its back at +y); over it, on the wall, what stands
+# higher than its solid. Pale grey cabinets with slim steel handles on a dark plinth, a white marble top: a steel sink set
+# into it with a tall tap, a black glass hob with its rings, the oven's black glass door under it, a coffee machine.
+# Over it a tiled splashback, wall cabinets either side of the steel hood over the hob, lit underneath.
+counter_plinth = box(7.5, 0.6, 0.1) | align_z0(0) | move(0, 0.05, 0) | mat("plinth", color=(0.12, 0.12, 0.13), roughness=0.6)
+counter_body = box(7.5, 0.64, 0.78) | align_z0(0.1) | move(0, 0.03, 0) | mat("cabinet-grey", color=(0.82, 0.83, 0.84), roughness=0.35)
+inst(box(0.58, 0.02, 0.74) | mat("cabinet-door", color=(0.88, 0.89, 0.9), roughness=0.3), at=[(-3.45, -0.3, 0.49), (-2.85, -0.3, 0.49), (-2.25, -0.3, 0.49), (-1.65, -0.3, 0.49), (-1.05, -0.3, 0.49), (-0.45, -0.3, 0.49), (0.15, -0.3, 0.49), (1.95, -0.3, 0.49), (2.55, -0.3, 0.49), (3.15, -0.3, 0.49)], group="kitchen-counter", name="counter_doors")
+inst(box(0.3, 0.025, 0.02) | mat("steel", color=(0.75, 0.76, 0.78), metallic=0.9, roughness=0.25), at=[(-3.45, -0.32, 0.8), (-2.85, -0.32, 0.8), (-2.25, -0.32, 0.8), (-1.65, -0.32, 0.8), (-1.05, -0.32, 0.8), (-0.45, -0.32, 0.8), (0.15, -0.32, 0.8), (1.95, -0.32, 0.8), (2.55, -0.32, 0.8), (3.15, -0.32, 0.8)], group="kitchen-counter", name="counter_handles")
+counter_top = box(7.5, 0.7, 0.04) | align_z0(0.88) | cut(box(0.74, 0.44, 0.2) | move(-1.6, -0.02, 0.9)) | mat("marble", color=(0.95, 0.95, 0.94), roughness=0.2)
+counter_sink = box(0.74, 0.44, 0.22) | align_z0(0.7) | move(-1.6, -0.02, 0) | shell(0.015, open_top=true) | mat("steel", color=(0.75, 0.76, 0.78), metallic=0.9, roughness=0.25)
+counter_tap = cyl(0.018, 0.4) | align_z0(0.92) | move(-1.6, 0.25, 0) | add(cyl(0.016, 0.22, axis=y) | move(-1.6, 0.15, 1.31)) | add(cyl(0.016, 0.08) | align_z0(1.24) | move(-1.6, 0.05, 0)) | add(cyl(0.03, 0.03) | align_z0(0.92) | move(-1.6, 0.25, 0)) | mat("chrome", color=(0.85, 0.85, 0.9), metallic=0.95, roughness=0.15)
+counter_hob = box(0.78, 0.52, 0.012) | align_z0(0.92) | move(1.2, -0.03, 0) | mat("hob", color=(0.03, 0.03, 0.035), roughness=0.08)
+counter_rings = torus(0.1, 0.006) | move(1.0, -0.16, 0.934) | add(torus(0.1, 0.006) | move(1.4, -0.16, 0.934)) | add(torus(0.08, 0.006) | move(1.0, 0.1, 0.934)) | add(torus(0.12, 0.006) | move(1.4, 0.1, 0.934)) | mat("hob-ring", color=(0.45, 0.45, 0.48), roughness=0.4)
+counter_oven = box(1.16, 0.02, 0.6) | move(1.2, -0.32, 0.47) | mat("oven-glass", color=(0.05, 0.05, 0.06), roughness=0.05, metallic=0.3)
+counter_oven_trim = box(1.0, 0.03, 0.025) | move(1.2, -0.345, 0.72) | add(box(0.9, 0.022, 0.06) | move(1.2, -0.333, 0.2)) | mat("steel", color=(0.75, 0.76, 0.78), metallic=0.9, roughness=0.25)
+counter_coffee = box(0.3, 0.38, 0.4) | align_z0(0.92) | move(-3.1, 0.08, 0) | bevel(vertical, 0.03) | add(box(0.22, 0.12, 0.08) | move(-3.1, -0.15, 1.24)) | mat("black-gloss", color=(0.02, 0.02, 0.03), roughness=0.2, metallic=0.4)
+counter_cup = cyl(0.035, 0.08) | align_z0(0.96) | move(-3.1, -0.06, 0) | mat("china", color=(0.98, 0.98, 0.99), roughness=0.15)
+counter_splash = box(7.5, 0.02, 0.63) | align_z0(0.92) | move(0, 0.34, 0) | mat("splash-tile", color=(0.55, 0.72, 0.72), roughness=0.15)
+counter_wall_units = box(4.1, 0.36, 0.72) | align_z0(1.55) | move(-1.7, 0.17, 0) | add(box(2.1, 0.36, 0.72) | align_z0(1.55) | move(2.7, 0.17, 0)) | mat("cabinet-door", color=(0.88, 0.89, 0.9), roughness=0.3)
+counter_wall_lines = box(0.01, 0.01, 0.7) | move(-2.73, -0.012, 1.91) | add(box(0.01, 0.01, 0.7) | move(-1.7, -0.012, 1.91)) | add(box(0.01, 0.01, 0.7) | move(-0.67, -0.012, 1.91)) | add(box(0.01, 0.01, 0.7) | move(2.7, -0.012, 1.91)) | mat("shadow", color=(0.5, 0.5, 0.52), roughness=0.6)
+counter_under_light = box(4.0, 0.04, 0.015) | move(-1.7, 0.05, 1.545) | add(box(2.0, 0.04, 0.015) | move(2.7, 0.05, 1.545)) | mat("strip-light", color=(1, 0.95, 0.85), emissive=(1, 0.9, 0.75))
+counter_hood = box(0.9, 0.5, 0.08) | align_z0(1.62) | move(1.2, 0.1, 0) | add(box(0.32, 0.26, 1.6) | align_z0(1.7) | move(1.2, 0.22, 0)) | mat("steel", color=(0.75, 0.76, 0.78), metallic=0.9, roughness=0.25)
+counter_hood_light = box(0.7, 0.3, 0.01) | move(1.2, 0.08, 1.615) | mat("strip-light", color=(1, 0.95, 0.85), emissive=(1, 0.9, 0.75))
+counter = group("kitchen-counter", ["counter_plinth", "counter_body", "counter_top", "counter_sink", "counter_tap", "counter_hob", "counter_rings", "counter_oven", "counter_oven_trim", "counter_coffee", "counter_cup", "counter_splash", "counter_wall_units", "counter_wall_lines", "counter_under_light", "counter_hood", "counter_hood_light"])
 
-# Kitchen island: 3.5 long, 1 deep, 0.92 high. The counter's white under a white marble top, a bowl of lemons on it.
-island_body = box(3.3, 0.9, 0.86) | align_z0(0) | mat("lacquer-white", color=(0.95, 0.95, 0.96), roughness=0.3)
-island_top = box(3.5, 1, 0.06) | align_z0(0.86) | bevel(vertical, 0.02) | mat("marble", color=(0.95, 0.95, 0.94), roughness=0.2)
+# Kitchen island: 3.5 long, 1 deep, 0.92 high. Walnut slats under a white marble top that falls to the floor at both
+# ends; a bowl of lemons on it. Over it, hung from the ceiling (3.3 over the floor), three brass pendant lamps.
+island_body = box(3.3, 0.9, 0.88) | align_z0(0) | mat("walnut", color=(0.35, 0.22, 0.13), roughness=0.5)
+inst(box(0.04, 0.02, 0.84) | mat("walnut-light", color=(0.45, 0.3, 0.18), roughness=0.5), at=[(x * 0.1 - 1.6, 0.455, 0.44) for x in range(33)], group="kitchen-island", name="island_slats")
+island_top = box(3.5, 1, 0.05) | align_z0(0.87) | add(box(0.05, 1, 0.87) | align_z0(0) | move(-1.725, 0, 0)) | add(box(0.05, 1, 0.87) | align_z0(0) | move(1.725, 0, 0)) | mat("marble", color=(0.95, 0.95, 0.94), roughness=0.2)
 island_bowl = revolve([(0, 0), (0.15, 0), (0.2, 0.08), (0, 0.08)]) | move(0.8, 0, 0.92) | mat("brass", color=(0.85, 0.65, 0.3), metallic=0.9, roughness=0.3)
 island_lemons = sphere(0.05) | move(0.77, 0.02, 1.0) | add(sphere(0.05) | move(0.85, -0.03, 1.0)) | add(sphere(0.05) | move(0.82, 0.06, 1.02)) | mat("lemon", color=(0.98, 0.85, 0.2), roughness=0.6)
-kitchen_island = group("kitchen-island", ["island_body", "island_top", "island_bowl", "island_lemons"])
+island_cords = cyl(0.006, 1.2) | align_z0(2.1) | move(-1.1, 0, 0) | add(cyl(0.006, 1.2) | align_z0(2.1) | move(0, 0, 0)) | add(cyl(0.006, 1.2) | align_z0(2.1) | move(1.1, 0, 0)) | mat("black-metal", color=(0.05, 0.05, 0.06), metallic=0.6, roughness=0.4)
+island_shades = cone(0.2, 0.03, 0.25) | align_z0(1.85) | move(-1.1, 0, 0) | add(cone(0.2, 0.03, 0.25) | align_z0(1.85)) | add(cone(0.2, 0.03, 0.25) | align_z0(1.85) | move(1.1, 0, 0)) | mat("brass", color=(0.85, 0.65, 0.3), metallic=0.9, roughness=0.3, double_sided=true)
+island_bulbs = sphere(0.06) | move(-1.1, 0, 1.88) | add(sphere(0.06) | move(0, 0, 1.88)) | add(sphere(0.06) | move(1.1, 0, 1.88)) | mat("bulb", color=(1, 0.9, 0.7), emissive=(1, 0.85, 0.6))
+kitchen_island = group("kitchen-island", ["island_body", "island_top", "island_bowl", "island_lemons", "island_cords", "island_shades", "island_bulbs"])
+
+# Fridge: 1 wide, 0.7 deep, 2.1 high. Brushed steel, two tall doors with long handles, a dispenser in the left one.
+fridge_body = box(1, 0.68, 2.1) | align_z0(0) | move(0, 0.01, 0) | bevel(vertical, 0.02) | mat("steel", color=(0.75, 0.76, 0.78), metallic=0.9, roughness=0.25)
+fridge_gap = box(0.01, 0.02, 2.0) | move(0, -0.335, 1.05) | mat("shadow", color=(0.3, 0.3, 0.32), roughness=0.6)
+fridge_handles = box(0.03, 0.05, 1.1) | move(-0.06, -0.37, 1.2) | add(box(0.03, 0.05, 1.1) | move(0.06, -0.37, 1.2)) | mat("chrome", color=(0.85, 0.85, 0.9), metallic=0.95, roughness=0.15)
+fridge_dispenser = box(0.2, 0.02, 0.32) | move(-0.28, -0.34, 1.3) | mat("black-gloss", color=(0.02, 0.02, 0.03), roughness=0.2, metallic=0.4)
+fridge = group("fridge", ["fridge_body", "fridge_gap", "fridge_handles", "fridge_dispenser"])
 
 # Double bed: 2.1 wide, 2.3 long, 1 high to its headboard's top (at +y). White sheets, a grey throw at its foot, pillows.
 bed_frame = box(2.1, 2.2, 0.3) | align_z0(0) | move(0, -0.05, 0) | bevel(vertical, 0.04) | mat("walnut", color=(0.35, 0.22, 0.13), roughness=0.5)
@@ -109,11 +136,14 @@ pchair_frame = box(0.05, 0.05, 0.42) | align_z0(0) | move(-0.24, -0.24, 0) | add
 pchair_cushion = box(0.5, 0.5, 0.08) | align_z0(0.42) | bevel(top_rim, 0.03) | mat("cushion-white", color=(0.97, 0.96, 0.92), roughness=0.95)
 patio_chair = group("patio-chair", ["pchair_frame", "pchair_cushion"])
 
-# Sun lounger: 0.75 wide, 2 long, 0.45 high to its seat (its back raised at +y, to 0.9). Teak slats, a white mattress.
+# Sun lounger: 0.75 wide, 2 long, 0.45 high to its seat; its back rises from the seat's end towards +y, propped on a
+# strut, to about 0.9. A teak frame, a white mattress, a towel on it.
 lounger_frame = box(0.75, 2, 0.08) | align_z0(0.25) | add(box(0.06, 0.06, 0.25) | align_z0(0) | move(-0.33, -0.9, 0)) | add(box(0.06, 0.06, 0.25) | align_z0(0) | move(0.33, -0.9, 0)) | add(box(0.06, 0.06, 0.25) | align_z0(0) | move(-0.33, 0.9, 0)) | add(box(0.06, 0.06, 0.25) | align_z0(0) | move(0.33, 0.9, 0)) | mat("teak", color=(0.62, 0.42, 0.24), roughness=0.6)
-lounger_mattress = box(0.7, 1.3, 0.1) | align_z0(0.33) | move(0, -0.33, 0) | bevel(top_rim, 0.03) | add(box(0.7, 0.62, 0.1) | rot(-40, 0, 0) | move(0, 0.62, 0.58) | bevel(top_rim, 0.03)) | mat("cushion-white", color=(0.97, 0.96, 0.92), roughness=0.95)
+lounger_mattress = box(0.7, 1.3, 0.1) | align_z0(0.33) | move(0, -0.33, 0) | bevel(top_rim, 0.03) | mat("cushion-white", color=(0.97, 0.96, 0.92), roughness=0.95)
+lounger_back = box(0.7, 0.66, 0.1) | bevel(top_rim, 0.03) | rot(35, 0, 0) | move(0, 0.58, 0.58) | mat("cushion-white", color=(0.97, 0.96, 0.92), roughness=0.95)
+lounger_strut = box(0.6, 0.04, 0.36) | rot(-25, 0, 0) | move(0, 0.62, 0.48) | mat("teak", color=(0.62, 0.42, 0.24), roughness=0.6)
 lounger_towel = box(0.5, 0.5, 0.02) | move(0, -0.55, 0.44) | mat("towel", color=(0.1, 0.55, 0.6), roughness=0.95)
-sun_lounger = group("sun-lounger", ["lounger_frame", "lounger_mattress", "lounger_towel"])
+sun_lounger = group("sun-lounger", ["lounger_frame", "lounger_mattress", "lounger_back", "lounger_strut", "lounger_towel"])
 
 # Outdoor sofa: 3 long, 1 deep, 0.75 high. A low teak frame, deep white cushions, teal pillows.
 osofa_frame = box(3, 1, 0.3) | align_z0(0.05) | add(box(3, 0.12, 0.75) | align_z0(0) | move(0, 0.44, 0)) | add(box(0.12, 1, 0.55) | align_z0(0) | move(-1.44, 0, 0)) | add(box(0.12, 1, 0.55) | align_z0(0) | move(1.44, 0, 0)) | mat("teak", color=(0.62, 0.42, 0.24), roughness=0.6)
