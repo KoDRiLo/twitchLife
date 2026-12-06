@@ -61,8 +61,8 @@ export interface MansionDoorway {
  * The walls between the Mansion's rooms, in metres from its grounds' north-west corner: on which storey (0 the ground
  * floor), along X or Z, where across, from where to where along, and the doorways through them (from–to along, how high).
  * Downstairs the wall between the living room (west, the stairs along its back) and the kitchen and dining room (east),
- * a wide opening through it. Upstairs the hall along the back, round the stairs, and along the front two bedrooms, the
- * study and the bathroom, a door from the hall into each.
+ * a wide opening through it. Upstairs the hall along the back, round the stairs, and along the front the bedroom, the
+ * gym, the study and the bathroom, a door from the hall into each.
  */
 const PARTITIONS: { storey: 0 | 1; along: 'x' | 'z'; at: number; from: number; to: number; doors: [number, number, number][] }[] = [
   { storey: 0, along: 'z', at: 48, from: 54.3, to: 77.7, doors: [[62, 66, 2.8]] },
@@ -99,6 +99,14 @@ export type MansionFurnitureKind =
   | 'painting'
   | 'bookcase'
   | 'rug'
+  | 'treadmill'
+  | 'exercise-bike'
+  | 'power-rack'
+  | 'weight-bench'
+  | 'dumbbell-rack'
+  | 'punching-bag'
+  | 'gym-mirror'
+  | 'gym-mat'
   | 'plant'
   | 'patio-table'
   | 'patio-chair'
@@ -106,7 +114,7 @@ export type MansionFurnitureKind =
   | 'outdoor-sofa';
 
 /** The furniture one walks over, not into: it is not solid. */
-export const FLAT_FURNITURE: ReadonlySet<MansionFurnitureKind> = new Set(['rug']);
+export const FLAT_FURNITURE: ReadonlySet<MansionFurnitureKind> = new Set(['rug', 'gym-mat']);
 
 /** Where a piece of furniture stands: on which level (0 the ground floor and the gardens, 1 the upper floor and the garage's roof, 2 the house's roof). */
 type Level = 0 | 1 | 2;
@@ -141,6 +149,16 @@ const HEIGHTS: Record<MansionFurnitureKind, number> = {
   painting: 2.3,
   bookcase: 2.2,
   rug: 0.015,
+  treadmill: 1.4,
+  'exercise-bike': 1.3,
+  'power-rack': 2.3,
+  'weight-bench': 0.5,
+  'dumbbell-rack': 0.9,
+  // Hung from the ceiling on its chain: its solid is the bag, from the floor up to its bottom's height and over.
+  'punching-bag': 1.7,
+  // A mirror the whole wall along, on the wall.
+  'gym-mirror': 2.3,
+  'gym-mat': 0.015,
   plant: 1.5,
   'patio-table': 0.74,
   'patio-chair': 0.85,
@@ -176,7 +194,7 @@ const lounger = (level: Level, x: number, z: number, facing: MansionSide): Furni
  * The Mansion's furniture, in metres from its grounds' north-west corner. Downstairs: the living room, two sofas and an
  * armchair round a low table before the television, plants; the kitchen along the east wall (the fridge at its end), an
  * island before it with stools at its far side, the dining table with eight chairs. Upstairs: the hall along the back, sofas by the door onto the garage's roof; the
- * master bedroom in the west, the second in the middle, a study with a bath in the east. On the roof: four patio tables
+ * master bedroom in the west, the gym in the middle, the study and the bathroom in the east. On the roof: four patio tables
  * with their chairs and sunshades, an outdoor sofa, sun loungers; on the garage's roof two more tables and loungers. Round
  * the pool: loungers along its sides (but before the back door), patio tables at its ends.
  */
@@ -221,9 +239,19 @@ const FURNITURE: FurnitureSpec[] = [
   piece('nightstand', 1, 26.8, 69.1, 0.5, 0.45, 'south'),
   piece('nightstand', 1, 29.7, 69.1, 0.5, 0.45, 'south'),
   piece('wardrobe', 1, 35.1, 70, 0.6, 3.5, 'west'),
-  piece('double-bed', 1, 40, 69, 2.1, 2.3, 'south'),
-  piece('nightstand', 1, 42.2, 69.1, 0.5, 0.45, 'south'),
-  piece('wardrobe', 1, 36.3, 70, 0.6, 3.5, 'east'),
+  // The gym: treadmills and a bike at the front windows, a power rack and a bench, dumbbells, a punching bag, mats, a
+  // mirror along its west wall.
+  piece('treadmill', 1, 37, 74.8, 0.8, 2, 'south'),
+  piece('treadmill', 1, 38.6, 74.8, 0.8, 2, 'south'),
+  piece('exercise-bike', 1, 40.4, 75.4, 0.6, 1.3, 'south'),
+  piece('exercise-bike', 1, 41.6, 75.4, 0.6, 1.3, 'south'),
+  piece('power-rack', 1, 46.4, 69, 1.4, 1.6, 'west'),
+  piece('weight-bench', 1, 44.6, 69.55, 1.3, 0.5, 'west'),
+  piece('dumbbell-rack', 1, 47.4, 72.5, 0.5, 1.6, 'west'),
+  piece('punching-bag', 1, 38.5, 67.5, 0.6, 0.6, 'south'),
+  piece('gym-mirror', 1, 36.075, 66, 0.02, 4, 'east'),
+  piece('gym-mat', 1, 37, 69, 4, 3, 'south'),
+  piece('plant', 1, 47.2, 64.3, 0.6, 0.6, 'west'),
   piece('rug', 1, 26.6, 68.4, 3.9, 4.2, 'south'),
   piece('painting', 1, 35.885, 66, 0.04, 1.6, 'west'),
   piece('desk', 1, 50.2, 76.4, 1.6, 0.7, 'north'),
