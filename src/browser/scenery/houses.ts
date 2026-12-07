@@ -65,7 +65,7 @@ function roofGeometry({ center, halfExtents: half }: Box, colour: string, turned
   const gable = new THREE.Shape([new THREE.Vector2(-across, 0), new THREE.Vector2(across, 0), new THREE.Vector2(0, ROOF.rise)]);
   const geometry = new THREE.ExtrudeGeometry(gable, { depth: along * 2, bevelEnabled: false }).translate(0, 0, -along);
   if (turned) geometry.rotateY(Math.PI / 2);
-  return tinted(geometry.toNonIndexed(), colour).translate(center.x, center.y + half.y, center.z);
+  return tinted(geometry, colour).translate(center.x, center.y + half.y, center.z);
 }
 
 /** One storey of one wall: two shuttered windows on white (tinted by the house's colour); a few of them lit. */
