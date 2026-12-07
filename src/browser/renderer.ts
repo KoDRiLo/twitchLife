@@ -245,6 +245,8 @@ export function createRenderer(
   // Every Vehicle, in the snapshot's order (it never changes).
   const vehicles = initial.vehicles.map(({ kind }) => createVehicleModel(assets[kind], VEHICLE_TYPES[kind]));
   for (const vehicle of vehicles) scene.add(vehicle.object);
+  /** The Vehicles in Traffic, by id: each made as it appears, and taken away as it goes. */
+  const traffic = new Map<number, ReturnType<typeof createVehicleModel>>();
   dayAndNight.collectCityLights();
   dayAndNight.update(initial.timeOfDay, new THREE.Vector3());
 
@@ -341,6 +343,21 @@ export function createRenderer(
       look.pitch = previous.look.pitch + (current.look.pitch - previous.look.pitch) * alpha;
 
       vehicles.forEach((vehicle, index) => vehicle.update(previous.vehicles[index]!, current.vehicles[index]!, alpha));
+      const trafficBefore = new Map(previous.traffic.map((car) => [car.id, car]));
+      for (const car of current.traffic) {
+        let model = traffic.get(car.id);
+        if (!model) {
+          model = createVehicleModel(assets[car.kind], VEHICLE_TYPES[car.kind]);
+          scene.add(model.object);
+          traffic.set(car.id, model);
+        }
+        model.update(trafficBefore.get(car.id) ?? car, car, alpha);
+      }
+      for (const [id, model] of traffic) {
+        if (current.traffic.some((car) => car.id === id)) continue;
+        scene.remove(model.object);
+        traffic.delete(id);
+      }
       const driven = vehicles[current.vehicles.findIndex(({ id }) => id === current.player.vehicle)];
       const seated = isSeated(current.player.mode);
       player.visible = !seated;

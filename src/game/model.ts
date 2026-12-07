@@ -3,6 +3,7 @@ import type { Quat, Vec3 } from './geometry';
 import type { Locomotion } from './player';
 import type { VehicleKind } from './vehicleTypes';
 import type { PedestrianSnapshot } from './pedestrians';
+import type { TrafficSnapshot } from './traffic';
 
 /** Fixed simulation step: every `step` advances the world by exactly this many seconds. */
 export const STEP_SECONDS = 1 / 60;
@@ -188,6 +189,8 @@ export interface GameSnapshot {
   garageDoors: number[];
   /** The Pedestrians about the Player. */
   pedestrians: PedestrianSnapshot[];
+  /** The Vehicles in Traffic about the Player, each with its Driver. */
+  traffic: TrafficSnapshot[];
   /** Where the Player looks. */
   look: Look;
   /** The Time of Day: minutes since midnight, 0 up to 1440 (see timeOfDay.ts). */
@@ -267,7 +270,9 @@ export type GameEvent =
   | { type: 'dry-fire'; tick: number }
   /** The Player took the Pickup `pickup`. */
   | { type: 'pickup-taken'; tick: number; pickup: LandmarkName; kind: PickupKind }
-  | { type: 'reload-finished'; tick: number };
+  | { type: 'reload-finished'; tick: number }
+  /** The Driver of the Vehicle in Traffic `traffic` has been kept waiting long enough to sound the Horn. */
+  | { type: 'traffic-kept-waiting'; tick: number; traffic: number };
 
 /** What can Respawn. */
 export type RespawnSubject = 'player' | 'vehicle' | 'target-dummy' | 'breakable-prop' | 'street-lamp' | 'pickup';

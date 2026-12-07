@@ -11,6 +11,9 @@ const WHEELS = ['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'whe
  * A Vehicle: its low-poly model (CC0, see CREDITS.md) drawn from the simulation's snapshots of it. The model is brought
  * to the Vehicle's size (the simulation's sizes come from the same model) and stands where its chassis does.
  */
+/** What a Vehicle's model follows: a parked one's snapshot, or one in Traffic. */
+type Moving = Pick<VehicleSnapshot, 'position' | 'rotation' | 'steering' | 'wheelSpin'>;
+
 export function createVehicleModel(gltf: GLTF, type: VehicleType) {
   const car = new THREE.Group();
   const body = gltf.scene.clone();
@@ -38,7 +41,7 @@ export function createVehicleModel(gltf: GLTF, type: VehicleType) {
     object: car,
     /** Its length, nose to tail (m). */
     length: type.halfLength * 2,
-    update(previous: VehicleSnapshot, current: VehicleSnapshot, alpha: number) {
+    update(previous: Moving, current: Moving, alpha: number) {
       car.position.lerpVectors(fromPosition.copy(previous.position), toPosition.copy(current.position), alpha);
       from.set(previous.rotation.x, previous.rotation.y, previous.rotation.z, previous.rotation.w);
       to.set(current.rotation.x, current.rotation.y, current.rotation.z, current.rotation.w);

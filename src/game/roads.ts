@@ -3,9 +3,11 @@ import type { CityLayout, DistrictLayout, GroundPoint, WorldLayout } from './dis
 /**
  * Where Traffic drives (m): a road is two tiles wide, one lane each way, and a lane's middle is `laneOffset` right of
  * the road's middle. A road's lane stops `junctionReach` short of the middle of a junction (or a corner) and goes on
- * through it along a curve; at a dead end it turns back on a curve `deadEndReach` beyond its last middle point.
+ * through it along a curve: turning right, tightly (`rightTurnRadius`), so as to keep clear of the block's corner;
+ * turning left, wide. At a dead end it turns back on a curve `deadEndReach` beyond its last middle point. Ways
+ * through a junction that cross, or come within `apart` of each other, get in each other's way.
  */
-export const ROADS = { laneOffset: 3, junctionReach: 9, deadEndReach: 4, curvePoints: 8 };
+export const ROADS = { laneOffset: 3, junctionReach: 9, deadEndReach: 4, rightTurnRadius: 4.5, curvePoints: 8, apart: 3 };
 
 /** Which way a way through a junction goes: on, left, right, or back the way it came (only at a dead end). */
 export type Turn = 'straight' | 'left' | 'right' | 'back';
@@ -80,6 +82,23 @@ function segmentsCross(a: GroundPoint, b: GroundPoint, c: GroundPoint, d: Ground
 const polylinesCross = (a: GroundPoint[], b: GroundPoint[]) =>
   a.slice(1).some((p, i) => b.slice(1).some((q, j) => segmentsCross(a[i]!, p, b[j]!, q)));
 
+/** Points along `points` no further apart than `step`. */
+function densify(points: GroundPoint[], step: number): GroundPoint[] {
+  const dense: GroundPoint[] = [points[0]!];
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1]!, points[i]!];
+    const n = Math.max(1, Math.ceil(lengthOf(sub(b, a)) / step));
+    for (let k = 1; k <= n; k++) dense.push({ x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n });
+  }
+  return dense;
+}
+
+/** Whether two ways come within `apart` of each other anywhere: two Vehicles on them could meet. */
+const polylinesNear = (a: GroundPoint[], b: GroundPoint[], apart: number) => {
+  const [da, db] = [densify(a, 0.5), densify(b, 0.5)];
+  return da.some((p) => db.some((q) => lengthOf(sub(p, q)) < apart));
+};
+
 /** A cubic curve from `p` (leaving along `d1`) to `q` (arriving along `d2`), its handles `h1` and `h2` long. */
 function curve(p: GroundPoint, d1: GroundPoint, q: GroundPoint, d2: GroundPoint, h1: number, h2: number): GroundPoint[] {
   const c1 = add(p, d1, h1);
@@ -94,6 +113,27 @@ function curve(p: GroundPoint, d1: GroundPoint, q: GroundPoint, d2: GroundPoint,
     });
   }
   return points;
+}
+
+/**
+ * A turn from `p` (heading `d1`) to `q` (heading `d2`, square to it): straight on to where the two lines meet, round
+ * a curve `radius` from it each way, and straight on to `q`.
+ */
+function corner(p: GroundPoint, d1: GroundPoint, q: GroundPoint, d2: GroundPoint, radius: number): GroundPoint[] {
+  // Where the lines meet: p + d1·t, with t how far along d1 q lies.
+  const t = (q.x - p.x) * d1.x + (q.z - p.z) * d1.z;
+  const meet = add(p, d1, t);
+  const r = Math.max(0.5, Math.min(radius, t, lengthOf(sub(q, meet))));
+  const [a, b] = [add(meet, d1, -r), add(meet, d2, r)];
+  const points: GroundPoint[] = [p];
+  for (let i = 0; i <= ROADS.curvePoints; i++) {
+    const k = i / ROADS.curvePoints;
+    const u = 1 - k;
+    points.push({ x: u * u * a.x + 2 * u * k * meet.x + k * k * b.x, z: u * u * a.z + 2 * u * k * meet.z + k * k * b.z });
+  }
+  points.push(q);
+  // No two points the same: drop the straight ends where the curve takes up the whole way.
+  return points.filter((point, i) => i === 0 || lengthOf(sub(point, points[i - 1]!)) > 1e-6);
 }
 
 /**
@@ -276,27 +316,27 @@ export function buildRoadGraph(layout: WorldLayout): RoadGraph {
         const crossing = d1.x * d2.z - d1.z * d2.x;
         // Turning left, the heading turns positive (anticlockwise seen from above, north -z): cross < 0 on this grid.
         const turn: Turn = dot > 0.99 ? 'straight' : dot < -0.99 ? 'back' : crossing < 0 ? 'left' : 'right';
-        const gap = lengthOf(sub(q, p));
         const points =
           turn === 'straight'
             ? [p, q]
             : turn === 'back'
               ? curve(p, d1, q, d2, ROADS.deadEndReach * 1.33, ROADS.deadEndReach * 1.33)
-              : curve(p, d1, q, d2, gap * 0.39, gap * 0.39);
+              : corner(p, d1, q, d2, turn === 'right' ? ROADS.rightTurnRadius : Infinity);
         const id = lanes.length;
         lanes.push({ id, points, length: polylineLength(points), next: [exit.lane], junction: junction.id, turn, conflicts: [] });
         lanes[entry.lane]!.next.push(id);
         ways.push(id);
       }
     }
-    // Ways through it that cross or end in the same lane get in each other's way; those from the same lane do not.
+    // Ways through it that cross, pass close by or end in the same lane get in each other's way; those from the same
+    // lane do not.
     for (const a of ways) {
       for (const b of ways) {
         if (a >= b) continue;
         const [la, lb] = [lanes[a]!, lanes[b]!];
         const sameEntry = la.points[0]!.x === lb.points[0]!.x && la.points[0]!.z === lb.points[0]!.z;
         if (sameEntry) continue;
-        if (la.next[0] === lb.next[0] || polylinesCross(la.points, lb.points)) {
+        if (la.next[0] === lb.next[0] || polylinesCross(la.points, lb.points) || polylinesNear(la.points, lb.points, ROADS.apart)) {
           la.conflicts.push(b);
           lb.conflicts.push(a);
         }

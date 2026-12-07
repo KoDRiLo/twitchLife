@@ -205,6 +205,23 @@ export interface Alarms {
   speeding?: readonly Vec3[];
 }
 
+/**
+ * Whether `point` (on the ground) is out of the Player's sight: behind them, or hidden from their eyes by something
+ * solid (their own body, `collider`, and what is looked at, `itself`, aside); looked at `height` over the point.
+ */
+export function outOfSight(world: RAPIER.World, point: Vec3, { feet, look, collider }: Onlooker, height = EYE_HEIGHT, itself?: RAPIER.RigidBody) {
+  const dx = point.x - feet.x;
+  const dz = point.z - feet.z;
+  const ahead = { x: -Math.sin(look.yaw), z: -Math.cos(look.yaw) };
+  const angle = Math.acos(clamp((dx * ahead.x + dz * ahead.z) / (Math.hypot(dx, dz) || 1), -1, 1));
+  if (angle > VIEW_HALF_ANGLE) return true;
+  const eye = { x: feet.x, y: feet.y + EYE_HEIGHT, z: feet.z };
+  const target = { x: point.x, y: point.y + height, z: point.z };
+  const length = Math.hypot(target.x - eye.x, target.y - eye.y, target.z - eye.z);
+  const direction = { x: (target.x - eye.x) / length, y: (target.y - eye.y) / length, z: (target.z - eye.z) / length };
+  return world.castRay(new RAPIER.Ray(eye, direction), length, true, undefined, undefined, collider, itself) !== null;
+}
+
 /** The Pedestrians about the Player: they appear out of the Player's sight, walk the sidewalks, and go far away. */
 export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
   const nodes = sidewalkGraph(layout);
@@ -222,19 +239,7 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
   };
   const between = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.z - b.z);
 
-  /** Whether `point` is out of the Player's sight: behind them, or hidden from their eyes by something solid. */
-  const unseen = (point: Vec3, { feet, look, collider }: Onlooker) => {
-    const dx = point.x - feet.x;
-    const dz = point.z - feet.z;
-    const ahead = { x: -Math.sin(look.yaw), z: -Math.cos(look.yaw) };
-    const angle = Math.acos(clamp((dx * ahead.x + dz * ahead.z) / Math.hypot(dx, dz), -1, 1));
-    if (angle > VIEW_HALF_ANGLE) return true;
-    const eye = { x: feet.x, y: feet.y + EYE_HEIGHT, z: feet.z };
-    const target = { x: point.x, y: point.y + EYE_HEIGHT, z: point.z };
-    const length = Math.hypot(target.x - eye.x, target.y - eye.y, target.z - eye.z);
-    const direction = { x: (target.x - eye.x) / length, y: (target.y - eye.y) / length, z: (target.z - eye.z) / length };
-    return world.castRay(new RAPIER.Ray(eye, direction), length, true, undefined, undefined, collider) !== null;
-  };
+  const unseen = (point: Vec3, onlooker: Onlooker) => outOfSight(world, point, onlooker);
 
   /** Puts a new Pedestrian on a corner of the sidewalks that the Player cannot see, if one is free. */
   const appear = (onlooker: Onlooker) => {

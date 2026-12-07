@@ -7,7 +7,7 @@ import { clamp } from './numbers';
 import { createPlayerBody } from './player';
 import { createVehicleBody, type DriverControls } from './vehicle';
 import { createVehicleSeat, type SeatVehicle } from './vehicleSeat';
-import { VEHICLE_TYPES } from './vehicleTypes';
+import { VEHICLE_TYPES, type VehicleKind } from './vehicleTypes';
 import { createTargets } from './targets';
 import { hillMesh } from './island';
 import { rockyShoreMesh } from './rockyShore';
@@ -19,6 +19,7 @@ import { crashDamage, DROWNING_DAMAGE_PER_SECOND, fallDamage, sufferDamage } fro
 import { createTimeOfDay, TIME_OF_DAY } from './timeOfDay';
 import { DESTINATION_REACHED } from './destination';
 import { createPedestrians } from './pedestrians';
+import { createTraffic } from './traffic';
 import { hittables } from './hits';
 import { createPickups, PICKUP } from './pickups';
 import { createGarageDoors, garageDoorways } from './garageDoor';
@@ -33,6 +34,7 @@ export type { Vec3 } from './geometry';
 export { PICKUP } from './pickups';
 export { GARAGE_DOOR } from './garageDoor';
 export { AMMO } from './pistol';
+export { TRAFFIC, DRIVING, TRAFFIC_KINDS, type TrafficSnapshot } from './traffic';
 export { FLEEING as PEDESTRIAN_FLEEING, PEDESTRIAN_SHAPE, WALKING as PEDESTRIAN_WALKING, type PedestrianSnapshot, type PedestrianState } from './pedestrians';
 
 const PLAYER_MAX_HEALTH = 100;
@@ -74,6 +76,12 @@ export interface Game {
   chooseDestination(place: LandmarkName): void;
   /** Puts the Player, on foot, with their feet at `feet` (for checks and the dev handle, not for the Player). */
   placePlayer(feet: Vec3): void;
+  /**
+   * Puts a Vehicle of `kind` in Traffic on the road lane nearest `at`, going at `speed`, and gives its id; with
+   * `appearing` false, no other Traffic appears of itself (for checks and the dev handle, not for the Player).
+   */
+  placeTraffic(kind: VehicleKind, at: { x: number; z: number }, speed?: number): number | undefined;
+  setTrafficAppearing(appearing: boolean): void;
 }
 
 let rapierReady: Promise<void> | undefined;
@@ -90,10 +98,8 @@ const driverControls = (input: InputFrame): DriverControls => ({
   handbrake: input.handbrake,
 });
 
-/** Starts a simulation of a built City (or one District on its own); the Player starts on its player-start Landmark. */
-export async function createGame(layout: WorldLayout): Promise<Game> {
-  await initRapier();
-
+/** The physics world of a layout, with everything solid in it: ground, buildings, hills, shores, fixtures. Call after RAPIER is ready. */
+export function buildWorld(layout: WorldLayout): RAPIER.World {
   const world = new RAPIER.World({ x: 0, y: GRAVITY, z: 0 });
   world.timestep = STEP_SECONDS;
   // The solids merged into one compound collider per CHUNK-metre square of ground: a few dozen colliders, not
@@ -126,6 +132,14 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   }
 
   addFixtures(world, layout);
+  return world;
+}
+
+/** Starts a simulation of a built City (or one District on its own); the Player starts on its player-start Landmark. */
+export async function createGame(layout: WorldLayout): Promise<Game> {
+  await initRapier();
+
+  const world = buildWorld(layout);
 
   const start = playerStart(layout);
   const player = createPlayerBody(world, start.position);
@@ -210,6 +224,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   const standing = () => !drowning && player.onGround;
   const targets = createTargets(world, layout);
   const pedestrians = createPedestrians(world, layout);
+  const traffic = createTraffic(world, layout);
   /** What Fists, the Pistol and Ramming hit: the Targets and the Pedestrians. */
   const struck = hittables(targets, pedestrians);
   const combat = createCombat(world, player, struck);
@@ -329,7 +344,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         timeOfDay.minutes,
         {
           heard: unheard,
-          speeding: vehicles.flatMap(({ body }) => {
+          speeding: [...vehicles.map(({ body }) => body), ...traffic.bodies()].flatMap((body) => {
             const { x, z } = body.velocity();
             return Math.hypot(x, z) >= RAMMING_SPEED ? [body.position()] : [];
           }),
@@ -341,6 +356,17 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         vehicle.body.step(driving(input, vehicle));
         ram(vehicle.body);
       }
+      // Traffic stops for the Vehicles, the Player on foot and the Pedestrians in its way.
+      traffic.step(
+        { feet: seat.seated() ? seat.seatPosition() : player.feet(), look, ...(!seat.seated() && { collider: player.collider }) },
+        timeOfDay.minutes,
+        {
+          vehicles: vehicles.map(({ body }) => body),
+          people: [...(seat.seated() ? [] : [player.feet()]), ...pedestrians.snapshot().map(({ position }) => position)],
+        },
+        tick + 1,
+        emit,
+      );
 
       // A crash: the driver's Vehicle's velocity changes all at once, by how much it had and lost (bouncing back too).
       const driven = seat.seated() ? seat.vehicle : undefined;
@@ -400,6 +426,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         pickups: pickups.snapshot(),
         garageDoors: garageDoors.snapshot(),
         pedestrians: pedestrians.snapshot(),
+        traffic: traffic.snapshot(),
         look: { ...look },
         timeOfDay: timeOfDay.minutes,
         ...(destination && { destination }),
@@ -412,6 +439,8 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
       seat.forceExit(tick + 1);
       player.teleport(feet);
     },
+    placeTraffic: (kind, at, speed) => traffic.placeNear(kind, at, speed),
+    setTrafficAppearing: (appearing) => traffic.setAppearing(appearing),
     chooseDestination(place) {
       if (!places.has(place)) return;
       destination = place === destination ? undefined : place;

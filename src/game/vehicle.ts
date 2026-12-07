@@ -86,7 +86,12 @@ export interface VehicleBody {
   flipped(): boolean;
   /** Puts the Vehicle back on the ground at `at`, upright, facing `heading`, at rest. */
   park(at: Vec3, heading: number): void;
+  /** Takes the Vehicle out of the world for good. */
+  remove(): void;
 }
+
+/** How far the front wheels turn at full steer (rad) at `speed` (m/s): sharp at walking pace, gentle at full speed. */
+export const steerLock = (speed: number) => STEER_SLOW + (STEER_FAST - STEER_SLOW) * clamp(Math.abs(speed) / STEER_FAST_SPEED, 0, 1);
 
 /** The rotation of a Vehicle facing `heading` (0 faces -Z, positive turns left). */
 const facing = (heading: number): Quat => ({ x: 0, y: Math.sin(heading / 2), z: 0, w: Math.cos(heading / 2) });
@@ -182,7 +187,7 @@ export function createVehicleBody(world: RAPIER.World, type: VehicleType, at: Ve
       controller.setWheelFrictionSlip(i, handbrake ? HANDBRAKE_FRICTION_SLIP : FRICTION_SLIP);
     }
 
-    const lock = STEER_SLOW + (STEER_FAST - STEER_SLOW) * clamp(Math.abs(forwardSpeed) / STEER_FAST_SPEED, 0, 1);
+    const lock = steerLock(forwardSpeed);
     const wanted = (controls?.steer ?? 0) * lock;
     const maxChange = STEER_RATE * STEP_SECONDS;
     steering += clamp(wanted - steering, -maxChange, maxChange);
@@ -239,6 +244,10 @@ export function createVehicleBody(world: RAPIER.World, type: VehicleType, at: Ve
       chassis.setLinvel({ x: 0, y: 0, z: 0 }, true);
       chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
       steering = 0;
+    },
+    remove() {
+      world.removeVehicleController(controller);
+      world.removeRigidBody(chassis);
     },
   };
 }

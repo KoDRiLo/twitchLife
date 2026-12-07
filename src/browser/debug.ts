@@ -1,5 +1,5 @@
 import type { GameAudio } from './audio';
-import type { Game, GameEvent, GameSnapshot, InputFrame } from '../game/game';
+import type { Game, GameEvent, GameSnapshot, InputFrame, VehicleKind } from '../game/game';
 import type { Loop } from './loop';
 
 const EVENT_LOG_LIMIT = 200;
@@ -22,6 +22,10 @@ export interface DebugHandle {
   chooseDestination(place: string): void;
   /** Puts the Player, on foot, with their feet at (x, y, z). */
   placePlayer(x: number, y: number, z: number): void;
+  /** Puts a Vehicle of `kind` in Traffic on the road nearest (x, z), going at `speed` m/s; gives its id. */
+  placeTraffic(kind: VehicleKind, x: number, z: number, speed?: number): number | undefined;
+  /** Lets Traffic appear about the Player of itself (true, as in play) or not (false). */
+  trafficAppearing(on: boolean): void;
 }
 
 declare global {
@@ -72,6 +76,8 @@ export function installDebugHandle(game: Game): DebugBridge {
     freezeTimeOfDay: (frozen = true) => game.freezeTimeOfDay(frozen),
     chooseDestination: (place) => game.chooseDestination(place),
     placePlayer: (x, y, z) => game.placePlayer({ x, y, z }),
+    placeTraffic: (kind, x, z, speed) => game.placeTraffic(kind, { x, z }, speed),
+    trafficAppearing: (on) => game.setTrafficAppearing(on),
   };
 
   return {
