@@ -14,11 +14,18 @@ const WHEELS = ['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'whe
 const LIGHTS = {
   headlight: { glow: 0xfff4d6, intensity: 1.6 },
   taillight: { glow: 0xff1a10, intensity: 1.4 },
-  /** The beam: how bright, how far it reaches (m), how wide (half its angle), how soft its edge. */
-  beam: { color: 0xfff1d0, intensity: 160, distance: 45, angle: 0.55, penumbra: 0.5 },
-  /** Where the headlights are: above the ground (m), and how far down the beam points over its reach. */
-  height: 0.64,
-  dip: 1.2,
+  /**
+   * The beam: how bright, how far it reaches (m), how wide (half its angle), how soft its edge, and how fast it fades
+   * with distance (1: slower than real light, so the road is lit well ahead).
+   */
+  beam: { color: 0xfff1d0, intensity: 120, distance: 40, angle: 0.5, penumbra: 0.4, decay: 1 },
+  /**
+   * Where the beam comes from: over the nose, this high above the ground (m), higher than the headlights themselves:
+   * from their own height it would only graze the road and light it a few metres out. And how far ahead of the nose
+   * its middle meets the road (m): dipped, onto the road.
+   */
+  height: 2.6,
+  aim: 13,
 } as const;
 
 /**
@@ -57,12 +64,12 @@ export function createVehicleModel(gltf: GLTF, type: VehicleType) {
     node.material = Array.isArray(node.material) ? node.material.map(own) : own(node.material);
   });
   const hasHeadlights = glows.some(({ material }) => material.name === 'headlight');
-  // The headlights' beam, from between them at the nose down the road ahead; dark until they are on.
-  const beam = new THREE.SpotLight(LIGHTS.beam.color, 0, LIGHTS.beam.distance, LIGHTS.beam.angle, LIGHTS.beam.penumbra);
+  // The headlights' beam, from over the nose down onto the road ahead; dark until they are on.
+  const beam = new THREE.SpotLight(LIGHTS.beam.color, 0, LIGHTS.beam.distance, LIGHTS.beam.angle, LIGHTS.beam.penumbra, LIGHTS.beam.decay);
   if (hasHeadlights) {
     const y = LIGHTS.height - type.rideHeight;
     beam.position.set(0, y, -type.halfLength);
-    beam.target.position.set(0, y - LIGHTS.dip, -type.halfLength - LIGHTS.beam.distance);
+    beam.target.position.set(0, -type.rideHeight, -type.halfLength - LIGHTS.aim); // dipped: onto the road ahead
     car.add(beam, beam.target);
   }
   let lightsOn = false;
