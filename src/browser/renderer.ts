@@ -9,6 +9,7 @@ import { type CityLayout, type SolidKind, type WorldLayout } from '../game/distr
 import { lerpAngle } from '../game/angles';
 import { ON_FOOT_FRAMING, ThirdPersonCamera, type Framing } from './camera';
 import { createVehicleModel } from './vehicleModel';
+import { setHeadlights, type Headlight } from './headlights';
 import { createPlayerModel } from './playerModel';
 import type { Assets } from './assets';
 import { createDummyModels } from './dummyModels';
@@ -249,6 +250,7 @@ export function createRenderer(
   for (const vehicle of vehicles) scene.add(vehicle.object);
   /** The Vehicles in Traffic, by id: each made as it appears, and taken away as it goes. */
   const traffic = new Map<number, ReturnType<typeof createVehicleModel>>();
+  const headlights: Headlight[] = [];
   dayAndNight.collectCityLights();
   dayAndNight.update(initial.timeOfDay, new THREE.Vector3());
 
@@ -366,6 +368,13 @@ export function createRenderer(
         scene.remove(model.object);
         traffic.delete(id);
       }
+      // The headlights that are on light the City round them.
+      let lit = 0;
+      for (const model of [...vehicles, ...traffic.values()]) {
+        headlights[lit] ??= { origin: new THREE.Vector3(), forward: new THREE.Vector3(), right: new THREE.Vector3(), up: new THREE.Vector3() };
+        if (model.headlight(headlights[lit]!)) lit += 1;
+      }
+      setHeadlights(headlights.slice(0, lit), thirdPerson.camera.position);
       const driven = vehicles[current.vehicles.findIndex(({ id }) => id === current.player.vehicle)];
       const seated = isSeated(current.player.mode);
       player.visible = !seated;

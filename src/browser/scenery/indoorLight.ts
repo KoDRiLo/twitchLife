@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addHeadlightsTo } from '../headlights';
 
 /**
  * How much of the light outside reaches in: the sun's (or the moon's) straight in, and the sky's all round. Nothing
@@ -59,6 +60,7 @@ export function lightEverythingIndoors() {
   THREE.Material.prototype.onBeforeCompile = function (this: THREE.Material, shader) {
     // Not glass: a pane sits in the middle of its wall, just where a room ends, and would be in and out speckled.
     if (this.transparent || !shader.fragmentShader.includes('#include <lights_fragment_end>')) return;
+    addHeadlightsTo(shader); // and the headlights' light, after the room's
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vIndoorLightAt;')

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { addIndoorRooms, INDOORS } from './indoorLight';
+import { addHeadlightsTo } from '../headlights';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { CityLayout } from '../../game/district';
 import type { Box } from '../../game/geometry';
@@ -358,6 +359,7 @@ export function dimIndoors(
   const keepsGlow = Boolean(material.emissiveMap) || glow;
   material.customProgramCacheKey = () => `indoors:${boxes.length}:${keepsGlow}`;
   material.onBeforeCompile = (shader) => {
+    addHeadlightsTo(shader);
     shader.uniforms.roomMin = { value: boxes.map(({ min }) => min) };
     shader.uniforms.roomMax = { value: boxes.map(({ max }) => max) };
     shader.uniforms.indoorLamps = lamps;
