@@ -9,6 +9,7 @@ const BINDINGS = {
   back: ['KeyS'],
   left: ['KeyA'],
   right: ['KeyD'],
+  /** Shift is running on foot and the Horn in a Vehicle. */
   run: ['ShiftLeft', 'ShiftRight'],
   /** Space is jump on foot and the handbrake in a Vehicle. */
   jump: ['Space'],
@@ -108,6 +109,7 @@ export function createKeyboardMouseInput(canvas: HTMLCanvasElement): KeyboardMou
         jump: active('jump'),
         interact: active('interact'),
         handbrake: active('jump'),
+        horn: active('run'),
         attack: active('attack'),
         aim: active('aim'),
         reload: active('reload'),

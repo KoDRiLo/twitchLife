@@ -44,6 +44,9 @@ export const DRIVING = {
   claim: 14,
 };
 
+/** A Driver kept waiting sounds the Horn in short blasts (s): one so long, so often, for as long as it waits. */
+export const HONKING = { blast: 0.45, every: 1.6 };
+
 /** The kinds of Vehicle in Traffic: the town's own; the slow ones are the big ones. */
 export const TRAFFIC_KINDS: readonly VehicleKind[] = [
   'sedan',
@@ -86,6 +89,8 @@ export interface TrafficSnapshot {
   flipped: boolean;
   /** Its Driver has been kept waiting long enough to sound the Horn. */
   keptWaiting: boolean;
+  /** Its Horn is sounding: a blast of it, while its Driver is kept waiting. */
+  horn: boolean;
 }
 
 interface Car {
@@ -409,6 +414,7 @@ export function createTraffic(world: RAPIER.World, layout: WorldLayout, options:
         wheelSpin: car.body.wheelSpin(),
         flipped: car.body.flipped(),
         keptWaiting: car.waiting >= TRAFFIC.horn,
+        horn: car.waiting >= TRAFFIC.horn && (car.waiting - TRAFFIC.horn) % HONKING.every < HONKING.blast,
       }));
     },
 

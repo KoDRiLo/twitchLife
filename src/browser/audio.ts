@@ -1,11 +1,11 @@
 import type { WorldLayout } from '../game/district';
-import { type GameEvent, type GameSnapshot, type PropKind, type Vec3 } from '../game/game';
+import { VEHICLE_TYPES, type GameEvent, type GameSnapshot, type HornTone, type PropKind, type Vec3 } from '../game/game';
 import { distance } from '../game/geometry';
 import { distanceToWater } from '../game/water';
 import { loadSoundSettings, saveSoundSettings, type SoundSettings } from './soundSettings';
 
 /**
- * Sound: effects for what happens in the game, a running engine and the sea. Every sound is synthesised here with Web
+ * Sound: effects for what happens in the game, running engines (the Player's, Traffic's), Horns and the sea. Every sound is synthesised here with Web
  * Audio (no recordings), and sound only reads events and snapshots.
  */
 
@@ -23,6 +23,12 @@ const ENGINE_IDLE_PITCH = 42;
 const ENGINE_PITCH_PER_SPEED = 3.4;
 const ENGINE_IDLE_LOUDNESS = 0.07;
 const ENGINE_SPEED_LOUDNESS = 0.08;
+/** Traffic's engines sound this much quieter than the Player's, and fall silent this far off (m). */
+const TRAFFIC_ENGINE_LOUDNESS = 0.45;
+const TRAFFIC_HEARD = 90;
+/** A Horn: two notes sounding together (Hz), high for a car, low for a big Vehicle; how loud it is. */
+const HORN_NOTES: Record<HornTone, readonly [number, number]> = { high: [415, 523], low: [233, 294] };
+const HORN_LOUDNESS = 0.14;
 /** A Drowning Player struggles audibly this often (s). */
 const STRUGGLE_EVERY = 0.4;
 /** How quickly (s) continuous sounds follow changes. */
@@ -163,8 +169,11 @@ function whiteNoise(context: AudioContext) {
   return buffer;
 }
 
-/** The engine: a buzzing pair of oscillators through a filter, quiet until somebody sits in the Vehicle. */
-function createEngine(context: AudioContext, out: AudioNode) {
+/**
+ * The engine: a buzzing pair of oscillators through a filter, quiet until somebody sits in the Vehicle (or drives it,
+ * in Traffic, `loud` times as loud).
+ */
+function createEngine(context: AudioContext, out: AudioNode, loud = 1) {
   const loudness = context.createGain();
   loudness.gain.value = 0;
   const filter = context.createBiquadFilter();
@@ -189,10 +198,42 @@ function createEngine(context: AudioContext, out: AudioNode) {
     main.frequency.setTargetAtTime(pitch, now, SMOOTHING);
     sub.frequency.setTargetAtTime(pitch / 2, now, SMOOTHING);
     filter.frequency.setTargetAtTime(400 + pace * 1600, now, SMOOTHING);
-    const level = running ? (ENGINE_IDLE_LOUDNESS + ENGINE_SPEED_LOUDNESS * pace) * fade(distance) : 0;
+    const level = running ? (ENGINE_IDLE_LOUDNESS + ENGINE_SPEED_LOUDNESS * pace) * fade(distance) * loud : 0;
     loudness.gain.setTargetAtTime(level, now, SMOOTHING);
   };
-  return Object.assign(follow, { levels: () => ({ pitch: main.frequency.value, loudness: loudness.gain.value }) });
+  const stop = () => {
+    main.stop();
+    sub.stop();
+    loudness.disconnect();
+  };
+  return Object.assign(follow, { levels: () => ({ pitch: main.frequency.value, loudness: loudness.gain.value }), stop });
+}
+
+/** A Horn: two square notes together, through a filter to take the edge off; silent until it sounds. */
+function createHorn(context: AudioContext, out: AudioNode, tone: HornTone) {
+  const loudness = context.createGain();
+  loudness.gain.value = 0;
+  const filter = context.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 2200;
+  filter.connect(loudness).connect(out);
+  const notes = HORN_NOTES[tone].map((frequency) => {
+    const oscillator = context.createOscillator();
+    oscillator.type = 'square';
+    oscillator.frequency.value = frequency;
+    oscillator.connect(filter);
+    oscillator.start();
+    return oscillator;
+  });
+  /** Sounding (or not), `distance` metres from the Player. */
+  const follow = (sounding: boolean, distance: number) => {
+    loudness.gain.setTargetAtTime(sounding ? HORN_LOUDNESS * fade(distance) : 0, context.currentTime, 0.01);
+  };
+  const stop = () => {
+    for (const note of notes) note.stop();
+    loudness.disconnect();
+  };
+  return Object.assign(follow, { loudness: () => loudness.gain.value, stop });
 }
 
 /** The sea: low rumbling noise that swells and ebbs slowly. */
@@ -237,7 +278,17 @@ export interface GameAudio {
   pause(): void;
   resume(): void;
   /** What is sounding now, for checking by hand (the dev-only window.__audio). */
-  levels(): { state: AudioContextState | 'not started'; master: number; engine: { pitch: number; loudness: number }; waves: number } | undefined;
+  levels():
+    | {
+        state: AudioContextState | 'not started';
+        master: number;
+        engine: { pitch: number; loudness: number };
+        waves: number;
+        /** Traffic's engines sounding, by the Vehicle's id; and the Horns, by `vehicle:` or `traffic:` and its id. */
+        traffic: Record<number, number>;
+        horns: Record<string, number>;
+      }
+    | undefined;
 }
 
 /**
@@ -258,6 +309,10 @@ export function createAudio(layout: WorldLayout): GameAudio {
         voice: Synth;
         engine: ReturnType<typeof createEngine>;
         waves: ReturnType<typeof createWaves>;
+        /** Traffic's engines near enough to hear, by the Vehicle's id. */
+        trafficEngines: Map<number, ReturnType<typeof createEngine>>;
+        /** The Horns that have sounded, by `vehicle:` or `traffic:` and the Vehicle's id. */
+        horns: Map<string, ReturnType<typeof createHorn>>;
       }
     | undefined;
 
@@ -283,6 +338,8 @@ export function createAudio(layout: WorldLayout): GameAudio {
       voice: synth(context, noise),
       engine: createEngine(context, master),
       waves: createWaves(context, noise, master),
+      trafficEngines: new Map(),
+      horns: new Map(),
     };
     applySettings();
   };
@@ -300,6 +357,50 @@ export function createAudio(layout: WorldLayout): GameAudio {
     gain.gain.value = where && from ? fade(distance(where, from)) : 1;
     gain.connect(started.effects);
     return gain;
+  };
+
+  /**
+   * Traffic's engines, near enough to hear, and every Horn sounding (the Player's or a Driver's): each made as it is
+   * first heard, and done with once its Vehicle is gone (or, an engine, out of hearing).
+   */
+  const followTraffic = (snapshot: GameSnapshot) => {
+    if (!started) return;
+    const { context, master, trafficEngines, horns } = started;
+    const from = snapshot.player.position;
+    const heard = new Set<number>();
+    const sounding = new Set<string>();
+    for (const car of snapshot.traffic) {
+      const away = distance(car.position, from);
+      if (away < TRAFFIC_HEARD) {
+        heard.add(car.id);
+        let engine = trafficEngines.get(car.id);
+        if (!engine) trafficEngines.set(car.id, (engine = createEngine(context, master, TRAFFIC_ENGINE_LOUDNESS)));
+        // Fading to nothing at the edge of hearing.
+        engine(true, car.speed, away / Math.max(0.05, 1 - away / TRAFFIC_HEARD));
+      }
+      if (car.horn || horns.has(`traffic:${car.id}`)) sounding.add(`traffic:${car.id}`);
+    }
+    for (const [id, engine] of trafficEngines) {
+      if (heard.has(id)) continue;
+      engine.stop();
+      trafficEngines.delete(id);
+    }
+    for (const vehicle of snapshot.vehicles) if (vehicle.horn || horns.has(`vehicle:${vehicle.id}`)) sounding.add(`vehicle:${vehicle.id}`);
+    const byKey = new Map<string, { kind: keyof typeof VEHICLE_TYPES; position: Vec3; horn: boolean }>([
+      ...snapshot.traffic.map((car) => [`traffic:${car.id}`, car] as const),
+      ...snapshot.vehicles.map((vehicle) => [`vehicle:${vehicle.id}`, vehicle] as const),
+    ]);
+    for (const key of sounding) {
+      const vehicle = byKey.get(key)!;
+      let horn = horns.get(key);
+      if (!horn) horns.set(key, (horn = createHorn(context, master, VEHICLE_TYPES[vehicle.kind].horn)));
+      horn(vehicle.horn, distance(vehicle.position, from));
+    }
+    for (const [key, horn] of horns) {
+      if (byKey.has(key)) continue;
+      horn.stop();
+      horns.delete(key);
+    }
   };
 
   return {
@@ -393,6 +494,7 @@ export function createAudio(layout: WorldLayout): GameAudio {
       const vehicle = snapshot.vehicles.find((candidate) => candidate.id === player.vehicle);
       started.engine(vehicle !== undefined, vehicle?.speed ?? 0, vehicle ? distance(vehicle.position, player.position) : 0);
       started.waves(distanceToWater(layout, player.position));
+      followTraffic(snapshot);
       // Drowning, they splash and gurgle until Death.
       const now = started.context.currentTime;
       if (player.movement === 'drowning' && !player.dead && !paused && now >= nextStruggle) {
@@ -431,12 +533,14 @@ export function createAudio(layout: WorldLayout): GameAudio {
         master: started.master.gain.value,
         engine: started.engine.levels(),
         waves: started.waves.loudness(),
+        traffic: Object.fromEntries([...started.trafficEngines].map(([id, engine]) => [id, engine.levels().loudness])),
+        horns: Object.fromEntries([...started.horns].map(([key, horn]) => [key, horn.loudness()])),
       };
     },
   };
 }
 
-/** The sounds the soundboard can play one by one: each effect (with its variants), the engine and the sea. */
+/** The sounds the soundboard can play one by one: each effect (with its variants), the engine, the sea and the Horns. */
 export type SoundboardEffect =
   | Exclude<keyof typeof EFFECTS, 'punchHit' | 'destroyed'>
   | 'punchHit'
@@ -448,14 +552,30 @@ export type SoundboardEffect =
  * Starts its audio on the first call, which must come from a click.
  */
 export function createSoundboard() {
-  let started: { context: AudioContext; out: GainNode; voice: Synth; engine: ReturnType<typeof createEngine>; waves: ReturnType<typeof createWaves> } | undefined;
+  let started:
+    | {
+        context: AudioContext;
+        out: GainNode;
+        voice: Synth;
+        engine: ReturnType<typeof createEngine>;
+        waves: ReturnType<typeof createWaves>;
+        horns: Record<HornTone, ReturnType<typeof createHorn>>;
+      }
+    | undefined;
   const start = () => {
     if (!started) {
       const context = new AudioContext();
       const out = context.createGain();
       out.connect(context.destination);
       const noise = whiteNoise(context);
-      started = { context, out, voice: synth(context, noise), engine: createEngine(context, out), waves: createWaves(context, noise, out) };
+      started = {
+        context,
+        out,
+        voice: synth(context, noise),
+        engine: createEngine(context, out),
+        waves: createWaves(context, noise, out),
+        horns: { high: createHorn(context, out, 'high'), low: createHorn(context, out, 'low') },
+      };
     }
     return started;
   };
@@ -474,6 +594,11 @@ export function createSoundboard() {
     /** The sea as heard from its edge, or silent. */
     waves(on: boolean) {
       start().waves(on ? 0 : WAVES_REACH);
+    },
+    /** A Horn sounding, high or low, or silent (null). */
+    horn(tone: HornTone | null) {
+      const board = start();
+      for (const [key, horn] of Object.entries(board.horns)) horn(key === tone, 0);
     },
   };
 }

@@ -34,7 +34,8 @@ export type { Vec3 } from './geometry';
 export { PICKUP } from './pickups';
 export { GARAGE_DOOR } from './garageDoor';
 export { AMMO } from './pistol';
-export { TRAFFIC, DRIVING, TRAFFIC_KINDS, type TrafficSnapshot } from './traffic';
+export { TRAFFIC, DRIVING, HONKING, TRAFFIC_KINDS, type TrafficSnapshot } from './traffic';
+export type { HornTone } from './vehicleTypes';
 export { FLEEING as PEDESTRIAN_FLEEING, PEDESTRIAN_SHAPE, WALKING as PEDESTRIAN_WALKING, type PedestrianSnapshot, type PedestrianState } from './pedestrians';
 
 const PLAYER_MAX_HEALTH = 100;
@@ -297,6 +298,9 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     });
   };
 
+  /** Whether the Player is sounding their Vehicle's Horn: in its driver's seat, holding it. */
+  let honking = false;
+
   /** Only the driver drives their Vehicle; while Exiting (and with nobody in it) a Vehicle brakes. */
   const driving = (input: InputFrame, vehicle: SeatVehicle) =>
     seat.mode === 'in-vehicle' && seat.vehicle === vehicle ? driverControls(input) : undefined;
@@ -312,6 +316,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
       }
       const wasSeated = seat.seated();
       updateLook(input);
+      honking = seat.mode === 'in-vehicle' && input.horn;
 
       const interactPressed = input.interact && !interactHeld;
       interactHeld = input.interact;
@@ -420,6 +425,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
           wheelSpin: vehicle.body.wheelSpin(),
           occupied: seat.vehicle === vehicle,
           flipped: vehicle.body.flipped(),
+          horn: honking && seat.vehicle === vehicle,
         })),
         dummies: targets.dummies(),
         props: targets.props(),

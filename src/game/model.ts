@@ -27,6 +27,8 @@ export interface InputFrame {
   interact: boolean;
   /** Held handbrake, in a Vehicle. */
   handbrake: boolean;
+  /** Held Horn, in a Vehicle. */
+  horn: boolean;
   /** Held attack; an attack starts only on the step it goes from released to held. */
   attack: boolean;
   /** Held aim (Pistol). */
@@ -47,6 +49,7 @@ export const NO_INPUT: InputFrame = {
   jump: false,
   interact: false,
   handbrake: false,
+  horn: false,
   attack: false,
   aim: false,
   reload: false,
@@ -176,6 +179,8 @@ export interface VehicleSnapshot {
   occupied: boolean;
   /** On its side or roof. */
   flipped: boolean;
+  /** Its Horn is sounding (the Player in it holds it). */
+  horn: boolean;
 }
 
 export interface GameSnapshot {

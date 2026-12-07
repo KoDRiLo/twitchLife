@@ -7,6 +7,7 @@ type Row = { label: string; search: string } & (
   | { effects: { label: string; effect: SoundboardEffect }[] }
   | { engine: true }
   | { waves: true }
+  | { horn: true }
 );
 
 const ROWS: Row[] = [
@@ -41,6 +42,7 @@ const ROWS: Row[] = [
   { label: 'Потопає: сплески й булькання', search: 'drowning splash bubbles', effects: [{ label: '▶', effect: 'struggle' }] },
   { label: 'Двигун', search: 'car engine loop', engine: true },
   { label: 'Море', search: 'ocean waves', waves: true },
+  { label: 'Клаксон', search: 'car horn', horn: true },
 ];
 
 const freesound = (search: string) =>
@@ -67,6 +69,12 @@ for (const row of ROWS) {
       button('▶ 15 м/с', () => board.engine(15)),
       button('▶ максимум', () => board.engine(32)),
       button('■ стоп', () => board.engine(null)),
+    );
+  } else if ('horn' in row) {
+    play.append(
+      button('▶ легкова', () => board.horn('high')),
+      button('▶ вантажна', () => board.horn('low')),
+      button('■ стоп', () => board.horn(null)),
     );
   } else {
     play.append(button('▶', () => board.waves(true)), button('■ стоп', () => board.waves(false)));

@@ -256,7 +256,24 @@ export interface VehicleType extends Handling {
   suspensionRestLength: number;
   /** Where the model's own origin (between its wheels, on the ground) sits relative to the chassis' centre. */
   modelOrigin: Vec3;
+  /** How its Horn sounds: high (a car's) or low (a big Vehicle's). */
+  horn: HornTone;
 }
+
+/** The two sounds of a Horn: a car's, higher; a truck's, van's or tractor's, lower. */
+export type HornTone = 'high' | 'low';
+/** The big Vehicles, whose Horns sound low; every other kind's sounds high. */
+const LOW_HORNS: readonly VehicleKind[] = [
+  'truck',
+  'garbage-truck',
+  'delivery',
+  'delivery-flat',
+  'firetruck',
+  'ambulance',
+  'tractor',
+  'tractor-police',
+  'tractor-shovel',
+];
 
 function vehicleTypeOf(kind: VehicleKind): VehicleType {
   const { body, front, back } = MODELS[kind];
@@ -287,6 +304,7 @@ function vehicleTypeOf(kind: VehicleKind): VehicleType {
     wheels: [...wheel(front, true), ...wheel(back, false)],
     suspensionRestLength: SUSPENSION_REST_LENGTH,
     modelOrigin: { x: 0, y: -rideHeight, z: middle * s.z },
+    horn: LOW_HORNS.includes(kind) ? 'low' : 'high',
   };
 }
 
