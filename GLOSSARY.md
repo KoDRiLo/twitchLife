@@ -209,8 +209,20 @@ The short moments between On foot and In vehicle while the Player gets into or o
 _Avoid_: Getting in, getting out
 
 **Vehicle**:
-A drivable car, van, truck, tractor or kart parked in the City that the Player can enter, drive and exit; each is of one kind, with its own size and handling, and Respawns on its own parking Landmark.
+A drivable car, van, truck, tractor or kart in the City: parked, where the Player can enter, drive and exit it, or in Traffic with a Driver at the wheel; each is of one kind, with its own size and handling. A parked one Respawns on its own parking Landmark.
 _Avoid_: Car (when meaning the gameplay concept), transport
+
+**Traffic**:
+The ordinary town Vehicles (sedans, hatchbacks, SUVs, taxis, vans, trucks) that Drivers drive about the City's roads, keeping to the right, slowing at junctions, giving way there to Traffic already crossing, and turning any way; they cross Bridges and Fields but never turn off into a car park, the Parking Garage, the Hospital's drive or a Checkpoint. A few about the Player at a time (half as many at night), coming and going out of the Player's sight. They brake and wait for anything in their lane ahead, sounding the horn if kept waiting, and never drive round it; one stuck a long while, knocked off the road or flipped is gone once the Player is not looking.
+_Avoid_: Cars, AI cars, NPC cars
+
+**Horn**:
+A Vehicle's horn: a Driver kept waiting sounds it, and the Player sounds it from the driver's seat.
+_Avoid_: Klaxon, beep, honk
+
+**Driver**:
+The person the game puts at the wheel of a Vehicle in Traffic. The Player cannot Enter a Vehicle with a Driver in it (that is carjacking, which the demo does not have), and for now does nothing to a Driver.
+_Avoid_: NPC, AI
 
 **Enter / Exit**:
 The Player taking or leaving the driver's seat of a Vehicle.
