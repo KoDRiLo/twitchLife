@@ -1,7 +1,7 @@
 # The Player's own car: a plain four-door sedan of the nineties, boxy, three-box, in faded burgundy, with grey
 # plastic bumpers, wide square headlights, a full-width tail-light strip and a black rubbing strip along its doors.
 #
-# Its cabin was then made again once in Blender (tools/blender/sedan-classic-fix.py, run on what this exports): the
+# Its cabin and inside were then made again once in Blender (tools/blender/sedan-classic-fix.py, run on what this exports): the
 # GLB in public/models is that, not this script's export alone.
 #
 # Made like the Kenney Car Kit's models the other Vehicles use, at their (toy) scale: the game scales every Vehicle
