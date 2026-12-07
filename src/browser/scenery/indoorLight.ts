@@ -56,8 +56,9 @@ export function updateIndoorLamps() {
  * shader changes of its own.
  */
 export function lightEverythingIndoors() {
-  THREE.Material.prototype.onBeforeCompile = function (shader) {
-    if (!shader.fragmentShader.includes('#include <lights_fragment_end>')) return;
+  THREE.Material.prototype.onBeforeCompile = function (this: THREE.Material, shader) {
+    // Not glass: a pane sits in the middle of its wall, just where a room ends, and would be in and out speckled.
+    if (this.transparent || !shader.fragmentShader.includes('#include <lights_fragment_end>')) return;
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vIndoorLightAt;')
@@ -87,5 +88,9 @@ export function lightEverythingIndoors() {
           }
         }`,
       );
+  };
+  // Glass gets a program of its own, without the change (the change is the same code for every other material).
+  THREE.Material.prototype.customProgramCacheKey = function (this: THREE.Material) {
+    return this.onBeforeCompile.toString() + (this.transparent ? ':clear' : '');
   };
 }
