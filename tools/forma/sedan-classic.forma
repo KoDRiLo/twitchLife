@@ -25,23 +25,34 @@ _side = extrude2d([(FRONT,0.30),(FRONT,0.70),(FRONT+0.12,0.80),(-0.85,0.85),(1.2
 _arches = cyl(0.41,2.2,axis=x,segs=20,at=(0,AXLE_F,0.34)) | add(cyl(0.41,2.2,axis=x,segs=20,at=(0,AXLE_B,0.34)))
 _lower = _side | cut(_arches) | mat("paint", color=(0.42,0.09,0.12), metallic=0.3, roughness=0.45)
 
-# The cabin: tinted glass, and over it the roof, pillars and window frames in the body's colour (cut open at the
-# windows, the glass showing through).
-_cabin_shape = loft([(0.84,[(-0.82,-0.80),(0.82,-0.80),(0.82,1.20),(-0.82,1.20)]),(1.40,[(-0.70,-0.10),(0.70,-0.10),(0.70,0.75),(-0.70,0.75)])])
-_glass = _cabin_shape | scale(0.985,0.99,0.995) | mat("glass", color=(0.12,0.16,0.2), metallic=0.4, roughness=0.15)
-_front_window = extrude2d([(-0.62,0.93),(0.16,0.93),(0.16,1.33),(-0.12,1.33)], 0.55, 1.1) | rot(90,0,90)
-_back_window = extrude2d([(0.30,0.93),(1.02,0.93),(0.70,1.33),(0.30,1.33)], 0.55, 1.1) | rot(90,0,90)
-_side_windows = _front_window | add(_back_window) | add(_front_window | mirror(x)) | add(_back_window | mirror(x))
-_frame = _cabin_shape | cut(_side_windows) | cut(box(1.2,0.9,0.41,at=(0,-0.55,1.125))) | cut(box(1.2,0.6,0.41,at=(0,1.1,1.125))) | mat("paint", color=(0.42,0.09,0.12), metallic=0.3, roughness=0.45)
+# The cabin: the roof on four slim pillars a side (A, B, C), and under it the windows: clear, tinted glass, a part
+# of its own so the inside shows through it: the dashboard and steering wheel, two front seats and a rear bench, on a
+# dark floor.
+PAINT = (0.42,0.09,0.12)
+BELT = 0.855
+_roof = loft([(1.38,[(-0.715,-0.13),(0.715,-0.13),(0.715,0.78),(-0.715,0.78)]),(1.445,[(-0.67,-0.08),(0.67,-0.08),(0.67,0.73),(-0.67,0.73)])])
+_pillar_a = tube([(0.82,-0.80,BELT),(0.70,-0.10,1.40)], r=0.035)
+_pillar_b = tube([(0.81,0.24,BELT),(0.69,0.24,1.40)], r=0.04)
+_pillar_c = tube([(0.82,1.20,BELT),(0.70,0.75,1.40)], r=0.04)
+_pillars = _pillar_a | add(_pillar_b) | add(_pillar_c)
+_frame = _roof | add(_pillars) | add(_pillars | mirror(x)) | mat("paint", color=PAINT, metallic=0.3, roughness=0.45)
+glass = loft([(BELT,[(-0.82,-0.80),(0.82,-0.80),(0.82,1.20),(-0.82,1.20)]),(1.40,[(-0.70,-0.10),(0.70,-0.10),(0.70,0.75),(-0.70,0.75)])]) | flat() | mat("glass", color=(0.6,0.72,0.78), alpha=0.3, metallic=0.1, roughness=0.08) | scale(SX,SL,SL)
+
+_floor = box(1.56,1.93,0.08,at=(0,0.185,0.835))
+_dash = box(1.44,0.2,0.12,at=(0,-0.50,0.92))
+_seat = box(0.48,0.40,0.12,at=(0.38,0.02,0.94)) | add(box(0.48,0.08,0.40,at=(0.38,0.28,1.15)))
+_bench = box(1.36,0.40,0.12,at=(0,0.60,0.94)) | add(box(1.36,0.08,0.34,at=(0,0.85,1.12)))
+_inside = _floor | add(_dash) | add(_seat) | add(_seat | mirror(x)) | add(_bench) | mat("interior", color=(0.16,0.15,0.15), roughness=0.9)
+_wheel_rim = torus(0.16,0.022) | rot(-60,0,0) | move(0.38,-0.34,1.06) | mat("black", color=(0.05,0.05,0.05), roughness=0.7)
 
 # Bumpers, grille, lights and plates.
 _bumpers = box(1.74,0.14,0.22,at=(0,FRONT-0.03,0.39)) | add(box(1.74,0.14,0.22,at=(0,BACK+0.03,0.39))) | mat("plastic", color=(0.18,0.18,0.19), roughness=0.85)
 _grille = box(0.62,0.04,0.15,at=(0,FRONT,0.64)) | mat("black", color=(0.05,0.05,0.05), roughness=0.7)
-_headlight = box(0.38,0.04,0.15,at=(0.53,FRONT,0.64)) | mat("headlight", color=(0.95,0.95,0.86), emissive=(0.25,0.25,0.2))
+_headlight = box(0.38,0.04,0.15,at=(0.53,FRONT,0.64)) | mat("headlight", color=(0.95,0.95,0.86))
 _headlights = _headlight | add(_headlight | mirror(x))
 _indicator = box(0.12,0.04,0.15,at=(0.79,FRONT,0.64)) | mat("indicator", color=(0.95,0.55,0.1))
 _indicators = _indicator | add(_indicator | mirror(x))
-_taillight = box(0.42,0.04,0.17,at=(0.65,BACK,0.65)) | mat("taillight", color=(0.75,0.06,0.06), emissive=(0.15,0.0,0.0))
+_taillight = box(0.42,0.04,0.17,at=(0.65,BACK,0.65)) | mat("taillight", color=(0.75,0.06,0.06))
 _taillights = _taillight | add(_taillight | mirror(x))
 _tail_strip = box(0.88,0.03,0.17,at=(0,BACK,0.65)) | mat("tailstrip", color=(0.3,0.04,0.05))
 _plates = box(0.52,0.03,0.12,at=(0,FRONT-0.11,0.40)) | add(box(0.52,0.03,0.12,at=(0,BACK+0.025,0.65))) | mat("plate", color=(0.92,0.92,0.88))
@@ -49,10 +60,10 @@ _plates = box(0.52,0.03,0.12,at=(0,FRONT-0.11,0.40)) | add(box(0.52,0.03,0.12,at
 # The black rubbing strip along the doors, between the wheel arches, and the door mirrors.
 _strip = box(0.03,1.8,0.06,at=(HW+0.005,-0.05,0.53))
 _strips = _strip | add(_strip | mirror(x)) | mat("black", color=(0.05,0.05,0.05), roughness=0.7)
-_mirror = box(0.14,0.08,0.1,at=(0.86,-0.64,0.93))
+_mirror = box(0.1,0.06,0.08,at=(0.85,-0.66,0.91))
 _mirrors = _mirror | add(_mirror | mirror(x)) | mat("black", color=(0.05,0.05,0.05), roughness=0.7)
 
-body = _lower | add(_glass) | add(_frame) | add(_bumpers) | add(_grille) | add(_headlights) | add(_indicators) | add(_taillights) | add(_tail_strip) | add(_plates) | add(_strips) | add(_mirrors) | flat() | scale(SX,SL,SL)
+body = _lower | add(_frame) | add(_inside) | add(_wheel_rim) | add(_bumpers) | add(_grille) | add(_headlights) | add(_indicators) | add(_taillights) | add(_tail_strip) | add(_plates) | add(_strips) | add(_mirrors) | flat() | scale(SX,SL,SL)
 
 # A wheel: a black tyre round a silver hubcap, centred on its axle.
 _wheel = cyl(WHEEL_R,WHEEL_W,axis=x,segs=16) | mat("tyre", color=(0.08,0.08,0.08), roughness=0.9) | add(cyl(0.21,WHEEL_W+0.02,axis=x,segs=16) | mat("hubcap", color=(0.72,0.73,0.75), metallic=0.6, roughness=0.35)) | flat() | scale(SX,SL,SL)

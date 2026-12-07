@@ -6,6 +6,8 @@ import { createSky } from './scenery/sky';
 
 /** Reflections (water, glass) are taken from the sky again once it has moved on this many minutes of the day. */
 const REFLECTIONS_EVERY = 3;
+/** Vehicles' lights go on once the City's are this bright (half way from by day to full), and off below it. */
+const VEHICLE_LIGHTS_FROM = 0.5;
 /** The City's lights are set again once their brightness has changed by this much. */
 const LIGHTS_STEP = 0.005;
 
@@ -56,6 +58,9 @@ export function createDayAndNight(scene: THREE.Scene, webgl: THREE.WebGLRenderer
       });
       lightsAt = -1;
     },
+
+    /** Whether it is dark enough for Vehicles' lights: from the sunset's middle to the dawn's. */
+    vehicleLightsOn: () => daylight.cityLights > VEHICLE_LIGHTS_FROM,
 
     /** Sets it all for the Time of Day `minutes`, the sky round the camera at `camera`. */
     update(minutes: number, camera: THREE.Vector3) {

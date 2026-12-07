@@ -342,7 +342,12 @@ export function createRenderer(
       look.yaw = lerpAngle(previous.look.yaw, current.look.yaw, alpha);
       look.pitch = previous.look.pitch + (current.look.pitch - previous.look.pitch) * alpha;
 
-      vehicles.forEach((vehicle, index) => vehicle.update(previous.vehicles[index]!, current.vehicles[index]!, alpha));
+      // After dark, a Vehicle's lights are on while someone is at its wheel (a Driver in Traffic always is).
+      const dark = dayAndNight.vehicleLightsOn();
+      vehicles.forEach((vehicle, index) => {
+        vehicle.update(previous.vehicles[index]!, current.vehicles[index]!, alpha);
+        vehicle.setLights(dark && current.vehicles[index]!.occupied);
+      });
       const trafficBefore = new Map(previous.traffic.map((car) => [car.id, car]));
       for (const car of current.traffic) {
         let model = traffic.get(car.id);
@@ -352,6 +357,7 @@ export function createRenderer(
           traffic.set(car.id, model);
         }
         model.update(trafficBefore.get(car.id) ?? car, car, alpha);
+        model.setLights(dark);
       }
       for (const [id, model] of traffic) {
         if (current.traffic.some((car) => car.id === id)) continue;

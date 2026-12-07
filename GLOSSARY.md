@@ -209,7 +209,7 @@ The short moments between On foot and In vehicle while the Player gets into or o
 _Avoid_: Getting in, getting out
 
 **Vehicle**:
-A drivable car, van, truck, tractor or kart in the City: parked, where the Player can enter, drive and exit it, or in Traffic with a Driver at the wheel; each is of one kind, with its own size and handling. A parked one Respawns on its own parking Landmark.
+A drivable car, van, truck, tractor or kart in the City: parked, where the Player can enter, drive and exit it, or in Traffic with a Driver at the wheel; each is of one kind, with its own size and handling. A parked one Respawns on its own parking Landmark. The Player's own sedan has headlights and tail lights: after dark they are on while someone is at its wheel.
 _Avoid_: Car (when meaning the gameplay concept), transport
 
 **Traffic**:
