@@ -1,11 +1,13 @@
 import type { Vec3 } from './geometry';
 
 /**
- * Every kind of Vehicle in the City: one per model of the Kenney Car Kit (CC0, see CREDITS.md), and the Player's own
- * nineties sedan, made with Forma at the same scale (tools/forma/sedan-classic.forma); the renderer draws them. Their sizes come from the models; how each drives (weight, pace) is set here.
+ * Every kind of Vehicle in the City: one per model of the Kenney Car Kit (CC0, see CREDITS.md), the Player's own
+ * nineties sedan, made with Forma at the same scale (tools/forma/sedan-classic.forma), and the yellow sports coupe,
+ * made in Blender (tools/blender/coupe-sports.py); the renderer draws them. Their sizes come from the models; how each drives (weight, pace) is set here.
  */
 export type VehicleKind =
   | 'ambulance'
+  | 'coupe-sports'
   | 'delivery'
   | 'delivery-flat'
   | 'firetruck'
@@ -56,6 +58,11 @@ const MODELS: Record<
     body: { width: 1.5, bottom: 0.2, top: 1.8, back: -1.65, front: 1.6 },
     front: { x: 0.45, y: 0.3, z: 1.01, radius: 0.3 },
     back: { x: 0.45, y: 0.3, z: -0.91, radius: 0.3 },
+  },
+  'coupe-sports': {
+    body: { width: 1.43, bottom: 0.121, top: 0.707, back: -1.348, front: 1.315 },
+    front: { x: 0.578, y: 0.2, z: 0.789, radius: 0.2 },
+    back: { x: 0.592, y: 0.2, z: -0.789, radius: 0.2 },
   },
   delivery: {
     body: { width: 1.5, bottom: 0.15, top: 1.65, back: -1.65, front: 1.6 },
@@ -215,6 +222,7 @@ const KART: Handling = { mass: 300, topSpeed: 24, acceleration: 10 };
 
 const HANDLING: Record<VehicleKind, Handling> = {
   ambulance: { ...VAN, topSpeed: 27 },
+  'coupe-sports': { ...SPORTS, topSpeed: 35, acceleration: 10 },
   delivery: VAN,
   'delivery-flat': VAN,
   firetruck: TRUCK,

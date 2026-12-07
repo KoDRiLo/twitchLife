@@ -109,6 +109,7 @@ export const oceanStrip: DistrictDefinition = {
     // On its open roof deck, in the row along its north side.
     { name: 'roof-race', kind: 'vehicle-parking', vehicle: 'race', facing: 'south', level: 2, at: { col: 5, row: 14.67 } },
     { name: 'roof-hatchback-sports', kind: 'vehicle-parking', vehicle: 'hatchback-sports', facing: 'south', level: 2, at: { col: 5.5, row: 14.67 } },
+    { name: 'roof-coupe-sports', kind: 'vehicle-parking', vehicle: 'coupe-sports', facing: 'south', level: 2, at: { col: 6.5, row: 14.67 } },
     { name: 'roof-suv-luxury', kind: 'vehicle-parking', vehicle: 'suv-luxury', facing: 'south', level: 2, at: { col: 7, row: 14.67 } },
     { name: 'roof-race-future', kind: 'vehicle-parking', vehicle: 'race-future', facing: 'south', level: 2, at: { col: 8.5, row: 14.67 } },
     { name: 'roof-taxi', kind: 'vehicle-parking', vehicle: 'taxi', facing: 'south', level: 2, at: { col: 10, row: 14.67 } },

@@ -125,7 +125,7 @@ Coral Bay Mall, the big shopping centre at the west end of Ocean Strip: one soli
 _Avoid_: Shopping centre, plaza (for the building)
 
 **Parking Garage**:
-The Mall's parking, over its parking lot: a ground floor behind a concrete fence, open only at its ways in and out (north and south, at the east and west sides), a deck over it under a roof, and the open roof deck on top, every level of it parking; one of every kind of Vehicle stands in a painted bay on its ground floor, more on its deck and its roof deck. A ramp along its east side climbs from the ground floor to the deck, another along its west side from the deck to the roof deck; parapets round the decks hold Vehicles in.
+The Mall's parking, over its parking lot: a ground floor behind a concrete fence, open only at its ways in and out (north and south, at the east and west sides), a deck over it under a roof, and the open roof deck on top, every level of it parking; Vehicles of every kind (but the Player's own sedan) stand in painted bays on its levels, the one yellow sports coupe among them on its roof deck. A ramp along its east side climbs from the ground floor to the deck, another along its west side from the deck to the roof deck; parapets round the decks hold Vehicles in.
 _Avoid_: Car park, multi-storey, parking lot (that is the ground it stands on)
 
 **Landmark**:

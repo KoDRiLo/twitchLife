@@ -22,6 +22,8 @@ the sea.
 The Player's own car, the nineties sedan in the Home's garage (`public/models/car/sedan-classic.glb`), is not from the
 Car Kit: it is made with Forma (`tools/forma/sedan-classic.forma`) at the Car Kit's scale, its cabin and inside then
 made again once in Blender (`tools/blender/sedan-classic-fix.py`, run on what Forma exported).
+The yellow sports coupe on the Parking Garage's roof deck (`public/models/car/coupe-sports.glb`) is made in Blender
+(`tools/blender/coupe-sports.py`), at the Car Kit's scale.
 
 ## Sound
 
