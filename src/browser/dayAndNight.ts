@@ -3,6 +3,7 @@ import { MINUTES_PER_DAY } from '../game/timeOfDay';
 import { createDaylight, daylightAt } from './scenery/daylight';
 import { cityLightOf, indoorLampsOf } from './scenery/helpers';
 import { createSky } from './scenery/sky';
+import { updateIndoorLamps } from './scenery/indoorLight';
 
 /** Reflections (water, glass) are taken from the sky again once it has moved on this many minutes of the day. */
 const REFLECTIONS_EVERY = 3;
@@ -96,6 +97,7 @@ export function createDayAndNight(scene: THREE.Scene, webgl: THREE.WebGLRenderer
         for (const { material, color } of glowing) material.color.copy(color).multiplyScalar(lightsAt);
         for (const { material, intensity } of emissive) material.emissiveIntensity = intensity * lightsAt;
         for (const { uniform, full } of lamps) uniform.value = full * lightsAt;
+        updateIndoorLamps();
       }
     },
   };

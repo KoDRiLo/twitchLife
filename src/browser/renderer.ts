@@ -25,6 +25,7 @@ import { createHomes } from './scenery/home';
 import { createMansions } from './scenery/mansion';
 import { createGarageDoors } from './scenery/garageDoors';
 import { createDayAndNight } from './dayAndNight';
+import { lightEverythingIndoors } from './scenery/indoorLight';
 import { createParkingGarages } from './scenery/parkingGarage';
 import { createHospitals } from './scenery/hospital';
 import { createStreetDressing } from './scenery/streetDressing';
@@ -194,6 +195,7 @@ export function createRenderer(
   const fog = new THREE.Fog('#000000', FOG_NEAR, FOG_FAR);
   scene.fog = fog;
   // The sky, its light and the City's lights, all as the Time of Day has them.
+  lightEverythingIndoors(); // before anything is drawn: Vehicles and people indoors are lit by the lamps there
   const dayAndNight = createDayAndNight(scene, webgl, fog);
 
   const ground = createGround(city);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addIndoorRooms, INDOORS } from './indoorLight';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { CityLayout } from '../../game/district';
 import type { Box } from '../../game/geometry';
@@ -29,11 +30,8 @@ const NEON = 0.08;
 const FURNITURE_GLOW = 1.6;
 /** How much the white walls light themselves, against the sunset's tint. */
 const WHITE_GLOW = 0.22;
-/**
- * How much of the light outside reaches in: the sun's (or the moon's) straight in, and the sky's all round. Nothing
- * casts shadows, so without this the rooms would be as bright as the walls out in the sun.
- */
-const INDOORS = { direct: 0.15, sky: 0.5, lamps: 0.7 };
+/** How bright the lamps in the ceilings light the rooms when the City's lights are full on. */
+const LAMPS = 0.7;
 /** The lights in the ceilings (m), square, one every so many metres along each floor. */
 const CEILING_LIGHT = { size: 0.6, every: 4 };
 
@@ -345,7 +343,7 @@ function createHome(home: Home): SolidScenery {
 export function dimIndoors(
   material: THREE.MeshStandardMaterial,
   rooms: { west: number; east: number; bottom: number; top: number; north: number; south: number }[],
-  { lamps: full = INDOORS.lamps, lampColour = COLOURS.light, glow = false }: { lamps?: number; lampColour?: string; glow?: boolean } = {},
+  { lamps: full = LAMPS, lampColour = COLOURS.light, glow = false }: { lamps?: number; lampColour?: string; glow?: boolean } = {},
 ) {
   material.userData.indoors = true;
   const lamps = { value: full };
@@ -354,6 +352,8 @@ export function dimIndoors(
     min: new THREE.Vector3(west, bottom, north),
     max: new THREE.Vector3(east, top, south),
   }));
+  // What comes into the rooms (a Vehicle, a person) is lit there as this is.
+  addIndoorRooms(rooms, boxes, new THREE.Color(lampColour), lamps);
   // Its own program for every number of rooms and whether its glow stays: the shader differs in both.
   const keepsGlow = Boolean(material.emissiveMap) || glow;
   material.customProgramCacheKey = () => `indoors:${boxes.length}:${keepsGlow}`;
