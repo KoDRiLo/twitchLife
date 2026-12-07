@@ -1,0 +1,62 @@
+# The Player's own car: a plain four-door sedan of the nineties, boxy, three-box, in faded burgundy, with grey
+# plastic bumpers, wide square headlights, a full-width tail-light strip and a black rubbing strip along its doors.
+#
+# Made like the Kenney Car Kit's models the other Vehicles use, at their (toy) scale: the game scales every Vehicle
+# model by (1.385, 1.647, 1.647) back to metres, so it is drawn here in metres and shrunk by that at the end. Nose
+# towards -Y, left towards +X, standing on z = 0 (in the GLB: Y up, nose towards +Z). Four wheels, each its own part
+# named as the game looks for them (wheel-front-left ...), turning about its own centre.
+
+SX = 1/1.385
+SL = 1/1.647
+
+# Real size (m): 4.45 m long, 1.76 m wide, 1.40 m high; wheelbase 2.65 m.
+HW = 0.88
+FRONT = -2.225
+BACK = 2.225
+AXLE_F = -1.375
+AXLE_B = 1.275
+TRACK = 0.76
+WHEEL_R = 0.34
+WHEEL_W = 0.2
+
+
+# The lower body: its side profile (along the car, up), drawn in the plane and turned so it runs along X.
+_side = extrude2d([(FRONT,0.30),(FRONT,0.70),(FRONT+0.12,0.80),(-0.85,0.85),(1.25,0.87),(BACK-0.08,0.86),(BACK,0.80),(BACK,0.30),(BACK-0.10,0.24),(FRONT+0.10,0.24)], -HW, HW) | rot(90,0,90)
+_arches = cyl(0.41,2.2,axis=x,segs=20,at=(0,AXLE_F,0.34)) | add(cyl(0.41,2.2,axis=x,segs=20,at=(0,AXLE_B,0.34)))
+_lower = _side | cut(_arches) | mat("paint", color=(0.42,0.09,0.12), metallic=0.3, roughness=0.45)
+
+# The cabin: tinted glass, and over it the roof, pillars and window frames in the body's colour (cut open at the
+# windows, the glass showing through).
+_cabin_shape = loft([(0.84,[(-0.82,-0.80),(0.82,-0.80),(0.82,1.20),(-0.82,1.20)]),(1.40,[(-0.70,-0.10),(0.70,-0.10),(0.70,0.75),(-0.70,0.75)])])
+_glass = _cabin_shape | scale(0.985,0.99,0.995) | mat("glass", color=(0.12,0.16,0.2), metallic=0.4, roughness=0.15)
+_front_window = extrude2d([(-0.62,0.93),(0.16,0.93),(0.16,1.33),(-0.12,1.33)], 0.55, 1.1) | rot(90,0,90)
+_back_window = extrude2d([(0.30,0.93),(1.02,0.93),(0.70,1.33),(0.30,1.33)], 0.55, 1.1) | rot(90,0,90)
+_side_windows = _front_window | add(_back_window) | add(_front_window | mirror(x)) | add(_back_window | mirror(x))
+_frame = _cabin_shape | cut(_side_windows) | cut(box(1.2,0.9,0.41,at=(0,-0.55,1.125))) | cut(box(1.2,0.6,0.41,at=(0,1.1,1.125))) | mat("paint", color=(0.42,0.09,0.12), metallic=0.3, roughness=0.45)
+
+# Bumpers, grille, lights and plates.
+_bumpers = box(1.74,0.14,0.22,at=(0,FRONT-0.03,0.39)) | add(box(1.74,0.14,0.22,at=(0,BACK+0.03,0.39))) | mat("plastic", color=(0.18,0.18,0.19), roughness=0.85)
+_grille = box(0.62,0.04,0.15,at=(0,FRONT,0.64)) | mat("black", color=(0.05,0.05,0.05), roughness=0.7)
+_headlight = box(0.38,0.04,0.15,at=(0.53,FRONT,0.64)) | mat("headlight", color=(0.95,0.95,0.86), emissive=(0.25,0.25,0.2))
+_headlights = _headlight | add(_headlight | mirror(x))
+_indicator = box(0.12,0.04,0.15,at=(0.79,FRONT,0.64)) | mat("indicator", color=(0.95,0.55,0.1))
+_indicators = _indicator | add(_indicator | mirror(x))
+_taillight = box(0.42,0.04,0.17,at=(0.65,BACK,0.65)) | mat("taillight", color=(0.75,0.06,0.06), emissive=(0.15,0.0,0.0))
+_taillights = _taillight | add(_taillight | mirror(x))
+_tail_strip = box(0.88,0.03,0.17,at=(0,BACK,0.65)) | mat("tailstrip", color=(0.3,0.04,0.05))
+_plates = box(0.52,0.03,0.12,at=(0,FRONT-0.11,0.40)) | add(box(0.52,0.03,0.12,at=(0,BACK+0.025,0.65))) | mat("plate", color=(0.92,0.92,0.88))
+
+# The black rubbing strip along the doors, between the wheel arches, and the door mirrors.
+_strip = box(0.03,1.8,0.06,at=(HW+0.005,-0.05,0.53))
+_strips = _strip | add(_strip | mirror(x)) | mat("black", color=(0.05,0.05,0.05), roughness=0.7)
+_mirror = box(0.14,0.08,0.1,at=(0.86,-0.64,0.93))
+_mirrors = _mirror | add(_mirror | mirror(x)) | mat("black", color=(0.05,0.05,0.05), roughness=0.7)
+
+body = _lower | add(_glass) | add(_frame) | add(_bumpers) | add(_grille) | add(_headlights) | add(_indicators) | add(_taillights) | add(_tail_strip) | add(_plates) | add(_strips) | add(_mirrors) | flat() | scale(SX,SL,SL)
+
+# A wheel: a black tyre round a silver hubcap, centred on its axle.
+_wheel = cyl(WHEEL_R,WHEEL_W,axis=x,segs=16) | mat("tyre", color=(0.08,0.08,0.08), roughness=0.9) | add(cyl(0.21,WHEEL_W+0.02,axis=x,segs=16) | mat("hubcap", color=(0.72,0.73,0.75), metallic=0.6, roughness=0.35)) | flat() | scale(SX,SL,SL)
+wheel_fl = inst(_wheel, at=[(TRACK*SX,AXLE_F*SL,WHEEL_R*SL)], name="wheel-front-left")
+wheel_fr = inst(_wheel, at=[(-TRACK*SX,AXLE_F*SL,WHEEL_R*SL)], name="wheel-front-right")
+wheel_bl = inst(_wheel, at=[(TRACK*SX,AXLE_B*SL,WHEEL_R*SL)], name="wheel-back-left")
+wheel_br = inst(_wheel, at=[(-TRACK*SX,AXLE_B*SL,WHEEL_R*SL)], name="wheel-back-right")

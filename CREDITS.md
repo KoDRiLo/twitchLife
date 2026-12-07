@@ -19,6 +19,9 @@ The Player's clothes (Hawaiian shirt, trousers, shoes), sunglasses and the Pisto
 (`src/browser/outfit.ts`, `shoes.ts`, `sunglasses.ts`, `pistolModel.ts`), as are Target Dummies, Breakable Props, buildings, palms and
 the sea.
 
+The Player's own car, the nineties sedan in the Home's garage (`public/models/car/sedan-classic.glb`), is not from the
+Car Kit: it is made with Forma (`tools/forma/sedan-classic.forma`) at the Car Kit's scale.
+
 ## Sound
 
 Every sound in the game (shots, Reloads, punches, hits, Vehicle doors, the engine, the waves) is synthesised in code

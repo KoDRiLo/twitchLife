@@ -124,11 +124,11 @@ describe('The Home', () => {
     }
   });
 
-  it('the sports car waits in the garage, facing out, and drives out through the open garage door onto the street', async () => {
+  it('the Player’s own sedan waits in the garage, facing out, and drives out through the open garage door onto the street', async () => {
     const game = await startingAt({ x: split + 1.2, z: garage.center.z });
     hold(game, NO_INPUT, 1);
     const car = game.snapshot().vehicles.find(({ id }) => id === 'home-car')!;
-    expect(car.kind).toBe('sedan-sports');
+    expect(car.kind).toBe('sedan-classic');
     expect(inside(car.position, garage)).toBe(true);
     expect(Math.abs(Math.cos(car.heading) - Math.cos(SOUTH))).toBeLessThan(0.01);
     game.step({ ...NO_INPUT, interact: true });

@@ -1,8 +1,8 @@
 import type { Vec3 } from './geometry';
 
 /**
- * Every kind of Vehicle in the City: one per model of the Kenney Car Kit (CC0, see CREDITS.md), which the renderer
- * draws. Their sizes come from the models; how each drives (weight, pace) is set here.
+ * Every kind of Vehicle in the City: one per model of the Kenney Car Kit (CC0, see CREDITS.md), and the Player's own
+ * nineties sedan, made with Forma at the same scale (tools/forma/sedan-classic.forma); the renderer draws them. Their sizes come from the models; how each drives (weight, pace) is set here.
  */
 export type VehicleKind =
   | 'ambulance'
@@ -20,6 +20,7 @@ export type VehicleKind =
   | 'race'
   | 'race-future'
   | 'sedan'
+  | 'sedan-classic'
   | 'sedan-sports'
   | 'suv'
   | 'suv-luxury'
@@ -126,6 +127,11 @@ const MODELS: Record<
     front: { x: 0.425, y: 0.3, z: 0.66, radius: 0.3 },
     back: { x: 0.425, y: 0.3, z: -0.66, radius: 0.3 },
   },
+  'sedan-classic': {
+    body: { width: 1.343, bottom: 0.146, top: 0.85, back: -1.412, front: 1.427 },
+    front: { x: 0.549, y: 0.206, z: 0.835, radius: 0.206 },
+    back: { x: 0.549, y: 0.206, z: -0.774, radius: 0.206 },
+  },
   'sedan-sports': {
     body: { width: 1.3, bottom: 0.15, top: 1.1, back: -1.3, front: 1.25 },
     front: { x: 0.425, y: 0.3, z: 0.66, radius: 0.3 },
@@ -223,6 +229,7 @@ const HANDLING: Record<VehicleKind, Handling> = {
   race: RACING,
   'race-future': { ...RACING, topSpeed: 43 },
   sedan: CAR,
+  'sedan-classic': CAR,
   'sedan-sports': SPORTS,
   suv: SUV,
   'suv-luxury': { ...SUV, topSpeed: 30 },
