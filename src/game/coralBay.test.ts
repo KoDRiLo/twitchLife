@@ -138,9 +138,9 @@ describe('Coral Bay', () => {
     }
   });
 
-  it('Coral Heights has its own named places and parked sedans, taxis, an ambulance and police cars', () => {
+  it('Coral Heights has its own named places and parked sedans, an ambulance and police cars (none on its roads)', () => {
     const kinds = (kind: string) => coralHeights!.landmarks.filter((landmark) => landmark.kind === kind);
     expect(kinds('place').map(({ label }) => label)).toContain('Центральна площа');
-    expect(new Set(kinds('vehicle-parking').map(({ vehicle }) => vehicle))).toEqual(new Set(['sedan', 'taxi', 'ambulance', 'police']));
+    expect(new Set(kinds('vehicle-parking').map(({ vehicle }) => vehicle))).toEqual(new Set(['sedan', 'ambulance', 'police']));
   });
 });

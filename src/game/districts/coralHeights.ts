@@ -170,10 +170,5 @@ export const coralHeights: DistrictDefinition = {
     { name: 'heights-hospital-entrance', kind: 'player-respawn', facing: 'east', at: { col: 10.4, row: 15 } },
     { name: 'hospital-ambulance', kind: 'vehicle-parking', vehicle: 'ambulance', facing: 'south', at: { col: 5.1, row: 23 } },
     { name: 'hospital-sedan', kind: 'vehicle-parking', vehicle: 'sedan', facing: 'south', at: { col: 7.9, row: 23 } },
-    { name: 'heights-taxi-1', kind: 'vehicle-parking', vehicle: 'taxi', facing: 'east', at: { col: 18, row: 6.6 } },
-    { name: 'heights-taxi-2', kind: 'vehicle-parking', vehicle: 'taxi', facing: 'west', at: { col: 35, row: 25.4 } },
-    { name: 'heights-taxi-3', kind: 'vehicle-parking', vehicle: 'taxi', facing: 'south', at: { col: 32.4, row: 33 } },
-    { name: 'heights-sedan-1', kind: 'vehicle-parking', vehicle: 'sedan', facing: 'north', at: { col: 32.6, row: 9.5 } },
-    { name: 'heights-sedan-2', kind: 'vehicle-parking', vehicle: 'sedan', facing: 'south', at: { col: 21.4, row: 34.5 } },
   ],
 };

@@ -14,8 +14,11 @@ import { hold, startingIn } from './testing';
  */
 const BRIDGE = { west: 75, east: 99, deck: { south: -102, north: -126 }, northEnd: -150, southEnd: -78 };
 
-async function gameStartingAt(at: LandmarkDefinition['at']) {
-  const game = await createGame(buildCity(startingIn(coralBay, oceanStrip, at)));
+/** A sports car parked for the test on the road south of the Bridge, facing north (none is parked there in play). */
+const SPORTS_CAR: LandmarkDefinition = { name: 'test-car', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 38.5, row: 10.5 } };
+
+async function gameStartingAt(at: LandmarkDefinition['at'], extra: LandmarkDefinition[] = []) {
+  const game = await createGame(buildCity(startingIn(coralBay, oceanStrip, at, extra)));
   hold(game, NO_INPUT, 1);
   return game;
 }
@@ -75,7 +78,7 @@ describe('Bridge', () => {
 
   it('a Vehicle drives over the Bridge into Coral Heights, and back', async () => {
     // Right beside the sports car parked on the road south of the Bridge, facing north.
-    const game = await gameStartingAt({ col: 39.05, row: 10.5 });
+    const game = await gameStartingAt({ col: 39.05, row: 10.5 }, [SPORTS_CAR]);
     game.step({ ...NO_INPUT, interact: true });
     hold(game, NO_INPUT, 1);
     expect(game.snapshot().player.mode).toBe('in-vehicle');
@@ -93,7 +96,7 @@ describe('Bridge', () => {
     ['west', 1],
     ['east', -1],
   ] as const)('a Vehicle steered into the %s railing stays on the Bridge', async (side, steer) => {
-    const game = await gameStartingAt({ col: 39.05, row: 10.5 });
+    const game = await gameStartingAt({ col: 39.05, row: 10.5 }, [SPORTS_CAR]);
     game.step({ ...NO_INPUT, interact: true });
     hold(game, NO_INPUT, 1);
 

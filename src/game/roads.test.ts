@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { coralBay } from './coralBay';
-import { buildCity, buildDistrict, tileKindAt, type CityLayout, type GroundPoint } from './district';
+import { buildCity, buildDistrict, tileKindAt, vehicleParkings, type CityLayout, type GroundPoint } from './district';
 import { coralHeights } from './districts/coralHeights';
 import { oceanStrip } from './districts/oceanStrip';
 import { palmGrove } from './districts/palmGrove';
@@ -132,6 +132,13 @@ describe('the road graph', () => {
     const opposite = straights.find((b) => dot(dir(a), dir(b)) < 0)!;
     expect(a.conflicts).toContain(across.id);
     expect(a.conflicts).not.toContain(opposite.id);
+  });
+
+  it('has no Vehicle parked on it: Traffic’s way is clear', () => {
+    for (const parking of vehicleParkings(city)) {
+      // Off every lane by more than half a road's lane and a Vehicle's width.
+      expect(nearestLane(graph, parking.position)!.distance, parking.name).toBeGreaterThan(ROADS.laneOffset + 1.5);
+    }
   });
 
   it('finds the nearest lane to a point on a road, running its way', () => {

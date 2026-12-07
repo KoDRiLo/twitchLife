@@ -65,7 +65,6 @@ export const oceanStrip: DistrictDefinition = {
     { name: 'garage-roof-pistol', kind: 'pickup', pickup: 'pistol', level: 2, at: { col: 11, row: 19 } },
     { name: 'club', kind: 'place', label: 'Клуб «Фламінго»', at: { col: 36, row: 5.4 } },
     { name: 'home-car', kind: 'vehicle-parking', vehicle: 'sedan-sports', facing: 'south', at: { col: 32.42, row: 3.9 } },
-    { name: 'parking', kind: 'vehicle-parking', vehicle: 'sedan-sports', at: { col: 38.5, row: 10.5 } },
     { name: 'pier', kind: 'place', label: 'Пірс', at: { col: 46.5, row: 13.5 } },
     { name: 'beach-hotel', kind: 'place', label: 'Пляжний готель', at: { col: 37.6, row: 9.5 } },
     { name: 'park', kind: 'place', label: 'Парк', at: { col: 36, row: 16 } },

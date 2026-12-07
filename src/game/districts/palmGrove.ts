@@ -156,9 +156,5 @@ export const palmGrove: DistrictDefinition = {
     { name: 'grove-little-bridge', kind: 'place', label: 'Місток', at: { col: 16.5, row: 27.5 } },
     { name: 'grove-beach-place', kind: 'place', label: 'Пляж Палм-Гроув', at: { col: 28.5, row: 34.5 } },
     { name: 'grove-houses', kind: 'place', label: 'Палм-Гроув', at: { col: 15.5, row: 39.5 } },
-    { name: 'grove-sedan-1', kind: 'vehicle-parking', vehicle: 'sedan', facing: 'north', at: { col: 6.6, row: 21 } },
-    { name: 'grove-suv-1', kind: 'vehicle-parking', vehicle: 'suv', facing: 'south', at: { col: 18.4, row: 40 } },
-    { name: 'grove-suv-2', kind: 'vehicle-parking', vehicle: 'suv-luxury', facing: 'east', at: { col: 3, row: 42.6 } },
-    { name: 'grove-sedan-2', kind: 'vehicle-parking', vehicle: 'sedan', facing: 'west', at: { col: 21, row: 24.4 } },
   ],
 };
