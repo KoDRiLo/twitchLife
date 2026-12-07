@@ -60,6 +60,7 @@ export function flatLayout(options: {
     flowerBeds: [],
     fountains: [],
     hospitals: [],
+    grounds: [],
     homes: [],
     clubs: [],
     mansions: [],

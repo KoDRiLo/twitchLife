@@ -351,6 +351,8 @@ export interface WorldLayout {
   fountains: Box[];
   /** The hospitals, with their entrances (see hospitalSolids). */
   hospitals: Hospital[];
+  /** The grounds closed in by concrete fences (a Hospital's): no Traffic drives in. */
+  grounds: Bounds[];
   /** The Player's Home, if there is one here (see homeSolids). */
   homes: Home[];
   /** The Club, if there is one here (see clubSolids). */
@@ -721,6 +723,7 @@ export function buildCity(definition: CityDefinition): CityLayout {
     flowerBeds: districts.flatMap(({ flowerBeds }) => flowerBeds),
     fountains: districts.flatMap(({ fountains }) => fountains),
     hospitals: districts.flatMap(({ hospitals }) => hospitals),
+    grounds: districts.flatMap(({ grounds }) => grounds),
     homes: districts.flatMap(({ homes }) => homes),
     clubs: districts.flatMap(({ clubs }) => clubs),
     mansions: districts.flatMap(({ mansions }) => mansions),
@@ -1029,6 +1032,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     flowerBeds,
     fountains,
     hospitals,
+    grounds: fenced.map(({ area }) => area),
     homes,
     clubs,
     mansions,
