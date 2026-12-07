@@ -15,18 +15,65 @@ const LIGHTS = {
   headlight: { glow: 0xfff4d6, intensity: 1.6 },
   taillight: { glow: 0xff1a10, intensity: 1.4 },
   /**
-   * The beam: how bright, how far it reaches (m), how wide (half its angle), how soft its edge, and how fast it fades
-   * with distance (1: slower than real light, so the road is lit well ahead).
+   * The beam, a faint one: it lights what stands ahead (a wall, a person) only a little, never past the glow's
+   * threshold, which would blur a wall close ahead into a white blaze. How bright, how far it reaches (m), how wide (half
+   * its angle), how soft its edge; it does not fade with distance, but at its reach.
    */
-  beam: { color: 0xfff1d0, intensity: 120, distance: 40, angle: 0.5, penumbra: 0.4, decay: 1 },
-  /**
-   * Where the beam comes from: over the nose, this high above the ground (m), higher than the headlights themselves:
-   * from their own height it would only graze the road and light it a few metres out. And how far ahead of the nose
-   * its middle meets the road (m): dipped, onto the road.
-   */
+  beam: { color: 0xfff1d0, intensity: 2.5, distance: 30, angle: 0.45, penumbra: 0.5, decay: 0 },
+  /** Where the beam comes from: over the middle of the car, this high (m); and how far ahead of the nose it aims (m). */
   height: 2.6,
-  aim: 13,
+  aim: 10,
+  /**
+   * The road the headlights light: a pool of light laid on the road ahead, from the nose this long (m), this wide at
+   * the nose and at its far end (m), and how much light it adds at its brightest. It lights the road and nothing else,
+   * so the road shows well ahead while a wall just in front stays as it is.
+   */
+  pool: { color: 0xfff1d0, length: 22, near: 2.6, far: 12, brightness: 1.1 },
 } as const;
+
+/**
+ * The headlights' pool of light on the road, one for every Vehicle: a flat shape from the nose forward, widening, added
+ * onto what is under it, brightest a few metres out and fading to nothing at its sides and far end.
+ */
+const roadPool = (() => {
+  const { length, near, far, brightness, color } = LIGHTS.pool;
+  const geometry = new THREE.PlaneGeometry(1, 1, 1, 1);
+  const position = geometry.getAttribute('position');
+  for (let index = 0; index < position.count; index += 1) {
+    const ahead = position.getY(index) + 0.5; // 0 at the nose, 1 at the far end
+    const width = near + (far - near) * ahead;
+    position.setXYZ(index, position.getX(index) * width, 0, -ahead * length);
+  }
+  geometry.computeVertexNormals();
+  // How bright across (u) and along (v): soft at the sides; rising from the nose, then fading out ahead.
+  const size = 64;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y += 1) {
+    const v = y / (size - 1);
+    const along = Math.min(1, v / 0.12) * (1 - v) ** 1.3;
+    for (let x = 0; x < size; x += 1) {
+      const u = Math.abs(x / (size - 1) - 0.5) * 2;
+      const across = 1 - THREE.MathUtils.smoothstep(u, 0.45, 1);
+      const value = Math.round(255 * along * across);
+      data.set([value, value, value, 255], (y * size + x) * 4);
+    }
+  }
+  const map = new THREE.DataTexture(data, size, size);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.magFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  const material = new THREE.MeshBasicMaterial({
+    map,
+    color: new THREE.Color(color).multiplyScalar(brightness),
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  return { geometry, material };
+})();
 
 /**
  * A Vehicle: its low-poly model (CC0, see CREDITS.md) drawn from the simulation's snapshots of it. The model is brought
@@ -64,14 +111,20 @@ export function createVehicleModel(gltf: GLTF, type: VehicleType) {
     node.material = Array.isArray(node.material) ? node.material.map(own) : own(node.material);
   });
   const hasHeadlights = glows.some(({ material }) => material.name === 'headlight');
-  // The headlights' beam, from over the nose down onto the road ahead; dark until they are on.
+  // The headlights' beam, from over the car down onto the road ahead; dark until they are on.
   const beam = new THREE.SpotLight(LIGHTS.beam.color, 0, LIGHTS.beam.distance, LIGHTS.beam.angle, LIGHTS.beam.penumbra, LIGHTS.beam.decay);
   if (hasHeadlights) {
     const y = LIGHTS.height - type.rideHeight;
-    beam.position.set(0, y, -type.halfLength);
+    beam.position.set(0, y, 0);
     beam.target.position.set(0, -type.rideHeight, -type.halfLength - LIGHTS.aim); // dipped: onto the road ahead
     car.add(beam, beam.target);
   }
+  // The pool of light on the road ahead, just over it so it does not flicker into it; dark until they are on.
+  const pool = new THREE.Mesh(roadPool.geometry, roadPool.material);
+  pool.position.set(0, 0.03 - type.rideHeight, -type.halfLength);
+  pool.visible = false;
+  pool.renderOrder = 1;
+  if (hasHeadlights) car.add(pool);
   let lightsOn = false;
 
   const wheels = WHEELS.map((name) => {
@@ -94,6 +147,7 @@ export function createVehicleModel(gltf: GLTF, type: VehicleType) {
       lightsOn = on;
       for (const { material, intensity } of glows) material.emissiveIntensity = on ? intensity : 0;
       beam.intensity = on && hasHeadlights ? LIGHTS.beam.intensity : 0;
+      pool.visible = on && hasHeadlights;
     },
     update(previous: Moving, current: Moving, alpha: number) {
       car.position.lerpVectors(fromPosition.copy(previous.position), toPosition.copy(current.position), alpha);
