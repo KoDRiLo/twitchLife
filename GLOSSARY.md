@@ -213,7 +213,7 @@ A drivable car, van, truck, tractor or kart in the City: parked, where the Playe
 _Avoid_: Car (when meaning the gameplay concept), transport
 
 **Traffic**:
-The ordinary town Vehicles (sedans, hatchbacks, SUVs, taxis, vans, trucks) that Drivers drive about the City's roads, keeping to the right, slowing at junctions, giving way there to Traffic already crossing, and turning any way; they cross Bridges and Fields but never turn off into a car park, the Parking Garage, the Hospital's drive or a Checkpoint. A few about the Player at a time (half as many at night), coming and going out of the Player's sight. They brake and wait for anything in their lane ahead, sounding the horn if kept waiting, and never drive round it; one stuck a long while, knocked off the road or flipped is gone once the Player is not looking.
+The ordinary town Vehicles (sedans, hatchbacks, SUVs, taxis, vans, trucks) that Drivers drive about the City's roads, keeping to the right, slowing at junctions, giving way there to Traffic already crossing, and turning any way; they cross Bridges and Fields and go through the Checkpoints into Pelican Docks, but never turn off into a car park, the Parking Garage or the Hospital's drive. A few about the Player at a time (half as many at night), coming and going out of the Player's sight. They brake and wait for anything in their lane ahead, sounding the horn if kept waiting, and never drive round it; one stuck a long while, knocked off the road or flipped is gone once the Player is not looking.
 _Avoid_: Cars, AI cars, NPC cars
 
 **Horn**:

@@ -154,12 +154,6 @@ export const pelicanDocks: DistrictDefinition = {
     { name: 'docks-terminal', kind: 'place', label: 'Контейнерний термінал', at: { col: 18.5, row: 13.5 } },
     { name: 'docks-cranes', kind: 'place', label: 'Крани', at: { col: 27.5, row: 24.5 } },
     { name: 'docks-field', kind: 'place', label: 'Пустир', at: { col: 15.5, row: 3.5 } },
-    { name: 'docks-truck', kind: 'vehicle-parking', vehicle: 'truck', facing: 'north', at: { col: 12.5, row: 22 } },
-    { name: 'docks-truck-flat', kind: 'vehicle-parking', vehicle: 'truck-flat', facing: 'south', at: { col: 13.5, row: 34 } },
-    { name: 'docks-van', kind: 'vehicle-parking', vehicle: 'van', facing: 'north', at: { col: 1.5, row: 26 } },
-    { name: 'docks-delivery', kind: 'vehicle-parking', vehicle: 'delivery', facing: 'east', at: { col: 20, row: 18.6 } },
-    { name: 'docks-tractor', kind: 'vehicle-parking', vehicle: 'tractor', facing: 'west', at: { col: 16, row: 28.6 } },
-    { name: 'docks-tractor-shovel', kind: 'vehicle-parking', vehicle: 'tractor-shovel', facing: 'east', at: { col: 8, row: 38.6 } },
     // Crates strewn all over the docks in heaps of two or three, side by side (Breakable Props).
     // On the quay, along the water.
     { name: 'docks-crate-1', kind: 'breakable-prop', prop: 'crate', at: { col: 26.4, row: 11.4 } },

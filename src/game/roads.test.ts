@@ -66,14 +66,25 @@ describe('the road graph', () => {
     expect(reachable(graph, heights.id).has(strip.id)).toBe(true);
   });
 
-  it('keeps off car parks, Hospital grounds and the docks past the Checkpoint', () => {
-    const [checkpoint] = city.checkpoints;
-    expect(checkpoint).toBeDefined();
+  it('goes through every Checkpoint into the docks, both ways', () => {
+    expect(city.checkpoints.length).toBeGreaterThan(0);
+    const strip = roadLanes.find((lane) => inDistrict(city, 'Ocean Strip', lane.points[0]!))!;
+    for (const checkpoint of city.checkpoints) {
+      // The road's lanes just inside the fence, through the opening.
+      const inside = roadLanes.filter((lane) => lane.points.every((p) => p.z > checkpoint.z && p.x > checkpoint.west && p.x < checkpoint.east));
+      expect(new Set(inside.map((lane) => Math.sign(lane.points[1]!.z - lane.points[0]!.z)))).toEqual(new Set([-1, 1]));
+      for (const lane of inside) {
+        expect(reachable(graph, strip.id).has(lane.id)).toBe(true);
+        expect(reachable(graph, lane.id).has(strip.id)).toBe(true);
+      }
+    }
+  });
+
+  it('keeps off car parks and Hospital grounds', () => {
     for (const lane of graph.lanes) {
       for (const point of lane.points) {
         expect(tileKindAt(city, point)).not.toBe('parking-lot');
         expect(city.grounds.some((g) => point.x > g.west && point.x < g.east && point.z > g.north && point.z < g.south)).toBe(false);
-        expect(point.z).toBeLessThan(checkpoint!.z);
       }
     }
     for (const garage of city.parkingGarages) {
@@ -90,9 +101,6 @@ describe('the road graph', () => {
       // The road's middle is left of the lane, its kerb right of it, as far off as the lane is from the middle.
       expect(at(-ROADS.laneOffset + 0.1)).toMatch(/road/);
       expect(at(ROADS.laneOffset - 0.1)).toMatch(/road/);
-      // But where a road goes on through a Checkpoint, left out of the graph.
-      const kerb = { x: point.x + right.x * (ROADS.laneOffset + 0.1), z: point.z + right.z * (ROADS.laneOffset + 0.1) };
-      if (city.checkpoints.some((checkpoint) => kerb.z > checkpoint.z - 12 && kerb.x > checkpoint.west - 1 && kerb.x < checkpoint.east + 1)) continue;
       expect(at(ROADS.laneOffset + 0.1)).not.toMatch(/road/);
     }
   });

@@ -5,7 +5,6 @@ import { coralHeights as coralHeightsDefinition } from './districts/coralHeights
 import { oceanStrip as oceanStripDefinition } from './districts/oceanStrip';
 import { palmGrove as palmGroveDefinition } from './districts/palmGrove';
 import { createGame, NO_INPUT } from './game';
-import { groundDistance } from './geometry';
 import { driving, hold, NORTH, SOUTH, startingIn, travel, walking, where } from './testing';
 
 
@@ -54,17 +53,8 @@ describe('Coral Bay', () => {
     for (const { x, z } of roads) expect(tileKindAt(city, { x, z: z - docks.grid.tileSize })).toBe('road');
   });
 
-  it('every Vehicle in Pelican Docks is a truck, van or tractor, and stands on its Landmark, upright', async () => {
-    const game = await createGame(city);
-    hold(game, NO_INPUT, 1.5);
-    const parkings = vehicleParkings(pelicanDocks!);
-    expect(parkings.length).toBeGreaterThan(3);
-    for (const parking of parkings) {
-      expect(parking.vehicle, parking.name).toMatch(/truck|van|delivery|tractor/);
-      const vehicle = game.snapshot().vehicles.find(({ id }) => id === parking.name)!;
-      expect(groundDistance(vehicle.position, parking.position), parking.name).toBeLessThan(0.3);
-      expect(vehicle.flipped, parking.name).toBe(false);
-    }
+  it('no Vehicle stands parked in Pelican Docks: its roads are Traffic’s', () => {
+    expect(vehicleParkings(pelicanDocks!)).toEqual([]);
   });
 
   it('the Player walks, and a Vehicle drives, over the Field from Ocean Strip into Pelican Docks', async () => {

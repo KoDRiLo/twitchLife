@@ -139,8 +139,8 @@ function corner(p: GroundPoint, d1: GroundPoint, q: GroundPoint, d2: GroundPoint
 /**
  * The lanes Traffic drives along, from the City's road tiles (roads and the Bridges' roadways), all of them joined into
  * one network: the middle of every road runs along the tile edges between its two tiles, and its lanes keep right of
- * it. Left out: the roads inside grounds closed in by a concrete fence (a Hospital's drive), and whatever lies past a
- * Checkpoint; of what is left, only the biggest joined-up part is kept.
+ * it, through the Checkpoints into the docks too. Left out: the roads inside grounds closed in by a concrete fence (a
+ * Hospital's drive); of what is left, only the biggest joined-up part is kept.
  */
 export function buildRoadGraph(layout: WorldLayout): RoadGraph {
   const districts = districtsOf(layout);
@@ -186,18 +186,13 @@ export function buildRoadGraph(layout: WorldLayout): RoadGraph {
       vertices.set(key(r, c), { row: r, col: c, position, links: [] });
     }
   }
-  /** Whether going from a to b passes through a Checkpoint's opening. */
-  const throughCheckpoint = (a: GroundPoint, b: GroundPoint) =>
-    layout.checkpoints.some(
-      ({ west: w, east: e, z }) => (a.z - z) * (b.z - z) <= 0 && Math.max(a.x, b.x) >= w - size && Math.min(a.x, b.x) <= e + size,
-    );
   for (const [id, vertex] of vertices) {
     for (const [dr, dc] of [
       [0, 1],
       [1, 0],
     ] as const) {
       const other = vertices.get(key(vertex.row + dr, vertex.col + dc));
-      if (!other || throughCheckpoint(vertex.position, other.position)) continue;
+      if (!other) continue;
       vertex.links.push(key(other.row, other.col));
       other.links.push(id);
     }
