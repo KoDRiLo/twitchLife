@@ -35,14 +35,18 @@ const LIGHTS = {
  * The headlights' pool of light on the road, one for every Vehicle: a flat shape from the nose forward, widening, added
  * onto what is under it, brightest a few metres out and fading to nothing at its sides and far end.
  */
+/** How much higher the pool's far end is than its near end (m). */
+const LIFT = 0.15;
+
 const roadPool = (() => {
   const { length, near, far, brightness, color } = LIGHTS.pool;
-  const geometry = new THREE.PlaneGeometry(1, 1, 1, 1);
+  const geometry = new THREE.PlaneGeometry(1, 1, 12, 32); // fine, so its light lies even on the widening shape
   const position = geometry.getAttribute('position');
   for (let index = 0; index < position.count; index += 1) {
     const ahead = position.getY(index) + 0.5; // 0 at the nose, 1 at the far end
     const width = near + (far - near) * ahead;
-    position.setXYZ(index, position.getX(index) * width, 0, -ahead * length);
+    // Raised a little more the further out, so a car's nose dipping as it brakes does not sink its far end into the road.
+    position.setXYZ(index, position.getX(index) * width, LIFT * ahead, -ahead * length);
   }
   geometry.computeVertexNormals();
   // How bright across (u) and along (v): soft at the sides; rising from the nose, then fading out ahead.
@@ -137,6 +141,8 @@ export function createVehicleModel(gltf: GLTF, type: VehicleType) {
   const toPosition = new THREE.Vector3();
   const from = new THREE.Quaternion();
   const to = new THREE.Quaternion();
+  const right = new THREE.Vector3();
+  const up = new THREE.Vector3();
   return {
     object: car,
     /** Its length, nose to tail (m). */
@@ -154,6 +160,12 @@ export function createVehicleModel(gltf: GLTF, type: VehicleType) {
       from.set(previous.rotation.x, previous.rotation.y, previous.rotation.z, previous.rotation.w);
       to.set(current.rotation.x, current.rotation.y, current.rotation.z, current.rotation.w);
       car.quaternion.slerpQuaternions(from, to, alpha);
+      if (pool.visible) {
+        // Level across, as the road is: a car leaning in a turn would tip one side of the pool into the road.
+        right.set(1, 0, 0).applyQuaternion(car.quaternion);
+        up.set(0, 1, 0).applyQuaternion(car.quaternion);
+        pool.rotation.z = -Math.atan2(right.y, up.y);
+      }
       const steering = previous.steering + (current.steering - previous.steering) * alpha;
       const spin = lerpAngle(previous.wheelSpin, current.wheelSpin, alpha);
       for (const { wheel, front } of wheels) {
