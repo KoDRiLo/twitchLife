@@ -85,22 +85,31 @@ _grille_flash = box(0.12,0.04,0.07,at=(0.22,FRONT-0.03,0.66))
 _reds = _lens | add(_grille_flash) | mat("beacon-red", color=(0.85,0.08,0.08), roughness=0.3)
 _blues = _lens | mirror(x) | add(_grille_flash | mirror(x)) | mat("beacon-blue", color=(0.1,0.25,0.95), roughness=0.3)
 
-body = _shell | add(_band) | add(_door_lines) | add(_dark) | add(_plates) | add(_lights) | add(_bar) | add(_reds) | add(_blues) | flat() | move(0,0,LIFT) | scale(SX,SL,SL)
+# The logo on the bonnet, as on the Police Station's sign: a blue shield with a white star, «ПОЛІЦІЯ» in blue block
+# letters before it (nearer the nose), both read from in front of the car. Drawn flat (letters up towards the
+# windscreen), then tilted as the bonnet slopes and laid on it.
+BONNET = atan(0.11/1.33)
+_shield = extrude2d([(-0.13,0.15),(0.13,0.15),(0.13,0.0),(0.07,-0.11),(0,-0.15),(-0.07,-0.11),(-0.13,0.0)], -0.003, 0.004) | mat("band", color=BLUE, roughness=0.5)
+_star = extrude2d([(0.0000,0.0750),(-0.0182,0.0251),(-0.0713,0.0232),(-0.0295,-0.0096),(-0.0441,-0.0607),(-0.0000,-0.0310),(0.0441,-0.0607),(0.0295,-0.0096),(0.0713,0.0232),(0.0182,0.0251)], 0.002, 0.007, ) | mat("emblem", color=(0.97,0.97,0.97), roughness=0.4)
+_word = box(0.0160,0.0900,0.008,at=(-0.3210,0.0000,0.0005)) | add(box(0.0160,0.0900,0.008,at=(-0.2670,0.0000,0.0005)) | add(box(0.0700,0.0160,0.008,at=(-0.2940,0.0370,0.0005)) | add(box(0.0160,0.0900,0.008,at=(-0.2230,0.0000,0.0005)) | add(box(0.0160,0.0900,0.008,at=(-0.1690,0.0000,0.0005)) | add(box(0.0700,0.0160,0.008,at=(-0.1960,0.0370,0.0005)) | add(box(0.0700,0.0160,0.008,at=(-0.1960,-0.0370,0.0005)) | add(box(0.0160,0.0820,0.008,at=(-0.1090,0.0040,0.0005)) | add(box(0.0320,0.0160,0.008,at=(-0.1170,-0.0370,0.0005)) | add(box(0.0160,0.0900,0.008,at=(-0.0710,0.0000,0.0005)) | add(box(0.0540,0.0160,0.008,at=(-0.0900,0.0370,0.0005)) | add(box(0.0160,0.0900,0.008,at=(0.0000,0.0000,0.0005)) | add(box(0.0160,0.0900,0.008,at=(0.0710,0.0000,0.0005)) | add(box(0.0160,0.0900,0.008,at=(0.1250,0.0000,0.0005)) | add(box(0.0700,0.0160,0.008,at=(0.0980,-0.0370,0.0005)) | add(box(0.0280,0.0300,0.008,at=(0.1310,-0.0520,0.0005)) | add(box(0.0160,0.0900,0.008,at=(0.1960,0.0000,0.0005)) | add(box(0.0160,0.0900,0.008,at=(0.3210,0.0000,0.0005)) | add(box(0.0700,0.0160,0.008,at=(0.2940,0.0370,0.0005)) | add(box(0.0160,0.0450,0.008,at=(0.2670,0.0225,0.0005)) | add(box(0.0700,0.0160,0.008,at=(0.2940,0.0000,0.0005)) | add(box(0.0160,0.062,0.008,at=(0.2810,-0.0230,0.0005),rot=(0,0,35))))))))))))))))))))))) | mat("band", color=BLUE, roughness=0.5)
+_logo = _shield | add(_star) | rot(BONNET*57.29578,0,0) | move(0,-1.52,0.84+(-1.52+2.33)*0.11/1.33) | add(_word | rot(BONNET*57.29578,0,0) | move(0,-1.86,0.84+(-1.86+2.33)*0.11/1.33))
+
+body = _shell | add(_band) | add(_door_lines) | add(_logo) | add(_dark) | add(_plates) | add(_lights) | add(_bar) | add(_reds) | add(_blues) | flat() | move(0,0,LIFT) | scale(SX,SL,SL)
 
 # The windows: one clear, tinted volume filling the cabin between the belt and the roof, within its pillars, a part of
 # its own so the inside shows through it.
 glass = loft([(BELT,[(-0.81,-0.90),(0.81,-0.90),(0.81,1.02),(-0.81,1.02)]),(ROOF-0.04,[(-0.67,-0.15),(0.67,-0.15),(0.67,0.71),(-0.67,0.71)])]) | flat() | mat("glass", color=(0.6,0.72,0.78), alpha=0.3, metallic=0.1, roughness=0.08) | move(0,0,LIFT) | scale(SX,SL,SL)
 
-# Inside: a dark floor; the dashboard under the windscreen, a laptop on its stand in the middle, the steering wheel on
+# Inside, all of it behind the glass: a dark floor; the dashboard under the windscreen, a laptop on its stand in the middle, the steering wheel on
 # the left (the driver's side); two front seats, the cage behind them, the rear bench.
 _floor = box(2*(HW-WALL)+0.02,1.77,0.04,at=(0,-0.025,FLOOR+0.01))
-_dash = box(2*(HW-WALL)+0.02,0.26,0.24,at=(0,-0.76,0.84))
-_seat = box(0.5,0.48,0.12,at=(0.40,-0.25,0.62)) | add(box(0.5,0.10,0.56,at=(0.40,0.03,0.92))) | add(box(0.26,0.09,0.16,at=(0.40,0.03,1.24)))
+_dash = box(2*(HW-WALL)+0.02,0.24,0.24,at=(0,-0.68,0.82))
+_seat = box(0.5,0.48,0.12,at=(0.40,-0.18,0.62)) | add(box(0.5,0.10,0.56,at=(0.40,0.10,0.92))) | add(box(0.26,0.09,0.16,at=(0.40,0.10,1.24)))
 # The rear bench, for three: its seat, its back, a headrest at each end.
 _bench = box(1.5,0.46,0.12,at=(0,0.56,0.62)) | add(box(1.5,0.10,0.50,at=(0,0.84,0.89))) | add(box(0.26,0.09,0.14,at=(0.45,0.80,1.15))) | add(box(0.26,0.09,0.14,at=(-0.45,0.80,1.15)))
 _seats = _floor | add(_dash) | add(_seat) | add(_seat | mirror(x)) | add(_bench) | mat("interior", color=(0.16,0.15,0.15), roughness=0.9)
-_steering = torus(0.17,0.022) | rot(-60,0,0) | move(0.40,-0.52,1.02) | add(cyl(0.03,0.26,axis=y,segs=8,at=(0.40,-0.66,0.93))) | mat("black", color=(0.05,0.05,0.05), roughness=0.7)
-_laptop = box(0.34,0.24,0.03,at=(0,-0.58,1.01)) | add(box(0.34,0.03,0.22,at=(0,-0.69,1.12))) | add(cyl(0.02,0.1,at=(0,-0.58,0.94),segs=8)) | mat("laptop", color=(0.2,0.21,0.23), metallic=0.5, roughness=0.5)
+_steering = torus(0.17,0.022) | rot(-60,0,0) | move(0.40,-0.38,0.99) | add(cyl(0.03,0.24,axis=y,segs=8,at=(0.40,-0.50,0.91))) | mat("black", color=(0.05,0.05,0.05), roughness=0.7)
+_laptop = box(0.32,0.22,0.03,at=(0,-0.40,0.985)) | add(box(0.32,0.03,0.17,at=(0,-0.495,1.07))) | add(cyl(0.02,0.12,at=(0,-0.40,0.91),segs=8)) | mat("laptop", color=(0.2,0.21,0.23), metallic=0.5, roughness=0.5)
 # The cage: a frame, and bars across it, just behind the front seats' backs.
 _cage_frame = box(1.40,0.04,0.04,at=(0,0.20,1.25)) | add(box(1.40,0.04,0.04,at=(0,0.20,0.70))) | add(box(0.04,0.04,0.59,at=(0.68,0.20,0.975))) | add(box(0.04,0.04,0.59,at=(-0.68,0.20,0.975)))
 _bar_v = box(0.02,0.02,0.53,at=(0.08,0.20,0.975))
