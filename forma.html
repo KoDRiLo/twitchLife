@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Coral Bay — моделі Forma</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; font: 14px/1.4 system-ui, sans-serif; background: #1a0f2e; color: #ffe3f3; }
+      #app { display: grid; grid-template-columns: 300px 1fr; height: 100%; }
+      aside { padding: 14px; overflow: auto; border-right: 1px solid rgb(255 255 255 / 0.1); }
+      h1 { margin: 0 0 4px; font-size: 18px; color: #fff; text-shadow: 0 0 10px #ff3d8b; }
+      p.hint { margin: 0 0 12px; color: #d9c3e6; font-size: 12px; }
+      select { width: 100%; font: inherit; padding: 4px; background: #2a1a44; color: #fff; border: 1px solid #ff3d8b; border-radius: 6px; }
+      label { display: block; margin: 8px 0; font-size: 13px; }
+      #status { margin: 10px 0; font-weight: 700; }
+      #status.ok { color: #6dffb0; } #status.err { color: #ff6b8b; }
+      pre { white-space: pre-wrap; font-size: 11px; background: rgb(0 0 0 / 0.3); padding: 8px; border-radius: 6px; }
+      table { border-collapse: collapse; width: 100%; font-size: 12px; }
+      td, th { padding: 3px 4px; text-align: left; border-bottom: 1px solid rgb(255 255 255 / 0.08); }
+      th { color: #25d9e6; }
+      tr.part { cursor: pointer; } tr.part:hover { background: rgb(255 61 139 / 0.15); } tr.part.solo { background: rgb(37 217 230 / 0.2); }
+      #view { position: relative; }
+      canvas { display: block; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <aside>
+        <h1>Моделі Forma</h1>
+        <p class="hint">
+          Скрипти з <code>tools/forma/*.forma</code> рахуються тут же, у браузері (WASM), і оновлюються щойно файл збережено.
+          Сітка 1 м, бірюзова фігура — людина 1,8 м. Клік по частині — показати лише її. Лише dev-сервер; у збірку гри не потрапляє.
+        </p>
+        <select id="file"></select>
+        <label><input type="checkbox" id="wire" /> каркас</label>
+        <label><input type="checkbox" id="spread" /> частини в ряд</label>
+        <label><input type="checkbox" id="human" checked /> людина для масштабу</label>
+        <div id="status"></div>
+        <table id="parts"></table>
+        <pre id="log"></pre>
+      </aside>
+      <div id="view"></div>
+    </div>
+    <script type="module" src="/src/formaViewer.ts"></script>
+  </body>
+</html>
