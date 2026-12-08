@@ -3,7 +3,7 @@
 # flash while its Beacons are on), headlights and tail lights (headlight, taillight: lit after dark). Generic: no
 # real force's markings.
 #
-# Hollow, its windows clear: inside, the dashboard with a laptop on it and the steering wheel on the left, two front
+# Hollow, its windows clear (a roof on pillars over a glass cabin): inside, the dashboard with a laptop on it and the steering wheel on the left, two front
 # seats, a cage between them and the rear bench.
 #
 # Made like the Kenney Car Kit's models the other Vehicles use, at their (toy) scale: the game scales every Vehicle
@@ -33,31 +33,26 @@ BLUE = (0.1,0.22,0.62)
 
 # The lower body: its side profile (along the car, up), turned so it runs along X; bonnet and boot under the belt.
 _lower = extrude2d([(FRONT,0.30),(FRONT,0.70),(FRONT+0.12,0.84),(-1.0,BELT+0.01),(1.1,BELT+0.01),(BACK-0.1,0.90),(BACK,0.84),(BACK,0.30),(BACK-0.1,0.24),(FRONT+0.1,0.24)], -HW, HW) | rot(90,0,90)
-# The cabin over it: its sides lean in, the windscreen and the rear window slope.
-_cabin = loft([(BELT-0.02,[(-0.88,-1.03),(0.88,-1.03),(0.88,1.11),(-0.88,1.11)]),(ROOF,[(-0.72,-0.18),(0.72,-0.18),(0.72,0.75),(-0.72,0.75)])])
 _arches = cyl(0.41,2.2,axis=x,segs=20,at=(0,AXLE_F,WHEEL_R)) | add(cyl(0.41,2.2,axis=x,segs=20,at=(0,AXLE_B,WHEEL_R)))
+# Hollow, open at the top between the belts, walls 5 cm thick: the footwells and the seats' room, ahead of the rear
+# wheel arches.
+_room = box(2*(HW-WALL), 1.75, BELT+0.1-FLOOR, at=(0,-0.025,(BELT+0.1+FLOOR)/2))
 
-# Hollow inside, walls 5 cm thick: the footwells and seats' room below the belt (ahead of the rear wheel arches), the
-# cabin's room above it.
-_low_room = box(2*(HW-WALL), 1.75, 0.94-FLOOR, at=(0,-0.025,(0.94+FLOOR)/2))
-_cabin_room = loft([(BELT-0.03,[(-0.83,-0.90),(0.83,-0.90),(0.83,1.03),(-0.83,1.03)]),(ROOF-WALL,[(-0.686,-0.17),(0.686,-0.17),(0.686,0.72),(-0.686,0.72)])])
+# The cabin over it: a thin roof on slim pillars a side (A, B, C), leaning in as the windows do.
+_roof = loft([(ROOF-0.05,[(-0.73,-0.20),(0.73,-0.20),(0.73,0.77),(-0.73,0.77)]),(ROOF,[(-0.71,-0.17),(0.71,-0.17),(0.71,0.74),(-0.71,0.74)])])
+_pillar_a = tube([(0.86,-0.98,BELT-0.02),(0.66,-0.12,ROOF-0.035)], r=0.035)
+_pillar_b = tube([(0.86,0.13,BELT-0.02),(0.67,0.13,ROOF-0.035)], r=0.04)
+_pillar_c = tube([(0.86,1.06,BELT-0.02),(0.66,0.69,ROOF-0.035)], r=0.045)
+_pillars = _pillar_a | add(_pillar_b) | add(_pillar_c)
 
-# The windows, cut through the walls: the windscreen and the rear window across their slopes, and the side windows
-# (front and rear doors, a pillar between) through both sides at once: they run parallel to the slopes.
-_screen_cut = box(1.36,0.9,0.38,at=(0,-0.75,1.19))
-_rear_cut = box(1.24,0.6,0.38,at=(0,1.05,1.19))
-_side_front = extrude2d([(-0.77,1.00),(0.08,1.00),(0.08,1.38),(-0.16,1.38)], -1.0, 1.0) | rot(90,0,90)
-_side_rear = extrude2d([(0.18,1.00),(0.92,1.00),(0.69,1.38),(0.18,1.38)], -1.0, 1.0) | rot(90,0,90)
-_windows = _screen_cut | add(_rear_cut) | add(_side_front) | add(_side_rear)
-
-_shell = _lower | add(_cabin) | cut(_low_room) | cut(_cabin_room) | cut(_arches) | cut(_windows) | mat("paint", color=WHITE, metallic=0.3, roughness=0.4)
+_shell = _lower | cut(_room) | cut(_arches) | add(_roof) | add(_pillars) | add(_pillars | mirror(x)) | mat("paint", color=WHITE, metallic=0.3, roughness=0.4)
 
 # The blue band along the doors (round the sides only, not through the inside), the black bumpers, grille, mirrors
 # and plates.
 _band = box(2*HW+0.02, 3.3, 0.26, at=(0,-0.05,0.60)) | cut(box(2*HW-0.02, 3.4, 0.4, at=(0,-0.05,0.60))) | cut(_arches) | mat("band", color=BLUE, roughness=0.5)
 _bumpers = box(1.86,0.14,0.22,at=(0,FRONT-0.03,0.40)) | add(box(1.86,0.14,0.22,at=(0,BACK+0.03,0.40)))
 _grille = box(0.7,0.04,0.16,at=(0,FRONT-0.005,0.66))
-_mirror = box(0.16,0.06,0.09,at=(HW+0.01,-0.80,0.99))
+_mirror = box(0.14,0.06,0.09,at=(HW+0.02,-0.85,1.0))
 _dark = _bumpers | add(_grille) | add(_mirror) | add(_mirror | mirror(x)) | mat("trim", color=(0.08,0.08,0.09), roughness=0.8)
 _plates = box(0.52,0.03,0.12,at=(0,FRONT-0.105,0.40)) | add(box(0.52,0.03,0.12,at=(0,BACK+0.105,0.62))) | mat("plate", color=(0.92,0.92,0.88))
 
@@ -76,12 +71,9 @@ _blues = _lens | mirror(x) | add(_grille_flash | mirror(x)) | mat("beacon-blue",
 
 body = _shell | add(_band) | add(_dark) | add(_plates) | add(_lights) | add(_bar) | add(_reds) | add(_blues) | flat() | scale(SX,SL,SL)
 
-# The panes, set in their walls: each a thin slab leaning as its wall does.
-_screen = loft([(1.0,[(-0.68,-0.885),(0.68,-0.885),(0.68,-0.875),(-0.68,-0.875)]),(1.38,[(-0.68,-0.273),(0.68,-0.273),(0.68,-0.263),(-0.68,-0.263)])])
-_rear = loft([(1.0,[(-0.62,1.025),(0.62,1.025),(0.62,1.035),(-0.62,1.035)]),(1.38,[(-0.62,0.764),(0.62,0.764),(0.62,0.774),(-0.62,0.774)])])
-_pane_f = loft([(1.0,[(0.830,-0.77),(0.840,-0.77),(0.840,0.08),(0.830,0.08)]),(1.38,[(0.711,-0.16),(0.721,-0.16),(0.721,0.08),(0.711,0.08)])])
-_pane_r = loft([(1.0,[(0.830,0.18),(0.840,0.18),(0.840,0.92),(0.830,0.92)]),(1.38,[(0.711,0.18),(0.721,0.18),(0.721,0.69),(0.711,0.69)])])
-glass = _screen | add(_rear) | add(_pane_f) | add(_pane_f | mirror(x)) | add(_pane_r) | add(_pane_r | mirror(x)) | flat() | mat("glass", color=(0.6,0.72,0.78), alpha=0.3, metallic=0.1, roughness=0.08) | scale(SX,SL,SL)
+# The windows: one clear, tinted volume filling the cabin between the belt and the roof, a part of its own so the
+# inside shows through it.
+glass = loft([(BELT,[(-0.85,-0.98),(0.85,-0.98),(0.85,1.06),(-0.85,1.06)]),(ROOF-0.04,[(-0.70,-0.16),(0.70,-0.16),(0.70,0.73),(-0.70,0.73)])]) | flat() | mat("glass", color=(0.6,0.72,0.78), alpha=0.3, metallic=0.1, roughness=0.08) | scale(SX,SL,SL)
 
 # Inside: a dark floor; the dashboard under the windscreen, a laptop on its stand in the middle, the steering wheel on
 # the left (the driver's side); two front seats, the cage behind them, the rear bench.
@@ -93,8 +85,8 @@ _seats = _floor | add(_dash) | add(_seat) | add(_seat | mirror(x)) | add(_bench)
 _steering = torus(0.17,0.022) | rot(-60,0,0) | move(0.40,-0.52,1.02) | add(cyl(0.03,0.26,axis=y,segs=8,at=(0.40,-0.66,0.93))) | mat("black", color=(0.05,0.05,0.05), roughness=0.7)
 _laptop = box(0.34,0.24,0.03,at=(0,-0.58,1.01)) | add(box(0.34,0.03,0.22,at=(0,-0.69,1.12))) | add(cyl(0.02,0.1,at=(0,-0.58,0.94),segs=8)) | mat("laptop", color=(0.2,0.21,0.23), metallic=0.5, roughness=0.5)
 # The cage: a frame, and bars across it, just behind the front seats' backs.
-_cage_frame = box(1.56,0.04,0.04,at=(0,0.14,1.30)) | add(box(1.56,0.04,0.04,at=(0,0.14,0.70))) | add(box(0.04,0.04,0.64,at=(0.76,0.14,1.0))) | add(box(0.04,0.04,0.64,at=(-0.76,0.14,1.0)))
-_bar_v = box(0.02,0.02,0.58,at=(0.08,0.14,1.0))
+_cage_frame = box(1.40,0.04,0.04,at=(0,0.20,1.25)) | add(box(1.40,0.04,0.04,at=(0,0.20,0.70))) | add(box(0.04,0.04,0.59,at=(0.68,0.20,0.975))) | add(box(0.04,0.04,0.59,at=(-0.68,0.20,0.975)))
+_bar_v = box(0.02,0.02,0.53,at=(0.08,0.20,0.975))
 _cage = _cage_frame | add(_bar_v) | add(_bar_v | mirror(x)) | add(_bar_v | move(0.2,0,0)) | add(_bar_v | mirror(x) | move(-0.2,0,0)) | add(_bar_v | move(0.4,0,0)) | add(_bar_v | mirror(x) | move(-0.4,0,0)) | add(_bar_v | move(0.6,0,0)) | add(_bar_v | mirror(x) | move(-0.6,0,0)) | mat("steel", color=(0.55,0.57,0.6), metallic=0.8, roughness=0.35)
 inside = _seats | add(_steering) | add(_laptop) | add(_cage) | flat() | scale(SX,SL,SL)
 
