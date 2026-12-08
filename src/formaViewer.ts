@@ -146,7 +146,7 @@ async function show(name: string, reframe: boolean): Promise<void> {
     showParts(obs);
     applyDisplay();
     if (reframe) frame(model);
-    Object.assign(window, { formaViewer: { model, obs } });
+    Object.assign(window, { formaViewer: { model, obs, camera, controls } });
     const tris = Object.values(obs.parts).reduce((sum, p) => sum + p.tris, 0);
     status.className = 'ok';
     status.textContent = `✓ ${name}: ${Object.keys(obs.parts).length} частин, ${tris} трикутників, ${(performance.now() - t0).toFixed(0)} мс`;

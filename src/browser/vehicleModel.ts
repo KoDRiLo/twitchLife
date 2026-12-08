@@ -18,6 +18,23 @@ const LIGHTS = {
 } as const;
 
 /**
+ * A Vehicle's Beacons, on a model that has them (materials beacon-red, beacon-blue): while they are on, they flash in
+ * turn, each twice quickly, red then blue, every `period` seconds; bright enough to bloom.
+ */
+const BEACONS = {
+  'beacon-red': { glow: 0xff0505, half: 0 },
+  'beacon-blue': { glow: 0x1a3cff, half: 1 },
+} as const;
+const BEACON_PERIOD = 0.7;
+const BEACON_INTENSITY = 3;
+
+/** Whether a Beacon lighting in half `half` (0 or 1) of the flashing is lit `seconds` in: twice in its half. */
+function beaconLit(half: 0 | 1, seconds: number) {
+  const phase = ((seconds / BEACON_PERIOD) % 1) * 2 - half;
+  return phase >= 0 && phase < 1 && phase % 0.5 < 0.32;
+}
+
+/**
  * A Vehicle: its low-poly model (CC0, see CREDITS.md) drawn from the simulation's snapshots of it. The model is brought
  * to the Vehicle's size (the simulation's sizes come from the same model) and stands where its chassis does.
  */
@@ -53,6 +70,22 @@ export function createVehicleModel(gltf: GLTF, type: VehicleType) {
     node.material = Array.isArray(node.material) ? node.material.map(own) : own(node.material);
   });
   const hasHeadlights = glows.some(({ material }) => material.name === 'headlight');
+
+  // Its own copies of the Beacons' materials too, dark until they flash.
+  const beacons: { material: THREE.MeshStandardMaterial; half: 0 | 1 }[] = [];
+  body.traverse((node) => {
+    if (!(node instanceof THREE.Mesh)) return;
+    const own = (material: THREE.Material) => {
+      const beacon = BEACONS[material.name as keyof typeof BEACONS];
+      if (!beacon || !(material instanceof THREE.MeshStandardMaterial)) return material;
+      const copy = material.clone();
+      copy.emissive.set(beacon.glow);
+      copy.emissiveIntensity = 0;
+      beacons.push({ material: copy, half: beacon.half });
+      return copy;
+    };
+    node.material = Array.isArray(node.material) ? node.material.map(own) : own(node.material);
+  });
   let lightsOn = false;
 
   const wheels = WHEELS.map((name) => {
@@ -83,6 +116,10 @@ export function createVehicleModel(gltf: GLTF, type: VehicleType) {
       if (on === lightsOn) return;
       lightsOn = on;
       for (const { material, intensity } of glows) material.emissiveIntensity = on ? intensity : 0;
+    },
+    /** Its Beacons (a model with none has nothing to flash): on, flashing, `seconds` into the game's run; or off. */
+    setBeacons(on: boolean, seconds: number) {
+      for (const { material, half } of beacons) material.emissiveIntensity = on && beaconLit(half, seconds) ? BEACON_INTENSITY : 0;
     },
     update(previous: Moving, current: Moving, alpha: number) {
       car.position.lerpVectors(fromPosition.copy(previous.position), toPosition.copy(current.position), alpha);

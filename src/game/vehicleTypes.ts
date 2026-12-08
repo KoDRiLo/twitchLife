@@ -3,7 +3,8 @@ import type { Vec3 } from './geometry';
 /**
  * Every kind of Vehicle in the City: one per model of the Kenney Car Kit (CC0, see CREDITS.md), the Player's own
  * nineties sedan, made with Forma at the same scale (tools/forma/sedan-classic.forma), and the yellow sports coupe,
- * made in Blender (tools/blender/coupe-sports.py); the renderer draws them. Their sizes come from the models; how each drives (weight, pace) is set here.
+ * made in Blender (tools/blender/coupe-sports.py), and the ambulance, made with Forma in place of the Kit's
+ * (tools/forma/ambulance.forma); the renderer draws them. Their sizes come from the models; how each drives (weight, pace) is set here.
  */
 export type VehicleKind =
   | 'ambulance'
@@ -55,9 +56,9 @@ const MODELS: Record<
   }
 > = {
   ambulance: {
-    body: { width: 1.5, bottom: 0.2, top: 1.8, back: -1.65, front: 1.6 },
-    front: { x: 0.45, y: 0.3, z: 1.01, radius: 0.3 },
-    back: { x: 0.45, y: 0.3, z: -0.91, radius: 0.3 },
+    body: { width: 1.617, bottom: 0.225, top: 1.664, back: -1.737, front: 1.645 },
+    front: { x: 0.606, y: 0.225, z: 1.033, radius: 0.225 },
+    back: { x: 0.606, y: 0.225, z: -0.866, radius: 0.225 },
   },
   'coupe-sports': {
     body: { width: 1.43, bottom: 0.121, top: 0.707, back: -1.348, front: 1.315 },
@@ -273,6 +274,8 @@ export interface VehicleType extends Handling {
   modelOrigin: Vec3;
   /** How its Horn sounds: high (a car's) or low (a big Vehicle's). */
   horn: HornTone;
+  /** It has Beacons (flashing lights and a Siren) its driver can switch on and off. */
+  beacons: boolean;
 }
 
 /** The two sounds of a Horn: a car's, higher; a truck's, van's or tractor's, lower. */
@@ -289,6 +292,9 @@ const LOW_HORNS: readonly VehicleKind[] = [
   'tractor-police',
   'tractor-shovel',
 ];
+
+/** The kinds with Beacons: their models have lights to flash (materials beacon-red, beacon-blue). */
+const WITH_BEACONS: readonly VehicleKind[] = ['ambulance'];
 
 function vehicleTypeOf(kind: VehicleKind): VehicleType {
   const { body, front, back } = MODELS[kind];
@@ -320,6 +326,7 @@ function vehicleTypeOf(kind: VehicleKind): VehicleType {
     suspensionRestLength: SUSPENSION_REST_LENGTH,
     modelOrigin: { x: 0, y: -rideHeight, z: middle * s.z },
     horn: LOW_HORNS.includes(kind) ? 'low' : 'high',
+    beacons: WITH_BEACONS.includes(kind),
   };
 }
 

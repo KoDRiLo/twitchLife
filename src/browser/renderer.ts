@@ -351,6 +351,7 @@ export function createRenderer(
       vehicles.forEach((vehicle, index) => {
         vehicle.update(previous.vehicles[index]!, current.vehicles[index]!, alpha);
         vehicle.setLights(dark && current.vehicles[index]!.occupied);
+        vehicle.setBeacons(current.vehicles[index]!.beacons, now / 1000);
       });
       const trafficBefore = new Map(previous.traffic.map((car) => [car.id, car]));
       for (const car of current.traffic) {

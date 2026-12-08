@@ -150,7 +150,9 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     const body = createVehicleBody(world, VEHICLE_TYPES[parking.vehicle], parking.position, parking.heading);
     /** It lies in water too deep to drive out of. */
     const sunk = () => isOutOfDepth(layout, body.position());
-    return { id: parking.name, body, sunk, usable: () => !sunk(), respawn: createVehicleRespawn(body, parking, sunk) };
+    /** Its Beacons are on: switched on by its driver, they stay on until switched off or it Respawns. */
+    const beacons: boolean = false;
+    return { id: parking.name, body, sunk, usable: () => !sunk(), respawn: createVehicleRespawn(body, parking, sunk), beacons };
   });
   /** The Player starts looking the way they face. */
   const look: Look = { yaw: start.heading ?? 0, pitch: 0 };
@@ -211,6 +213,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   /** The highest the Player's feet have been since they last stood on the ground (where they stood, if higher). */
   let fallingFrom: number | undefined;
   let interactHeld = false;
+  let beaconsHeld = false;
   let secondsSinceLook = 0;
   /** The Player is Drowning: out of their depth, losing Health until Death. */
   let drowning = false;
@@ -321,6 +324,11 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
       const interactPressed = input.interact && !interactHeld;
       interactHeld = input.interact;
       if (interactPressed) seat.interact(standing());
+      // The driver switches their Vehicle's Beacons on or off, if it has them.
+      const beaconsPressed = input.beacons && !beaconsHeld;
+      beaconsHeld = input.beacons;
+      const atTheWheel = seat.mode === 'in-vehicle' ? vehicles.find((vehicle) => vehicle === seat.vehicle) : undefined;
+      if (beaconsPressed && atTheWheel?.body.type.beacons) atTheWheel.beacons = !atTheWheel.beacons;
       seat.step(tick + 1);
       // Just sat down: the look swings behind the Vehicle straight away.
       if (seat.seated() && !wasSeated) secondsSinceLook = LOOK_RECENTRE_DELAY;
@@ -338,7 +346,11 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
       // A fall counts from where they stood on foot, never from before they got into a Vehicle.
       else fallingFrom = undefined;
       for (const vehicle of vehicles) {
-        vehicle.respawn.step(tick + 1, { inVehicle: seat.vehicle === vehicle, feet: player.feet() }, emit);
+        vehicle.respawn.step(tick + 1, { inVehicle: seat.vehicle === vehicle, feet: player.feet() }, (event) => {
+          // Back on its Landmark, it stands with its Beacons off.
+          if (event.type === 'respawn') vehicle.beacons = false;
+          emit(event);
+        });
       }
       targets.step(tick + 1, emit);
       // Only on foot, alive and not Drowning does the Player take a Pickup they walk into.
@@ -426,6 +438,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
           occupied: seat.vehicle === vehicle,
           flipped: vehicle.body.flipped(),
           horn: honking && seat.vehicle === vehicle,
+          beacons: vehicle.beacons,
         })),
         dummies: targets.dummies(),
         props: targets.props(),

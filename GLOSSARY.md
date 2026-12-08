@@ -220,6 +220,15 @@ _Avoid_: Cars, AI cars, NPC cars
 A Vehicle's horn: a Driver kept waiting sounds it, and the Player sounds it from the driver's seat.
 _Avoid_: Klaxon, beep, honk
 
+**Beacons**:
+An ambulance's flashing red and blue lights with its Siren: the Player switches them on and off from the driver's
+seat; they stay on until switched off or the Vehicle Respawns.
+_Avoid_: Flashers, emergency lights, lights (that is the headlights and tail lights)
+
+**Siren**:
+The wailing sound of a Vehicle's Beacons, sounding while they are on.
+_Avoid_: Alarm
+
 **Driver**:
 The person the game puts at the wheel of a Vehicle in Traffic. The Player cannot Enter a Vehicle with a Driver in it (that is carjacking, which the demo does not have), and for now does nothing to a Driver.
 _Avoid_: NPC, AI

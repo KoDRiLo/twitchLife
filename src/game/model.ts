@@ -29,6 +29,8 @@ export interface InputFrame {
   handbrake: boolean;
   /** Held Horn, in a Vehicle. */
   horn: boolean;
+  /** Held Beacons switch, in a Vehicle that has them; turns them on or off only on the step it goes from released to held. */
+  beacons: boolean;
   /** Held attack; an attack starts only on the step it goes from released to held. */
   attack: boolean;
   /** Held aim (Pistol). */
@@ -50,6 +52,7 @@ export const NO_INPUT: InputFrame = {
   interact: false,
   handbrake: false,
   horn: false,
+  beacons: false,
   attack: false,
   aim: false,
   reload: false,
@@ -181,6 +184,8 @@ export interface VehicleSnapshot {
   flipped: boolean;
   /** Its Horn is sounding (the Player in it holds it). */
   horn: boolean;
+  /** Its Beacons are on: flashing, its Siren wailing (only a kind that has them). */
+  beacons: boolean;
 }
 
 export interface GameSnapshot {

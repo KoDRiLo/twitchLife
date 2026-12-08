@@ -14,6 +14,8 @@ const BINDINGS = {
   /** Space is jump on foot and the handbrake in a Vehicle. */
   jump: ['Space'],
   interact: ['KeyF'],
+  /** Switches a Vehicle's Beacons (an ambulance's) on and off. */
+  beacons: ['KeyQ'],
   /** Mouse buttons count only while the game holds the pointer. */
   attack: ['Mouse0'],
   aim: ['Mouse2'],
@@ -110,6 +112,7 @@ export function createKeyboardMouseInput(canvas: HTMLCanvasElement): KeyboardMou
         interact: active('interact'),
         handbrake: active('jump'),
         horn: active('run'),
+        beacons: active('beacons'),
         attack: active('attack'),
         aim: active('aim'),
         reload: active('reload'),

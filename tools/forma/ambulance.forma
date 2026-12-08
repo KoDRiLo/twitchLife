@@ -1,0 +1,129 @@
+# The ambulance: a white box-bodied van, a short cab with a sloped bonnet in front of a tall square box, a red stripe
+# round it, a light bar on the cab's roof and flashers at the box's corners (materials beacon-red, beacon-blue: the
+# game makes them flash while its beacons are on), headlights and tail lights (headlight, taillight: lit after dark).
+#
+# Made like the Kenney Car Kit's models the other Vehicles use, at their (toy) scale: the game scales every Vehicle
+# model by (1.385, 1.647, 1.647) back to metres, so it is drawn here in metres and shrunk by that at the end. Nose
+# towards -Y, left towards +X, standing on z = 0 (in the GLB: Y up, nose towards +Z). Four wheels, each its own part
+# named as the game looks for them (wheel-front-left ...), turning about its own centre.
+
+SX = 1/1.385
+SL = 1/1.647
+# Drawn at a real van's length, then shortened along its length to fit the parking spaces the old Kenney one did (~5.6 m).
+LS = 0.92
+
+# Real size (m), before that: 6 m long with its bumpers, 2.04 m wide, 2.85 m high with its light bar; wheelbase 3.4 m.
+FRONT = -2.8
+BACK = 2.8
+CAB_BACK = -1.0
+CW = 0.96
+BW = 1.02
+AXLE_F = -1.85
+AXLE_B = 1.55
+TRACK = 0.84
+WHEEL_R = 0.37
+WHEEL_W = 0.24
+ROOF = 2.3
+BOX_TOP = 2.62
+
+WHITE = (0.93,0.93,0.91)
+RED = (0.78,0.08,0.08)
+BLACK = (0.06,0.06,0.06)
+
+# The cab: its side profile (along the van, up), turned so it runs along X; a bonnet sloping to the windscreen.
+_cab = extrude2d([(FRONT,0.40),(FRONT,1.02),(FRONT+0.12,1.12),(-2.15,1.20),(-1.62,ROOF-0.06),(-1.52,ROOF),(CAB_BACK+0.05,ROOF),(CAB_BACK+0.05,0.40)], -CW, CW) | rot(90,0,90)
+# The box behind it, taller and a little wider.
+_box = box(2*BW, BACK-CAB_BACK, BOX_TOP-0.45, at=(0,(BACK+CAB_BACK)/2,(BOX_TOP+0.45)/2))
+_arches = cyl(0.45,2.4,axis=x,segs=20,at=(0,AXLE_F,WHEEL_R)) | add(cyl(0.45,2.4,axis=x,segs=20,at=(0,AXLE_B,WHEEL_R)))
+
+# Hollow inside, walls 5 cm thick: the cab and the box one room (no wall between), its floor above the wheel arches.
+FLOOR = 0.88
+WALL = 0.05
+_cab_room = extrude2d([(-2.10,FLOOR),(-2.10,1.16),(-1.575,ROOF-WALL),(CAB_BACK+0.3,ROOF-WALL),(CAB_BACK+0.3,FLOOR)], -(CW-WALL), CW-WALL) | rot(90,0,90)
+_box_room = box(2*(BW-WALL), BACK-CAB_BACK-2*WALL, BOX_TOP-WALL-FLOOR, at=(0,(BACK+CAB_BACK)/2,(BOX_TOP-WALL+FLOOR)/2))
+
+# The windows, cut through the walls: the windscreen along the slope (from z 1.30 to 2.14 on it), the cab's side
+# windows, one in each side of the box and in each rear door. Each holds a pane of clear, tinted glass, a part of its
+# own so the inside shows through it.
+_screen_cut = extrude2d([(-2.188,1.345),(-1.760,2.185),(-1.582,2.095),(-2.010,1.255)], -0.86, 0.86) | rot(90,0,90)
+_side_cut = box(0.3,0.58,0.6,at=(CW,-1.41,1.68)) | add(box(0.3,0.58,0.6,at=(-CW,-1.41,1.68)))
+_boxwin_cut = box(0.3,0.9,0.45,at=(BW,-0.2,1.75)) | add(box(0.3,0.9,0.45,at=(-BW,-0.2,1.75)))
+_rearwin_cut = box(0.38,0.3,0.45,at=(0.45,BACK,1.75)) | add(box(0.38,0.3,0.45,at=(-0.45,BACK,1.75)))
+_windows = _screen_cut | add(_side_cut) | add(_boxwin_cut) | add(_rearwin_cut)
+
+_shell = _cab | add(_box) | cut(_cab_room) | cut(_box_room) | cut(_arches) | cut(_windows) | mat("paint", color=WHITE, metallic=0.2, roughness=0.4)
+
+# The red stripe round the box and the cab's doors, and a broad red band along the box's top: bands round its walls,
+# not through the inside.
+_stripe = box(2*BW+0.02, BACK-CAB_BACK+0.02, 0.22, at=(0,(BACK+CAB_BACK)/2,0.95)) | add(box(2*CW+0.02, CAB_BACK+0.05-(FRONT+0.25), 0.22, at=(0,(CAB_BACK+0.05+FRONT+0.25)/2,0.95))) | cut(_arches)
+_band = box(2*BW+0.02, BACK-CAB_BACK-0.3, 0.14, at=(0,(BACK+CAB_BACK)/2+0.1,BOX_TOP-0.22))
+_red = _stripe | add(_band) | cut(_cab_room) | cut(_box_room) | cut(_windows) | mat("stripe", color=RED, roughness=0.5)
+
+# The panes, set in the middle of their walls.
+_screen = extrude2d([(-2.108,1.318),(-1.680,2.158),(-1.662,2.149),(-2.090,1.309)], -0.85, 0.85) | rot(90,0,90)
+_side = box(0.01,0.58,0.6,at=(CW-0.025,-1.41,1.68)) | add(box(0.01,0.58,0.6,at=(-CW+0.025,-1.41,1.68)))
+_boxwin = box(0.01,0.9,0.45,at=(BW-0.025,-0.2,1.75)) | add(box(0.01,0.9,0.45,at=(-BW+0.025,-0.2,1.75)))
+_rearwin = box(0.38,0.01,0.45,at=(0.45,BACK-0.025,1.75)) | add(box(0.38,0.01,0.45,at=(-0.45,BACK-0.025,1.75)))
+glass = _screen | add(_side) | add(_boxwin) | add(_rearwin) | flat() | mat("glass", color=(0.6,0.72,0.78), alpha=0.3, metallic=0.1, roughness=0.08) | scale(SX,SL*LS,SL)
+
+# Inside the cab: a dark floor, the dashboard under the windscreen, the steering wheel on the left (the driver's side),
+# two seats.
+_cab_floor = box(2*(CW-WALL)+0.02,CAB_BACK+0.3+2.10+0.02,0.04,at=(0,(CAB_BACK+0.3-2.10)/2,FLOOR+0.01))
+_dash = box(2*(CW-WALL)+0.02,0.30,0.30,at=(0,-1.90,1.17))
+_seat = box(0.52,0.48,0.14,at=(0.42,-1.30,1.27)) | add(box(0.52,0.10,0.66,at=(0.42,-1.03,1.62)))
+_cab_inside = _cab_floor | add(_dash) | add(_seat) | add(_seat | mirror(x)) | mat("interior", color=(0.16,0.15,0.15), roughness=0.9)
+_steering = torus(0.18,0.025) | rot(-55,0,0) | move(0.42,-1.70,1.45) | add(cyl(0.03,0.3,axis=y,at=(0.42,-1.78,1.33),segs=8)) | mat("black", color=BLACK, roughness=0.7)
+
+# In the back: a pale grey floor; on the right a stretcher on its trolley (a mattress, a pillow, a folded blanket), on
+# the left a bench seat along the wall; tall cabinets against the cab's back on the left, a shelf of drawers along the
+# right wall up high, a green oxygen cylinder beside the bench.
+_box_floor = box(2*(BW-WALL)+0.02,BACK-CAB_BACK-2*WALL+0.02,0.04,at=(0,(BACK+CAB_BACK)/2,FLOOR+0.01))
+_trolley = box(0.6,1.9,0.06,at=(-0.45,1.4,1.30)) | add(box(0.06,1.7,0.06,at=(-0.2,1.4,1.08))) | add(box(0.06,1.7,0.06,at=(-0.7,1.4,1.08))) | add(box(0.5,0.06,0.4,at=(-0.45,0.6,1.10))) | add(box(0.5,0.06,0.4,at=(-0.45,2.2,1.10)))
+_metal = _trolley | mat("steel", color=(0.7,0.72,0.75), metallic=0.8, roughness=0.3)
+_mattress = box(0.56,1.84,0.1,at=(-0.45,1.4,1.37)) | mat("mattress", color=(0.15,0.35,0.7), roughness=0.8)
+_linen = box(0.42,0.26,0.08,at=(-0.45,0.65,1.46)) | add(box(0.5,0.5,0.06,at=(-0.45,1.95,1.45))) | mat("linen", color=(0.95,0.95,0.95), roughness=0.9)
+_bench = box(0.45,1.3,0.12,at=(0.70,1.5,1.32)) | add(box(0.10,1.3,0.45,at=(0.90,1.5,1.62))) | mat("seat", color=(0.2,0.45,0.75), roughness=0.85)
+_bench_base = box(0.43,1.28,0.38,at=(0.70,1.5,1.06))
+_cabinet = box(0.7,0.4,BOX_TOP-WALL-FLOOR-0.02,at=(0.6,-0.6,(BOX_TOP-WALL+FLOOR)/2))
+_shelf = box(0.35,1.9,0.45,at=(-0.79,1.4,2.25))
+_fittings = _box_floor | add(_bench_base) | add(_cabinet) | add(_shelf) | mat("fittings", color=(0.82,0.84,0.86), roughness=0.6)
+_oxygen = cyl(0.09,0.8,at=(0.82,0.6,FLOOR+0.4)) | mat("oxygen", color=(0.15,0.55,0.3), metallic=0.4, roughness=0.4)
+_back_inside = _metal | add(_mattress) | add(_linen) | add(_bench) | add(_fittings) | add(_oxygen)
+
+# The rear doors' seam and handles, the grille, bumpers, plates and mirrors.
+_seam = box(0.03,0.02,BOX_TOP-0.6,at=(0,BACK+0.008,(BOX_TOP+0.55)/2)) | add(box(0.16,0.04,0.04,at=(0.14,BACK+0.02,1.3)))
+_grille = box(0.9,0.04,0.3,at=(0,FRONT-0.005,0.78))
+_bumpers = box(1.98,0.16,0.26,at=(0,FRONT-0.04,0.5)) | add(box(2.06,0.2,0.24,at=(0,BACK+0.06,0.5)))
+_step = box(1.4,0.3,0.06,at=(0,BACK+0.16,0.42))
+_mirror = box(0.08,0.06,0.3,at=(CW+0.12,-2.05,1.62)) | add(box(0.14,0.04,0.04,at=(CW+0.06,-2.05,1.5)))
+_dark = _seam | add(_grille) | add(_bumpers) | add(_step) | add(_mirror) | add(_mirror | mirror(x)) | mat("trim", color=(0.15,0.15,0.16), roughness=0.8)
+_plates = box(0.52,0.03,0.12,at=(0,FRONT-0.13,0.5)) | add(box(0.52,0.03,0.12,at=(0,BACK+0.165,0.62))) | mat("plate", color=(0.92,0.92,0.88))
+
+# Lights: square headlights either side of the grille, orange indicators beside them; tall tail lights at the box's
+# rear corners.
+_headlight = box(0.3,0.04,0.22,at=(0.66,FRONT-0.005,0.8)) | mat("headlight", color=(0.95,0.95,0.86))
+_indicator = box(0.1,0.04,0.22,at=(0.87,FRONT-0.005,0.8)) | mat("indicator", color=(0.95,0.55,0.1))
+_taillight = box(0.16,0.04,0.5,at=(0.9,BACK+0.005,0.95)) | mat("taillight", color=(0.75,0.06,0.06))
+_lights = _headlight | add(_headlight | mirror(x)) | add(_indicator) | add(_indicator | mirror(x)) | add(_taillight) | add(_taillight | mirror(x))
+
+# Beacons: a light bar across the cab's roof, red on the left, blue on the right; a flasher at each top corner of the
+# box, front and back; two small blue flashers in the grille.
+_bar = box(1.5,0.32,0.08,at=(0,-1.45,ROOF+0.04)) | mat("trim", color=(0.15,0.15,0.16), roughness=0.8)
+_lens = box(0.68,0.28,0.14,at=(0.36,-1.45,ROOF+0.15))
+_corner = box(0.16,0.16,0.12,at=(BW-0.12,CAB_BACK+0.12,BOX_TOP+0.06))
+_corner_b = box(0.16,0.16,0.12,at=(BW-0.12,BACK-0.12,BOX_TOP+0.06))
+_grille_flash = box(0.12,0.04,0.08,at=(0.3,FRONT-0.03,0.78))
+_reds = _lens | add(_corner) | add(_corner_b | mirror(x)) | add(_grille_flash | mirror(x)) | mat("beacon-red", color=(0.85,0.08,0.08), roughness=0.3)
+_blues = _lens | mirror(x) | add(_corner | mirror(x)) | add(_corner_b) | add(_grille_flash) | mat("beacon-blue", color=(0.1,0.25,0.95), roughness=0.3)
+
+body = _shell | add(_red) | add(_dark) | add(_plates) | add(_lights) | add(_bar) | add(_reds) | add(_blues) | flat() | scale(SX,SL*LS,SL)
+
+# The inside, a part of its own within the hollow body.
+inside = _cab_inside | add(_steering) | add(_back_inside) | flat() | scale(SX,SL*LS,SL)
+
+# A wheel: a black tyre round a grey steel rim, centred on its axle.
+_wheel = cyl(WHEEL_R,WHEEL_W,axis=x,segs=16) | mat("tyre", color=(0.08,0.08,0.08), roughness=0.9) | add(cyl(0.2,WHEEL_W+0.02,axis=x,segs=16) | mat("hubcap", color=(0.55,0.56,0.58), metallic=0.6, roughness=0.4)) | flat() | scale(SX,SL,SL)
+wheel_fl = inst(_wheel, at=[(TRACK*SX,AXLE_F*SL*LS,WHEEL_R*SL)], name="wheel-front-left")
+wheel_fr = inst(_wheel, at=[(-TRACK*SX,AXLE_F*SL*LS,WHEEL_R*SL)], name="wheel-front-right")
+wheel_bl = inst(_wheel, at=[(TRACK*SX,AXLE_B*SL*LS,WHEEL_R*SL)], name="wheel-back-left")
+wheel_br = inst(_wheel, at=[(-TRACK*SX,AXLE_B*SL*LS,WHEEL_R*SL)], name="wheel-back-right")
