@@ -85,14 +85,12 @@ _grille_flash = box(0.12,0.04,0.07,at=(0.22,FRONT-0.03,0.66))
 _reds = _lens | add(_grille_flash) | mat("beacon-red", color=(0.85,0.08,0.08), roughness=0.3)
 _blues = _lens | mirror(x) | add(_grille_flash | mirror(x)) | mat("beacon-blue", color=(0.1,0.25,0.95), roughness=0.3)
 
-# The logo on the bonnet, as on the Police Station's sign: a blue shield with a white star, «ПОЛІЦІЯ» in blue block
-# letters before it (nearer the nose), both read from in front of the car. Drawn flat (letters up towards the
-# windscreen), then tilted as the bonnet slopes and laid on it.
+# The logo on the bonnet, as on the Police Station's sign: a big blue shield with a white star, filling most
+# of the bonnet, its point towards the nose. Drawn flat, then tilted as the bonnet slopes and laid on it.
 BONNET = atan(0.11/1.33)
 _shield = extrude2d([(-0.13,0.15),(0.13,0.15),(0.13,0.0),(0.07,-0.11),(0,-0.15),(-0.07,-0.11),(-0.13,0.0)], -0.003, 0.004) | mat("band", color=BLUE, roughness=0.5)
 _star = extrude2d([(0.0000,0.0750),(-0.0182,0.0251),(-0.0713,0.0232),(-0.0295,-0.0096),(-0.0441,-0.0607),(-0.0000,-0.0310),(0.0441,-0.0607),(0.0295,-0.0096),(0.0713,0.0232),(0.0182,0.0251)], 0.002, 0.007, ) | mat("emblem", color=(0.97,0.97,0.97), roughness=0.4)
-_word = box(0.0160,0.0900,0.008,at=(-0.3210,0.0000,0.0005)) | add(box(0.0160,0.0900,0.008,at=(-0.2670,0.0000,0.0005)) | add(box(0.0700,0.0160,0.008,at=(-0.2940,0.0370,0.0005)) | add(box(0.0160,0.0900,0.008,at=(-0.2230,0.0000,0.0005)) | add(box(0.0160,0.0900,0.008,at=(-0.1690,0.0000,0.0005)) | add(box(0.0700,0.0160,0.008,at=(-0.1960,0.0370,0.0005)) | add(box(0.0700,0.0160,0.008,at=(-0.1960,-0.0370,0.0005)) | add(box(0.0160,0.0820,0.008,at=(-0.1090,0.0040,0.0005)) | add(box(0.0320,0.0160,0.008,at=(-0.1170,-0.0370,0.0005)) | add(box(0.0160,0.0900,0.008,at=(-0.0710,0.0000,0.0005)) | add(box(0.0540,0.0160,0.008,at=(-0.0900,0.0370,0.0005)) | add(box(0.0160,0.0900,0.008,at=(0.0000,0.0000,0.0005)) | add(box(0.0160,0.0900,0.008,at=(0.0710,0.0000,0.0005)) | add(box(0.0160,0.0900,0.008,at=(0.1250,0.0000,0.0005)) | add(box(0.0700,0.0160,0.008,at=(0.0980,-0.0370,0.0005)) | add(box(0.0280,0.0300,0.008,at=(0.1310,-0.0520,0.0005)) | add(box(0.0160,0.0900,0.008,at=(0.1960,0.0000,0.0005)) | add(box(0.0160,0.0900,0.008,at=(0.3210,0.0000,0.0005)) | add(box(0.0700,0.0160,0.008,at=(0.2940,0.0370,0.0005)) | add(box(0.0160,0.0450,0.008,at=(0.2670,0.0225,0.0005)) | add(box(0.0700,0.0160,0.008,at=(0.2940,0.0000,0.0005)) | add(box(0.0160,0.062,0.008,at=(0.2810,-0.0230,0.0005),rot=(0,0,35))))))))))))))))))))))) | mat("band", color=BLUE, roughness=0.5)
-_logo = _shield | add(_star) | rot(BONNET*57.29578,0,0) | move(0,-1.52,0.84+(-1.52+2.33)*0.11/1.33) | add(_word | rot(BONNET*57.29578,0,0) | move(0,-1.86,0.84+(-1.86+2.33)*0.11/1.33))
+_logo = _shield | add(_star) | scale(3.3,3.3,1) | rot(BONNET*57.29578,0,0) | move(0,-1.64,0.84+(-1.64+2.33)*0.11/1.33)
 
 body = _shell | add(_band) | add(_door_lines) | add(_logo) | add(_dark) | add(_plates) | add(_lights) | add(_bar) | add(_reds) | add(_blues) | flat() | move(0,0,LIFT) | scale(SX,SL,SL)
 
