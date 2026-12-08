@@ -1,10 +1,12 @@
-# The police car: a four-door patrol sedan, white with a blue band along its doors, a light bar across its roof (red on
-# the left, blue on the right) and two flashers in its grille (materials beacon-red, beacon-blue: the game makes them
-# flash while its Beacons are on), headlights and tail lights (headlight, taillight: lit after dark). Generic: no
-# real force's markings.
+# The police car: a boxy four-door patrol sedan of the eighties, black and white: black at its ends (bonnet, boot, wings,
+# bumpers), its doors, roof and pillars white, «ПОЛІЦІЯ» in black block letters along its doors and the city's shield
+# on its bonnet. Quad square headlights either side of a chrome-framed grille, light hubcaps. A light bar of five
+# lenses on the roof (red, red, white, blue, blue) and two flashers in the grille (materials beacon-red, beacon-blue:
+# the game makes them flash while its Beacons are on), headlights and tail lights (headlight, taillight: lit after
+# dark). The city's own: no real force's markings.
 #
-# Hollow, its windows clear (a roof on pillars over a glass cabin): inside, the dashboard with a laptop on it and the steering wheel on the left, two front
-# seats, a cage between them and the rear bench.
+# Hollow, its windows clear (a roof on pillars over a glass cabin): inside, the dashboard with a laptop on it and the
+# steering wheel on the left, two front seats, a cage between them and the rear bench.
 #
 # Made like the Kenney Car Kit's models the other Vehicles use, at their (toy) scale: the game scales every Vehicle
 # model by (1.385, 1.647, 1.647) back to metres, so it is drawn here in metres and shrunk by that at the end. Nose
@@ -31,7 +33,9 @@ LIFT = 0.08
 FLOOR = 0.40
 
 WHITE = (0.94,0.94,0.93)
+BLACK = (0.06,0.06,0.07)
 BLUE = (0.1,0.22,0.62)
+CHROME = (0.78,0.79,0.81)
 
 # The lower body: its side profile (along the car, up), turned so it runs along X; bonnet and boot under the belt.
 _lower = extrude2d([(FRONT,0.30),(FRONT,0.70),(FRONT+0.12,0.84),(-1.0,BELT+0.01),(1.1,BELT+0.01),(BACK-0.1,0.90),(BACK,0.84),(BACK,0.30),(BACK-0.1,0.24),(FRONT+0.1,0.24)], -HW, HW) | rot(90,0,90)
@@ -48,27 +52,35 @@ _pillar_b = loft([(BELT-0.02,[(0.84,0.08),(0.90,0.08),(0.90,0.18),(0.84,0.18)]),
 _pillar_c = loft([(BELT-0.02,[(0.84,0.94),(0.90,0.94),(0.90,1.08),(0.84,1.08)]),(ROOF-0.02,[(0.69,0.62),(0.75,0.62),(0.75,0.75),(0.69,0.75)])])
 _pillars = _pillar_a | add(_pillar_b) | add(_pillar_c)
 
-_shell = _lower | cut(_room) | cut(_arches) | add(_roof) | add(_pillars) | add(_pillars | mirror(x)) | mat("paint", color=WHITE, metallic=0.3, roughness=0.4)
+# The lower body is black; over it, the white of the doors (below). The roof and its pillars are white.
+_black_body = _lower | cut(_room) | cut(_arches) | mat("paint-black", color=BLACK, metallic=0.3, roughness=0.35)
+_white_top = _roof | add(_pillars) | add(_pillars | mirror(x)) | mat("paint", color=WHITE, metallic=0.3, roughness=0.4)
+_shell = _black_body | add(_white_top)
 
-# The blue band along the doors, from the front door's front edge to the rear door's back edge (between the wheel
-# arches; round the sides only, not through the inside), the black bumpers, grille, mirrors
-# and plates.
-_band = box(2*HW+0.02, 1.95, 0.26, at=(0,-0.055,0.60)) | cut(box(2*HW-0.02, 2.1, 0.4, at=(0,-0.055,0.60))) | mat("band", color=BLUE, roughness=0.5)
+# The white of the doors: a skin over the black body's sides, from the front door's front edge to the rear door's back
+# edge, sill to belt (round the sides only, not through the inside).
+_doors_white = box(2*HW+0.02, 1.95, 0.645, at=(0,-0.035,0.6225)) | cut(box(2*HW-0.02, 2.1, 0.8, at=(0,-0.035,0.62))) | cut(_arches) | mat("paint", color=WHITE, metallic=0.3, roughness=0.4)
+
+# The bumpers, mirrors and plates; the grille: dark, in a chrome frame, three chrome bars across it.
 _bumpers = box(1.86,0.14,0.22,at=(0,FRONT-0.03,0.40)) | add(box(1.86,0.14,0.22,at=(0,BACK+0.03,0.40)))
-_grille = box(0.7,0.04,0.16,at=(0,FRONT-0.005,0.66))
+_grille = box(0.50,0.03,0.15,at=(0,FRONT-0.018,0.66))
 _mirror = box(0.14,0.06,0.09,at=(HW+0.03,-0.82,1.0))
 _dark = _bumpers | add(_grille) | add(_mirror) | add(_mirror | mirror(x)) | mat("trim", color=(0.08,0.08,0.09), roughness=0.8)
+_grille_frame = box(0.58,0.03,0.22,at=(0,FRONT-0.008,0.66))
+_grille_bars = box(0.50,0.02,0.014,at=(0,FRONT-0.032,0.625)) | add(box(0.50,0.02,0.014,at=(0,FRONT-0.032,0.66))) | add(box(0.50,0.02,0.014,at=(0,FRONT-0.032,0.695)))
+_headlight_frame = box(0.46,0.03,0.20,at=(0.51,FRONT-0.002,0.68))
+_chrome = _grille_frame | add(_grille_bars) | add(_headlight_frame) | add(_headlight_frame | mirror(x)) | mat("chrome", color=CHROME, metallic=0.4, roughness=0.3)
 _plates = box(0.52,0.03,0.12,at=(0,FRONT-0.105,0.40)) | add(box(0.52,0.03,0.12,at=(0,BACK+0.105,0.62))) | mat("plate", color=(0.92,0.92,0.88))
 
 # Four doors a side: dark seams round them (the front door's front edge behind the front wheel arch, the two meeting
 # under the B pillar, the rear door's back edge ahead of the rear arch, their sills along the bottom) and a handle on
 # each, at the belt.
-_seam_front = box(0.025,0.02,BELT-0.36,at=(HW+0.006,-0.99,(BELT+0.36)/2))
-_seam_middle = box(0.025,0.02,BELT-0.30,at=(HW+0.006,0.13,(BELT+0.30)/2))
-_seam_back = box(0.025,0.02,BELT-0.80,at=(HW+0.006,0.93,(BELT+0.80)/2))
-_sill = box(0.025,1.92,0.02,at=(HW+0.006,-0.03,0.31))
-_handle = box(0.03,0.14,0.035,at=(HW+0.008,-0.12,BELT-0.10))
-_handle_r = box(0.03,0.14,0.035,at=(HW+0.008,0.80,BELT-0.10))
+_seam_front = box(0.025,0.02,BELT-0.36,at=(HW+0.012,-0.99,(BELT+0.36)/2))
+_seam_middle = box(0.025,0.02,BELT-0.30,at=(HW+0.012,0.13,(BELT+0.30)/2))
+_seam_back = box(0.025,0.02,BELT-0.80,at=(HW+0.012,0.93,(BELT+0.80)/2))
+_sill = box(0.025,1.92,0.02,at=(HW+0.012,-0.03,0.31))
+_handle = box(0.03,0.14,0.035,at=(HW+0.016,-0.12,BELT-0.10))
+_handle_r = box(0.03,0.14,0.035,at=(HW+0.016,0.80,BELT-0.10))
 _doors = _seam_front | add(_seam_middle) | add(_seam_back) | add(_sill) | add(_handle) | add(_handle_r)
 _door_lines = _doors | add(_doors | mirror(x)) | mat("seam", color=(0.12,0.12,0.13), roughness=0.8)
 
@@ -81,27 +93,38 @@ _quarter_post = loft([(BELT-0.01,[(0.84,0.76),(0.895,0.76),(0.895,0.80),(0.84,0.
 _frames = _window_sill | add(_sail) | add(_quarter_post)
 _window_frames = _frames | add(_frames | mirror(x)) | mat("trim", color=(0.08,0.08,0.09), roughness=0.8)
 
-# Lights: wide headlights either side of the grille, orange indicators beside them; tail lights at the rear corners.
-_headlight = box(0.36,0.04,0.14,at=(0.55,FRONT-0.005,0.68)) | mat("headlight", color=(0.95,0.95,0.86))
+# Lights: two square headlights each side of the grille in their chrome frame, orange indicators beside them; tail
+# lights at the rear corners.
+_headlight = box(0.19,0.04,0.15,at=(0.405,FRONT-0.01,0.68)) | add(box(0.19,0.04,0.15,at=(0.615,FRONT-0.01,0.68))) | mat("headlight", color=(0.95,0.95,0.86))
 _indicator = box(0.1,0.04,0.14,at=(0.80,FRONT-0.005,0.68)) | mat("indicator", color=(0.95,0.55,0.1))
 _taillight = box(0.40,0.04,0.16,at=(0.66,BACK+0.005,0.70)) | mat("taillight", color=(0.75,0.06,0.06))
 _lights = _headlight | add(_headlight | mirror(x)) | add(_indicator) | add(_indicator | mirror(x)) | add(_taillight) | add(_taillight | mirror(x))
 
-# Beacons: the light bar across the roof, on its dark base; two small flashers in the grille.
-_bar = box(1.3,0.26,0.05,at=(0,0.25,ROOF+0.02)) | mat("trim", color=(0.08,0.08,0.09), roughness=0.8)
-_lens = box(0.6,0.24,0.1,at=(0.32,0.25,ROOF+0.09))
-_grille_flash = box(0.12,0.04,0.07,at=(0.22,FRONT-0.03,0.66))
+# Beacons: the light bar across the roof, on its dark base, five lenses along it: two red on the left, a clear one in
+# the middle (it does not flash), two blue on the right; two small flashers in the grille.
+_bar = box(1.36,0.26,0.05,at=(0,0.25,ROOF+0.02)) | mat("trim", color=(0.08,0.08,0.09), roughness=0.8)
+_lens = box(0.26,0.24,0.1,at=(0.52,0.25,ROOF+0.09)) | add(box(0.26,0.24,0.1,at=(0.24,0.25,ROOF+0.09)))
+_clear = box(0.18,0.24,0.1,at=(0,0.25,ROOF+0.09)) | mat("lens", color=(0.92,0.93,0.95), roughness=0.2)
+_grille_flash = box(0.10,0.04,0.07,at=(0.16,FRONT-0.04,0.66))
 _reds = _lens | add(_grille_flash) | mat("beacon-red", color=(0.85,0.08,0.08), roughness=0.3)
 _blues = _lens | mirror(x) | add(_grille_flash | mirror(x)) | mat("beacon-blue", color=(0.1,0.25,0.95), roughness=0.3)
 
-# The logo on the bonnet, as on the Police Station's sign: a big blue shield with a white star, filling most
-# of the bonnet, its point towards the nose. Drawn flat, then tilted as the bonnet slopes and laid on it.
+# «ПОЛІЦІЯ» along the doors in black block letters, read from each side: drawn flat (the letters up +Y, the word along
+# +X) at the size of the bonnet's old lettering, made larger, then stood up on the white of each side.
+_word = box(0.0160,0.0900,0.007,at=(-0.3210,0.0000,0.0015)) | add(box(0.0160,0.0900,0.007,at=(-0.2670,0.0000,0.0015)) | add(box(0.0700,0.0160,0.007,at=(-0.2940,0.0370,0.0015)) | add(box(0.0160,0.0900,0.007,at=(-0.2230,0.0000,0.0015)) | add(box(0.0160,0.0900,0.007,at=(-0.1690,0.0000,0.0015)) | add(box(0.0700,0.0160,0.007,at=(-0.1960,0.0370,0.0015)) | add(box(0.0700,0.0160,0.007,at=(-0.1960,-0.0370,0.0015)) | add(box(0.0160,0.0820,0.007,at=(-0.1090,0.0040,0.0015)) | add(box(0.0320,0.0160,0.007,at=(-0.1170,-0.0370,0.0015)) | add(box(0.0160,0.0900,0.007,at=(-0.0710,0.0000,0.0015)) | add(box(0.0540,0.0160,0.007,at=(-0.0900,0.0370,0.0015)) | add(box(0.0160,0.0900,0.007,at=(0.0000,0.0000,0.0015)) | add(box(0.0160,0.0900,0.007,at=(0.0710,0.0000,0.0015)) | add(box(0.0160,0.0900,0.007,at=(0.1250,0.0000,0.0015)) | add(box(0.0700,0.0160,0.007,at=(0.0980,-0.0370,0.0015)) | add(box(0.0280,0.0300,0.007,at=(0.1310,-0.0520,0.0015)) | add(box(0.0160,0.0900,0.007,at=(0.1960,0.0000,0.0015)) | add(box(0.0160,0.0900,0.007,at=(0.3210,0.0000,0.0015)) | add(box(0.0700,0.0160,0.007,at=(0.2940,0.0370,0.0015)) | add(box(0.0160,0.0450,0.007,at=(0.2670,0.0225,0.0015)) | add(box(0.0700,0.0160,0.007,at=(0.2940,0.0000,0.0015)) | add(box(0.0160,0.062,0.007,at=(0.2810,-0.0230,0.0015),rot=(0,0,35))))))))))))))))))))))) | scale(2.1,2.1,1)
+_word_left = _word | rot(90,0,0) | rot(0,0,90) | move(HW+0.01,-0.035,0.60)
+_word_right = _word | rot(90,0,0) | rot(0,0,-90) | move(-HW-0.01,-0.035,0.60)
+_lettering = _word_left | add(_word_right) | mat("lettering", color=BLACK, roughness=0.5)
+
+# The logo on the bonnet, as on the Police Station's sign: a big blue shield with a white star, rimmed in white so it
+# shows on the black, filling most of the bonnet, its point towards the nose. Drawn flat, then tilted as the bonnet slopes and laid on it.
 BONNET = atan(0.11/1.33)
 _shield = extrude2d([(-0.13,0.15),(0.13,0.15),(0.13,0.0),(0.07,-0.11),(0,-0.15),(-0.07,-0.11),(-0.13,0.0)], -0.003, 0.004) | mat("band", color=BLUE, roughness=0.5)
 _star = extrude2d([(0.0000,0.0750),(-0.0182,0.0251),(-0.0713,0.0232),(-0.0295,-0.0096),(-0.0441,-0.0607),(-0.0000,-0.0310),(0.0441,-0.0607),(0.0295,-0.0096),(0.0713,0.0232),(0.0182,0.0251)], 0.002, 0.007, ) | mat("emblem", color=(0.97,0.97,0.97), roughness=0.4)
-_logo = _shield | add(_star) | scale(3.3,3.3,1) | rot(BONNET*57.29578,0,0) | move(0,-1.64,0.84+(-1.64+2.33)*0.11/1.33)
+_rim = extrude2d([(-0.145,0.165),(0.145,0.165),(0.145,0.005),(0.078,-0.122),(0,-0.167),(-0.078,-0.122),(-0.145,0.005)], -0.004, 0.002) | mat("emblem", color=(0.97,0.97,0.97), roughness=0.4)
+_logo = _shield | add(_star) | add(_rim) | scale(3.3,3.3,1) | rot(BONNET*57.29578,0,0) | move(0,-1.64,0.84+(-1.64+2.33)*0.11/1.33)
 
-body = _shell | add(_band) | add(_door_lines) | add(_window_frames) | add(_logo) | add(_dark) | add(_plates) | add(_lights) | add(_bar) | add(_reds) | add(_blues) | flat() | move(0,0,LIFT) | scale(SX,SL,SL)
+body = _shell | add(_doors_white) | add(_lettering) | add(_door_lines) | add(_chrome) | add(_clear) | add(_window_frames) | add(_logo) | add(_dark) | add(_plates) | add(_lights) | add(_bar) | add(_reds) | add(_blues) | flat() | move(0,0,LIFT) | scale(SX,SL,SL)
 
 # The windows: one clear, tinted volume filling the cabin between the belt and the roof, within its pillars, a part of
 # its own so the inside shows through it.
@@ -123,8 +146,11 @@ _bar_v = box(0.02,0.02,0.53,at=(0.08,0.20,0.975))
 _cage = _cage_frame | add(_bar_v) | add(_bar_v | mirror(x)) | add(_bar_v | move(0.2,0,0)) | add(_bar_v | mirror(x) | move(-0.2,0,0)) | add(_bar_v | move(0.4,0,0)) | add(_bar_v | mirror(x) | move(-0.4,0,0)) | add(_bar_v | move(0.6,0,0)) | add(_bar_v | mirror(x) | move(-0.6,0,0)) | mat("steel", color=(0.55,0.57,0.6), metallic=0.8, roughness=0.35)
 inside = _seats | add(_steering) | add(_laptop) | add(_cage) | flat() | move(0,0,LIFT) | scale(SX,SL,SL)
 
-# A wheel: a black tyre round a dark steel rim, centred on its axle.
-_wheel = cyl(WHEEL_R,WHEEL_W,axis=x,segs=16) | mat("tyre", color=(0.08,0.08,0.08), roughness=0.9) | add(cyl(0.2,WHEEL_W+0.02,axis=x,segs=16) | mat("hubcap", color=(0.35,0.36,0.38), metallic=0.6, roughness=0.4)) | flat() | scale(SX,SL,SL)
+# A wheel: a black tyre round a light hubcap (a bright rim, a greyer ring inside it, a bright centre), on its axle.
+_hubcap = cyl(0.24,WHEEL_W+0.02,axis=x,segs=16) | mat("hubcap", color=(0.82,0.83,0.85), metallic=0.7, roughness=0.3)
+_hub_ring = cyl(0.17,WHEEL_W+0.03,axis=x,segs=16) | mat("hub-ring", color=(0.55,0.56,0.58), metallic=0.6, roughness=0.4)
+_hub_centre = cyl(0.07,WHEEL_W+0.04,axis=x,segs=12) | mat("hubcap", color=(0.82,0.83,0.85), metallic=0.7, roughness=0.3)
+_wheel = cyl(WHEEL_R,WHEEL_W,axis=x,segs=16) | mat("tyre", color=(0.08,0.08,0.08), roughness=0.9) | add(_hubcap) | add(_hub_ring) | add(_hub_centre) | flat() | scale(SX,SL,SL)
 wheel_fl = inst(_wheel, at=[(TRACK*SX,AXLE_F*SL,WHEEL_R*SL)], name="wheel-front-left")
 wheel_fr = inst(_wheel, at=[(-TRACK*SX,AXLE_F*SL,WHEEL_R*SL)], name="wheel-front-right")
 wheel_bl = inst(_wheel, at=[(TRACK*SX,AXLE_B*SL,WHEEL_R*SL)], name="wheel-back-left")
