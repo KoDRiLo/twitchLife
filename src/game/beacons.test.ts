@@ -15,8 +15,10 @@ function getIn(game: Game, x: number) {
 const ambulance = (game: Game) => game.snapshot().vehicles.find(({ kind }) => kind === 'ambulance')!;
 
 describe('Beacons', () => {
-  it('only the ambulance has them', () => {
-    for (const kind of VEHICLE_KINDS) expect(VEHICLE_TYPES[kind].beacons, kind).toBe(kind === 'ambulance');
+  it('only the ambulance and the police car have them: the ambulance’s Siren wails, the police car’s yelps', () => {
+    for (const kind of VEHICLE_KINDS) expect(VEHICLE_TYPES[kind].beacons, kind).toBe(kind === 'ambulance' || kind === 'police');
+    expect(VEHICLE_TYPES.ambulance.siren).toBe('wail');
+    expect(VEHICLE_TYPES.police.siren).toBe('yelp');
   });
 
   it('the Player in the ambulance’s driver’s seat switches them on with a press of Q and off with the next; they stay on after getting out', async () => {
@@ -43,6 +45,14 @@ describe('Beacons', () => {
     hold(game, NO_INPUT, 2);
     expect(game.snapshot().player.mode).toBe('on-foot');
     expect(ambulance(game).beacons).toBe(true);
+  });
+
+  it('the police car’s driver switches its Beacons the same way', async () => {
+    const game = await createGame(flatLayout({ size: 200, vehicles: [{ at: { x: 10, y: 0, z: 0 }, vehicle: 'police' }] }));
+    hold(game, NO_INPUT, 1);
+    getIn(game, 10);
+    game.step({ ...NO_INPUT, beacons: true });
+    expect(game.snapshot().vehicles.find(({ kind }) => kind === 'police')!.beacons).toBe(true);
   });
 
   it('a Vehicle without them does not switch any on', async () => {

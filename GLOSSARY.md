@@ -221,12 +221,13 @@ A Vehicle's horn: a Driver kept waiting sounds it, and the Player sounds it from
 _Avoid_: Klaxon, beep, honk
 
 **Beacons**:
-An ambulance's flashing red and blue lights with its Siren: the Player switches them on and off from the driver's
+An ambulance's or a police car's flashing red and blue lights with its Siren: the Player switches them on and off from the driver's
 seat; they stay on until switched off or the Vehicle Respawns.
 _Avoid_: Flashers, emergency lights, lights (that is the headlights and tail lights)
 
 **Siren**:
-The wailing sound of a Vehicle's Beacons, sounding while they are on.
+The sound of a Vehicle's Beacons, sounding while they are on: an ambulance's wails (slowly up and down), a police
+car's yelps (quickly).
 _Avoid_: Alarm
 
 **Driver**:

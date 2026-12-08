@@ -14,7 +14,7 @@ const BINDINGS = {
   /** Space is jump on foot and the handbrake in a Vehicle. */
   jump: ['Space'],
   interact: ['KeyF'],
-  /** Switches a Vehicle's Beacons (an ambulance's) on and off. */
+  /** Switches a Vehicle's Beacons (an ambulance's, a police car's) on and off. */
   beacons: ['KeyQ'],
   /** Mouse buttons count only while the game holds the pointer. */
   attack: ['Mouse0'],

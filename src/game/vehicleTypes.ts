@@ -3,8 +3,8 @@ import type { Vec3 } from './geometry';
 /**
  * Every kind of Vehicle in the City: one per model of the Kenney Car Kit (CC0, see CREDITS.md), the Player's own
  * nineties sedan, made with Forma at the same scale (tools/forma/sedan-classic.forma), and the yellow sports coupe,
- * made in Blender (tools/blender/coupe-sports.py), and the ambulance, made with Forma in place of the Kit's
- * (tools/forma/ambulance.forma); the renderer draws them. Their sizes come from the models; how each drives (weight, pace) is set here.
+ * made in Blender (tools/blender/coupe-sports.py), and the ambulance and the police car, made with Forma in place of
+ * the Kit's (tools/forma/ambulance.forma, police.forma); the renderer draws them. Their sizes come from the models; how each drives (weight, pace) is set here.
  */
 export type VehicleKind =
   | 'ambulance'
@@ -116,9 +116,9 @@ const MODELS: Record<
     back: { x: 0.382, y: 0.21, z: -0.361, radius: 0.21 },
   },
   police: {
-    body: { width: 1.5, bottom: 0.187, top: 1.3, back: -1.55, front: 1.55 },
-    front: { x: 0.45, y: 0.3, z: 0.81, radius: 0.3 },
-    back: { x: 0.45, y: 0.3, z: -0.81, radius: 0.3 },
+    body: { width: 1.458, bottom: 0.146, top: 0.965, back: -1.56, front: 1.56 },
+    front: { x: 0.563, y: 0.206, z: 0.88, radius: 0.206 },
+    back: { x: 0.563, y: 0.206, z: -0.82, radius: 0.206 },
   },
   race: {
     body: { width: 1.2, bottom: 0.1, top: 0.733, back: -1.28, front: 1.28 },
@@ -276,7 +276,12 @@ export interface VehicleType extends Handling {
   horn: HornTone;
   /** It has Beacons (flashing lights and a Siren) its driver can switch on and off. */
   beacons: boolean;
+  /** How its Siren sounds, if it has Beacons: a slow wail (an ambulance's) or a quick yelp (a police car's). */
+  siren: SirenTone;
 }
+
+/** The two sounds of a Siren: a slow wail, or a quick yelp. */
+export type SirenTone = 'wail' | 'yelp';
 
 /** The two sounds of a Horn: a car's, higher; a truck's, van's or tractor's, lower. */
 export type HornTone = 'high' | 'low';
@@ -293,8 +298,8 @@ const LOW_HORNS: readonly VehicleKind[] = [
   'tractor-shovel',
 ];
 
-/** The kinds with Beacons: their models have lights to flash (materials beacon-red, beacon-blue). */
-const WITH_BEACONS: readonly VehicleKind[] = ['ambulance'];
+/** The kinds with Beacons, each with its Siren: their models have lights to flash (materials beacon-red, beacon-blue). */
+const WITH_BEACONS: Partial<Record<VehicleKind, SirenTone>> = { ambulance: 'wail', police: 'yelp' };
 
 function vehicleTypeOf(kind: VehicleKind): VehicleType {
   const { body, front, back } = MODELS[kind];
@@ -326,7 +331,8 @@ function vehicleTypeOf(kind: VehicleKind): VehicleType {
     suspensionRestLength: SUSPENSION_REST_LENGTH,
     modelOrigin: { x: 0, y: -rideHeight, z: middle * s.z },
     horn: LOW_HORNS.includes(kind) ? 'low' : 'high',
-    beacons: WITH_BEACONS.includes(kind),
+    beacons: kind in WITH_BEACONS,
+    siren: WITH_BEACONS[kind] ?? 'wail',
   };
 }
 

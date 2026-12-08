@@ -35,7 +35,7 @@ export { PICKUP } from './pickups';
 export { GARAGE_DOOR } from './garageDoor';
 export { AMMO } from './pistol';
 export { TRAFFIC, DRIVING, HONKING, TRAFFIC_KINDS, type TrafficSnapshot } from './traffic';
-export type { HornTone } from './vehicleTypes';
+export type { HornTone, SirenTone } from './vehicleTypes';
 export { FLEEING as PEDESTRIAN_FLEEING, PEDESTRIAN_SHAPE, WALKING as PEDESTRIAN_WALKING, type PedestrianSnapshot, type PedestrianState } from './pedestrians';
 
 const PLAYER_MAX_HEALTH = 100;

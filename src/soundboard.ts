@@ -44,7 +44,7 @@ const ROWS: Row[] = [
   { label: 'Двигун', search: 'car engine loop', engine: true },
   { label: 'Море', search: 'ocean waves', waves: true },
   { label: 'Клаксон', search: 'car horn', horn: true },
-  { label: 'Сирена швидкої', search: 'ambulance siren', siren: true },
+  { label: 'Сирена', search: 'ambulance siren', siren: true },
 ];
 
 const freesound = (search: string) =>
@@ -79,7 +79,11 @@ for (const row of ROWS) {
       button('■ стоп', () => board.horn(null)),
     );
   } else if ('siren' in row) {
-    play.append(button('▶', () => board.siren(true)), button('■ стоп', () => board.siren(false)));
+    play.append(
+      button('▶ швидка', () => board.siren('wail')),
+      button('▶ поліція', () => board.siren('yelp')),
+      button('■ стоп', () => board.siren(null)),
+    );
   } else {
     play.append(button('▶', () => board.waves(true)), button('■ стоп', () => board.waves(false)));
   }

@@ -1,5 +1,5 @@
 import type { WorldLayout } from '../game/district';
-import { VEHICLE_TYPES, type GameEvent, type GameSnapshot, type HornTone, type PropKind, type Vec3 } from '../game/game';
+import { VEHICLE_TYPES, type GameEvent, type GameSnapshot, type HornTone, type PropKind, type SirenTone, type Vec3 } from '../game/game';
 import { distance } from '../game/geometry';
 import { distanceToWater } from '../game/water';
 import { loadSoundSettings, saveSoundSettings, type SoundSettings } from './soundSettings';
@@ -29,8 +29,15 @@ const TRAFFIC_HEARD = 90;
 /** A Horn: two notes sounding together (Hz), high for a car, low for a big Vehicle; how loud it is. */
 const HORN_NOTES: Record<HornTone, readonly [number, number]> = { high: [415, 523], low: [233, 294] };
 const HORN_LOUDNESS = 0.14;
-/** A Siren's wail: its pitch sweeps up and down about `pitch` (Hz) by `sweep`, `rate` times a second; how loud it is. */
-const SIREN = { pitch: 1000, sweep: 380, rate: 0.32, loudness: 0.09 } as const;
+/**
+ * A Siren: its pitch sweeps up and down about `pitch` (Hz) by `sweep`, `rate` times a second: slowly in a wail (an
+ * ambulance's), quickly in a yelp (a police car's); how loud it is.
+ */
+const SIRENS: Record<SirenTone, { pitch: number; sweep: number; rate: number }> = {
+  wail: { pitch: 1000, sweep: 380, rate: 0.32 },
+  yelp: { pitch: 1050, sweep: 330, rate: 3.2 },
+};
+const SIREN_LOUDNESS = 0.09;
 /** A Drowning Player struggles audibly this often (s). */
 const STRUGGLE_EVERY = 0.4;
 /** How quickly (s) continuous sounds follow changes. */
@@ -239,10 +246,11 @@ function createHorn(context: AudioContext, out: AudioNode, tone: HornTone) {
 }
 
 /**
- * A Siren: a wail, one buzzing note sweeping slowly up and down (a slow wave moving its pitch), through a filter to
- * take the edge off; silent until it sounds.
+ * A Siren: one buzzing note sweeping up and down (a wave moving its pitch), slowly or quickly as `tone` has it, through
+ * a filter to take the edge off; silent until it sounds.
  */
-function createSiren(context: AudioContext, out: AudioNode) {
+function createSiren(context: AudioContext, out: AudioNode, tone: SirenTone) {
+  const SIREN = SIRENS[tone];
   const loudness = context.createGain();
   loudness.gain.value = 0;
   const filter = context.createBiquadFilter();
@@ -262,7 +270,7 @@ function createSiren(context: AudioContext, out: AudioNode) {
   wave.start();
   /** Sounding (or not), `distance` metres from the Player. */
   const follow = (sounding: boolean, distance: number) => {
-    loudness.gain.setTargetAtTime(sounding ? SIREN.loudness * fade(distance) : 0, context.currentTime, 0.03);
+    loudness.gain.setTargetAtTime(sounding ? SIREN_LOUDNESS * fade(distance) : 0, context.currentTime, 0.03);
   };
   const stop = () => {
     note.stop();
@@ -447,7 +455,7 @@ export function createAudio(layout: WorldLayout): GameAudio {
     for (const vehicle of snapshot.vehicles) {
       let siren = sirens.get(vehicle.id);
       if (!siren && !vehicle.beacons) continue;
-      if (!siren) sirens.set(vehicle.id, (siren = createSiren(context, master)));
+      if (!siren) sirens.set(vehicle.id, (siren = createSiren(context, master, VEHICLE_TYPES[vehicle.kind].siren)));
       siren(vehicle.beacons, distance(vehicle.position, from));
     }
   };
@@ -610,7 +618,7 @@ export function createSoundboard() {
         engine: ReturnType<typeof createEngine>;
         waves: ReturnType<typeof createWaves>;
         horns: Record<HornTone, ReturnType<typeof createHorn>>;
-        siren: ReturnType<typeof createSiren>;
+        sirens: Record<SirenTone, ReturnType<typeof createSiren>>;
       }
     | undefined;
   const start = () => {
@@ -626,7 +634,7 @@ export function createSoundboard() {
         engine: createEngine(context, out),
         waves: createWaves(context, noise, out),
         horns: { high: createHorn(context, out, 'high'), low: createHorn(context, out, 'low') },
-        siren: createSiren(context, out),
+        sirens: { wail: createSiren(context, out, 'wail'), yelp: createSiren(context, out, 'yelp') },
       };
     }
     return started;
@@ -652,9 +660,10 @@ export function createSoundboard() {
       const board = start();
       for (const [key, horn] of Object.entries(board.horns)) horn(key === tone, 0);
     },
-    /** The Siren wailing, or silent. */
-    siren(on: boolean) {
-      start().siren(on, 0);
+    /** A Siren sounding, wailing or yelping, or silent (null). */
+    siren(tone: SirenTone | null) {
+      const board = start();
+      for (const [key, siren] of Object.entries(board.sirens)) siren(key === tone, 0);
     },
   };
 }
