@@ -116,7 +116,7 @@ const MODELS: Record<
     back: { x: 0.382, y: 0.21, z: -0.361, radius: 0.21 },
   },
   police: {
-    body: { width: 1.458, bottom: 0.146, top: 0.965, back: -1.56, front: 1.56 },
+    body: { width: 1.458, bottom: 0.194, top: 1.014, back: -1.56, front: 1.56 },
     front: { x: 0.563, y: 0.206, z: 0.88, radius: 0.206 },
     back: { x: 0.563, y: 0.206, z: -0.82, radius: 0.206 },
   },
