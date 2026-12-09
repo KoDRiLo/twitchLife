@@ -116,9 +116,9 @@ const MODELS: Record<
     back: { x: 0.382, y: 0.21, z: -0.361, radius: 0.21 },
   },
   police: {
-    body: { width: 1.473, bottom: 0.194, top: 1.014, back: -1.56, front: 1.56 },
+    body: { width: 1.502, bottom: 0.194, top: 1.038, back: -1.571, front: 1.627 },
     front: { x: 0.563, y: 0.206, z: 0.88, radius: 0.206 },
-    back: { x: 0.563, y: 0.206, z: -0.82, radius: 0.206 },
+    back: { x: 0.563, y: 0.206, z: -0.85, radius: 0.206 },
   },
   race: {
     body: { width: 1.2, bottom: 0.1, top: 0.733, back: -1.28, front: 1.28 },
