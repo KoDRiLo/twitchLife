@@ -27,7 +27,7 @@ BELT = 0.93
 # The windows: from the belt (windscreen foot to rear-window foot, side glass at G0) up to the roof (at G1).
 WS = -1.02
 RW = 1.12
-TOPF = -0.12
+TOPF = -0.30
 TOPB = 0.80
 G0 = 0.885
 G1 = 0.745
@@ -143,7 +143,7 @@ glass = _side_pane | add(_side_pane | mirror(x)) | add(_windscreen) | add(_rear_
 # Inside: a dark floor, the dashboard under the windscreen, a laptop on a stand, the steering wheel on the left (the
 # driver's side), two front seats, the cage behind them, the rear bench.
 _floor = box(2*(HW-0.05)+0.02,1.92,0.04,at=(0,0.0,FLOOR+0.01))
-_dash = box(2*(HW-0.05)+0.02,0.26,0.24,at=(0,-0.82,0.84))
+_dash = box(1.70,0.26,0.24,at=(0,-0.82,0.84))
 _seat = box(0.50,0.48,0.12,at=(0.40,-0.22,0.62)) | add(box(0.50,0.10,0.56,at=(0.40,0.06,0.92))) | add(box(0.26,0.09,0.16,at=(0.40,0.06,1.24)))
 _bench = box(1.50,0.46,0.12,at=(0,0.56,0.62)) | add(box(1.50,0.10,0.48,at=(0,0.86,0.88)))
 _seats = _floor | add(_dash) | add(_seat) | add(_seat | mirror(x)) | add(_bench) | mat("interior", color=(0.16,0.15,0.15), roughness=0.9)
