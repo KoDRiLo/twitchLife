@@ -45,11 +45,12 @@ _arches = cyl(0.41,2.2,axis=x,segs=20,at=(0,AXLE_F,WHEEL_R)) | add(cyl(0.41,2.2,
 _room = box(2*(HW-WALL), 1.75, BELT+0.1-FLOOR, at=(0,-0.025,(BELT+0.1+FLOOR)/2))
 
 # The cabin over it: a thin roof on square-cut pillars a side (A by the windscreen, B between the front and rear doors,
-# C by the rear window), leaning in as the windows do; each a slab lofted from the belt up into the roof.
-_roof = loft([(ROOF-0.05,[(-0.77,-0.20),(0.77,-0.20),(0.77,0.77),(-0.77,0.77)]),(ROOF,[(-0.75,-0.17),(0.75,-0.17),(0.75,0.74),(-0.75,0.74)])])
-_pillar_a = loft([(BELT-0.02,[(0.84,-0.97),(0.90,-0.97),(0.90,-0.86),(0.84,-0.86)]),(ROOF-0.02,[(0.69,-0.20),(0.75,-0.20),(0.75,-0.09),(0.69,-0.09)])])
-_pillar_b = loft([(BELT-0.02,[(0.84,0.08),(0.90,0.08),(0.90,0.18),(0.84,0.18)]),(ROOF-0.02,[(0.69,0.08),(0.75,0.08),(0.75,0.18),(0.69,0.18)])])
-_pillar_c = loft([(BELT-0.02,[(0.84,0.94),(0.90,0.94),(0.90,1.08),(0.84,1.08)]),(ROOF-0.02,[(0.69,0.62),(0.75,0.62),(0.75,0.75),(0.69,0.75)])])
+# C by the rear window), leaning in as the windows do; each a slab lofted from the body's outer edge at the belt up
+# to the roof's edge, the roof's square corners sitting on the A and C pillars' tops.
+_roof = box(1.50,0.95,0.05,at=(0,0.275,ROOF-0.025))
+_pillar_a = loft([(BELT-0.02,[(0.87,-0.97),(0.93,-0.97),(0.93,-0.86),(0.87,-0.86)]),(ROOF-0.05,[(0.69,-0.20),(0.75,-0.20),(0.75,-0.09),(0.69,-0.09)])])
+_pillar_b = loft([(BELT-0.02,[(0.87,0.08),(0.93,0.08),(0.93,0.18),(0.87,0.18)]),(ROOF-0.05,[(0.69,0.08),(0.75,0.08),(0.75,0.18),(0.69,0.18)])])
+_pillar_c = loft([(BELT-0.02,[(0.87,0.94),(0.93,0.94),(0.93,1.08),(0.87,1.08)]),(ROOF-0.05,[(0.69,0.62),(0.75,0.62),(0.75,0.75),(0.69,0.75)])])
 _pillars = _pillar_a | add(_pillar_b) | add(_pillar_c)
 
 # The lower body is black; over it, the white of the doors (below). The roof and its pillars are white.
@@ -87,9 +88,9 @@ _door_lines = _doors | add(_doors | mirror(x)) | mat("seam", color=(0.12,0.12,0.
 # The door windows' black frames: a strip along their bottoms at the belt; a black triangle before the front door's
 # window, under the A pillar (the door mirror on it), so that window's front edge stands upright; an upright post in
 # the rear door's window, a small fixed window behind it under the C pillar. Each leans in as the glass does.
-_window_sill = box(0.07,1.96,0.04,at=(0.865,0.05,BELT+0.01))
-_sail = loft([(BELT-0.01,[(0.84,-0.95),(0.895,-0.95),(0.895,-0.52),(0.84,-0.52)]),(1.17,[(0.785,-0.56),(0.84,-0.56),(0.84,-0.52),(0.785,-0.52)])])
-_quarter_post = loft([(BELT-0.01,[(0.84,0.76),(0.895,0.76),(0.895,0.80),(0.84,0.80)]),(1.27,[(0.745,0.76),(0.80,0.76),(0.80,0.80),(0.745,0.80)])])
+_window_sill = box(0.07,1.96,0.04,at=(0.895,0.05,BELT+0.01))
+_sail = loft([(BELT-0.01,[(0.875,-0.95),(0.93,-0.95),(0.93,-0.52),(0.875,-0.52)]),(1.17,[(0.78,-0.56),(0.835,-0.56),(0.835,-0.52),(0.78,-0.52)])])
+_quarter_post = loft([(BELT-0.01,[(0.875,0.76),(0.93,0.76),(0.93,0.80),(0.875,0.80)]),(1.27,[(0.745,0.76),(0.80,0.76),(0.80,0.80),(0.745,0.80)])])
 _frames = _window_sill | add(_sail) | add(_quarter_post)
 _window_frames = _frames | add(_frames | mirror(x)) | mat("trim", color=(0.08,0.08,0.09), roughness=0.8)
 
@@ -128,7 +129,7 @@ body = _shell | add(_doors_white) | add(_lettering) | add(_door_lines) | add(_ch
 
 # The windows: one clear, tinted volume filling the cabin between the belt and the roof, within its pillars, a part of
 # its own so the inside shows through it.
-glass = loft([(BELT,[(-0.87,-0.90),(0.87,-0.90),(0.87,1.02),(-0.87,1.02)]),(ROOF-0.04,[(-0.72,-0.15),(0.72,-0.15),(0.72,0.71),(-0.72,0.71)])]) | flat() | mat("glass", color=(0.6,0.72,0.78), alpha=0.3, metallic=0.1, roughness=0.08) | move(0,0,LIFT) | scale(SX,SL,SL)
+glass = loft([(BELT,[(-0.90,-0.90),(0.90,-0.90),(0.90,1.02),(-0.90,1.02)]),(ROOF-0.04,[(-0.72,-0.15),(0.72,-0.15),(0.72,0.71),(-0.72,0.71)])]) | flat() | mat("glass", color=(0.6,0.72,0.78), alpha=0.3, metallic=0.1, roughness=0.08) | move(0,0,LIFT) | scale(SX,SL,SL)
 
 # Inside, all of it behind the glass: a dark floor; the dashboard under the windscreen, a laptop on its stand in the middle, the steering wheel on
 # the left (the driver's side); two front seats, the cage behind them, the rear bench.
