@@ -131,9 +131,14 @@ _logo = _shield | add(_star) | add(_rim) | scale(2.4,2.4,1) | rot(atan(SLOPE)*57
 
 body = _black_body | add(_doors_white) | add(_white_top) | add(_trim) | add(_seams) | add(_chrome) | add(_plates) | add(_headlight) | add(_ambers) | add(_tails) | add(_bar) | add(_clear) | add(_reds) | add(_blues) | add(_lettering) | add(_logo) | flat() | move(0,0,LIFT) | scale(SX,SL,SL)
 
-# The windows: one dark tinted volume from the belt up to the roof, windscreen and rear window raked, the sides leaning
-# in; a part of its own, so the cabin shows dimly through it.
-glass = loft([(BELT,[(-G0,WS),(G0,WS),(G0,RW),(-G0,RW)]),(ROOFB+0.005,[(-G1,TOPF),(G1,TOPF),(G1,TOPB),(-G1,TOPB)])]) | flat() | mat("glass", color=(0.05,0.07,0.09), alpha=0.72, metallic=0.2, roughness=0.1) | move(0,0,LIFT) | scale(SX,SL,SL)
+# The windows: four flat panes, each a thin plate in one plane (no volume, so no far walls or floor to catch the
+# light through it): the windscreen and rear window raked, the sides leaning in, meeting under the pillars; dark
+# tinted, a part of their own, so the cabin shows dimly through them.
+T = 0.006
+_side_pane = loft([(BELT,[(G0-T,WS),(G0,WS),(G0,RW),(G0-T,RW)]),(ROOFB+0.005,[(G1-T,TOPF),(G1,TOPF),(G1,TOPB),(G1-T,TOPB)])])
+_windscreen = loft([(BELT,[(-G0,WS),(G0,WS),(G0,WS+T),(-G0,WS+T)]),(ROOFB+0.005,[(-G1,TOPF),(G1,TOPF),(G1,TOPF+T),(-G1,TOPF+T)])])
+_rear_pane = loft([(BELT,[(-G0,RW-T),(G0,RW-T),(G0,RW),(-G0,RW)]),(ROOFB+0.005,[(-G1,TOPB-T),(G1,TOPB-T),(G1,TOPB),(-G1,TOPB)])])
+glass = _side_pane | add(_side_pane | mirror(x)) | add(_windscreen) | add(_rear_pane) | flat() | mat("glass", color=(0.05,0.07,0.09), alpha=0.82, metallic=0.2, roughness=0.1) | move(0,0,LIFT) | scale(SX,SL,SL)
 
 # Inside: a dark floor, the dashboard under the windscreen, a laptop on a stand, the steering wheel on the left (the
 # driver's side), two front seats, the cage behind them, the rear bench.
