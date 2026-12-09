@@ -46,7 +46,8 @@ BLUE = (0.1,0.22,0.62)
 # a little to the windscreen, a straight belt, a flat boot deck, a square tail. The wheel arches cut out of it, and
 # open at the top inside between the windscreen and the rear window (the cabin's room).
 _lower = extrude2d([(FRONT,0.30),(FRONT,0.74),(FRONT+0.07,0.80),(WS,BELT),(RW,BELT),(BACK-0.07,0.90),(BACK,0.85),(BACK,0.30),(BACK-0.08,0.24),(FRONT+0.08,0.24)], -HW, HW) | rot(90,0,90)
-_arches = cyl(0.42,2.2,axis=x,segs=12,at=(0,AXLE_F,WHEEL_R)) | add(cyl(0.42,2.2,axis=x,segs=12,at=(0,AXLE_B,WHEEL_R)))
+# Centred on the wheels: the body is drawn LIFT lower than it stands, so the arches are too; a little bigger than the wheels.
+_arches = cyl(WHEEL_R+0.04,2.2,axis=x,segs=12,at=(0,AXLE_F,WHEEL_R-LIFT)) | add(cyl(WHEEL_R+0.04,2.2,axis=x,segs=12,at=(0,AXLE_B,WHEEL_R-LIFT)))
 _room = box(2*(HW-0.05), 1.90, BELT+0.1-FLOOR, at=(0,0.0,(BELT+0.1+FLOOR)/2))
 _black_body = _lower | cut(_room) | cut(_arches) | mat("paint-black", color=BLACK, metallic=0.2, roughness=0.45)
 
