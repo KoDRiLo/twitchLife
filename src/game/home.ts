@@ -112,6 +112,52 @@ const FURNITURE: { kind: FurnitureKind; storey: 0 | 1; x: [number, number]; z: [
   { kind: 'desk-chair', storey: 1, x: [10.85, 11.35], z: [8.6, 9.1], height: 0.95, facing: 'north' },
 ];
 
+/** The Home's rooms: downstairs a hall, a dressing room and a bathroom; upstairs a hall and two bedrooms. */
+export type HomeRoomName = 'downstairs-hall' | 'dressing-room' | 'bathroom' | 'upstairs-hall' | 'first-bedroom' | 'second-bedroom';
+
+/**
+ * The floor of each of the Home's rooms, likewise: on which storey, and the rectangles it covers (from west to east and
+ * north to south), out to the outer walls' inner faces and to the middle of the walls between the rooms, so the floors
+ * of two rooms meet under the wall between them. Downstairs the hall is all but the dressing room and the bathroom;
+ * upstairs, all but the two bedrooms (but its stairwell: see placeHome).
+ */
+const ROOMS: { name: HomeRoomName; storey: 0 | 1; areas: { x: [number, number]; z: [number, number] }[] }[] = [
+  { name: 'dressing-room', storey: 0, areas: [{ x: [0.25, 3.9], z: [0.25, 4.5] }] },
+  { name: 'bathroom', storey: 0, areas: [{ x: [13, 16.75], z: [0.25, 4.5] }] },
+  { name: 'downstairs-hall', storey: 0, areas: [{ x: [3.9, 13], z: [0.25, 4.5] }, { x: [0.25, 16.75], z: [4.5, 11.75] }] },
+  { name: 'first-bedroom', storey: 1, areas: [{ x: [0.25, 6.9], z: [7.8, 11.75] }] },
+  { name: 'second-bedroom', storey: 1, areas: [{ x: [6.9, 13.2], z: [7.8, 11.75] }] },
+  { name: 'upstairs-hall', storey: 1, areas: [{ x: [0.25, 16.75], z: [0.25, 7.8] }, { x: [13.2, 16.75], z: [7.8, 11.75] }] },
+];
+
+/** A rectangle on the ground (m), from west to east and north to south. */
+export interface HomeArea {
+  west: number;
+  east: number;
+  north: number;
+  south: number;
+}
+
+/** A room of the Home as placed: on which storey, and the rectangles of floor it covers (see ROOMS). */
+export interface HomeRoom {
+  name: HomeRoomName;
+  storey: 0 | 1;
+  areas: HomeArea[];
+}
+
+/** What is left of `area` round `hole`: as many as four rectangles, north and south of the hole, west and east of it. */
+function around(area: HomeArea, hole: HomeArea): HomeArea[] {
+  const [north, south] = [Math.max(area.north, hole.north), Math.min(area.south, hole.south)];
+  const [west, east] = [Math.max(area.west, hole.west), Math.min(area.east, hole.east)];
+  if (west >= east || north >= south) return [area];
+  return [
+    { ...area, south: north },
+    { ...area, north: south },
+    { west: area.west, east: west, north, south },
+    { west: east, east: area.east, north, south },
+  ].filter((piece) => piece.east - piece.west > 1e-6 && piece.south - piece.north > 1e-6);
+}
+
 /** A doorway through one of the Home's walls: from its west (or north) side to its east (or south) side, and how high. */
 export interface HomeDoorway {
   from: number;
@@ -147,7 +193,8 @@ export interface HomeFurniture {
  * The Home as placed, all in metres: its floor (the ground it stands on); the two-storey house and the one-storey garage
  * at its east end, each outside its walls from the floor to the top of its roof; the front door and the garage door
  * (from west to east along the south wall), the doorway between them (from north to south along the wall between);
- * the stairs, each step from the floor up, from the bottom one; the upper floor's height, and the stairwell in it.
+ * the stairs, each step from the floor up, from the bottom one; the upper floor's height, and the stairwell in it; the
+ * walls between its rooms, its furniture, and its rooms' floors.
  */
 export interface Home {
   floor: number;
@@ -158,9 +205,10 @@ export interface Home {
   innerDoor: HomeDoorway;
   stairs: Box[];
   upstairs: number;
-  stairwell: { west: number; east: number; north: number; south: number };
+  stairwell: HomeArea;
   partitions: HomePartition[];
   furniture: HomeFurniture[];
+  rooms: HomeRoom[];
 }
 
 const box = (west: number, east: number, north: number, south: number, bottom: number, top: number): Box => ({
@@ -200,6 +248,13 @@ export function placeHome(west: number, east: number, north: number, south: numb
     const bottom = ceiling(storey)[0];
     return { kind, box: box(west + x[0], west + x[1], north + z[0], north + z[1], bottom, bottom + height), facing };
   });
+  // Open over all the stairs and a little before them, so no one climbing them knocks their head.
+  const stairwell = { west: stairsWest - 0.3, east: stairsEast, north: stairsNorth, south: stairsNorth + stairs.width };
+  const rooms = ROOMS.map(({ name, storey, areas }): HomeRoom => {
+    const placed = areas.map(({ x, z }) => ({ west: west + x[0], east: west + x[1], north: north + z[0], south: north + z[1] }));
+    // Upstairs, no floor over the stairwell.
+    return { name, storey, areas: storey === 1 ? placed.flatMap((area) => around(area, stairwell)) : placed };
+  });
   return {
     floor,
     house: box(west, split, north, south, floor, floor + 2 * storey + roof),
@@ -211,10 +266,10 @@ export function placeHome(west: number, east: number, north: number, south: numb
       box(stairsWest + step * stairs.tread, stairsEast, stairsNorth, stairsNorth + stairs.width, floor, floor + (step + 1) * rise),
     ),
     upstairs,
-    // Open over all the stairs and a little before them, so no one climbing them knocks their head.
-    stairwell: { west: stairsWest - 0.3, east: stairsEast, north: stairsNorth, south: stairsNorth + stairs.width },
+    stairwell,
     partitions,
     furniture,
+    rooms,
   };
 }
 

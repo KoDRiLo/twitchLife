@@ -4,8 +4,9 @@ import { addHeadlightsTo } from '../headlights';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { CityLayout } from '../../game/district';
 import type { Box } from '../../game/geometry';
-import { HOME, homeParts, type Home } from '../../game/home';
-import { boxGeometry, glowMaterial, type SolidScenery } from './helpers';
+import { HOME, homeParts, type Home, type HomeRoomName } from '../../game/home';
+import { boxGeometry, glowMaterial, projectUVs, type SolidScenery } from './helpers';
+import { HOME_FLOORS } from './homeFloors';
 import { furnitureGeometry } from './homeFurniture';
 import { createPosters } from './homePosters';
 import { PALETTE } from './palette';
@@ -108,8 +109,8 @@ export function createHomes(city: CityLayout): SolidScenery {
  * The Player's Home, white and modern: a two-storey house under a flat roof, a neon line under its edge, with a
  * one-storey garage at its east end. Windows of clear glass in slim dark frames all round, big picture windows on the
  * ground floor's front; the front door standing open into the house, the garage door (see garageDoors.ts) shut or rolled up under its ceiling.
- * Inside: wooden floors, the stairs up along the north wall to the upper floor, a glass railing round the stairwell,
- * warm lights in the ceilings; the garage's concrete floor.
+ * Inside: each room floored its own way (see HOME_FLOORS), the stairs up along the north wall to the upper floor, a
+ * glass railing round the stairwell, warm lights in the ceilings; the garage's concrete floor.
  */
 function createHome(home: Home): SolidScenery {
   const { floor, house, garage, door, garageDoor, innerDoor, upstairs } = home;
@@ -215,15 +216,20 @@ function createHome(home: Home): SolidScenery {
   cuboid(trim, west - 0.04, split, upstairs - band, upstairs, north - 0.04, north + 0.001);
   cuboid(trim, west - 0.04, west + 0.001, upstairs - band, upstairs, north - 0.04, south + 0.04);
 
-  // Inside: the floors, the upper floor's slab (white under, wood on top), the stairs, the lights in the ceilings.
+  // Inside: each room's floor (see HOME_FLOORS), the upper floor's slab white under them, the garage's concrete; the
+  // stairs, the lights in the ceilings.
   const wood: THREE.BufferGeometry[] = [];
   const concrete: THREE.BufferGeometry[] = [];
   const floorPlane = (into: THREE.BufferGeometry[], x0: number, x1: number, z0: number, z1: number, y: number) =>
     into.push(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, y, (z0 + z1) / 2));
-  floorPlane(wood, west + wall, split - wall, north + wall, south - wall, floor + 0.01);
+  const roomFloors = new Map<HomeRoomName, THREE.BufferGeometry[]>();
+  for (const { name, storey, areas } of home.rooms) {
+    const planes = roomFloors.get(name) ?? [];
+    for (const area of areas) floorPlane(planes, area.west, area.east, area.north, area.south, storey === 0 ? floor + 0.01 : upstairs + 0.005);
+    roomFloors.set(name, planes);
+  }
   floorPlane(concrete, split, east - wall, north + wall, south, floor + 0.01);
   white.push(...parts.floors.map(boxGeometry));
-  for (const { center: c, halfExtents: h } of parts.floors) floorPlane(wood, c.x - h.x, c.x + h.x, c.z - h.z, c.z + h.z, c.y + h.y + 0.005);
   wood.push(...parts.stairs.map((step: Box) => boxGeometry(step)));
   const lights: THREE.BufferGeometry[] = [];
   for (const [ceiling, x0, x1] of [
@@ -309,6 +315,11 @@ function createHome(home: Home): SolidScenery {
     mesh(frames, material(COLOURS.frame, { roughness: 0.5, metalness: 0.3 })),
     panes,
     mesh(wood, material(COLOURS.floor, { roughness: 0.7 })),
+    ...[...roomFloors].map(([name, planes]) => {
+      const { texture, metres, roughness } = HOME_FLOORS[name];
+      for (const plane of planes) projectUVs(plane, metres);
+      return mesh(planes, new THREE.MeshStandardMaterial({ map: texture(), roughness }));
+    }),
     mesh(concrete, material(COLOURS.garageFloor, { roughness: 0.95 })),
     mesh([leaf, handle], material(COLOURS.door, { roughness: 0.6 })),
     mesh(metal, material(COLOURS.metal, { roughness: 0.4, metalness: 0.6 })),
