@@ -136,9 +136,9 @@ const MODELS: Record<
     back: { x: 0.425, y: 0.3, z: -0.66, radius: 0.3 },
   },
   'sedan-classic': {
-    body: { width: 1.321, bottom: 0.146, top: 0.877, back: -1.412, front: 1.427 },
-    front: { x: 0.549, y: 0.206, z: 0.835, radius: 0.206 },
-    back: { x: 0.549, y: 0.206, z: -0.774, radius: 0.206 },
+    body: { width: 1.372, bottom: 0.112, top: 0.85, back: -1.369, front: 1.361 },
+    front: { x: 0.531, y: 0.188, z: 0.82, radius: 0.188 },
+    back: { x: 0.531, y: 0.188, z: -0.771, radius: 0.188 },
   },
   'sedan-sports': {
     body: { width: 1.3, bottom: 0.15, top: 1.1, back: -1.3, front: 1.25 },
