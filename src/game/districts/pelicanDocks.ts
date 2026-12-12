@@ -152,7 +152,7 @@ export const pelicanDocks: DistrictDefinition = {
     { name: 'docks-ship', kind: 'place', label: 'Контейнеровоз', at: { col: 28.5, row: 31.5 } },
     { name: 'docks-warehouses', kind: 'place', label: 'Склади', at: { col: 6.5, row: 13.5 } },
     { name: 'docks-terminal', kind: 'place', label: 'Контейнерний термінал', at: { col: 18.5, row: 13.5 } },
-    { name: 'docks-cranes', kind: 'place', label: 'Крани', at: { col: 27.5, row: 24.5 } },
+    { name: 'docks-cranes', kind: 'place', label: 'Крани', at: { col: 27.5, row: 25 } },
     { name: 'docks-field', kind: 'place', label: 'Пустир', at: { col: 15.5, row: 3.5 } },
     // Crates strewn all over the docks in heaps of two or three, side by side (Breakable Props).
     // On the quay, along the water.

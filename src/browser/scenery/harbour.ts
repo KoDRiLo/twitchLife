@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CONTAINER_HEIGHT, CRANE, SURFACE_TOP, tileCentre, type CityLayout } from '../../game/district';
+import { CONTAINER_HEIGHT, CRANE, CRANE_BOOM, SURFACE_TOP, tileCentre, type CityLayout } from '../../game/district';
+import { DOCK_WORK } from '../../game/dockWork';
 import type { Box } from '../../game/geometry';
 import { pick, seededRandom } from '../../game/random';
 import { canvasTexture, glowMaterial, projectUVs, tinted, type SolidScenery } from './helpers';
@@ -14,15 +15,17 @@ const CONTAINER = { length: 6, width: 2.44, gapAlong: 0.12, gapOver: 0.04 };
 const WAREHOUSE_ROOF = { thickness: 0.3, overhang: 0.2 };
 const WAREHOUSE_NEON = { tube: 0.15, belowEaves: 0.6, intensity: 2 };
 /**
- * A crane's parts (m): the boom (its height, how far it reaches out over the water and back, its girders' depth and
- * how far apart they are); the cross-braces between the legs (their heights as shares of the legs'); the machine house
- * on top, the counterweight at the back of the boom and the driver's cabin under it; the warning lights.
+ * A crane's parts (m): the boom (how high it runs, how far it reaches out over the water and back over the stacks
+ * behind it, how deep its girders are: the game's CRANE_BOOM; and how thick its girders are and how far apart); the
+ * cross-braces between the legs (their heights as shares of the legs'); the machine house on top, the counterweight on
+ * the back end of the boom; the driver's cabin, out past the legs beside the boom (clear of the trolley running under
+ * it by `gap`), hung from its girder by a hanger so thick; the warning lights.
  */
-export const BOOM = { height: 24, out: 28, back: 9, depth: 1.4, girder: 0.5, apart: 1.6 };
+export const BOOM = { ...CRANE_BOOM, girder: 0.5, apart: 1.6 };
 const BRACES = [0.35, 0.7];
 const MACHINE_HOUSE = { width: 4, height: 2.4 };
 const COUNTERWEIGHT = { width: 3, height: 2.5, fromBack: 1.5 };
-const CABIN = { width: 1.8, height: 1.6, out: 4 };
+const CABIN = { width: 1.8, height: 1.6, out: 4, gap: 0.1, hanger: 0.4 };
 const CRANE_LIGHT = { radius: 0.35, intensity: 2.6 };
 
 /** The harbour's warehouses, stacks of containers and cranes, in a few draw calls. */
@@ -153,16 +156,36 @@ function cranes(city: CityLayout): SolidScenery {
     const boomUnderside = bottom + BOOM.height - BOOM.depth / 2;
     dark.push(
       new THREE.BoxGeometry(MACHINE_HOUSE.width, MACHINE_HOUSE.height, MACHINE_HOUSE.width).translate(x, bottom + height + MACHINE_HOUSE.height / 2, z),
+      // On top of the boom, clear of the trolley running under it.
       new THREE.BoxGeometry(COUNTERWEIGHT.width, COUNTERWEIGHT.height, COUNTERWEIGHT.width).translate(
         x - out * (BOOM.back - COUNTERWEIGHT.fromBack),
-        boomUnderside - COUNTERWEIGHT.height / 2,
+        bottom + BOOM.height + BOOM.depth / 2 + COUNTERWEIGHT.height / 2,
         z,
       ),
-      new THREE.BoxGeometry(CABIN.width, CABIN.height, CABIN.width).translate(x + out * CABIN.out, boomUnderside - CABIN.height / 2, z),
+    );
+    // Beside the boom, its near side clear of the trolley; the hanger over it reaching in to the girder's outer face.
+    const cabinNear = DOCK_WORK.trolley.size / 2 + CABIN.gap;
+    const girderOuter = BOOM.apart / 2 + BOOM.girder / 2;
+    dark.push(
+      new THREE.BoxGeometry(CABIN.width, CABIN.height, CABIN.width).translate(
+        x + out * CABIN.out,
+        boomUnderside - CABIN.height / 2,
+        z - cabinNear - CABIN.width / 2,
+      ),
+      new THREE.BoxGeometry(CABIN.width, CABIN.hanger, cabinNear + CABIN.width - girderOuter).translate(
+        x + out * CABIN.out,
+        boomUnderside + CABIN.hanger / 2,
+        z - (cabinNear + CABIN.width + girderOuter) / 2,
+      ),
     );
     lights.push(
       new THREE.SphereGeometry(CRANE_LIGHT.radius, 8, 6).translate(x, bottom + height + MACHINE_HOUSE.height + CRANE_LIGHT.radius, z),
       new THREE.SphereGeometry(CRANE_LIGHT.radius, 8, 6).translate(x + out * BOOM.out, bottom + BOOM.height + BOOM.depth / 2 + CRANE_LIGHT.radius, z),
+      new THREE.SphereGeometry(CRANE_LIGHT.radius, 8, 6).translate(
+        x - out * (BOOM.back - COUNTERWEIGHT.fromBack),
+        bottom + BOOM.height + BOOM.depth / 2 + COUNTERWEIGHT.height + CRANE_LIGHT.radius,
+        z,
+      ),
     );
   }
   const group = new THREE.Group();

@@ -23,6 +23,7 @@ import { createTraffic } from './traffic';
 import { hittables } from './hits';
 import { createPickups, PICKUP } from './pickups';
 import { createGarageDoors, garageDoorways } from './garageDoor';
+import { createDockWork } from './dockWork';
 
 export * from './model';
 export { PLAYER_SHAPE, RUN_SPEED, WALK_SPEED } from './player';
@@ -33,6 +34,7 @@ export { FIXTURE_SHAPES, fixtureRotation, type Fixture, type FixtureKind } from 
 export type { Vec3 } from './geometry';
 export { PICKUP } from './pickups';
 export { GARAGE_DOOR } from './garageDoor';
+export { craneWork, DOCK_WORK, stackCell, workingCranes, type CraneWorkPose, type WorkingCrane } from './dockWork';
 export { AMMO } from './pistol';
 export { TRAFFIC, DRIVING, HONKING, TRAFFIC_KINDS, type TrafficSnapshot } from './traffic';
 export type { HornTone, SirenTone } from './vehicleTypes';
@@ -234,6 +236,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   const combat = createCombat(world, player, struck);
   const pickups = createPickups(layout);
   const garageDoors = createGarageDoors(world, garageDoorways(layout));
+  const dockWork = createDockWork(world, layout);
   /** What a Pickup gives the Player, if it gives them anything: a Health Pack nothing at full Health. */
   const give = (kind: PickupKind) => {
     if (kind === 'pistol') {
@@ -369,6 +372,11 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
       );
       unheard = [];
       garageDoors.step(seat.seated() ? seat.seatPosition() : player.feet(), vehicles.map(({ body }) => body.position()));
+      // The cranes wait for anyone on foot and any Vehicle at the stack they are about to set a container on or take one off.
+      dockWork.step(
+        [...(seat.seated() ? [] : [player.feet()]), ...pedestrians.snapshot().map(({ position }) => position)],
+        [...vehicles.map(({ body }) => body.position()), ...traffic.bodies().map((body) => body.position())],
+      );
       for (const vehicle of vehicles) {
         vehicle.body.step(driving(input, vehicle));
         ram(vehicle.body);
@@ -444,6 +452,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         props: targets.props(),
         pickups: pickups.snapshot(),
         garageDoors: garageDoors.snapshot(),
+        dockWork: dockWork.snapshot(),
         pedestrians: pedestrians.snapshot(),
         traffic: traffic.snapshot(),
         look: { ...look },

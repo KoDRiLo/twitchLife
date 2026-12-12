@@ -197,6 +197,8 @@ export interface GameSnapshot {
   pickups: PickupSnapshot[];
   /** How far each garage door is open, in the order of garageDoorways: 0 shut, 1 all the way up. */
   garageDoors: number[];
+  /** How far each crane working a ship has got with its work (s), in the order of workingCranes (see craneWork). */
+  dockWork: number[];
   /** The Pedestrians about the Player. */
   pedestrians: PedestrianSnapshot[];
   /** The Vehicles in Traffic about the Player, each with its Driver. */

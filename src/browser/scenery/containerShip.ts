@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { SURFACE_TOP, type CityLayout } from '../../game/district';
+import { CRANE_BOOM, SURFACE_TOP, type CityLayout } from '../../game/district';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { craneWork, DOCK_WORK, stackCell, workingCranes, type WorkingCrane } from '../../game/dockWork';
 import type { Box } from '../../game/geometry';
 import { pick, seededRandom } from '../../game/random';
-import { onShip, SHIP, shipHalfWidthAt, type Ship } from '../../game/ship';
-import { BOOM, CORRUGATION_METRES, corrugatedTexture, craneBooms } from './harbour';
+import { hatchCells, onShip, SHIP, shipHalfWidthAt, type Ship } from '../../game/ship';
+import { CORRUGATION_METRES, corrugatedTexture, craneBooms } from './harbour';
 import { canvasTexture, glowMaterial, projectUVs, tinted, type SolidScenery } from './helpers';
 import { PALETTE } from './palette';
 
@@ -18,20 +19,25 @@ const HULL = { bottomFrom: -4, bootTop: 1, stripe: 0.35, forecastle: 2.4, outlin
 const BRIDGE_LOOK = { windows: 1.3, windowsFromTop: 2.2, wings: 3, wingThickness: 0.4, cabinDecks: 4, cabinDeckHeight: 3 };
 const FUNNEL = { width: 4.5, length: 5, height: 7, fromStern: 1.5, band: 1.2 };
 const MAST = { radius: 0.18, height: 8 };
-/**
- * Unloading by the cranes beside a ship (m, s): how long one container takes, round, and the gaps between the
- * cranes' rounds; the trolley, the cables and the spreader; how far the container hangs under the boom at the top,
- * clear of the cabin; how far behind the crane's legs it is set down on the quay.
- */
-const UNLOADING = { round: 30, stagger: 7.3, trolley: { size: 2.4, height: 1 }, cable: 0.05, spreader: 0.4, clearOfCabin: 2.2, behind: 7 };
+/** A 40-foot container as drawn: a little short of its room every way, so stacked ones show the seams between them. */
 const CONTAINER = { length: SHIP.container.length - 0.1, width: SHIP.container.width - 0.08, height: SHIP.container.height - 0.04 };
+/**
+ * An open hatch (m): its opening a little wider and longer than the cells under it, the hold under it so deep (dark,
+ * deeper than a container lowered into it goes), and the coaming round it so thick (as high as SHIP.hatch.coaming);
+ * how much of the daylight still reaches a load at the bottom of a crane's reach into the hold (a share: as dark as
+ * the hold, so a container left there is lost in the dark).
+ */
+const HATCH = { margin: 0.3, depth: 5.8, coaming: 0.3, light: 0.005 };
 
 export interface ContainerShips extends SolidScenery {
-  /** Moves the cranes' loads to the time. */
-  update(seconds: number): void;
+  /** Puts each crane working a ship where it has got to with its work (s; see craneWork), in the order of workingCranes. */
+  update(clocks: number[]): void;
 }
 
-/** The container ships moored in the City, the containers on their decks, and the cranes beside them unloading them. */
+/**
+ * The container ships moored in the City, the containers on their decks and their open hatches, and the cranes beside
+ * them at work: their trolleys, spreaders and the containers on the stacks behind them.
+ */
 export function createContainerShips(city: CityLayout, anchorModel: GLTF): ContainerShips {
   const group = new THREE.Group();
   const obstacles: THREE.Object3D[] = [];
@@ -41,7 +47,7 @@ export function createContainerShips(city: CityLayout, anchorModel: GLTF): Conta
     const parts = shipLook(ship, city);
     group.add(...parts);
     obstacles.push(...parts);
-    group.add(shipFittings(ship, city, anchorModel));
+    group.add(hatchesLook(ship), shipFittings(ship, city, anchorModel));
   }
 
   const cargo = city.solids.filter(({ kind }) => kind === 'ship-cargo').map(({ box }) => box);
@@ -54,15 +60,9 @@ export function createContainerShips(city: CityLayout, anchorModel: GLTF): Conta
     obstacles.push(mesh);
   }
 
-  const loads = city.ships.flatMap((ship) => unloading(ship, city, cargo, corrugated, random));
-  for (const load of loads) group.add(load.group);
-  return {
-    group,
-    obstacles,
-    update(seconds) {
-      for (const load of loads) load.update(seconds);
-    },
-  };
+  const work = dockWorkLook(city, corrugated);
+  group.add(work.group);
+  return { group, obstacles, update: work.update };
 }
 
 /** A stack of 40-foot containers filling a cargo box, each its own colour. */
@@ -153,10 +153,57 @@ function hullBand(ship: Ship, keel: number, bottom: number, top: number): THREE.
   return flat;
 }
 
-/** A flat face over a section of the ship at height `y`, facing up: its deck, the forecastle's top. */
-function sectionCap(points: THREE.Vector2[], y: number): THREE.BufferGeometry {
+/** A rectangle on a deck, seen from above: its middle (x, z) and half its size each way. */
+interface Opening {
+  x: number;
+  z: number;
+  halfX: number;
+  halfZ: number;
+}
+
+/** A flat face over a section of the ship at height `y`, facing up, with `openings` cut out of it: its deck, the forecastle's top. */
+function sectionCap(points: THREE.Vector2[], y: number, openings: Opening[] = []): THREE.BufferGeometry {
   // Drawn in the shape's own plane (x, -z), then laid flat facing up.
-  return new THREE.ShapeGeometry(new THREE.Shape(points.map(({ x, y: z }) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, y, 0);
+  const shape = new THREE.Shape(points.map(({ x, y: z }) => new THREE.Vector2(x, -z)));
+  for (const { x, z, halfX, halfZ } of openings) {
+    const corners = [
+      [x - halfX, z - halfZ],
+      [x + halfX, z - halfZ],
+      [x + halfX, z + halfZ],
+      [x - halfX, z + halfZ],
+    ];
+    shape.holes.push(new THREE.Path(corners.map(([cx, cz]) => new THREE.Vector2(cx!, -cz!))));
+  }
+  return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, y, 0);
+}
+
+/** The openings of a ship's open hatches, one abreast of each crane working it, over the cells of the hold. */
+function hatchOpenings(ship: Ship): Opening[] {
+  const halfX = (hatchCells(ship).length * SHIP.container.width) / 2 + HATCH.margin;
+  const halfZ = SHIP.container.length / 2 + HATCH.margin;
+  return ship.cranes.map(({ z }) => ({ x: ship.centre.x, z, halfX, halfZ }));
+}
+
+/** Down each open hatch the hold, dark, its walls seen from inside; round it the coaming, standing up from the deck. */
+function hatchesLook(ship: Ship): THREE.Group {
+  const group = new THREE.Group();
+  const openings = hatchOpenings(ship);
+  if (openings.length === 0) return group;
+  const { deck } = ship;
+  const holds = openings.map(({ x, z, halfX, halfZ }) =>
+    new THREE.BoxGeometry(halfX * 2, HATCH.depth, halfZ * 2).translate(x, deck + 0.02 - HATCH.depth / 2, z),
+  );
+  group.add(new THREE.Mesh(mergeGeometries(holds), new THREE.MeshStandardMaterial({ color: PALETTE.ship.hold, roughness: 1, side: THREE.BackSide })));
+  const { coaming: high } = SHIP.hatch;
+  const t = HATCH.coaming;
+  const coamings = openings.flatMap(({ x, z, halfX, halfZ }) => [
+    new THREE.BoxGeometry(t, high, halfZ * 2 + t * 2).translate(x - halfX - t / 2, deck + high / 2, z),
+    new THREE.BoxGeometry(t, high, halfZ * 2 + t * 2).translate(x + halfX + t / 2, deck + high / 2, z),
+    new THREE.BoxGeometry(halfX * 2, high, t).translate(x, deck + high / 2, z - halfZ - t / 2),
+    new THREE.BoxGeometry(halfX * 2, high, t).translate(x, deck + high / 2, z + halfZ + t / 2),
+  ]);
+  group.add(new THREE.Mesh(mergeGeometries(coamings), new THREE.MeshStandardMaterial({ color: PALETTE.ship.hull, roughness: 0.7, metalness: 0.2 })));
+  return group;
 }
 
 /** A prism over a section of the ship at deck level (up to `upTo` back from its tip), from `bottom` to `top`. */
@@ -177,7 +224,7 @@ function shipLook(ship: Ship, city: CityLayout): THREE.Object3D[] {
     new THREE.Mesh(hullBand(ship, keel, keel, water + HULL.bootTop), material(colours.bottom)),
     new THREE.Mesh(hullBand(ship, keel, water + HULL.bootTop, deck - HULL.stripe), material(colours.hull)),
     new THREE.Mesh(hullBand(ship, keel, deck - HULL.stripe, deck), glowMaterial(colours.stripe, 1.6)),
-    new THREE.Mesh(sectionCap(section(ship, keel, deck), deck + 0.02), material(colours.deck)),
+    new THREE.Mesh(sectionCap(section(ship, keel, deck), deck + 0.02, hatchOpenings(ship)), material(colours.deck)),
     new THREE.Mesh(deckPrism(ship, keel, deck, deck + HULL.forecastle, SHIP.forecastle), material(colours.hull)),
   ];
 
@@ -359,116 +406,117 @@ function nameTexture(lines: string[]): THREE.Texture {
 const nameMaterial = (map: THREE.Texture) =>
   new THREE.MeshStandardMaterial({ map, transparent: true, alphaTest: 0.3, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 });
 
-interface Load {
-  group: THREE.Group;
-  update(seconds: number): void;
+/** The colour of container `number` on the stacks of crane `crane`: one of `count`, always the same. */
+function containerColour(crane: number, number: number, count: number): number {
+  let h = Math.imul(number ^ 0x5bd1e995, 0x85ebca6b) ^ Math.imul(crane + 1, 0xc2b2ae35);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0x27d4eb2f);
+  h ^= h >>> 16;
+  return ((h % count) + count) % count;
 }
 
 /**
- * Each crane whose boom reaches over the ship, unloading it, one container a round: its spreader comes down onto a
- * stack on the deck, lifts the container on top, turns it to pass between the crane's legs, runs it back along the
- * boom and sets it down on the quay behind the crane; then goes back for the next. A set-down container fades from
- * the quay, and the next one from the stack takes its place there.
+ * How much of the daylight reaches a load whose top is at `top` under crane `crane`'s trolley at `x`: all of it above
+ * the coaming, less and less (by the same share each metre) the further it goes down into the dark hold.
  */
-function unloading(ship: Ship, city: CityLayout, cargo: Box[], corrugated: THREE.Texture, random: () => number): Load[] {
-  const quay = SURFACE_TOP.quay;
-  const boomUnderside = quay + BOOM.height - BOOM.depth / 2;
-  const high = boomUnderside - UNLOADING.clearOfCabin;
-  const { height } = SHIP.container;
-  const half = { length: SHIP.container.length / 2, width: SHIP.container.width / 2 };
-  const [west, east] = [ship.centre.x - ship.beam / 2, ship.centre.x + ship.beam / 2];
-  const [north, south] = [ship.centre.z - ship.length / 2, ship.centre.z + ship.length / 2];
-  /** The top of whatever stands on the deck under a container lying along the ship at (x, z). */
-  const topUnder = (x: number, z: number) =>
-    Math.max(
-      ship.deck,
-      ...cargo
-        .filter(({ center, halfExtents: h }) => Math.abs(center.x - x) < h.x + half.width && Math.abs(center.z - z) < h.z + half.length)
-        .map(({ center, halfExtents: h }) => center.y + h.y),
-    );
-
-  const cranes = craneBooms(city).filter(({ z }) => z > north + half.length && z < south - half.length);
-  return cranes.flatMap(({ x: craneX, z, out }, index) => {
-    // Somewhere over the deck within the boom's reach, where the stacks are.
-    const reach = [craneX + out * 6, craneX + out * (BOOM.out - 2)].sort((a, b) => a - b) as [number, number];
-    const from = Math.max(reach[0], west + 2);
-    const to = Math.min(reach[1], east - 2);
-    if (from >= to) return [];
-    const shipX = from + random() * (to - from);
-    const shipTop = topUnder(shipX, z);
-    const quayX = craneX - out * UNLOADING.behind;
-
-    const steel = new THREE.MeshStandardMaterial({ color: PALETTE.harbour.craneDark, roughness: 0.6 });
-    const trolley = new THREE.Mesh(new THREE.BoxGeometry(UNLOADING.trolley.size, UNLOADING.trolley.height, UNLOADING.trolley.size), steel);
-    const cable = new THREE.CylinderGeometry(UNLOADING.cable, UNLOADING.cable, 1, 4).translate(0, -0.5, 0);
-    const cables = [-0.8, 0.8].map((dz) => {
-      const mesh = new THREE.Mesh(cable, steel);
-      mesh.userData.dz = dz;
-      return mesh;
-    });
-    const spreader = new THREE.Mesh(
-      new THREE.BoxGeometry(SHIP.container.width, UNLOADING.spreader, SHIP.container.length).translate(0, UNLOADING.spreader / 2, 0),
-      new THREE.MeshStandardMaterial({ color: PALETTE.harbour.crane, roughness: 0.5, metalness: 0.4 }),
-    );
-    const boxGeometry = new THREE.BoxGeometry(CONTAINER.width, CONTAINER.height, CONTAINER.length).translate(0, -height / 2, 0);
-    projectUVs(boxGeometry, CORRUGATION_METRES);
-    const container = new THREE.Mesh(
-      boxGeometry,
-      new THREE.MeshStandardMaterial({ color: pick(random, PALETTE.harbour.containers), map: corrugated, roughness: 0.6, metalness: 0.3, transparent: true }),
-    );
-    const group = new THREE.Group();
-    group.add(trolley, ...cables, spreader, container);
-
-    const offset = index * UNLOADING.stagger;
-    return [
-      {
-        group,
-        update(seconds) {
-          const p = (((seconds + offset) % UNLOADING.round) + UNLOADING.round) % UNLOADING.round;
-          const s = (a: number, b: number) => smooth((p - a) / (b - a));
-          // Where the trolley runs along the boom, how high the spreader's underside hangs (the carried container's
-          // top), and how it is turned: along the ship, or across it to pass between the legs.
-          const trolleyX = p < 12 ? shipX : p < 18 ? lerp(shipX, quayX, s(12, 18)) : p < 27 ? quayX : lerp(quayX, shipX, s(27, 30));
-          const onDeck = shipTop + height;
-          const onQuay = quay + height;
-          const hook =
-            p < 3 ? high
-            : p < 7 ? lerp(high, onDeck, s(3, 7))
-            : p < 8 ? onDeck
-            : p < 12 ? lerp(onDeck, high, s(8, 12))
-            : p < 18 ? high
-            : p < 22 ? lerp(high, onQuay, s(18, 22))
-            : p < 23 ? onQuay
-            : p < 26 ? lerp(onQuay, high, s(23, 26))
-            : high;
-          const turn = p < 8 ? 0 : p < 12 ? s(8, 12) : p < 27 ? 1 : 1 - s(27, 30);
-
-          trolley.position.set(trolleyX, boomUnderside - UNLOADING.trolley.height / 2, z);
-          spreader.position.set(trolleyX, hook, z);
-          spreader.rotation.y = (turn * Math.PI) / 2;
-          const cableTop = boomUnderside - UNLOADING.trolley.height;
-          for (const mesh of cables) {
-            mesh.position.set(trolleyX, cableTop, z + (mesh.userData.dz as number) * (1 - turn));
-            mesh.scale.y = Math.max(0.01, cableTop - hook - UNLOADING.spreader);
-          }
-
-          // The container: waiting on the stack, carried, then set down on the quay; fading in and out.
-          const carried = p >= 8 && p < 22.5;
-          if (carried) container.position.set(trolleyX, hook, z);
-          else if (p < 8) container.position.set(shipX, onDeck, z);
-          else container.position.set(quayX, onQuay, z);
-          container.rotation.y = p < 8 ? 0 : p < 12 ? (s(8, 12) * Math.PI) / 2 : Math.PI / 2;
-          const opacity = p < 3 ? p / 3 : p < 26 ? 1 : p < 27 ? 27 - p : 0;
-          (container.material as THREE.MeshStandardMaterial).opacity = opacity;
-          container.visible = opacity > 0;
-        },
-      },
-    ];
-  });
+function lightDownHold(crane: WorkingCrane, x: number, top: number): number {
+  const half = SHIP.container.width / 2;
+  if (x < Math.min(...crane.cells) - half || x > Math.max(...crane.cells) + half) return 1;
+  const bottom = crane.deck - DOCK_WORK.intoHold;
+  const share = THREE.MathUtils.clamp((top - bottom) / (crane.deck + SHIP.hatch.coaming - bottom), 0, 1);
+  return HATCH.light ** (1 - share);
 }
 
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const smooth = (t: number) => {
-  const c = Math.min(1, Math.max(0, t));
-  return c * c * (3 - 2 * c);
-};
+/**
+ * The cranes beside the ships: each working one's trolley under its boom, the cables and the spreader hanging from it,
+ * and the containers it handles, on the stacks behind it and under its spreader (see craneWork); the others' trolleys
+ * parked between their legs, their spreaders up.
+ */
+function dockWorkLook(city: CityLayout, corrugated: THREE.Texture): { group: THREE.Group; update(clocks: number[]): void } {
+  const cranes = workingCranes(city);
+  const group = new THREE.Group();
+  const steel = new THREE.MeshStandardMaterial({ color: PALETTE.harbour.craneDark, roughness: 0.6 });
+  const yellow = new THREE.MeshStandardMaterial({ color: PALETTE.harbour.crane, roughness: 0.5, metalness: 0.4 });
+  const { trolley: trolleySize, cable, spreader: spreaderHeight } = DOCK_WORK;
+  const boomUnderside = SURFACE_TOP.quay + CRANE_BOOM.height - CRANE_BOOM.depth / 2;
+  const cableTop = boomUnderside - trolleySize.height;
+  const high = boomUnderside - DOCK_WORK.clearOfCabin;
+  const trolleyGeometry = new THREE.BoxGeometry(trolleySize.size, trolleySize.height, trolleySize.size);
+  const cableGeometry = new THREE.CylinderGeometry(cable, cable, 1, 4).translate(0, -0.5, 0);
+  const spreaderGeometry = new THREE.BoxGeometry(SHIP.container.width, spreaderHeight, SHIP.container.length).translate(0, spreaderHeight / 2, 0);
+  /** A trolley, with the cables and the spreader hanging from it; its spreader's own paint, to darken down a hold. */
+  const rig = () => {
+    const trolley = new THREE.Mesh(trolleyGeometry, steel);
+    const paint = yellow.clone();
+    const spreader = new THREE.Mesh(spreaderGeometry, paint);
+    // Hung from either end of the trolley's middle, down to the spreader, turning with it.
+    const cables = [-0.8, 0.8].map((along) => ({ along, mesh: new THREE.Mesh(cableGeometry, steel) }));
+    group.add(trolley, spreader, ...cables.map(({ mesh }) => mesh));
+    return { trolley, spreader, paint, cables };
+  };
+  /** Puts a rig's trolley at `x` along the boom of the crane at `z`, its spreader's underside at `hook`, turned `turn`. */
+  const hang = ({ trolley, spreader, paint, cables }: ReturnType<typeof rig>, x: number, z: number, hook: number, turn: number, light = 1) => {
+    trolley.position.set(x, boomUnderside - trolleySize.height / 2, z);
+    spreader.position.set(x, hook, z);
+    const angle = (turn * Math.PI) / 2;
+    spreader.rotation.y = angle;
+    paint.color.copy(yellow.color).multiplyScalar(light);
+    for (const { along, mesh } of cables) {
+      mesh.position.set(x + along * Math.sin(angle), cableTop, z + along * Math.cos(angle));
+      mesh.scale.y = Math.max(0.01, cableTop - hook - spreaderHeight);
+    }
+  };
+  const rigs = cranes.map(rig);
+  for (const site of craneBooms(city)) {
+    if (cranes.some(({ x, z }) => Math.abs(x - site.x) < 1 && Math.abs(z - site.z) < 1)) continue;
+    // Turned across, to fit between the legs.
+    hang(rig(), site.x, site.z, high, 1);
+  }
+
+  const box = new THREE.BoxGeometry(CONTAINER.width, CONTAINER.height, CONTAINER.length);
+  projectUVs(box, CORRUGATION_METRES);
+  const most = cranes.length * (DOCK_WORK.rows.length * DOCK_WORK.high + 1);
+  const containers = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ map: corrugated, roughness: 0.6, metalness: 0.3 }), Math.max(1, most));
+  containers.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  containers.count = 0;
+  // They move about, so they are never culled all together.
+  containers.frustumCulled = false;
+  group.add(containers);
+
+  const matrix = new THREE.Matrix4();
+  const turned = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  const position = new THREE.Vector3();
+  const one = new THREE.Vector3(1, 1, 1);
+  const colour = new THREE.Color();
+  const { containers: colours } = PALETTE.harbour;
+  return {
+    group,
+    update(clocks) {
+      let count = 0;
+      const place = (crane: number, number: number, x: number, y: number, z: number, turn: number, light = 1) => {
+        turned.setFromAxisAngle(up, (turn * Math.PI) / 2);
+        containers.setMatrixAt(count, matrix.compose(position.set(x, y, z), turned, one));
+        containers.setColorAt(count, colour.set(colours[containerColour(crane, number, colours.length)]!).multiplyScalar(light));
+        count++;
+      };
+      cranes.forEach((crane, index) => {
+        const pose = craneWork(crane, clocks[index] ?? 0);
+        const light = lightDownHold(crane, pose.trolley, pose.hook);
+        hang(rigs[index]!, pose.trolley, crane.z, pose.hook, pose.turn, light);
+        pose.stacks.forEach((stack, row) =>
+          stack.forEach((number, level) => {
+            const { center } = stackCell(crane, row, level);
+            place(index, number, center.x, center.y, center.z, 0);
+          }),
+        );
+        if (pose.carried !== undefined) {
+          place(index, pose.carried, pose.trolley, pose.hook - SHIP.container.height / 2, crane.z, pose.turn, light);
+        }
+      });
+      containers.count = count;
+      containers.instanceMatrix.needsUpdate = true;
+      if (containers.instanceColor) containers.instanceColor.needsUpdate = true;
+    },
+  };
+}

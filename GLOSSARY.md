@@ -41,8 +41,12 @@ The southern edge of Pelican Docks, closed off: a row of big hangars on a concre
 _Avoid_: Depot, compound, warehouse (those are Pelican Docks' own)
 
 **Container Ship**:
-A big ship moored alongside the quay in Pelican Docks, the Pelican Star of Coral Bay (its name on its sides and stern), its bow raked forward with an anchor stowed either side, its deck railed round and stacked with containers, which the cranes beside it are always unloading onto the quay. It is solid, but nobody can board it.
+A big ship moored alongside the quay in Pelican Docks, the Pelican Star of Coral Bay (its name on its sides and stern), its bow raked forward with an anchor stowed either side, its deck railed round and stacked with containers. Abreast of each Crane working it a hatch stands open, a coaming round it and the dark hold below, where the Crane lowers containers in and lifts others out. It is solid, but nobody can board it.
 _Avoid_: Boat, vessel, freighter
+
+**Crane**:
+A tall crane on the quay of Pelican Docks: four braced legs (solid), a boom reaching out over the water and back over the quay, the driver's cabin beside the boom, and a trolley running along under it with a spreader on cables. The Cranes beside the Container Ship work it without end: each takes a container off one of the three stacks behind it (up to three high), carries it out and lowers it down the open hatch, then lifts another out of the hold and sets it on another of its stacks, so a container stays on the quay a while before it goes aboard. Containers come and go only down in the dark of the hold. A Crane never lowers its spreader onto a stack while anybody, or any vehicle, is at it: it waits for them to go. Its stacks are solid. The Cranes with no ship beside them stand idle, their trolleys parked.
+_Avoid_: Gantry, hoist, STS crane
 
 **Quayside**:
 The edge of a quay (or of the Hangar Yard's concrete) along open water: a concrete wall down into the sea, dark and weedy at the waterline, coping stones along its top with a yellow line painted in from them, rubber fenders and ladders down the wall, and mooring bollards along it, solid, clear of the cranes and piers. Where a pier or a beach meets the quay there is none.

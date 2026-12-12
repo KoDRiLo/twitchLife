@@ -410,7 +410,10 @@ export function createRenderer(
       ocean.update(sinceStart);
       island.update(sinceStart);
       clubs.update(sinceStart);
-      ships.update(sinceStart);
+      ships.update(current.dockWork.map((clock, index) => {
+        const before = previous.dockWork[index] ?? clock;
+        return before + (clock - before) * alpha;
+      }));
       composer.render();
     },
   };

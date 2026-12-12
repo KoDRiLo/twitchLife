@@ -18,7 +18,7 @@ import { MANSION, mansionParts, mansionSolids, placeMansion, type Mansion, type 
 import { placePoliceStation, policeStationParts, type PoliceStation, type PoliceStationDefinition } from './policeStation';
 import { placeTownBuilding, townBuildingFootprint, townBuildingSolids, type TownBuilding, type TownBuildingDefinition } from './townBuildings';
 import { garageLevelTop, parkingGarageParts, placeParkingGarage, type ParkingGarage, type ParkingGarageDefinition } from './parkingGarage';
-import { placeShip, shipSolids, type Ship, type ShipDefinition } from './ship';
+import { cranesWorking, placeShip, shipSolids, type Ship, type ShipDefinition } from './ship';
 import { rockyShore, type Rect, type RockyShore } from './rockyShore';
 import { bollardBox, bollardFeet, BOLLARD, findQuaysides, type Quayside } from './quayside';
 import { VEHICLE_KINDS, type VehicleKind } from './vehicleTypes';
@@ -540,6 +540,11 @@ export const CHECKPOINT = {
 export const CONTAINER_HEIGHT = 2.6;
 /** A crane (m): how tall its legs stand, how thick they are, and how far in from its tile's corners. */
 export const CRANE = { height: 26, leg: 0.8, inset: 0.4 };
+/**
+ * A crane's boom (m): how high it runs over the quay, how far it reaches from the crane's middle out over the water
+ * and back over the quay, how deep its girders are.
+ */
+export const CRANE_BOOM = { height: 24, out: 28, back: 16, depth: 1.4 };
 /** One storey of a house in Palm Grove (m). */
 export const HOUSE_STOREY = 3.5;
 
@@ -905,8 +910,11 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
           ),
         ];
 
+  // The cranes' middles: those abreast of a ship work it.
+  const craneSites = tiles.flatMap((tileRow, row) => tileRow.flatMap((tile, col) => ('crane' in tile ? [{ x: toX(col + 0.5), z: toZ(row + 0.5) }] : [])));
   const ships: Ship[] = (definition.ships ?? []).map((ship) => {
-    const placed = placeShip(ship, { x: toX(ship.at.col), z: toZ(ship.at.row) }, WATER_LEVEL);
+    const moored = placeShip(ship, { x: toX(ship.at.col), z: toZ(ship.at.row) }, WATER_LEVEL);
+    const placed = { ...moored, cranes: cranesWorking(moored, craneSites, CRANE_BOOM.out) };
     // Every tile under it must be open deep water: not shallows, nor a pier, nor land.
     const [west, east] = [placed.centre.x - ship.beam / 2, placed.centre.x + ship.beam / 2];
     const [north, south] = [placed.centre.z - ship.length / 2, placed.centre.z + ship.length / 2];
