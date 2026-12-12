@@ -39,6 +39,7 @@ export { AMMO } from './pistol';
 export { TRAFFIC, DRIVING, HONKING, TRAFFIC_KINDS, type TrafficSnapshot } from './traffic';
 export type { HornTone, SirenTone } from './vehicleTypes';
 export { FLEEING as PEDESTRIAN_FLEEING, PEDESTRIAN_SHAPE, WALKING as PEDESTRIAN_WALKING, type PedestrianSnapshot, type PedestrianState } from './pedestrians';
+export { RAGDOLL_PARTS, type RagdollPart, type RagdollPose } from './ragdoll';
 
 const PLAYER_MAX_HEALTH = 100;
 /** The most Armor the Player can have: what an Armor Pickup gives. */
@@ -300,7 +301,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     if (Math.hypot(velocity.x, velocity.z) < RAMMING_SPEED) return;
     vehicle.touching(scaled(velocity, STEP_SECONDS * RAMMING_LOOKAHEAD_STEPS), RAMMING_MARGIN, (collider) => {
       const hit = struck.at(collider);
-      if (hit) struck.damage(hit, { damage: Infinity, push: velocity, byVehicle: true }, tick + 1, emit);
+      if (hit) struck.damage(hit, { damage: Infinity, push: velocity, byVehicle: true, from: vehicle.position() }, tick + 1, emit);
     });
   };
 

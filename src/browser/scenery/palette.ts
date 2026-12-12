@@ -309,6 +309,19 @@ export const PALETTE = {
     frame: '#3b4150',
     glass: '#a8ecff',
     floor: '#c8986a',
+    /**
+     * Its rooms' floors (see homeFloors.ts): the woods' shades and the gaps between their boards (the downstairs hall's
+     * oak parquet, the upstairs hall's walnut boards, the second bedroom's maple); the bathroom's tiles and their grout;
+     * the carpets in the first bedroom and the dressing room.
+     */
+    floors: {
+      oak: { shades: ['#c8986a', '#bf8c5d', '#d3a474', '#c49163', '#b9875a'], gap: '#6b4a2f' },
+      walnut: { shades: ['#6e4a33', '#64422e', '#7a5239', '#5d3e2b', '#735037'], gap: '#2b1b12' },
+      maple: { shades: ['#e2c699', '#d9bc8d', '#e8cfa6', '#d4b585', '#dfc293'], gap: '#a3845f' },
+      tiles: { light: '#f3f5f4', dark: '#86cdc7', grout: '#cfd6d6' },
+      bedroomCarpet: '#b3a2cf',
+      dressingCarpet: '#cfc5b8',
+    },
     garageFloor: '#8f9198',
     door: '#2bb8b2',
     garageDoor: '#e9ebf0',

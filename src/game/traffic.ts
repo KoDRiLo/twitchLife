@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { angleBetween } from './angles';
+import { PAST_LIMBS } from './collisionGroups';
 import type { GroundPoint, WorldLayout } from './district';
 import type { Quat, Vec3 } from './geometry';
 import { STEP_SECONDS, type GameEvent } from './model';
@@ -169,7 +170,7 @@ export function createTraffic(world: RAPIER.World, layout: WorldLayout, options:
   /** How high the road is at `point`: the top of whatever solid is highest there (a Bridge's deck over the water). */
   const roadHeight = (point: GroundPoint) => {
     const ray = new RAPIER.Ray({ x: point.x, y: 60, z: point.z }, { x: 0, y: -1, z: 0 });
-    const hit = world.castRay(ray, 120, true);
+    const hit = world.castRay(ray, 120, true, undefined, PAST_LIMBS);
     if (hit) return 60 - hit.timeOfImpact;
     // Before the world's first step its queries know nothing yet: ask the solids themselves.
     let nearest = Infinity;

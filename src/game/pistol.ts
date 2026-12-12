@@ -1,4 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
+import { PAST_LIMBS } from './collisionGroups';
 import { along, cross, scaled, unit, type Vec3 } from './geometry';
 import { STEP_SECONDS, type GameEvent, type PistolSnapshot } from './model';
 import { hitEvent, type Hittables } from './hits';
@@ -61,7 +62,7 @@ export function createPistol(world: RAPIER.World, hittables: Hittables, random: 
         });
       }
 
-      const hit = world.castRayAndGetNormal(new RAPIER.Ray(from, direction), RANGE, true);
+      const hit = world.castRayAndGetNormal(new RAPIER.Ray(from, direction), RANGE, true, undefined, PAST_LIMBS);
       const impact = hit && { point: along(from, direction, hit.timeOfImpact), normal: { ...hit.normal } };
       const struck = hit ? hittables.at(hit.collider) : undefined;
       emit({ type: 'shot', tick, from, direction, ...(impact && { impact }), ...struck });

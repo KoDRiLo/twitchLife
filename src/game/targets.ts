@@ -39,12 +39,13 @@ const STRIKE_INSET = 0.1;
 
 /**
  * A blow to a target: the damage it does and how hard (m/s) it pushes the target, or what is left of it, away; and
- * whether it is a Vehicle driven into it (only that breaks a lamp post).
+ * whether it is a Vehicle driven into it (only that breaks a lamp post), from where (the Vehicle's middle).
  */
 export interface Blow {
   damage: number;
   push: Vec3;
   byVehicle?: boolean;
+  from?: Vec3;
 }
 
 /** What a target is: a Target Dummy, a Breakable Prop of some kind, or a street lamp. */

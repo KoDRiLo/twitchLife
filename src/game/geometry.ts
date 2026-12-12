@@ -31,6 +31,22 @@ export function rotate(q: Quat, v: Vec3): Vec3 {
   };
 }
 
+/** The rotation by `angle` (rad) about the unit `axis`, turning anticlockwise as seen from where it points. */
+export function aboutAxis(axis: Vec3, angle: number): Quat {
+  const s = Math.sin(angle / 2);
+  return { x: axis.x * s, y: axis.y * s, z: axis.z * s, w: Math.cos(angle / 2) };
+}
+
+/** The rotation `b` and then `a` (the product a·b of the two unit quaternions). */
+export function compose(a: Quat, b: Quat): Quat {
+  return {
+    x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+    y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+    z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+    w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+  };
+}
+
 /** Distance between two points on the ground plane (ignoring height). */
 export const groundDistance = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.z - b.z);
 

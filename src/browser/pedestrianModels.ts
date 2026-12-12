@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { lerpAngle } from '../game/angles';
-import { PEDESTRIAN_FLEEING, PEDESTRIAN_WALKING, type GameEvent, type PedestrianSnapshot } from '../game/game';
+import { PEDESTRIAN_FLEEING, PEDESTRIAN_WALKING, type GameEvent, type PedestrianSnapshot, type RagdollPart, type RagdollPose } from '../game/game';
 import { childNamed } from './assets';
 import { bonePosition } from './bindPose';
 import { COLLAR_TOP_HEIGHT, dress, KNEE, type OutfitStyle } from './outfit';
@@ -83,15 +83,56 @@ const FLINCH = { pace: 0.6, strength: 0.6, rise: 0.12, fall: 0.35 };
 /** How fast a fall fades in (s). */
 const FALL_FADE = 0.15;
 const WALK_ANIMATION_SPEED = 0.975;
+/**
+ * Thrown by Ramming, a Pedestrian's figure lies as its limp body does (see ragdoll.ts): each of these bones turned as
+ * its part of the body is turned from the T-pose (a bone between two parts by its `share` of the way from the one to
+ * the other: the spine from the pelvis to the chest, the neck from the chest to the head), the pelvis where the hips
+ * are; the bones not here (clavicles aside, which keep to the chest as in the T-pose) keep the pose of the move it was
+ * in. It eases out of that move into the body's pose over LIMP_BLEND seconds.
+ */
+const LIMP_BONES: readonly { bone: string; part: RagdollPart; towards?: RagdollPart; share?: number }[] = [
+  { bone: 'pelvis', part: 'pelvis' },
+  { bone: 'spine_01', part: 'pelvis', towards: 'chest', share: 1 / 3 },
+  { bone: 'spine_02', part: 'pelvis', towards: 'chest', share: 2 / 3 },
+  { bone: 'spine_03', part: 'chest' },
+  { bone: 'neck_01', part: 'chest', towards: 'head', share: 0.5 },
+  { bone: 'Head', part: 'head' },
+  { bone: 'clavicle_l', part: 'chest' },
+  { bone: 'upperarm_l', part: 'upperArmLeft' },
+  { bone: 'lowerarm_l', part: 'forearmLeft' },
+  { bone: 'clavicle_r', part: 'chest' },
+  { bone: 'upperarm_r', part: 'upperArmRight' },
+  { bone: 'lowerarm_r', part: 'forearmRight' },
+  { bone: 'thigh_l', part: 'thighLeft' },
+  { bone: 'calf_l', part: 'shinLeft' },
+  { bone: 'thigh_r', part: 'thighRight' },
+  { bone: 'calf_r', part: 'shinRight' },
+];
+const LIMP_BLEND = 0.12;
+/** How far the figure's middle is above its feet (m): thrown, the figure is kept there over its hips, for its bounds. */
+const FIGURE_MIDDLE = 0.9;
 /** How fast a Pedestrian blends between standing and walking (1/s); below this speed (m/s) it stands. */
 const BLEND_RATE = 6;
 const STANDING_SPEED = 0.2;
 
-/** One body dressed in one cut of clothes, to copy for each Pedestrian: its figure, and its moves fitted to it. */
+/**
+ * One body dressed in one cut of clothes, to copy for each Pedestrian: its figure, its moves fitted to it, and how
+ * each of LIMP_BONES is turned in the T-pose, the figure standing at the origin facing -Z.
+ */
 interface Template {
   figure: THREE.Object3D;
   clips: Map<string, THREE.AnimationClip>;
   stride: number;
+  rest: Map<string, THREE.Quaternion>;
+}
+
+/** Thrown: its bones, how they were posed when it was thrown, and how long ago that was (s). */
+interface Limp {
+  bones: { bone: THREE.Bone; rest: THREE.Quaternion; from: THREE.Quaternion; part: RagdollPart; towards?: RagdollPart; share?: number }[];
+  /** The pelvis bone, and where it was (in its parent's space). */
+  pelvis: THREE.Bone;
+  pelvisFrom: THREE.Vector3;
+  since: number;
 }
 
 interface PedestrianView {
@@ -103,8 +144,10 @@ interface PedestrianView {
   hit: THREE.AnimationAction;
   death: THREE.AnimationAction;
   stride: number;
-  /** It has fallen: only the fall plays, held at its end. */
+  /** It has fallen: only the fall plays, held at its end; or, thrown, it lies limp. */
   down: boolean;
+  limp?: Limp;
+  template: Template;
   /** Seconds since its last flinch began, while it flinches. */
   flinch?: number;
   /** How much of each it does now, blending towards what it does: walking, running (the rest of 1 is standing). */
@@ -150,7 +193,11 @@ export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
       putOnShoes(body);
       dress(body, style, headHeight(figure, sex) / maleHead);
       const { clips, stride } = fittedClips(moves, figure);
-      templates.set(`${sex} ${legs}`, { figure, clips, stride });
+      figure.updateMatrixWorld(true);
+      const rest = new Map(
+        LIMP_BONES.map(({ bone }) => [bone, childNamed(figure, bone, 'A Pedestrian model').getWorldQuaternion(new THREE.Quaternion())]),
+      );
+      templates.set(`${sex} ${legs}`, { figure, clips, stride, rest });
     }
   }
 
@@ -220,7 +267,7 @@ export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
     }
     hit.setEffectiveTimeScale(FLINCH.pace);
     hit.setEffectiveWeight(0);
-    return { object, mixer, walk, idle, run, hit, death, stride: template.stride, walking: 1, running: 0, down: false, materials };
+    return { object, mixer, walk, idle, run, hit, death, stride: template.stride, walking: 1, running: 0, down: false, materials, template };
   };
 
   const views = new Map<number, PedestrianView>();
@@ -251,19 +298,78 @@ export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
     view.death.reset().setEffectiveWeight(1).fadeIn(FALL_FADE).play();
   };
 
+  /** Thrown: its moves stop where they are (every bone keeping its pose), and from now on its body poses it. */
+  const goLimp = (view: PedestrianView) => {
+    const figure = view.object.children[0]!;
+    const posed = new Map<THREE.Object3D, THREE.Quaternion>();
+    figure.traverse((node) => posed.set(node, node.quaternion.clone()));
+    const pelvis = childNamed(figure, 'pelvis', 'A Pedestrian model') as THREE.Bone;
+    const pelvisFrom = pelvis.position.clone();
+    // Stopped, the mixer puts each bone back as it was before it moved it: posed again as the move had it.
+    view.mixer.stopAllAction();
+    for (const [node, quaternion] of posed) node.quaternion.copy(quaternion);
+    pelvis.position.copy(pelvisFrom);
+    view.down = true;
+    view.flinch = undefined;
+    view.limp = {
+      bones: LIMP_BONES.map(({ bone, ...rest }) => {
+        const found = childNamed(figure, bone, 'A Pedestrian model') as THREE.Bone;
+        return { bone: found, rest: view.template.rest.get(bone)!, from: found.quaternion.clone(), ...rest };
+      }),
+      pelvis,
+      pelvisFrom,
+      since: 0,
+    };
+  };
+
+  const turnA = new THREE.Quaternion();
+  const turnB = new THREE.Quaternion();
+  const wanted = new THREE.Quaternion();
+  const parentTurn = new THREE.Quaternion();
+  const hips = new THREE.Vector3();
+  const hipsBefore = new THREE.Vector3();
+  const local = new THREE.Vector3();
+
+  /** Where `part` of the body is turned, `alpha` of the way from `last` to `pose`. */
+  const partTurn = (into: THREE.Quaternion, last: RagdollPose, pose: RagdollPose, part: RagdollPart, alpha: number) => {
+    const { x, y, z, w } = last[part].rotation;
+    const now = pose[part].rotation;
+    return into.set(x, y, z, w).slerp(turnB.set(now.x, now.y, now.z, now.w), alpha);
+  };
+
+  /** Poses a thrown Pedestrian's figure on its body, `alpha` of the way from `last` to `pose`, `seconds` on. */
+  const lie = (view: PedestrianView, last: RagdollPose, pose: RagdollPose, alpha: number, seconds: number) => {
+    const limp = view.limp!;
+    limp.since += seconds;
+    const blend = THREE.MathUtils.smoothstep(limp.since, 0, LIMP_BLEND);
+    const before = last.pelvis.position;
+    const now = pose.pelvis.position;
+    hips.lerpVectors(hipsBefore.set(before.x, before.y, before.z), local.set(now.x, now.y, now.z), alpha);
+    view.object.position.set(hips.x, hips.y - FIGURE_MIDDLE, hips.z);
+    view.object.rotation.y = 0;
+    for (const { bone, rest, from, part, towards, share } of limp.bones) {
+      partTurn(turnA, last, pose, part, alpha);
+      if (towards) turnA.slerp(partTurn(wanted, last, pose, towards, alpha), share ?? 0.5);
+      wanted.copy(turnA).multiply(rest);
+      bone.parent!.getWorldQuaternion(parentTurn);
+      bone.quaternion.copy(from).slerp(parentTurn.invert().multiply(wanted), blend);
+      if (bone === limp.pelvis) {
+        bone.parent!.updateWorldMatrix(true, false);
+        bone.position.lerpVectors(limp.pelvisFrom, bone.parent!.worldToLocal(local.copy(hips)), blend);
+      }
+    }
+  };
+
   return {
     object: group,
 
-    /** A hit makes a Pedestrian flinch, over its walk or stand; knocked down, it falls. */
+    /** A hit makes a Pedestrian flinch, over its walk or stand (knocked down, it falls or lies limp: see `update`). */
     handle(events: GameEvent[]) {
       for (const event of events) {
-        const view = event.type === 'pedestrian-hit' || event.type === 'pedestrian-knocked-down' ? views.get(event.pedestrian) : undefined;
+        const view = event.type === 'pedestrian-hit' ? views.get(event.pedestrian) : undefined;
         if (!view || view.down) continue;
-        if (event.type === 'pedestrian-knocked-down') fall(view);
-        else {
-          view.hit.reset().setEffectiveTimeScale(FLINCH.pace).play();
-          view.flinch = 0;
-        }
+        view.hit.reset().setEffectiveTimeScale(FLINCH.pace).play();
+        view.flinch = 0;
       }
     },
 
@@ -282,7 +388,12 @@ export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
         view.object.position.lerpVectors(from.set(last.position.x, last.position.y, last.position.z), to, alpha);
         view.object.rotation.y = lerpAngle(last.facing, pedestrian.facing, alpha);
 
-        // Down already when first seen (it fell out of sight, say): it falls now.
+        // Thrown, it lies as its body does; knocked down otherwise (or down already when first seen), it falls.
+        if (pedestrian.ragdoll) {
+          if (!view.limp) goLimp(view);
+          lie(view, last.ragdoll ?? pedestrian.ragdoll, pedestrian.ragdoll, alpha, seconds);
+          continue;
+        }
         if (pedestrian.state === 'down') fall(view);
         if (view.down) {
           view.mixer.update(seconds);

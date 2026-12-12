@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { angleBetween } from './angles';
+import { PAST_LIMBS, WALKER_GROUPS } from './collisionGroups';
 import { SURFACE_TOP, type CityLayout, type DistrictLayout, type WorldLayout } from './district';
 import { tileCentre, tileKindAt } from './district';
 import type { Vec3 } from './geometry';
@@ -7,6 +8,7 @@ import type { HittablePedestrians } from './hits';
 import { GRAVITY, STEP_SECONDS, type GameEvent, type Look } from './model';
 import type { Blow } from './targets';
 import { clamp } from './numbers';
+import { createRagdoll, type Ragdoll, type RagdollPose } from './ragdoll';
 import { seededRandom } from './random';
 
 /**
@@ -56,8 +58,19 @@ const PUSHED = { reach: 0.15, least: 1.5, more: 1 };
  * the sidewalk within `vehicle` metres of it, or a slow one pushes it; it runs until it is `safe` metres from the Player.
  */
 export const FLEEING = { shot: 25, hit: 10, vehicle: 6, safe: 40, speed: 5 };
+/**
+ * Ramming throws a Pedestrian, limp (see ragdoll.ts): it flies on along the Vehicle's way `carry` times as fast as the
+ * Vehicle went, rising at `rise` of that (at most `highest` m/s), tumbling backwards over its swept-away legs at
+ * `tumble` rad/s for each m/s (at most `fastest`); struck off the Vehicle's middle (`edge` metres out or more counts as
+ * its corner), it flies out that side by `aside` of the speed, and spins round at `turn` rad/s for each m/s.
+ */
+export const THROW = { carry: 1, rise: 0.2, highest: 4, tumble: 0.35, fastest: 8, edge: 1, aside: 0.3, turn: 0.25 };
 /** How far above its feet and below its head a blow aims at a Pedestrian (m). */
 const STRIKE_INSET = 0.1;
+/** How far its hips' middle is above the ground it lies on, thrown (m): the pelvis's thickness, about. */
+const HIPS_LYING = 0.12;
+/** The height a Pedestrian lying knocked down is looked at, over the ground under it (m). */
+const LYING_HEIGHT = 0.3;
 
 /** How far across a road a crossing may reach, in tiles (a road is two tiles wide). */
 const CROSSING_TILES = 4;
@@ -152,13 +165,15 @@ export type PedestrianState = 'walking' | 'standing' | 'fleeing' | 'reeling' | '
 export interface PedestrianSnapshot {
   /** Its own number, never reused: the same one from when it appears until it goes. */
   id: number;
-  /** Where its feet are. */
+  /** Where its feet are; thrown, the ground under its hips (in the air while it flies). */
   position: Vec3;
   /** The way it faces (rad; 0 faces -Z, positive turns left). */
   facing: number;
   state: PedestrianState;
   /** How fast it is going over the ground (m/s). */
   speed: number;
+  /** Thrown by Ramming: where each part of its limp body is. */
+  ragdoll?: RagdollPose;
 }
 
 interface Pedestrian {
@@ -186,6 +201,8 @@ interface Pedestrian {
   shove: { x: number; z: number };
   /** Knocked down: for how long it has lain. */
   down?: number;
+  /** Thrown by Ramming: its limp body, in place of its upright one. */
+  ragdoll?: Ragdoll;
   /** Running from the Player. */
   fleeing: boolean;
 }
@@ -220,7 +237,7 @@ export function outOfSight(world: RAPIER.World, point: Vec3, { feet, look, colli
   const target = { x: point.x, y: point.y + height, z: point.z };
   const length = Math.hypot(target.x - eye.x, target.y - eye.y, target.z - eye.z);
   const direction = { x: (target.x - eye.x) / length, y: (target.y - eye.y) / length, z: (target.z - eye.z) / length };
-  return world.castRay(new RAPIER.Ray(eye, direction), length, true, undefined, undefined, collider, itself) !== null;
+  return world.castRay(new RAPIER.Ray(eye, direction), length, true, undefined, PAST_LIMBS, collider, itself) !== null;
 }
 
 /** The Pedestrians about the Player: they appear out of the Player's sight, walk the sidewalks, and go far away. */
@@ -235,12 +252,16 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
   let nextId = 1;
 
   const feetOf = (pedestrian: Pedestrian): Vec3 => {
+    if (pedestrian.ragdoll) {
+      const hips = pedestrian.ragdoll.hips();
+      return { x: hips.x, y: hips.y - HIPS_LYING, z: hips.z };
+    }
     const centre = pedestrian.body.translation();
     return { x: centre.x, y: centre.y - PEDESTRIAN_SHAPE.feetToCentre, z: centre.z };
   };
   const between = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.z - b.z);
 
-  const unseen = (point: Vec3, onlooker: Onlooker) => outOfSight(world, point, onlooker);
+  const unseen = (point: Vec3, onlooker: Onlooker, height?: number) => outOfSight(world, point, onlooker, height);
 
   /** Puts a new Pedestrian on a corner of the sidewalks that the Player cannot see, if one is free. */
   const appear = (onlooker: Onlooker) => {
@@ -257,7 +278,10 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
       if (world.intersectionWithShape(centre, { x: 0, y: 0, z: 0, w: 1 }, shape)) continue;
       if (pedestrians.some((other) => between(feetOf(other), node.position) < PEDESTRIAN_SHAPE.radius * 2 + SPAWN_GAP)) continue;
       const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(centre.x, centre.y, centre.z));
-      const collider = world.createCollider(RAPIER.ColliderDesc.capsule(PEDESTRIAN_SHAPE.halfHeight, PEDESTRIAN_SHAPE.radius), body);
+      const collider = world.createCollider(
+        RAPIER.ColliderDesc.capsule(PEDESTRIAN_SHAPE.halfHeight, PEDESTRIAN_SHAPE.radius).setCollisionGroups(WALKER_GROUPS),
+        body,
+      );
       const way = node.next[Math.floor(random() * node.next.length)]!;
       const to = nodes[way.node]!.position;
       pedestrians.push({
@@ -284,6 +308,7 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
   };
 
   const go = (pedestrian: Pedestrian) => {
+    pedestrian.ragdoll?.remove();
     world.removeRigidBody(pedestrian.body);
     pedestrians.splice(pedestrians.indexOf(pedestrian), 1);
   };
@@ -375,11 +400,16 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
 
     pedestrian.fall = pedestrian.grounded ? 0 : pedestrian.fall + GRAVITY * STEP_SECONDS;
     const { shove } = pedestrian;
-    controller.computeColliderMovement(pedestrian.collider, {
-      x: (wanted.x + shove.x) * STEP_SECONDS,
-      y: pedestrian.fall * STEP_SECONDS,
-      z: (wanted.z + shove.z) * STEP_SECONDS,
-    });
+    controller.computeColliderMovement(
+      pedestrian.collider,
+      {
+        x: (wanted.x + shove.x) * STEP_SECONDS,
+        y: pedestrian.fall * STEP_SECONDS,
+        z: (wanted.z + shove.z) * STEP_SECONDS,
+      },
+      undefined,
+      PAST_LIMBS,
+    );
     const settled = Math.exp(-HIT.settle * STEP_SECONDS);
     shove.x *= settled;
     shove.z *= settled;
@@ -410,26 +440,57 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
   const pushedAside = (pedestrian: Pedestrian, away: Vec3) => {
     const centre = pedestrian.body.translation();
     const room = new RAPIER.Capsule(PEDESTRIAN_SHAPE.halfHeight, PEDESTRIAN_SHAPE.radius + PUSHED.reach);
-    world.intersectionsWithShape(centre, { x: 0, y: 0, z: 0, w: 1 }, room, (collider) => {
-      const body = collider.parent();
-      if (!body?.isDynamic()) return true;
-      const from = body.translation();
-      const velocity = body.linvel();
-      const [dx, dz] = [centre.x - from.x, centre.z - from.z];
-      const length = Math.hypot(dx, dz) || 1;
-      const speed = Math.max(PUSHED.least, Math.hypot(velocity.x, velocity.z) + PUSHED.more);
-      pedestrian.shove = { x: (dx / length) * speed, z: (dz / length) * speed };
-      scare(pedestrian, away);
-      return false;
-    });
+    world.intersectionsWithShape(
+      centre,
+      { x: 0, y: 0, z: 0, w: 1 },
+      room,
+      (collider) => {
+        const body = collider.parent();
+        if (!body?.isDynamic()) return true;
+        const from = body.translation();
+        const velocity = body.linvel();
+        const [dx, dz] = [centre.x - from.x, centre.z - from.z];
+        const length = Math.hypot(dx, dz) || 1;
+        const speed = Math.max(PUSHED.least, Math.hypot(velocity.x, velocity.z) + PUSHED.more);
+        pedestrian.shove = { x: (dx / length) * speed, z: (dz / length) * speed };
+        scare(pedestrian, away);
+        return false;
+      },
+      undefined,
+      PAST_LIMBS,
+    );
   };
 
   const byCollider = (collider: RAPIER.Collider) =>
     pedestrians.find((pedestrian) => pedestrian.collider.handle === collider.handle && pedestrian.down === undefined);
   const byId = (id: number) => pedestrians.find((pedestrian) => pedestrian.id === id && pedestrian.down === undefined);
 
-  /** Knocks `pedestrian` down along `push`: it falls facing back the way the blow came, and lies there. */
-  const knockDown = (pedestrian: Pedestrian, push: Vec3, tick: number, emit: (event: GameEvent) => void) => {
+  /** The limp body of a Pedestrian standing at `feet`, facing `facing`, thrown by a Vehicle's `blow` (see THROW). */
+  const thrown = (feet: Vec3, facing: number, { push, from }: Blow) => {
+    const speed = Math.hypot(push.x, push.z);
+    const ahead = speed > 0 ? { x: push.x / speed, y: 0, z: push.z / speed } : { x: -Math.sin(facing), y: 0, z: -Math.cos(facing) };
+    // Right of its way (yaw 0 faces -Z, whose right is +X): the line it tumbles over about, too.
+    const right = { x: -ahead.z, y: 0, z: ahead.x };
+    // Struck off the Vehicle's middle: towards its right corner (+1) or its left (-1).
+    const off = from ? clamp(((feet.x - from.x) * right.x + (feet.z - from.z) * right.z) / THROW.edge, -1, 1) : 0;
+    const velocity = {
+      x: push.x * THROW.carry + right.x * off * THROW.aside * speed,
+      y: push.y + Math.min(THROW.highest, THROW.rise * speed),
+      z: push.z * THROW.carry + right.z * off * THROW.aside * speed,
+    };
+    // Over backwards, the legs swept on ahead of the rest; struck by a corner, spun round away from the Vehicle's middle.
+    const tumble = Math.min(THROW.fastest, THROW.tumble * speed);
+    const spin = { x: right.x * tumble, y: -off * THROW.turn * speed, z: right.z * tumble };
+    return createRagdoll(world, feet, facing, velocity, spin);
+  };
+
+  /**
+   * Knocks `pedestrian` down by `blow`: a Vehicle's throws it, limp (see THROW); any other fells it where it stands,
+   * facing back the way the blow came. Then it lies there.
+   */
+  const knockDown = (pedestrian: Pedestrian, blow: Blow, tick: number, emit: (event: GameEvent) => void) => {
+    const { push } = blow;
+    const feet = feetOf(pedestrian);
     pedestrian.health = 0;
     pedestrian.down = 0;
     pedestrian.reeling = 0;
@@ -437,7 +498,8 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
     pedestrian.shove = { x: 0, z: 0 };
     pedestrian.speed = 0;
     pedestrian.collider.setEnabled(false);
-    if (Math.hypot(push.x, push.z) > 0) pedestrian.facing = Math.atan2(push.x, push.z);
+    if (blow.byVehicle) pedestrian.ragdoll = thrown(feet, pedestrian.facing, blow);
+    else if (Math.hypot(push.x, push.z) > 0) pedestrian.facing = Math.atan2(push.x, push.z);
     emit({ type: 'pedestrian-knocked-down', tick, pedestrian: pedestrian.id, push: { ...push } });
   };
 
@@ -453,7 +515,7 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
       const pedestrian = byId(id);
       if (!pedestrian) return;
       pedestrian.health -= blow.damage;
-      if (pedestrian.health <= 0) return knockDown(pedestrian, blow.push, tick, emit);
+      if (pedestrian.health <= 0) return knockDown(pedestrian, blow, tick, emit);
       pedestrian.reeling = HIT.reel;
       pedestrian.shove = { x: blow.push.x * HIT.shove, z: blow.push.z * HIT.shove };
     },
@@ -478,7 +540,8 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
         if (between(feet, onlooker.feet) > PEDESTRIANS.gone) go(pedestrian);
         else if (pedestrian.down !== undefined) {
           pedestrian.down += STEP_SECONDS;
-          const forgotten = between(feet, onlooker.feet) >= HIT.outOfSight && unseen(feet, onlooker);
+          pedestrian.ragdoll?.step(STEP_SECONDS);
+          const forgotten = between(feet, onlooker.feet) >= HIT.outOfSight && unseen(feet, onlooker, LYING_HEIGHT);
           if (pedestrian.down >= HIT.lies || forgotten) go(pedestrian);
         }
       }
@@ -530,6 +593,7 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
                   ? 'standing'
                   : 'walking',
         speed: pedestrian.speed,
+        ...(pedestrian.ragdoll && { ragdoll: pedestrian.ragdoll.pose() }),
       }));
     },
   };

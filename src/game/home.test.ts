@@ -241,6 +241,37 @@ describe("The Home's rooms", () => {
     }
   });
 
+  it("each storey's rooms floor the whole inside of the house, none over another, but for the stairwell upstairs", () => {
+    const { wall } = HOME;
+    const within = { west: west + wall, east: split - wall, north: north + wall, south: south - wall };
+    type Area = typeof within;
+    const size = ({ west: w, east: e, north: n, south: s }: Area) => Math.max(0, e - w) * Math.max(0, s - n);
+    const common = (a: Area, b: Area) => ({ west: Math.max(a.west, b.west), east: Math.min(a.east, b.east), north: Math.max(a.north, b.north), south: Math.min(a.south, b.south) });
+    for (const storey of [0, 1] as const) {
+      const areas = home!.rooms.filter((room) => room.storey === storey).flatMap(({ areas }) => areas);
+      for (const area of areas) expect(size(common(area, within))).toBeCloseTo(size(area));
+      areas.forEach((a, i) => areas.slice(i + 1).forEach((b) => expect(size(common(a, b))).toBeCloseTo(0)));
+      const open = storey === 1 ? size(common(home!.stairwell, within)) : 0;
+      expect(areas.reduce((sum, area) => sum + size(area), 0)).toBeCloseTo(size(within) - open);
+      if (storey === 1) for (const area of areas) expect(size(common(area, home!.stairwell))).toBeCloseTo(0);
+    }
+  });
+
+  it('each piece of furniture stands in a room on its storey: the fittings in the bathroom, the beds in the bedrooms', () => {
+    const roomOf = ({ box }: (typeof furniture)[number]) => {
+      const storey = Math.abs(box.center.y - box.halfExtents.y - home!.floor) < 0.05 ? 0 : 1;
+      const { x, z } = box.center;
+      return home!.rooms.filter((room) => room.storey === storey && room.areas.some((a) => x > a.west && x < a.east && z > a.north && z < a.south)).map(({ name }) => name);
+    };
+    for (const piece of furniture) expect(roomOf(piece), piece.kind).toHaveLength(1);
+    const expected: Record<string, string> = {
+      shower: 'bathroom', toilet: 'bathroom', sink: 'bathroom', 'laundry-basket': 'dressing-room', billiards: 'upstairs-hall',
+      bar: 'upstairs-hall', 'tv-stand': 'upstairs-hall', 'double-bed': 'first-bedroom', nightstand: 'first-bedroom',
+      'single-bed': 'second-bedroom', desk: 'second-bedroom', 'desk-chair': 'second-bedroom',
+    };
+    for (const piece of furniture.filter(({ kind }) => kind in expected)) expect(roomOf(piece), piece.kind).toEqual([expected[piece.kind]]);
+  });
+
   it('the Player walks from the hall through its doorway into the bathroom', async () => {
     const bathroom = home!.partitions.find(({ name }) => name === 'bathroom-front')!;
     const [doorway] = bathroom.doors;

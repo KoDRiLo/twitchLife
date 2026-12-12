@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { angleBetween } from './angles';
+import { PAST_LIMBS, WALKER_GROUPS } from './collisionGroups';
 import type { Vec3 } from './geometry';
 import { STEP_SECONDS, GRAVITY, type InputFrame } from './model';
 import { clamp } from './numbers';
@@ -65,7 +66,10 @@ export function createPlayerBody(world: RAPIER.World, start: Vec3): PlayerBody {
   const body = world.createRigidBody(
     RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(start.x, start.y + PLAYER_SHAPE.feetToCentre, start.z),
   );
-  const collider = world.createCollider(RAPIER.ColliderDesc.capsule(PLAYER_SHAPE.halfHeight, PLAYER_SHAPE.radius), body);
+  const collider = world.createCollider(
+    RAPIER.ColliderDesc.capsule(PLAYER_SHAPE.halfHeight, PLAYER_SHAPE.radius).setCollisionGroups(WALKER_GROUPS),
+    body,
+  );
   const controller = world.createCharacterController(CONTROLLER_SKIN);
   controller.enableSnapToGround(SNAP_TO_GROUND_DISTANCE);
   controller.enableAutostep(MAX_STEP_HEIGHT, MIN_STEP_WIDTH, false);
@@ -113,11 +117,16 @@ export function createPlayerBody(world: RAPIER.World, start: Vec3): PlayerBody {
       }
 
       const wantedRise = velocity.y * STEP_SECONDS;
-      controller.computeColliderMovement(collider, {
-        x: velocity.x * STEP_SECONDS,
-        y: wantedRise,
-        z: velocity.z * STEP_SECONDS,
-      });
+      controller.computeColliderMovement(
+        collider,
+        {
+          x: velocity.x * STEP_SECONDS,
+          y: wantedRise,
+          z: velocity.z * STEP_SECONDS,
+        },
+        undefined,
+        PAST_LIMBS,
+      );
       const moved = controller.computedMovement();
       // Bumped into something overhead: the jump is over.
       if (wantedRise > 0 && moved.y < wantedRise / 2) velocity.y = 0;
@@ -169,7 +178,7 @@ export function createPlayerBody(world: RAPIER.World, start: Vec3): PlayerBody {
       const length = Math.hypot(offset.x, offset.y, offset.z);
       if (length === 0) return to;
       const direction = { x: offset.x / length, y: offset.y / length, z: offset.z / length };
-      const hit = world.castRay(new RAPIER.Ray(from, direction), length + margin, true, undefined, undefined, collider);
+      const hit = world.castRay(new RAPIER.Ray(from, direction), length + margin, true, undefined, PAST_LIMBS, collider);
       if (!hit) return to;
       const reach = Math.max(0, hit.timeOfImpact - margin);
       return { x: from.x + direction.x * reach, y: from.y + direction.y * reach, z: from.z + direction.z * reach };
@@ -181,7 +190,7 @@ export function createPlayerBody(world: RAPIER.World, start: Vec3): PlayerBody {
         1 + STAND_SEARCH_DEPTH,
         true,
         undefined,
-        undefined,
+        PAST_LIMBS,
         collider,
         ignoring,
       );
@@ -193,7 +202,7 @@ export function createPlayerBody(world: RAPIER.World, start: Vec3): PlayerBody {
         { x: 0, y: 0, z: 0, w: 1 },
         new RAPIER.Capsule(PLAYER_SHAPE.halfHeight, PLAYER_SHAPE.radius),
         undefined,
-        undefined,
+        PAST_LIMBS,
         collider,
         ignoring,
       );

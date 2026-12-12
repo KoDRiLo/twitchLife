@@ -213,7 +213,7 @@ _Avoid_: Shield, vest (that is how it looks), defence
 ## Vehicles
 
 **Pedestrian**:
-A person the game moves about the City on foot: they wander the sidewalks of its town Districts, crossing roads at junctions, a dozen or so about the Player at a time (half as many at night), coming and going out of the Player's sight. The Player's hits and bullets wear their Health down, Ramming knocks them down at once; knocked down, they lie there a while and are gone. Never fights back.
+A person the game moves about the City on foot: they wander the sidewalks of its town Districts, crossing roads at junctions, a dozen or so about the Player at a time (half as many at night), coming and going out of the Player's sight. The Player's hits and bullets wear their Health down until they fall where they stand; Ramming knocks them down at once, throwing them limp along the Vehicle's way. Knocked down, they lie there a while and are gone. Never fights back.
 _Avoid_: NPC, ped, civilian, passer-by, bystander
 
 **Fleeing**:
@@ -296,7 +296,7 @@ Anything on a Landmark that Fists and Pistol hits wear down and break: a Target 
 _Avoid_: Enemy, hittable
 
 **Ramming**:
-Driving the Vehicle into a Target or a Pedestrian at speed: it breaks the Target (knocks a Target Dummy down, destroys a Breakable Prop) or knocks the Pedestrian down at once, and drives on. Slower, the Vehicle just bumps into it.
+Driving the Vehicle into a Target or a Pedestrian at speed: it breaks the Target (knocks a Target Dummy down, destroys a Breakable Prop) or knocks the Pedestrian down at once, and drives on. The Pedestrian is thrown on along the Vehicle's way, faster and further the faster it went, limp: it tumbles, and lies where it comes to rest; once it lies still, Vehicles drive over it. Slower, the Vehicle just bumps into it (a Pedestrian is pushed aside).
 _Avoid_: Crash, collision
 
 **Breakable Prop**:

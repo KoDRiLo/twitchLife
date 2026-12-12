@@ -1,4 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
+import { PAST_LIMBS } from './collisionGroups';
 import { along, groundDistance, scaled, unit, type Vec3 } from './geometry';
 import { STEP_SECONDS, type CombatSnapshot, type ComboStep, type GameEvent } from './model';
 import type { PlayerBody } from './player';
@@ -60,7 +61,7 @@ export function createFists(world: RAPIER.World, player: PlayerBody, hittables: 
       length,
       true,
       undefined,
-      undefined,
+      PAST_LIMBS,
       player.collider, // looking past the Player's own body
     );
     if (!hit || hit.collider.handle !== collider.handle) return undefined;
