@@ -91,12 +91,12 @@ describe('Armor', () => {
   });
 });
 
-describe('The Armor Pickup in the City', () => {
-  it('lies by the Police Station\'s entrance, on the path up to its doors', () => {
+describe('Armor Pickups in the City', () => {
+  it('one lies by the Police Station\'s entrance, on the path up to its doors; the other in the Gun Shop', () => {
     const city = buildCity(coralBay);
     const armors = city.landmarks.filter(({ kind, pickup }) => kind === 'pickup' && pickup === 'armor');
-    expect(armors).toHaveLength(1);
-    const { position } = armors[0]!;
+    expect(armors.map(({ name }) => name).sort()).toEqual(['gun-shop-armor', 'police-armor']);
+    const { position } = armors.find(({ name }) => name === 'police-armor')!;
     const { path, building } = city.policeStations[0]!;
     expect(position.x).toBeGreaterThan(path.west);
     expect(position.x).toBeLessThan(path.east);

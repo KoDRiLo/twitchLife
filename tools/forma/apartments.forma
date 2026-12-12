@@ -1,0 +1,112 @@
+# The apartments, a Town Building of five storeys (src/game/townBuildings.ts, TOWN_BUILDINGS): 12 square, its ground
+# storey 4 high, the four over it 3.2 each (its roof at 16.8), a parapet 1 high round the roof; standing on z=0,
+# centred on x and y, its front towards -y (the GLB comes out Y-up, the front towards +Z). Metres, Z-up.
+# The game tints "wall" and "accent" for each building, and lights some of the "glass" panes after dark.
+G = 4.0
+S = 3.2
+TOP = 16.8
+
+# The window openings, cut 0.3 into the walls: three a storey on either side, four at the back, and at the front a
+# balcony door and a window behind each of the two balconies of every storey over the ground one. Downstairs, the
+# entrance in the middle of the front and two windows either side of it, two on either side, three at the back.
+_side_holes = box(1.4, 0.6, 1.6) | array(3, (3.6, 0, 0)) | array(4, (0, 0, S)) | move(-3.6, 0, G + 1.7)
+_back_holes = box(1.3, 0.6, 1.6) | array(4, (2.8, 0, 0)) | array(4, (0, 0, S)) | move(-4.2, 0, G + 1.7)
+_door_holes = box(1.8, 0.6, 2.4) | array(2, (8, 0, 0)) | array(4, (0, 0, S)) | move(-4, 0, G + 1.25)
+_front_win_holes = box(1.0, 0.6, 1.5) | array(2, (3.6, 0, 0)) | array(4, (0, 0, S)) | move(-1.8, 0, G + 1.75)
+_ground_front = box(1.4, 0.6, 1.8) | array(2, (2.2, 0, 0)) | move(-5.1, 0, 1.9) | add(box(1.4, 0.6, 1.8) | array(2, (2.2, 0, 0)) | move(2.9, 0, 1.9)) | add(box(2.0, 1.2, 2.7) | move(0, 0, 1.35))
+_ground_side = box(1.4, 0.6, 1.8) | array(2, (5.0, 0, 0)) | move(-2.5, 0, 1.9)
+_ground_back = box(1.3, 0.6, 1.8) | array(3, (3.6, 0, 0)) | move(-3.6, 0, 1.9)
+walls = box(12, 12, TOP) | align_z0(0)
+  | cut(_door_holes | move(0, -6, 0)) | cut(_front_win_holes | move(0, -6, 0)) | cut(_ground_front | move(0, -6, 0))
+  | cut(_back_holes | rot(0, 0, 180) | move(0, 6, 0)) | cut(_ground_back | rot(0, 0, 180) | move(0, 6, 0))
+  | cut(_side_holes | rot(0, 0, 90) | move(6, 0, 0)) | cut(_ground_side | rot(0, 0, 90) | move(6, 0, 0))
+  | cut(_side_holes | rot(0, 0, -90) | move(-6, 0, 0)) | cut(_ground_side | rot(0, 0, -90) | move(-6, 0, 0))
+  | mat("wall", color=(0.96, 0.78, 0.72), roughness=0.85)
+
+# A stone plinth round its foot, but under the entrance; a band of trim over the ground storey and at every storey
+# line; a cornice under the parapet; the parapet with its cap; the roof's covering.
+_ring = box(12.3, 12.3, 0.3) | cut(box(11.9, 11.9, 1))
+plinth = box(12.12, 12.12, 0.55) | align_z0(0) | cut(box(11.9, 11.9, 2)) | cut(box(2.1, 2, 2) | move(0, -6, 0)) | mat("stone", color=(0.58, 0.56, 0.55), roughness=0.9)
+bands = box(12.2, 12.2, 0.3) | cut(box(11.9, 11.9, 1)) | align_z0(G - 0.3) | add(box(12.1, 12.1, 0.12) | cut(box(11.9, 11.9, 1)) | align_z0(G + S - 0.12) | array(3, (0, 0, S))) | mat("trim", color=(0.97, 0.96, 0.93), roughness=0.7)
+cornice = _ring | align_z0(TOP - 0.3) | mat("accent", color=(0.33, 0.68, 0.7), roughness=0.75)
+parapet = box(12, 12, 1.0) | cut(box(11.6, 11.6, 3)) | align_z0(TOP) | mat("wall", color=(0.96, 0.78, 0.72), roughness=0.85)
+parapet_cap = box(12.16, 12.16, 0.1) | cut(box(11.5, 11.5, 3)) | align_z0(TOP + 1.0) | mat("trim", color=(0.97, 0.96, 0.93), roughness=0.7)
+roofing = box(11.62, 11.62, 0.06) | align_z0(TOP) | mat("roofing", color=(0.42, 0.42, 0.45), roughness=0.95)
+# A band of the accent colour up the middle of the front, from the canopy to the cornice, between the balconies.
+pilaster = box(1.0, 0.16, TOP - G - 0.3) | align_z0(G) | move(0, -6.04, 0) | mat("accent", color=(0.33, 0.68, 0.7), roughness=0.75)
+
+# Glass in the openings, 0.2 in from the wall's face; a white frame round each pane, a sill under each window.
+def pane(w=1.4, h=1.6) = box(w, 0.02, h) | move(0, 0.2, 0)
+def frame(w=1.4, h=1.6) = box(w, 0.06, h) | cut(box(w - 0.12, 1, h - 0.12)) | add(box(0.06, 0.06, h - 0.1)) | move(0, 0.16, 0)
+def sill(w=1.4, h=1.6) = box(w + 0.3, 0.3, 0.08) | move(0, 0, -h / 2 - 0.04)
+_side_glass = pane(1.4, 1.6) | array(3, (3.6, 0, 0)) | array(4, (0, 0, S)) | move(-3.6, 0, G + 1.7)
+_side_frames = frame(1.4, 1.6) | array(3, (3.6, 0, 0)) | array(4, (0, 0, S)) | move(-3.6, 0, G + 1.7)
+_side_sills = sill(1.4, 1.6) | array(3, (3.6, 0, 0)) | array(4, (0, 0, S)) | move(-3.6, 0, G + 1.7)
+_back_glass = pane(1.3, 1.6) | array(4, (2.8, 0, 0)) | array(4, (0, 0, S)) | move(-4.2, 0, G + 1.7)
+_back_frames = frame(1.3, 1.6) | array(4, (2.8, 0, 0)) | array(4, (0, 0, S)) | move(-4.2, 0, G + 1.7)
+_back_sills = sill(1.3, 1.6) | array(4, (2.8, 0, 0)) | array(4, (0, 0, S)) | move(-4.2, 0, G + 1.7)
+_ground_side_glass = pane(1.4, 1.8) | array(2, (5.0, 0, 0)) | move(-2.5, 0, 1.9)
+_ground_side_frames = frame(1.4, 1.8) | array(2, (5.0, 0, 0)) | move(-2.5, 0, 1.9)
+_ground_back_glass = pane(1.3, 1.8) | array(3, (3.6, 0, 0)) | move(-3.6, 0, 1.9)
+_ground_back_frames = frame(1.3, 1.8) | array(3, (3.6, 0, 0)) | move(-3.6, 0, 1.9)
+_front_glass = pane(1.8, 2.4) | array(2, (8, 0, 0)) | array(4, (0, 0, S)) | move(-4, 0, G + 1.25) | add(pane(1.0, 1.5) | array(2, (3.6, 0, 0)) | array(4, (0, 0, S)) | move(-1.8, 0, G + 1.75)) | add(pane(1.4, 1.8) | array(2, (2.2, 0, 0)) | move(-5.1, 0, 1.9)) | add(pane(1.4, 1.8) | array(2, (2.2, 0, 0)) | move(2.9, 0, 1.9))
+_front_frames = frame(1.8, 2.4) | array(2, (8, 0, 0)) | array(4, (0, 0, S)) | move(-4, 0, G + 1.25) | add(frame(1.0, 1.5) | array(2, (3.6, 0, 0)) | array(4, (0, 0, S)) | move(-1.8, 0, G + 1.75)) | add(frame(1.4, 1.8) | array(2, (2.2, 0, 0)) | move(-5.1, 0, 1.9)) | add(frame(1.4, 1.8) | array(2, (2.2, 0, 0)) | move(2.9, 0, 1.9))
+_front_sills = sill(1.4, 1.8) | array(2, (2.2, 0, 0)) | move(-5.1, 0, 1.9) | add(sill(1.4, 1.8) | array(2, (2.2, 0, 0)) | move(2.9, 0, 1.9))
+glass = _front_glass | move(0, -6, 0)
+  | add(_back_glass | add(_ground_back_glass) | rot(0, 0, 180) | move(0, 6, 0))
+  | add(_side_glass | add(_ground_side_glass) | rot(0, 0, 90) | move(6, 0, 0))
+  | add(_side_glass | add(_ground_side_glass) | rot(0, 0, -90) | move(-6, 0, 0))
+  | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+frames = _front_frames | move(0, -6, 0)
+  | add(_back_frames | add(_ground_back_frames) | rot(0, 0, 180) | move(0, 6, 0))
+  | add(_side_frames | add(_ground_side_frames) | rot(0, 0, 90) | move(6, 0, 0))
+  | add(_side_frames | add(_ground_side_frames) | rot(0, 0, -90) | move(-6, 0, 0))
+  | mat("frame", color=(0.98, 0.98, 0.98), roughness=0.5)
+sills = _front_sills | move(0, -6, 0)
+  | add(_back_sills | rot(0, 0, 180) | move(0, 6, 0))
+  | add(_side_sills | rot(0, 0, 90) | move(6, 0, 0))
+  | add(_side_sills | rot(0, 0, -90) | move(-6, 0, 0))
+  | mat("trim", color=(0.97, 0.96, 0.93), roughness=0.7)
+
+# The balconies: a slab 4.8 wide reaching 1.4 out of the front, a low wall of the accent colour round it and a white
+# rail on posts over that.
+_slab = box(4.8, 1.4, 0.18) | move(0, -0.7, -0.09)
+_wall = box(4.8, 0.1, 0.75) | align_z0(0) | move(0, -1.35, 0) | add(box(0.1, 1.4, 0.75) | align_z0(0) | move(-2.35, -0.7, 0)) | add(box(0.1, 1.4, 0.75) | align_z0(0) | move(2.35, -0.7, 0))
+_rail = box(4.86, 0.07, 0.06) | align_z0(1.02) | move(0, -1.35, 0) | add(box(0.07, 1.4, 0.06) | align_z0(1.01) | move(-2.4, -0.7, 0)) | add(box(0.07, 1.4, 0.06) | align_z0(1.01) | move(2.4, -0.7, 0))
+_posts = box(0.05, 0.05, 0.3) | align_z0(0.75) | move(-2.35, -1.35, 0) | array(5, (1.175, 0, 0))
+balcony_slabs = _slab | array(2, (6, 0, 0)) | array(4, (0, 0, S)) | move(-3, -6, G + 0.05) | mat("trim", color=(0.97, 0.96, 0.93), roughness=0.7)
+balcony_walls = _wall | array(2, (6, 0, 0)) | array(4, (0, 0, S)) | move(-3, -6, G + 0.05) | mat("accent", color=(0.33, 0.68, 0.7), roughness=0.75)
+balcony_rails = _rail | add(_posts) | array(2, (6, 0, 0)) | array(4, (0, 0, S)) | move(-3, -6, G + 0.05) | mat("metal", color=(0.92, 0.93, 0.94), metallic=0.6, roughness=0.35)
+
+# The entrance: glass double doors in a dark frame, recessed under a canopy with a fascia of the accent colour, a lamp
+# either side and the house's number over the doors; a step of granite before them.
+entrance_doors = box(1.9, 0.04, 2.55) | align_z0(0) | move(0, -5.42, 0) | mat("door-glass", color=(0.42, 0.56, 0.62), metallic=0.3, roughness=0.08)
+entrance_frame = box(2.0, 0.08, 2.7) | align_z0(0) | cut(box(1.84, 1, 2.48) | align_z0(0)) | add(box(0.06, 0.08, 2.5) | align_z0(0)) | move(0, -5.46, 0)
+  | add(box(0.05, 0.06, 0.9) | align_z0(0.85) | move(-0.15, -5.52, 0)) | add(box(0.05, 0.06, 0.9) | align_z0(0.85) | move(0.15, -5.52, 0))
+  | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+canopy = box(3.4, 1.8, 0.2) | align_z0(2.9) | move(0, -6.9, 0) | mat("trim", color=(0.97, 0.96, 0.93), roughness=0.7)
+canopy_fascia = box(3.5, 0.12, 0.36) | align_z0(2.86) | move(0, -7.8, 0) | add(box(0.12, 1.8, 0.36) | align_z0(2.86) | move(-1.75, -6.9, 0)) | add(box(0.12, 1.8, 0.36) | align_z0(2.86) | move(1.75, -6.9, 0)) | mat("accent", color=(0.33, 0.68, 0.7), roughness=0.75)
+canopy_light = box(2.6, 0.5, 0.03) | align_z0(2.88) | move(0, -6.9, 0) | mat("lamp", color=(1, 0.95, 0.82), emissive=(1, 0.86, 0.6))
+wall_lamps = box(0.2, 0.16, 0.36) | align_z0(1.9) | move(-1.35, -6.08, 0) | add(box(0.2, 0.16, 0.36) | align_z0(1.9) | move(1.35, -6.08, 0)) | mat("lamp", color=(1, 0.95, 0.82), emissive=(1, 0.86, 0.6))
+house_number_plate = box(0.7, 0.05, 0.36) | align_z0(3.25) | move(0, -6.03, 0) | mat("trim", color=(0.97, 0.96, 0.93), roughness=0.7)
+house_number = text3d("27", height=0.26, depth=0.03) | rot(90, 0, 0) | move(0, -6.06, 3.3) | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+step = box(2.6, 0.9, 0.12) | align_z0(0) | move(0, -6.45, 0) | mat("granite", color=(0.4, 0.4, 0.43), roughness=0.4)
+
+# Air conditioners on the side walls under some windows, each with its fan's grille.
+_ac = box(0.36, 0.8, 0.55) | bevel(vertical, 0.03) | mat("ac", color=(0.84, 0.85, 0.86), metallic=0.2, roughness=0.5)
+inst(_ac, at=[(6.18, -3.6, G + 0.55), (6.18, 3.6, G + S + 0.55), (6.18, 0, G + 3 * S + 0.55), (-6.18, 0, G + 0.55), (-6.18, -3.6, G + 2 * S + 0.55), (-6.18, 3.6, G + 3 * S + 0.55)], name="air_conditioners")
+_fan = cyl(0.2, 0.02, segs=20, axis=x) | mat("fan", color=(0.18, 0.19, 0.21), roughness=0.6)
+inst(_fan, at=[(6.37, -3.6, G + 0.55), (6.37, 3.6, G + S + 0.55), (6.37, 0, G + 3 * S + 0.55), (-6.37, 0, G + 0.55), (-6.37, -3.6, G + 2 * S + 0.55), (-6.37, 3.6, G + 3 * S + 0.55)], name="ac_fans")
+
+# On the roof: the stair housing with its door, a water tank on legs, air conditioners and two aerials.
+stair_house = box(3.2, 3.6, 2.7) | align_z0(TOP) | move(3.4, 2.8, 0) | mat("wall", color=(0.96, 0.78, 0.72), roughness=0.85)
+stair_house_cap = box(3.4, 3.8, 0.12) | align_z0(TOP + 2.7) | move(3.4, 2.8, 0) | mat("trim", color=(0.97, 0.96, 0.93), roughness=0.7)
+stair_house_door = box(0.95, 0.06, 2.1) | align_z0(TOP + 0.06) | move(3.4, 0.98, 0) | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+tank = cyl(1.0, 1.7, segs=28) | align_z0(TOP + 1.2) | add(cyl(1.05, 0.1, segs=28) | align_z0(TOP + 2.9)) | mat("tank", color=(0.78, 0.8, 0.82), metallic=0.5, roughness=0.4)
+tank_legs = box(0.12, 0.12, 1.2) | align_z0(TOP) | move(-0.6, -0.6, 0) | array(2, (1.2, 0, 0)) | array(2, (0, 1.2, 0)) | move(-3.2, 2.6, 0) | add(box(1.5, 1.5, 0.1) | align_z0(TOP + 1.1) | move(-3.2, 2.6, 0)) | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+_roof_ac = box(1.2, 0.9, 0.8) | align_z0(TOP) | bevel(vertical, 0.04) | mat("ac", color=(0.84, 0.85, 0.86), metallic=0.2, roughness=0.5)
+inst(_roof_ac, at=[(-3.5, -2.6, 0), (-1.8, -2.6, 0), (0.6, 3.6, 0)], name="roof_ac")
+_roof_fan = cyl(0.3, 0.03, segs=20) | align_z0(TOP + 0.8) | mat("fan", color=(0.18, 0.19, 0.21), roughness=0.6)
+inst(_roof_fan, at=[(-3.5, -2.6, 0), (-1.8, -2.6, 0), (0.6, 3.6, 0)], name="roof_fans")
+_aerial = cyl(0.03, 3.2, segs=8) | align_z0(TOP) | add(box(1.4, 0.04, 0.04) | align_z0(TOP + 2.4)) | add(box(1.0, 0.04, 0.04) | align_z0(TOP + 2.8)) | add(box(0.6, 0.04, 0.04) | align_z0(TOP + 3.15)) | mat("metal", color=(0.92, 0.93, 0.94), metallic=0.6, roughness=0.35)
+inst(_aerial, at=[(-4.6, -4.4, 0), (1.2, -1.0, 0)], rot=[(0, 0, 20), (0, 0, -35)], name="aerials")

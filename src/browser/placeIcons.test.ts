@@ -16,6 +16,7 @@ describe('Place icons', () => {
     expect(placeIcon('heights-bridge')).toBe(placeIcon('grove-little-bridge'));
     expect(placeIcon('pier')).toBe(placeIcon('docks-pier'));
     expect(placeIcon('heights-hospital')).not.toBe(placeIcon('beach-hotel'));
+    expect(placeIcon('heights-hospital')).not.toBe(placeIcon('pharmacy'));
     expect(placeIcon('home')).not.toBe(placeIcon('grove-houses'));
   });
 });

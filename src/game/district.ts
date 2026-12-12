@@ -16,6 +16,7 @@ import { homeSolids, placeHome, type Home, type HomeDefinition } from './home';
 import { clubSolids, placeClub, type Club, type ClubDefinition } from './club';
 import { MANSION, mansionParts, mansionSolids, placeMansion, type Mansion, type MansionDefinition } from './mansion';
 import { placePoliceStation, policeStationParts, type PoliceStation, type PoliceStationDefinition } from './policeStation';
+import { placeTownBuilding, townBuildingFootprint, townBuildingSolids, type TownBuilding, type TownBuildingDefinition } from './townBuildings';
 import { garageLevelTop, parkingGarageParts, placeParkingGarage, type ParkingGarage, type ParkingGarageDefinition } from './parkingGarage';
 import { placeShip, shipSolids, type Ship, type ShipDefinition } from './ship';
 import { rockyShore, type Rect, type RockyShore } from './rockyShore';
@@ -92,6 +93,7 @@ export type SolidKind =
   | 'mansion'
   | 'hedge'
   | 'police-station'
+  | 'town-building'
   | 'parking-garage'
   | 'pier-railing'
   | 'bollard'
@@ -150,6 +152,8 @@ export interface DistrictDefinition {
   mansion?: MansionDefinition;
   /** A Police Station on a whole block of open ground (see POLICE_STATION). */
   policeStation?: PoliceStationDefinition;
+  /** Town Buildings, each on whole tiles of open ground, as big as its design's footprint (see TOWN_BUILDINGS). */
+  townBuildings?: TownBuildingDefinition[];
   /** A Parking Garage over its parking lot (see PARKING_GARAGE). */
   parkingGarage?: ParkingGarageDefinition;
   /**
@@ -361,6 +365,8 @@ export interface WorldLayout {
   mansions: Mansion[];
   /** The Police Station, if there is one here (see policeStationParts). */
   policeStations: PoliceStation[];
+  /** The Town Buildings, a Shop on the ground floor of some (see townBuildingSolids). */
+  townBuildings: TownBuilding[];
   /** The Parking Garages (see parkingGarageParts). */
   parkingGarages: ParkingGarage[];
   /** Every bay painted on an open parking lot (see PARKING_BAY): its middle, the way a Vehicle parked in it faces. */
@@ -728,6 +734,7 @@ export function buildCity(definition: CityDefinition): CityLayout {
     clubs: districts.flatMap(({ clubs }) => clubs),
     mansions: districts.flatMap(({ mansions }) => mansions),
     policeStations: districts.flatMap(({ policeStations }) => policeStations),
+    townBuildings: districts.flatMap(({ townBuildings }) => townBuildings),
     parkingGarages: districts.flatMap(({ parkingGarages }) => parkingGarages),
     parkingBays: districts.flatMap(({ parkingBays }) => parkingBays),
     bounds: {
@@ -933,6 +940,8 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     const { building, fence } = policeStationParts(station);
     solids.push(...building.map((box): Solid => ({ kind: 'police-station', box })), ...fence.map((box): Solid => ({ kind: 'metal-fence', box })));
   }
+  const townBuildings = (definition.townBuildings ?? []).map((town, index) => placeDistrictTownBuilding(town, index, tiles, { toX, toZ }, fail));
+  solids.push(...townBuildings.flatMap(townBuildingSolids).map((box): Solid => ({ kind: 'town-building', box })));
   const parkingGarages = definition.parkingGarage ? [placeDistrictParkingGarage(definition.parkingGarage, tiles, { toX, toZ }, fail)] : [];
   solids.push(...parkingGarages.flatMap(parkingGarageSolids));
   const parkingBays = (definition.parkingBays ?? []).flatMap((row, index) => placeParkingBays(row, index, tiles, { toX, toZ }, fail));
@@ -1037,6 +1046,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     clubs,
     mansions,
     policeStations,
+    townBuildings,
     parkingGarages,
     parkingBays,
     grid: {
@@ -1055,6 +1065,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     ...solids.filter(({ kind }) => kind === 'terrace-steps' || kind === 'hospital-canopy').map(({ box }) => box),
     ...homes.flatMap(({ house, garage }) => [house, garage]),
     ...clubs.map(({ building }) => building),
+    ...townBuildings.map(({ building }) => building),
     // Nothing of the street's stands in a Police Station's grounds.
     ...policeStations.map(({ grounds: { west, east, north, south } }) => ({
       center: { x: (west + east) / 2, y: 0, z: (north + south) / 2 },
@@ -1250,8 +1261,8 @@ function placeHospital(
 }
 
 /**
- * Where a building (`what`, the Home or the Club) stands on its tiles, from `from` to `to`: whole ones inside the
- * District, of open dry ground off the road, all at one height; its sides (m) and that height.
+ * Where a building (`what`: the Home, the Club, a Town Building) stands on its tiles, from `from` to `to`: whole ones
+ * inside the District, of open dry ground off the road, all at one height; its sides (m) and that height.
  */
 function openGround(
   what: string,
@@ -1281,6 +1292,23 @@ function openGround(
 function placeDistrictHome(definition: HomeDefinition, tiles: Tile[][], at: { toX: (col: number) => number; toZ: (row: number) => number }, fail: (problem: string) => never): Home {
   const { west, east, north, south, floor } = openGround('Home', definition, tiles, at, fail);
   return placeHome(west, east, north, south, floor);
+}
+
+/** A Town Building on its tiles (see openGround), as big as its design's footprint turned to its facing. */
+function placeDistrictTownBuilding(
+  definition: TownBuildingDefinition,
+  index: number,
+  tiles: Tile[][],
+  at: { toX: (col: number) => number; toZ: (row: number) => number },
+  fail: (problem: string) => never,
+): TownBuilding {
+  const what = `Town Building ${index} (${definition.design})`;
+  const { west, east, north, south, floor } = openGround(what, definition, tiles, at, fail);
+  const footprint = townBuildingFootprint(definition.design, definition.facing);
+  if (Math.abs(east - west - footprint.x) > EPSILON || Math.abs(south - north - footprint.z) > EPSILON) {
+    fail(`the ${what} must stand on ${footprint.x} × ${footprint.z} m facing ${definition.facing}`);
+  }
+  return placeTownBuilding(definition.design, definition.facing, west, east, north, south, floor);
 }
 
 /** The Club on its tiles (see openGround). */

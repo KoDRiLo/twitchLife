@@ -365,6 +365,8 @@ describe('District', () => {
     expect(labels).toEqual({
       home: 'Дім',
       club: 'Клуб «Фламінго»',
+      pharmacy: 'Аптека',
+      'gun-shop': 'Магазин зброї',
       pier: 'Пірс',
       'beach-hotel': 'Пляжний готель',
       park: 'Парк',

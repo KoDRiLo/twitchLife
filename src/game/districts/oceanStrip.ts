@@ -7,7 +7,9 @@ import type { DistrictDefinition } from '../district';
  * deck and its open roof deck.
  *
  * Tiles: . road, - sidewalk, p park, = promenade, s beach, P pier, ~ shallow water, W deep water,
- * 1-9 building (digit × 4 m tall), M the Mall, L parking lot. The Player's Home stands in the top row of blocks, and the Club «Flamingo» beside it.
+ * M the Mall, L parking lot. The Player's Home stands in the top row of blocks, and the Club «Flamingo» beside it; a
+ * Town Building in the middle of each other block: the Pharmacy across the road from the Home, the Gun Shop west of
+ * it, the beach hotel by the promenade.
  */
 export const oceanStrip: DistrictDefinition = {
   name: 'Ocean Strip',
@@ -16,26 +18,26 @@ export const oceanStrip: DistrictDefinition = {
     '........................................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '........................................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..------------..----..----..----------..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..-MMMMMMMMMM-..-34-..-55-..----------..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..-MMMMMMMMMM-..-24-..-66-..----------..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '..-MMMMMMMMMM-..----..----..----------..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '..-MMMMMMMMMM-..----..----..----------..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..-MMMMMMMMMM-..----..----..----------..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..-MMMMMMMMMM-..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..-MMMMMMMMMM-..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..-MMMMMMMMMM-..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..-MMMMMMMMMM-..-65-..-33-..-78-..-99-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..------------..-75-..-22-..-87-..-99-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '..-MMMMMMMMMM-..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '..------------..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..------------..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '........................................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '........................................=sssPPPPPPWWWWWWWWWWWWWWWWWWWW',
     '..LLLLLLLLLLLL..----..----..----..pppp..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..LLLLLLLLLLLL..-24-..-54-..-33-..pppp..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..LLLLLLLLLLLL..-23-..-65-..-44-..pppp..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '..LLLLLLLLLLLL..----..----..----..pppp..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '..LLLLLLLLLLLL..----..----..----..pppp..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..LLLLLLLLLLLL..----..----..----..pppp..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..LLLLLLLLLLLL..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..LLLLLLLLLLLL..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..LLLLLLLLLLLL..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..LLLLLLLLLLLL..-43-..-22-..-65-..-35-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..LLLLLLLLLLLL..-34-..-22-..-56-..-34-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '..LLLLLLLLLLLL..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '..LLLLLLLLLLLL..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..LLLLLLLLLLLL..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '........................................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '........................................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
@@ -43,6 +45,21 @@ export const oceanStrip: DistrictDefinition = {
   home: { from: { col: 29, row: 3 }, to: { col: 33, row: 5 } },
   club: { from: { col: 34, row: 2 }, to: { col: 38, row: 5 } },
   parkingGarage: { from: { col: 2, row: 14 }, to: { col: 14, row: 24 } },
+  townBuildings: [
+    { design: 'offices', from: { col: 17, row: 3 }, to: { col: 19, row: 5 }, facing: 'south' },
+    { design: 'gun-shop', from: { col: 23, row: 3 }, to: { col: 25, row: 5 }, facing: 'east' },
+    { design: 'apartments', from: { col: 17, row: 9 }, to: { col: 19, row: 11 }, facing: 'north' },
+    { design: 'shop-row', from: { col: 23, row: 9 }, to: { col: 25, row: 11 }, facing: 'north' },
+    { design: 'pharmacy', from: { col: 29, row: 9 }, to: { col: 31, row: 11 }, facing: 'north' },
+    { design: 'beach-hotel', from: { col: 35, row: 9 }, to: { col: 37, row: 11 }, facing: 'east' },
+    { design: 'deco-hotel', from: { col: 17, row: 15 }, to: { col: 19, row: 17 }, facing: 'north' },
+    { design: 'apartments', from: { col: 23, row: 15 }, to: { col: 25, row: 17 }, facing: 'south' },
+    { design: 'deco-hotel', from: { col: 29, row: 15 }, to: { col: 31, row: 17 }, facing: 'east' },
+    { design: 'shop-row', from: { col: 17, row: 21 }, to: { col: 19, row: 23 }, facing: 'south' },
+    { design: 'deco-hotel', from: { col: 23, row: 21 }, to: { col: 25, row: 23 }, facing: 'north' },
+    { design: 'apartments', from: { col: 29, row: 21 }, to: { col: 31, row: 23 }, facing: 'south' },
+    { design: 'offices', from: { col: 35, row: 21 }, to: { col: 37, row: 23 }, facing: 'east' },
+  ],
   landmarks: [
     // Fire hydrants on the sidewalks, at the kerb (Breakable Props).
     { name: 'strip-hydrant-1', kind: 'breakable-prop', prop: 'hydrant', at: { col: 2.5, row: 2.15 } },
@@ -64,6 +81,12 @@ export const oceanStrip: DistrictDefinition = {
     { name: 'home-pistol', kind: 'pickup', pickup: 'pistol', at: { col: 30.08, row: 4.58 } },
     { name: 'garage-roof-pistol', kind: 'pickup', pickup: 'pistol', level: 2, at: { col: 11, row: 19 } },
     { name: 'club', kind: 'place', label: 'Клуб «Фламінго»', at: { col: 36, row: 5.4 } },
+    // The Pharmacy, across the road from the Home, its Health Pack in the middle of the room; the Gun Shop west of the
+    // Home, the Armor in the middle of its room. Their places at their doors.
+    { name: 'pharmacy', kind: 'place', label: 'Аптека', at: { col: 30, row: 8.75 } },
+    { name: 'pharmacy-health-pack', kind: 'pickup', pickup: 'health-pack', at: { col: 30, row: 9.667 } },
+    { name: 'gun-shop', kind: 'place', label: 'Магазин зброї', at: { col: 25.25, row: 4 } },
+    { name: 'gun-shop-armor', kind: 'pickup', pickup: 'armor', at: { col: 24.333, row: 4 } },
     { name: 'home-car', kind: 'vehicle-parking', vehicle: 'sedan-classic', facing: 'south', at: { col: 32.42, row: 3.9 } },
     { name: 'pier', kind: 'place', label: 'Пірс', at: { col: 46.5, row: 13.5 } },
     { name: 'beach-hotel', kind: 'place', label: 'Пляжний готель', at: { col: 37.6, row: 9.5 } },

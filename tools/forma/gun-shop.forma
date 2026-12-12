@@ -1,0 +1,148 @@
+# The Gun Shop, a Town Building of three storeys (src/game/townBuildings.ts, TOWN_BUILDINGS and SHOP): 12 square, the
+# Gun Shop in its ground storey (4 from the floor to the top of the slab over it, the ceiling at 3.7), two storeys of
+# flats over it (3.2 each; the roof at 10.4), a parapet 1 high round the roof (11.5 to the top of its cap). Standing on
+# z=0, centred on x and y, its front towards -y (the GLB comes out Y-up, the front towards +Z). Metres, Z-up.
+# The Gun Shop (game frame: x the same, z = -y here): inside its walls (0.3 thick) from x=-5.7 to 5.7 and from its back
+# wall (y=2.4) to its front wall (y=-5.7); an open doorway 1.8 wide and 2.6 high in the middle of its front, a barred
+# window either side. What stands in it stands where SHOP_PROPS has it: the glass case of pistols across the room, the
+# rack of long guns on the back wall, another case along the right wall, a pegboard along the left, a dummy in a vest by
+# the left window. The game writes «ЗБРОЯ» on the black board over the windows.
+# The game tints "wall" and "accent" for each building, and lights some of the "glass" panes after dark.
+G = 4.0
+C = 3.7
+S = 3.2
+TOP = 10.4
+BACK = 2.4
+
+def at_front(p) = p | move(0, -6, 0)
+def at_back(p) = p | rot(0, 0, 180) | move(0, 6, 0)
+def at_right(p) = p | rot(0, 0, 90) | move(6, 0, 0)
+def at_left(p) = p | rot(0, 0, -90) | move(-6, 0, 0)
+
+# The flats over the Gun Shop, from its ceiling up: four windows a storey on the front and at the back, three on either
+# side, cut 0.3 into the walls.
+_up_front = box(1.3, 0.6, 1.6) | array(4, (2.8, 0, 0)) | array(2, (0, 0, S)) | move(-4.2, 0, G + 1.7)
+_up_side = box(1.3, 0.6, 1.6) | array(3, (3.4, 0, 0)) | array(2, (0, 0, S)) | move(-3.4, 0, G + 1.7)
+upper = box(12, 12, TOP - C) | align_z0(C)
+  | cut(at_front(_up_front)) | cut(at_back(_up_front)) | cut(at_right(_up_side)) | cut(at_left(_up_side))
+  | mat("wall", color=(0.93, 0.86, 0.78), roughness=0.85)
+
+# The Gun Shop's walls: the ground storey with the room taken out of it (its floor and its ceiling open: the slab over
+# it is the flats'), the doorway and the two windows cut through its front; the back rooms behind it solid.
+_room = box(11.4, 8.1, 4.0) | align_z0(-0.2) | move(0, -1.65, 0)
+_doorway = box(1.8, 1.0, 2.7) | align_z0(-0.1) | move(0, -5.85, 0)
+_windows = box(2.8, 1.0, 1.8) | align_z0(0.9) | array(2, (7.2, 0, 0)) | move(-3.6, -5.85, 0)
+shell = box(12, 12, C) | align_z0(0) | cut(_room) | cut(_doorway) | cut(_windows) | mat("wall", color=(0.93, 0.86, 0.78), roughness=0.85)
+
+# The shop front: dark brick round the ground storey, the black board over the windows for the sign, a cornice over it
+# round the building; steel frames round the windows and the doorway, the glass clear, bars over the windows outside;
+# a shutter's box over each; a folded steel gate either side of the doorway; a mat inside it.
+brick = box(12.08, 12.08, 3.85) | cut(box(11.98, 11.98, 20)) | align_z0(0) | cut(_doorway) | cut(_windows) | mat("brick", color=(0.42, 0.22, 0.18), roughness=0.9)
+_courses = box(12.1, 12.1, 0.02) | cut(box(11.97, 11.97, 1)) | align_z0(0.3) | array(9, (0, 0, 0.3))
+brick_courses = _courses | cut(box(2.2, 2, 3) | align_z0(0) | move(0, -6, 0)) | cut(box(3.2, 2, 2.2) | align_z0(0.7) | array(2, (7.2, 0, 0)) | move(-3.6, -6, 0)) | mat("mortar", color=(0.55, 0.5, 0.46), roughness=0.9)
+sign_board = box(11.2, 0.1, 0.8) | align_z0(3.0) | move(0, -6.09, 0) | mat("sign-black", color=(0.08, 0.075, 0.1), roughness=0.5)
+band = box(12.24, 12.24, 0.2) | cut(box(11.9, 11.9, 3)) | align_z0(3.85) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+_window_frame = box(2.8, 0.12, 1.8) | cut(box(2.66, 1, 1.66)) | align_z0(0.9)
+_door_frame = box(2.0, 0.36, 2.75) | align_z0(0) | cut(box(1.8, 1, 2.7) | align_z0(-0.1))
+steel_frames = _window_frame | array(2, (7.2, 0, 0)) | move(-3.6, -5.85, 0) | add(_door_frame | move(0, -5.85, 0)) | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+shop_glass = box(2.7, 0.02, 1.7) | align_z0(0.95) | array(2, (7.2, 0, 0)) | move(-3.6, -5.85, 0) | mat("shop-glass", color=(0.7, 0.8, 0.85), alpha=0.25, metallic=0.2, roughness=0.05, double_sided=true)
+_bars = box(0.04, 0.04, 1.9) | align_z0(0.85) | array(14, (0.2, 0, 0)) | move(-1.3, 0, 0) | add(box(2.9, 0.05, 0.05) | align_z0(1.2) | array(2, (0, 0, 1.1)))
+bars = _bars | array(2, (7.2, 0, 0)) | move(-3.6, -6.14, 0) | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+shutter_boxes = box(3.0, 0.26, 0.24) | align_z0(2.72) | array(2, (7.2, 0, 0)) | move(-3.6, -6.13, 0) | add(box(2.1, 0.26, 0.24) | align_z0(2.75) | move(0, -6.13, 0)) | mat("shutter", color=(0.5, 0.52, 0.55), metallic=0.5, roughness=0.45)
+_gate = box(0.05, 0.08, 2.5) | align_z0(0.05) | array(5, (0.07, 0, 0)) | add(box(0.33, 0.06, 0.04) | align_z0(1.25)) | add(box(0.33, 0.06, 0.04) | align_z0(2.4))
+gates = _gate | move(-1.29, -6.08, 0) | add(_gate | move(1.01, -6.08, 0)) | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+door_mat = box(1.7, 1.1, 0.012) | align_z0(0.03) | move(0, -5.1, 0) | mat("mat", color=(0.2, 0.22, 0.24), roughness=0.95)
+
+# The crosshair: a red neon ring and cross on a black disc, on a bracket standing out from the front's left corner over
+# the shop: seen along the street both ways. A camera watches the door from the right corner.
+crosshair_disc = cyl(0.62, 0.08, segs=24, axis=x) | move(-5.4, -7.0, 5.0) | add(box(0.06, 0.4, 0.06) | move(-5.4, -6.2, 5.0)) | mat("sign-black", color=(0.08, 0.075, 0.1), roughness=0.5)
+crosshair_ring = torus(0.44, 0.035, segs=24) | rot(0, 90, 0) | add(box(0.1, 0.05, 1.1)) | add(box(0.1, 1.1, 0.05)) | cut(cyl(0.08, 1, segs=12, axis=x)) | move(-5.4, -7.0, 5.0) | mat("neon-red", color=(1, 0.2, 0.2), emissive=(1, 0.2, 0.2))
+camera_mount = box(0.06, 0.25, 0.06) | move(5.4, -6.12, 3.3) | add(box(0.14, 0.3, 0.14) | rot(25, 0, 0) | move(5.4, -6.35, 3.22)) | mat("camera", color=(0.85, 0.86, 0.88), roughness=0.4)
+
+# Inside: a concrete floor, a dark ceiling, the walls warm grey; lamps in the ceiling.
+floor = box(11.4, 8.1, 0.02) | align_z0(0.01) | move(0, -1.65, 0) | mat("floor-concrete", color=(0.5, 0.5, 0.5), roughness=0.8)
+ceiling = box(11.4, 8.1, 0.02) | align_z0(C - 0.02) | move(0, -1.65, 0) | mat("ceiling", color=(0.32, 0.32, 0.34), roughness=0.8)
+linings = box(11.4, 0.02, C - 0.04) | align_z0(0.02) | move(0, BACK - 0.01, 0) | add(box(0.02, 8.1, C - 0.04) | align_z0(0.02) | array(2, (11.38, 0, 0)) | move(-5.69, -1.65, 0)) | mat("interior", color=(0.62, 0.6, 0.56), roughness=0.85)
+ceiling_lamps = box(0.25, 2.4, 0.03) | align_z0(C - 0.05) | array(3, (3.0, 0, 0)) | array(2, (0, 3.0, 0)) | move(-3.0, -4.0, 0) | mat("shop-lamp", color=(1, 0.96, 0.88), emissive=(1, 0.96, 0.88))
+
+# A glass case `l` long (along x), 0.6 deep, 1 high, its middle at x=y=0: a dark cabinet, glass over it on a chrome
+# edge, red felt inside under the glass.
+def case_base(l=6.4) = box(l, 0.6, 0.75) | align_z0(0) | add(box(l - 0.04, 0.56, 0.06) | align_z0(-0.01) | move(0, -0.03, 0))
+def case_glass(l=6.4) = box(l - 0.04, 0.56, 0.24) | align_z0(0.75)
+def case_edge(l=6.4) = box(l, 0.6, 0.02) | cut(box(l - 0.06, 0.54, 1)) | align_z0(0.98) | add(box(0.03, 0.6, 0.25) | align_z0(0.75) | array(2, (l - 0.03, 0, 0)) | move(-l / 2 + 0.015, 0, 0))
+def case_felt(l=6.4) = box(l - 0.06, 0.54, 0.01) | align_z0(0.75)
+# Where the cases stand (SHOP_PROPS): across the room before the rack (x -3.2..3.2, y 0.4..1.0), and along the right
+# wall (x 5.0..5.7, y -3.8..-0.2), 0.7 deep there: its glass towards the room.
+def main_case(p) = p | move(0, 0.7, 0)
+def side_case(p) = p | rot(0, 0, 90) | move(5.35, -2.0, 0)
+cases = main_case(case_base(6.4)) | add(side_case(case_base(3.6) | scale(1, 1.1666, 1))) | mat("cabinet", color=(0.14, 0.13, 0.13), roughness=0.5)
+case_glass = main_case(case_glass(6.4)) | add(side_case(case_glass(3.6) | scale(1, 1.1666, 1))) | mat("case-glass", color=(0.75, 0.88, 0.9), alpha=0.25, metallic=0.2, roughness=0.05, double_sided=true)
+case_edges = main_case(case_edge(6.4)) | add(side_case(case_edge(3.6) | scale(1, 1.1666, 1))) | mat("chrome", color=(0.85, 0.86, 0.9), metallic=0.9, roughness=0.2)
+felt = main_case(case_felt(6.4)) | add(side_case(case_felt(3.6) | scale(1, 1.1666, 1))) | mat("felt", color=(0.55, 0.08, 0.1), roughness=0.95)
+# The pistols in the case across the room, lying in two rows; in the case along the wall scopes and boxes of rounds.
+_pistol = box(0.2, 0.03, 0.035) | add(box(0.05, 0.03, 0.11) | rot(0, 15, 0) | move(-0.07, 0, -0.05))
+pistols = _pistol | rot(90, 0, 0) | array(9, (0.65, 0, 0)) | array(2, (0, 0.24, 0)) | move(-2.6, 0.58, 0.78) | mat("gun-metal", color=(0.12, 0.12, 0.13), metallic=0.7, roughness=0.4)
+scopes = cyl(0.03, 0.3, segs=10, axis=x) | add(cyl(0.04, 0.06, segs=10, axis=x) | move(0.15, 0, 0)) | rot(0, 0, 90) | array(4, (0, 0.75, 0)) | move(5.25, -3.2, 0.81) | mat("gun-metal", color=(0.12, 0.12, 0.13), metallic=0.7, roughness=0.4)
+round_boxes = box(0.12, 0.18, 0.07) | align_z0(0.76) | array(4, (0, 0.75, 0)) | move(5.5, -2.85, 0) | mat("ammo-box", color=(0.85, 0.65, 0.15), roughness=0.6)
+
+# The rack of long guns on the back wall (SHOP_PROPS: x -5.4..5.4, y 2.1..2.4, high 2.6): a dark wooden board, two
+# ledges, the guns standing up on them in two rows, their stocks wooden; a strip of light over it.
+rack = box(10.8, 0.06, 2.6) | align_z0(0) | move(0, 2.36, 0) | add(box(10.8, 0.24, 0.05) | align_z0(0.3) | array(2, (0, 0, 1.2)) | move(0, 2.21, 0)) | add(box(10.8, 0.3, 0.3) | align_z0(0) | move(0, 2.24, 0))
+  | mat("wood-dark", color=(0.3, 0.19, 0.12), roughness=0.7)
+_stock = box(0.07, 0.05, 0.32) | align_z0(0)
+_metal = box(0.05, 0.05, 0.27) | align_z0(0.3) | add(box(0.024, 0.024, 0.52) | align_z0(0.55)) | add(box(0.04, 0.09, 0.1) | align_z0(0.36) | move(0, -0.05, 0))
+gun_stocks = _stock | array(17, (0.6, 0, 0)) | move(-4.8, 2.18, 0.35) | add(_stock | array(16, (0.6, 0, 0)) | move(-4.5, 2.18, 1.55)) | mat("wood", color=(0.55, 0.34, 0.18), roughness=0.6)
+gun_metal = _metal | array(17, (0.6, 0, 0)) | move(-4.8, 2.18, 0.35) | add(_metal | array(16, (0.6, 0, 0)) | move(-4.5, 2.18, 1.55)) | mat("gun-metal", color=(0.12, 0.12, 0.13), metallic=0.7, roughness=0.4)
+rack_light = box(10.6, 0.08, 0.05) | align_z0(2.62) | move(0, 2.3, 0) | mat("shop-lamp", color=(1, 0.96, 0.88), emissive=(1, 0.96, 0.88))
+
+# The pegboard along the left wall (SHOP_PROPS: x -5.7..-5.3, y -4.6..0, high 2.4): a cabinet under it, the board over
+# that; holsters, knives and boxes of rounds on it.
+pegboard_cabinet = box(0.4, 4.6, 0.9) | align_z0(0) | move(-5.5, -2.3, 0) | mat("cabinet", color=(0.14, 0.13, 0.13), roughness=0.5)
+pegboard = box(0.04, 4.6, 1.5) | align_z0(0.9) | move(-5.66, -2.3, 0) | mat("pegboard", color=(0.68, 0.55, 0.4), roughness=0.85)
+holsters = box(0.06, 0.16, 0.24) | align_z0(1.75) | array(6, (0, 0.7, 0)) | move(-5.6, -4.1, 0) | mat("leather", color=(0.32, 0.2, 0.12), roughness=0.7)
+knives = box(0.02, 0.04, 0.26) | align_z0(1.2) | array(7, (0, 0.6, 0)) | move(-5.62, -4.2, 0) | add(box(0.03, 0.05, 0.1) | align_z0(1.1) | array(7, (0, 0.6, 0)) | move(-5.62, -4.2, 0)) | mat("chrome", color=(0.85, 0.86, 0.9), metallic=0.9, roughness=0.2)
+ammo_shelf = box(0.2, 4.4, 0.03) | align_z0(2.05) | move(-5.56, -2.3, 0) | mat("wood-dark", color=(0.3, 0.19, 0.12), roughness=0.7)
+ammo_boxes = box(0.14, 0.2, 0.1) | align_z0(2.08) | array(10, (0, 0.42, 0)) | move(-5.56, -4.2, 0) | add(box(0.14, 0.2, 0.1) | align_z0(0.9) | array(8, (0, 0.5, 0)) | move(-5.48, -4.05, 0)) | mat("ammo-box", color=(0.85, 0.65, 0.15), roughness=0.6)
+ammo_boxes_b = box(0.14, 0.2, 0.1) | align_z0(2.08) | array(10, (0, 0.42, 0)) | move(-5.56, -4.0, 0) | mat("ammo-box-b", color=(0.2, 0.45, 0.25), roughness=0.6)
+# A paper target pinned on the right wall over the case.
+target = box(0.02, 0.7, 0.9) | move(5.68, -2.0, 1.85) | mat("poster-white", color=(0.95, 0.94, 0.9), roughness=0.8)
+target_rings = cyl(0.3, 0.01, segs=24, axis=x) | cut(cyl(0.25, 1, segs=24, axis=x)) | add(cyl(0.18, 0.01, segs=24, axis=x) | cut(cyl(0.13, 1, segs=24, axis=x))) | add(cyl(0.06, 0.01, segs=16, axis=x)) | move(5.665, -2.0, 1.8) | mat("poster-black", color=(0.08, 0.08, 0.09), roughness=0.8)
+
+# The dummy in a vest by the left window (SHOP_PROPS: x -4.6..-4.0, y -4.9..-4.3, high 1.85), facing the street: a
+# stand, a body with arms, a head; the vest over the body, its pouches on the front.
+dummy = cyl(0.25, 0.04, segs=16) | align_z0(0) | add(cyl(0.025, 0.95, segs=8) | align_z0(0.03)) | add(box(0.4, 0.22, 0.65) | align_z0(0.95) | bevel(vertical, 0.06)) | add(cyl(0.05, 0.12, segs=8) | align_z0(1.58)) | add(sphere(0.12, segs=10) | move(0, 0, 1.73)) | add(box(0.09, 0.09, 0.55) | rot(0, 8, 0) | align_z0(1.0) | move(-0.25, 0, 0)) | add(box(0.09, 0.09, 0.55) | rot(0, -8, 0) | align_z0(1.0) | move(0.25, 0, 0))
+  | move(-4.3, -4.6, 0) | mat("mannequin", color=(0.78, 0.76, 0.74), roughness=0.6)
+vest = box(0.46, 0.28, 0.5) | align_z0(1.04) | bevel(vertical, 0.06) | cut(box(0.16, 1, 0.2) | align_z0(1.45)) | move(-4.3, -4.6, 0) | mat("vest", color=(0.2, 0.24, 0.17), roughness=0.85)
+vest_pouches = box(0.12, 0.06, 0.13) | align_z0(1.1) | array(3, (0.14, 0, 0)) | move(-4.44, -4.75, 0) | add(box(0.3, 0.02, 0.06) | align_z0(1.38) | move(-4.3, -4.745, 0)) | mat("vest-strap", color=(0.13, 0.15, 0.11), roughness=0.85)
+
+# The flats: glass 0.2 in from the walls' faces, white frames, sills; the cornice at the top, the parapet and its cap,
+# the roof's covering; a door at the back of the back rooms, shut, a lamp over it; air conditioners on the walls.
+def pane(w=1.4, h=1.6) = box(w, 0.02, h) | move(0, 0.2, 0)
+def frame(w=1.4, h=1.6) = box(w, 0.06, h) | cut(box(w - 0.12, 1, h - 0.12)) | add(box(0.06, 0.06, h - 0.1)) | move(0, 0.16, 0)
+def sill(w=1.4, h=1.6) = box(w + 0.2, 0.25, 0.07) | move(0, 0, -h / 2 - 0.035)
+_fp = pane(1.3, 1.6) | array(4, (2.8, 0, 0)) | array(2, (0, 0, S)) | move(-4.2, 0, G + 1.7)
+_sp = pane(1.3, 1.6) | array(3, (3.4, 0, 0)) | array(2, (0, 0, S)) | move(-3.4, 0, G + 1.7)
+glass = at_front(_fp) | add(at_back(_fp)) | add(at_right(_sp)) | add(at_left(_sp)) | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+_ff = frame(1.3, 1.6) | array(4, (2.8, 0, 0)) | array(2, (0, 0, S)) | move(-4.2, 0, G + 1.7)
+_sf = frame(1.3, 1.6) | array(3, (3.4, 0, 0)) | array(2, (0, 0, S)) | move(-3.4, 0, G + 1.7)
+frames = at_front(_ff) | add(at_back(_ff)) | add(at_right(_sf)) | add(at_left(_sf)) | mat("frame", color=(0.97, 0.97, 0.97), metallic=0.4, roughness=0.35)
+_fs = sill(1.3, 1.6) | array(4, (2.8, 0, 0)) | array(2, (0, 0, S)) | move(-4.2, 0, G + 1.7)
+_ss = sill(1.3, 1.6) | array(3, (3.4, 0, 0)) | array(2, (0, 0, S)) | move(-3.4, 0, G + 1.7)
+sills = at_front(_fs) | add(at_back(_fs)) | add(at_right(_ss)) | add(at_left(_ss)) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+cornice = box(12.3, 12.3, 0.3) | cut(box(11.9, 11.9, 3)) | align_z0(TOP - 0.3) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+parapet = box(12, 12, 1.0) | cut(box(11.6, 11.6, 3)) | align_z0(TOP) | mat("wall", color=(0.93, 0.86, 0.78), roughness=0.85)
+parapet_cap = box(12.16, 12.16, 0.1) | cut(box(11.5, 11.5, 3)) | align_z0(TOP + 1.0) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+roofing = box(11.62, 11.62, 0.06) | align_z0(TOP) | mat("roofing", color=(0.42, 0.42, 0.45), roughness=0.95)
+back_door = at_back(box(1.2, 0.06, 2.3) | align_z0(0) | move(2.6, -0.07, 0)) | mat("door", color=(0.36, 0.48, 0.58), roughness=0.6)
+back_lamp = at_back(box(0.2, 0.16, 0.3) | align_z0(2.55) | move(2.6, -0.12, 0)) | mat("lamp", color=(1, 0.95, 0.82), emissive=(1, 0.86, 0.6))
+_wall_ac = box(0.9, 0.35, 0.6) | bevel(vertical, 0.03) | mat("ac", color=(0.84, 0.85, 0.86), metallic=0.2, roughness=0.5)
+inst(_wall_ac, at=[(6.18, 1.4, G + 2.9), (-6.18, -2.0, G + S + 2.9)], rot=[(0, 0, 90), (0, 0, 90)], name="wall_ac")
+
+# On the roof: a stair housing, air conditioners, an aerial.
+stair_house = box(2.6, 3.0, 2.5) | align_z0(TOP) | move(3.4, 3.2, 0) | mat("wall", color=(0.93, 0.86, 0.78), roughness=0.85)
+stair_house_cap = box(2.8, 3.2, 0.12) | align_z0(TOP + 2.5) | move(3.4, 3.2, 0) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+_roof_ac = box(1.2, 0.9, 0.8) | align_z0(TOP) | bevel(vertical, 0.04) | mat("ac", color=(0.84, 0.85, 0.86), metallic=0.2, roughness=0.5)
+inst(_roof_ac, at=[(-3.2, 3.4, 0), (-1.6, 3.4, 0)], name="roof_ac")
+_roof_fan = cyl(0.3, 0.03, segs=20) | align_z0(TOP + 0.8) | mat("fan", color=(0.18, 0.19, 0.21), roughness=0.6)
+inst(_roof_fan, at=[(-3.2, 3.4, 0), (-1.6, 3.4, 0)], name="roof_fans")
+aerial = cyl(0.03, 2.5, segs=8) | align_z0(TOP) | move(-3.6, -1.0, 0) | add(box(1.0, 0.03, 0.03) | align_z0(TOP + 1.8) | move(-3.6, -1.0, 0)) | add(box(0.7, 0.03, 0.03) | align_z0(TOP + 2.2) | move(-3.6, -1.0, 0)) | mat("metal", color=(0.7, 0.72, 0.75), metallic=0.8, roughness=0.35)

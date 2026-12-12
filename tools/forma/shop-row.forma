@@ -1,0 +1,110 @@
+# The shop row, a Town Building of two storeys (src/game/townBuildings.ts, TOWN_BUILDINGS): 12 square, shops all along
+# its ground storey (4 high) on the front and round the corner, flats in the storey over it (3.2; its roof at 7.2), a
+# parapet 0.8 high round the roof (8.1 to the top of its cap), a billboard on the roof; standing on z=0, centred on x
+# and y, its front towards -y (the GLB comes out Y-up, the front towards +Z). Metres, Z-up.
+# The game tints "wall" and "accent" for each building, and lights some of the "glass" panes after dark.
+G = 4.0
+S = 3.2
+TOP = 7.2
+
+def at_front(p) = p | move(0, -6, 0)
+def at_back(p) = p | rot(0, 0, 180) | move(0, 6, 0)
+def at_right(p) = p | rot(0, 0, 90) | move(6, 0, 0)
+def at_left(p) = p | rot(0, 0, -90) | move(-6, 0, 0)
+
+# The openings, cut 0.3 into the walls. Downstairs: three shop windows, each with its door beside it, across the front,
+# and two round the corner on the right; on the left side the door up to the flats and a window; at the back a service
+# door and two windows. Upstairs: four windows on the front, three on either side, four at the back.
+_shop_holes = box(3.4, 0.6, 3.0) | array(3, (3.9, 0, 0)) | move(-3.9, 0, 1.75)
+_corner_holes = box(3.4, 0.6, 3.0) | array(2, (4.6, 0, 0)) | move(-2.3, 0, 1.75)
+_left_holes = box(1.2, 1.2, 2.4) | move(-2.2, 0, 1.2) | add(box(1.3, 0.6, 1.6) | move(2.0, 0, 1.9))
+_back_holes = box(1.2, 1.2, 2.3) | move(-3.6, 0, 1.15) | add(box(1.3, 0.6, 1.6) | array(2, (3.6, 0, 0)) | move(0, 0, 1.9))
+_up_front = box(1.4, 0.6, 1.6) | array(4, (2.9, 0, 0)) | move(-4.35, 0, G + 1.6)
+_up_side = box(1.3, 0.6, 1.6) | array(3, (3.4, 0, 0)) | move(-3.4, 0, G + 1.6)
+_up_back = box(1.3, 0.6, 1.6) | array(4, (2.8, 0, 0)) | move(-4.2, 0, G + 1.6)
+walls = box(12, 12, TOP) | align_z0(0)
+  | cut(at_front(_shop_holes | add(_up_front)))
+  | cut(at_right(_corner_holes | add(_up_side)))
+  | cut(at_left(_left_holes | add(_up_side)))
+  | cut(at_back(_back_holes | add(_up_back)))
+  | mat("wall", color=(0.99, 0.89, 0.66), roughness=0.85)
+
+# Stone piers between the shop windows and at the corners, up to the fascia; the fascia over the shops (the accent
+# colour), a cornice, the parapet with a stepped middle over the front and a date stone, its cap; the roof's covering.
+_pier = box(0.5, 0.2, 3.6) | align_z0(0)
+piers = at_front(_pier | array(4, (3.9, 0, 0)) | move(-5.85, -0.08, 0)) | add(at_right(_pier | array(2, (4.6, 0, 0)) | move(-4.6, -0.08, 0))) | mat("stone", color=(0.62, 0.58, 0.56), roughness=0.85)
+_fascia = box(12.3, 0.25, 0.5) | align_z0(3.45) | move(0, -0.08, 0)
+fascia = at_front(_fascia) | add(at_right(_fascia)) | mat("accent", color=(0.86, 0.35, 0.45), roughness=0.75)
+cornice = box(12.3, 12.3, 0.25) | cut(box(11.9, 11.9, 1)) | align_z0(TOP - 0.25) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+parapet = box(12, 12, 0.8) | cut(box(11.6, 11.6, 3)) | align_z0(TOP) | add(box(4.0, 0.4, 0.7) | align_z0(TOP + 0.75) | move(0, -5.8, 0)) | add(box(2.0, 0.4, 0.5) | align_z0(TOP + 1.4) | move(0, -5.8, 0)) | mat("wall", color=(0.99, 0.89, 0.66), roughness=0.85)
+parapet_cap = box(12.16, 12.16, 0.1) | cut(box(11.5, 11.5, 3)) | align_z0(TOP + 0.8) | add(box(4.1, 0.5, 0.08) | align_z0(TOP + 1.45) | move(0, -5.8, 0)) | add(box(2.1, 0.5, 0.08) | align_z0(TOP + 1.9) | move(0, -5.8, 0)) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+date_stone = box(1.3, 0.06, 0.4) | align_z0(TOP + 1.0) | move(0, -6.03, 0) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+date = text3d("1956", height=0.26, depth=0.03) | rot(90, 0, 0) | move(0, -6.07, TOP + 1.07) | mat("stone", color=(0.62, 0.58, 0.56), roughness=0.85)
+roofing = box(11.62, 11.62, 0.06) | align_z0(TOP) | mat("roofing", color=(0.42, 0.42, 0.45), roughness=0.95)
+band = box(12.12, 12.12, 0.14) | cut(box(11.9, 11.9, 1)) | align_z0(G + 0.05) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+
+# The shop windows: glass in a dark frame, the door beside it a pane of its own; upstairs, glass in white frames,
+# sills, and a box of flowers under each front window.
+def pane(w=1.4, h=1.6) = box(w, 0.02, h) | move(0, 0.2, 0)
+def frame(w=1.4, h=1.6) = box(w, 0.06, h) | cut(box(w - 0.12, 1, h - 0.12)) | add(box(0.06, 0.06, h - 0.1)) | move(0, 0.16, 0)
+def shop_frame(w=3.4, h=3.0) = box(w, 0.07, h) | cut(box(w - 0.14, 1, h - 0.14)) | add(box(0.07, 0.07, h - 0.1) | move(-w / 2 + 1.1, 0, 0)) | add(box(w - 0.1, 0.07, 0.07) | move(0, 0, h / 2 - 0.45)) | move(0, 0.16, 0)
+def sill(w=1.4, h=1.6) = box(w + 0.2, 0.25, 0.07) | move(0, 0, -h / 2 - 0.035)
+_shop_panes = pane(3.4, 3.0) | array(3, (3.9, 0, 0)) | move(-3.9, 0, 1.75)
+_corner_panes = pane(3.4, 3.0) | array(2, (4.6, 0, 0)) | move(-2.3, 0, 1.75)
+glass = at_front(_shop_panes | add(pane(1.4, 1.6) | array(4, (2.9, 0, 0)) | move(-4.35, 0, G + 1.6)))
+  | add(at_right(_corner_panes | add(pane(1.3, 1.6) | array(3, (3.4, 0, 0)) | move(-3.4, 0, G + 1.6))))
+  | add(at_left(pane(1.3, 1.6) | move(2.0, 0, 1.9) | add(pane(1.3, 1.6) | array(3, (3.4, 0, 0)) | move(-3.4, 0, G + 1.6))))
+  | add(at_back(pane(1.3, 1.6) | array(2, (3.6, 0, 0)) | move(0, 0, 1.9) | add(pane(1.3, 1.6) | array(4, (2.8, 0, 0)) | move(-4.2, 0, G + 1.6))))
+  | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+shop_frames = at_front(shop_frame(3.4, 3.0) | array(3, (3.9, 0, 0)) | move(-3.9, 0, 1.75)) | add(at_right(shop_frame(3.4, 3.0) | array(2, (4.6, 0, 0)) | move(-2.3, 0, 1.75))) | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+frames = at_front(frame(1.4, 1.6) | array(4, (2.9, 0, 0)) | move(-4.35, 0, G + 1.6))
+  | add(at_right(frame(1.3, 1.6) | array(3, (3.4, 0, 0)) | move(-3.4, 0, G + 1.6)))
+  | add(at_left(frame(1.3, 1.6) | move(2.0, 0, 1.9) | add(frame(1.3, 1.6) | array(3, (3.4, 0, 0)) | move(-3.4, 0, G + 1.6))))
+  | add(at_back(frame(1.3, 1.6) | array(2, (3.6, 0, 0)) | move(0, 0, 1.9) | add(frame(1.3, 1.6) | array(4, (2.8, 0, 0)) | move(-4.2, 0, G + 1.6))))
+  | mat("frame", color=(0.98, 0.98, 0.98), roughness=0.5)
+sills = at_right(sill(1.3, 1.6) | array(3, (3.4, 0, 0)) | move(-3.4, 0, G + 1.6)) | add(at_left(sill(1.3, 1.6) | array(3, (3.4, 0, 0)) | move(-3.4, 0, G + 1.6))) | add(at_back(sill(1.3, 1.6) | array(4, (2.8, 0, 0)) | move(-4.2, 0, G + 1.6))) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+_box = box(1.5, 0.35, 0.3) | move(0, -0.18, G + 0.65)
+flower_boxes = at_front(_box | array(4, (2.9, 0, 0)) | move(-4.35, 0, 0)) | mat("planter", color=(0.55, 0.36, 0.26), roughness=0.85)
+_bush = sphere(0.2, segs=8) | scale(1, 0.8, 0.7) | array(4, (0.36, 0, 0)) | move(-0.54, -0.2, G + 0.85)
+leaves = at_front(_bush | array(4, (2.9, 0, 0)) | move(-4.35, 0, 0)) | mat("leaves", color=(0.25, 0.58, 0.3), roughness=0.9)
+_bloom = sphere(0.08, segs=6) | array(4, (0.36, 0, 0)) | move(-0.5, -0.28, G + 1.0)
+flowers = at_front(_bloom | array(4, (2.9, 0, 0)) | move(-4.35, 0, 0)) | mat("flowers", color=(1, 0.36, 0.5), roughness=0.7)
+
+# A striped awning over each shop window, sloping down away from the wall; its name in neon on the fascia over it.
+_awning = box(3.5, 1.3, 0.06) | rot(20, 0, 0) | move(0, -0.62, 3.2)
+awnings = at_front(_awning | array(3, (3.9, 0, 0)) | move(-3.9, 0, 0)) | add(at_right(_awning | array(2, (4.6, 0, 0)) | move(-2.3, 0, 0))) | mat("accent", color=(0.86, 0.35, 0.45), roughness=0.75)
+_stripes = box(0.29, 1.32, 0.07) | rot(20, 0, 0) | move(0, -0.62, 3.2) | array(6, (0.58, 0, 0)) | move(-1.45, -0.004, 0.003)
+awning_stripes = at_front(_stripes | array(3, (3.9, 0, 0)) | move(-3.9, 0, 0)) | add(at_right(_stripes | array(2, (4.6, 0, 0)) | move(-2.3, 0, 0))) | mat("awning-white", color=(0.98, 0.97, 0.95), roughness=0.8)
+_word = 0.34
+shop_names = text3d("VIDEO", height=_word, depth=0.04) | rot(90, 0, 0) | move(-3.9, -6.21, 3.7)
+  | add(text3d("CAFE", height=_word, depth=0.04) | rot(90, 0, 0) | move(0, -6.21, 3.7))
+  | mat("neon-cyan", color=(0.2, 0.9, 1), emissive=(0.2, 0.9, 1))
+shop_names_b = text3d("RECORDS", height=_word, depth=0.04) | rot(90, 0, 0) | move(3.9, -6.21, 3.7)
+  | add(text3d("PIZZA", height=_word, depth=0.04) | rot(90, 0, 90) | move(6.21, -2.3, 3.7))
+  | add(text3d("SURF", height=_word, depth=0.04) | rot(90, 0, 90) | move(6.21, 2.3, 3.7))
+  | mat("neon-pink", color=(1, 0.3, 0.62), emissive=(1, 0.3, 0.62))
+
+# The doors: up to the flats on the left side, and the service door at the back, shut; a lamp over each.
+doors = at_left(box(1.1, 0.06, 2.3) | align_z0(0) | move(-2.2, 0.2, 0)) | add(at_back(box(1.1, 0.06, 2.2) | align_z0(0) | move(-3.6, 0.2, 0))) | mat("door", color=(0.36, 0.48, 0.58), roughness=0.6)
+door_lamps = at_left(box(0.2, 0.16, 0.3) | align_z0(2.6) | move(-2.2, -0.08, 0)) | add(at_back(box(0.2, 0.16, 0.3) | align_z0(2.5) | move(-3.6, -0.08, 0))) | mat("lamp", color=(1, 0.95, 0.82), emissive=(1, 0.86, 0.6))
+
+# On the roof: a billboard on a steel frame facing the front, a sunset on it with SURF FM 98.5 over it, lamps over it
+# on arms; air conditioners.
+billboard_frame = box(0.18, 0.18, 4.6) | align_z0(TOP) | move(-3.0, 1.2, 0) | add(box(0.18, 0.18, 4.6) | align_z0(TOP) | move(3.0, 1.2, 0)) | add(box(6.4, 0.12, 0.12) | align_z0(TOP + 1.2) | move(0, 1.2, 0)) | add(box(0.12, 1.6, 0.12) | rot(-40, 0, 0) | align_z0(TOP) | move(-3.0, 1.9, 0)) | add(box(0.12, 1.6, 0.12) | rot(-40, 0, 0) | align_z0(TOP) | move(3.0, 1.9, 0)) | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+billboard_back = box(7.4, 0.16, 2.9) | align_z0(TOP + 1.7) | move(0, 1.05, 0) | mat("billboard-back", color=(0.85, 0.86, 0.88), roughness=0.6)
+sky_top = box(7.2, 0.04, 1.0) | align_z0(TOP + 3.5) | move(0, 0.95, 0) | mat("poster-violet", color=(0.42, 0.22, 0.6), roughness=0.6)
+sky_middle = box(7.2, 0.04, 0.8) | align_z0(TOP + 2.7) | move(0, 0.95, 0) | mat("poster-pink", color=(0.98, 0.36, 0.58), roughness=0.6)
+sky_low = box(7.2, 0.04, 0.6) | align_z0(TOP + 2.1) | move(0, 0.95, 0) | mat("poster-orange", color=(1, 0.62, 0.3), roughness=0.6)
+sea = box(7.2, 0.04, 0.3) | align_z0(TOP + 1.8) | move(0, 0.95, 0) | mat("poster-sea", color=(0.12, 0.55, 0.65), roughness=0.6)
+sun = cyl(0.9, 0.04, segs=36, axis=y) | cut(box(3, 1, 2) | move(0, 0, -1)) | move(1.6, 0.92, TOP + 2.1) | mat("poster-sun", color=(1, 0.86, 0.3), roughness=0.6)
+# A palm in silhouette against the sunset: its trunk leaning, in two pieces, and seven fronds from its crown.
+palm_trunk = box(0.14, 0.04, 0.8) | rot(0, 6, 0) | move(-2.55, 0.91, TOP + 2.3) | add(box(0.12, 0.04, 0.8) | rot(0, 14, 0) | move(-2.47, 0.91, TOP + 3.05)) | mat("poster-ink", color=(0.12, 0.08, 0.2), roughness=0.6)
+_frond = box(0.85, 0.04, 0.09) | move(0.42, 0, 0) | mat("poster-ink", color=(0.12, 0.08, 0.2), roughness=0.6)
+inst(_frond, at=[(-2.38, 0.9, TOP + 3.42), (-2.38, 0.9, TOP + 3.42), (-2.38, 0.9, TOP + 3.42), (-2.38, 0.9, TOP + 3.42), (-2.38, 0.9, TOP + 3.42), (-2.38, 0.9, TOP + 3.42), (-2.38, 0.9, TOP + 3.42)], rot=[(0, -30, 0), (0, 15, 0), (0, 50, 0), (0, -75, 0), (0, 210, 0), (0, 165, 0), (0, 130, 0)], name="palm_fronds")
+slogan = text3d("SURF FM 98.5", height=0.42, depth=0.03) | rot(90, 0, 0) | move(-0.1, 0.9, TOP + 3.75) | mat("poster-white", color=(1, 1, 1), roughness=0.5)
+billboard_lamps = box(0.5, 0.25, 0.15) | align_z0(TOP + 4.75) | move(-2.4, 0.5, 0) | array(3, (2.4, 0, 0)) | mat("lamp", color=(1, 0.95, 0.82), emissive=(1, 0.86, 0.6))
+lamp_arms = box(0.06, 0.6, 0.06) | align_z0(TOP + 4.8) | move(-2.4, 0.8, 0) | array(3, (2.4, 0, 0)) | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+_roof_ac = box(1.2, 0.9, 0.8) | align_z0(TOP) | bevel(vertical, 0.04) | mat("ac", color=(0.84, 0.85, 0.86), metallic=0.2, roughness=0.5)
+inst(_roof_ac, at=[(-3.6, 4.0, 0), (-1.9, 4.0, 0), (3.8, 4.2, 0)], name="roof_ac")
+_roof_fan = cyl(0.3, 0.03, segs=20) | align_z0(TOP + 0.8) | mat("fan", color=(0.18, 0.19, 0.21), roughness=0.6)
+inst(_roof_fan, at=[(-3.6, 4.0, 0), (-1.9, 4.0, 0), (3.8, 4.2, 0)], name="roof_fans")

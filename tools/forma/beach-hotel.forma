@@ -1,0 +1,109 @@
+# The beach hotel, a Town Building of nine storeys (src/game/townBuildings.ts, TOWN_BUILDINGS): 12 square, its lobby in
+# the ground storey (5 high), eight storeys of rooms over it (3.2 each; the roof at 30.6), each room with a balcony set
+# into the front, a parapet 1 high round the roof (31.7 to the top of its cap), SUNRISE in neon on the roof. Standing on
+# z=0, centred on x and y, its front towards -y (the GLB comes out Y-up, the front towards +Z): the game turns it to
+# face the sea. Metres, Z-up.
+# The game tints "wall" and "accent" for each building, and lights some of the "glass" panes after dark.
+G = 5.0
+S = 3.2
+TOP = 30.6
+N = 8
+
+def at_front(p) = p | move(0, -6, 0)
+def at_back(p) = p | rot(0, 0, 180) | move(0, 6, 0)
+def at_right(p) = p | rot(0, 0, 90) | move(6, 0, 0)
+def at_left(p) = p | rot(0, 0, -90) | move(-6, 0, 0)
+
+# The openings, cut into the walls. On the front of each storey of rooms its balconies, 1.4 deep and 2.9 high, between
+# the corner piers, the floor slab 0.3 thick between one storey's and the next; at the back of each balcony a sliding
+# door into each of the three rooms. On either side three windows a storey, at the back four. Downstairs: the lobby
+# across the front, 0.6 deep; two windows on either side; at the back a service door and two windows.
+_balconies = box(10.8, 2.8, 2.9) | align_z0(0) | array(N, (0, 0, S)) | move(0, 0, G)
+_doors = box(2.2, 0.6, 2.3) | align_z0(0.05) | array(3, (3.6, 0, 0)) | move(-3.6, 1.4, 0) | array(N, (0, 0, S)) | move(0, 0, G)
+_side_holes = box(1.4, 0.6, 1.6) | array(3, (3.4, 0, 0)) | array(N, (0, 0, S)) | move(-3.4, 0, G + 1.6)
+_back_holes = box(1.3, 0.6, 1.6) | array(4, (2.8, 0, 0)) | array(N, (0, 0, S)) | move(-4.2, 0, G + 1.6)
+_lobby = box(10.0, 1.2, 4.2) | align_z0(0)
+_side_ground = box(1.6, 0.6, 2.4) | array(2, (5.0, 0, 0)) | move(-2.5, 0, 1.9)
+_back_ground = box(1.4, 1.2, 2.4) | align_z0(0) | move(-3.6, 0, 0) | add(box(1.6, 0.6, 2.2) | array(2, (3.6, 0, 0)) | move(0, 0, 1.9))
+walls = box(12, 12, TOP) | align_z0(0)
+  | cut(at_front(_balconies | add(_lobby)))
+  | cut(at_front(_doors))
+  | cut(at_back(_back_holes | add(_back_ground)))
+  | cut(at_right(_side_holes | add(_side_ground)))
+  | cut(at_left(_side_holes | add(_side_ground)))
+  | mat("wall", color=(0.99, 0.93, 0.82), roughness=0.85)
+
+# The balconies: a white front wall 1 high on each with a stripe of the accent colour along it, the slab's edge white
+# under it, walls between the rooms' balconies.
+balcony_fronts = box(10.8, 0.12, 1.0) | align_z0(0) | array(N, (0, 0, S)) | move(0, -5.94, G) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+balcony_stripes = box(10.8, 0.03, 0.12) | align_z0(0.72) | array(N, (0, 0, S)) | move(0, -6.01, G) | mat("accent", color=(0.98, 0.55, 0.45), roughness=0.75)
+slab_edges = box(12.04, 0.04, 0.3) | align_z0(2.9) | array(N, (0, 0, S)) | move(0, -6.0, G) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+dividers = box(0.15, 1.4, 2.9) | align_z0(0) | array(2, (3.6, 0, 0)) | move(-1.8, -5.3, 0) | array(N, (0, 0, S)) | move(0, 0, G) | mat("wall", color=(0.99, 0.93, 0.82), roughness=0.85)
+
+# Glass 0.2 in from the walls' faces: the balconies' doors, the windows; white frames round them; sills under the
+# windows. The doors' frames have a mullion where the two leaves meet.
+def pane(w=1.4, h=1.6) = box(w, 0.02, h) | move(0, 0.2, 0)
+def frame(w=1.4, h=1.6) = box(w, 0.06, h) | cut(box(w - 0.12, 1, h - 0.12)) | add(box(0.06, 0.06, h - 0.1)) | move(0, 0.16, 0)
+def sill(w=1.4, h=1.6) = box(w + 0.2, 0.25, 0.07) | move(0, 0, -h / 2 - 0.035)
+_door_panes = pane(2.2, 2.3) | align_z0(0.05) | array(3, (3.6, 0, 0)) | move(-3.6, 1.4, 0) | array(N, (0, 0, S)) | move(0, 0, G)
+_door_frames = frame(2.2, 2.3) | align_z0(0.05) | array(3, (3.6, 0, 0)) | move(-3.6, 1.4, 0) | array(N, (0, 0, S)) | move(0, 0, G)
+_side_panes = pane(1.4, 1.6) | array(3, (3.4, 0, 0)) | array(N, (0, 0, S)) | move(-3.4, 0, G + 1.6) | add(pane(1.6, 2.4) | array(2, (5.0, 0, 0)) | move(-2.5, 0, 1.9))
+_side_frames = frame(1.4, 1.6) | array(3, (3.4, 0, 0)) | array(N, (0, 0, S)) | move(-3.4, 0, G + 1.6) | add(frame(1.6, 2.4) | array(2, (5.0, 0, 0)) | move(-2.5, 0, 1.9))
+_side_sills = sill(1.4, 1.6) | array(3, (3.4, 0, 0)) | array(N, (0, 0, S)) | move(-3.4, 0, G + 1.6)
+_back_panes = pane(1.3, 1.6) | array(4, (2.8, 0, 0)) | array(N, (0, 0, S)) | move(-4.2, 0, G + 1.6) | add(pane(1.6, 2.2) | array(2, (3.6, 0, 0)) | move(0, 0, 1.9))
+_back_frames = frame(1.3, 1.6) | array(4, (2.8, 0, 0)) | array(N, (0, 0, S)) | move(-4.2, 0, G + 1.6) | add(frame(1.6, 2.2) | array(2, (3.6, 0, 0)) | move(0, 0, 1.9))
+_back_sills = sill(1.3, 1.6) | array(4, (2.8, 0, 0)) | array(N, (0, 0, S)) | move(-4.2, 0, G + 1.6)
+glass = at_front(_door_panes) | add(at_back(_back_panes)) | add(at_right(_side_panes)) | add(at_left(_side_panes)) | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+frames = at_front(_door_frames) | add(at_back(_back_frames)) | add(at_right(_side_frames)) | add(at_left(_side_frames)) | mat("frame", color=(0.98, 0.98, 0.98), roughness=0.5)
+sills = at_back(_back_sills) | add(at_right(_side_sills)) | add(at_left(_side_sills)) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+
+# The ground storey clad in stone, a cornice over it; the cornice at the top, the parapet and its cap, the roof's
+# covering.
+stone_base = box(12.12, 12.12, G - 0.2) | cut(box(11.98, 11.98, 20)) | align_z0(0)
+  | cut(at_front(_lobby)) | cut(at_back(_back_ground)) | cut(at_right(_side_ground)) | cut(at_left(_side_ground))
+  | mat("stone", color=(0.6, 0.58, 0.56), roughness=0.85)
+ground_cornice = box(12.26, 12.26, 0.25) | cut(box(11.9, 11.9, 3)) | align_z0(G - 0.25) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+cornice = box(12.3, 12.3, 0.3) | cut(box(11.9, 11.9, 3)) | align_z0(TOP - 0.3) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+parapet = box(12, 12, 1.0) | cut(box(11.6, 11.6, 3)) | align_z0(TOP) | mat("wall", color=(0.99, 0.93, 0.82), roughness=0.85)
+parapet_cap = box(12.16, 12.16, 0.1) | cut(box(11.5, 11.5, 3)) | align_z0(TOP + 1.0) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+roofing = box(11.62, 11.62, 0.06) | align_z0(TOP) | mat("roofing", color=(0.42, 0.42, 0.45), roughness=0.95)
+
+# A fin of the accent colour up either front corner, from the lobby's roof to over the parapet, a neon tube up its edge.
+fins = box(0.4, 0.9, TOP + 2.2 - G) | align_z0(G) | bevel(vertical, 0.15, segs=3) | array(2, (11.0, 0, 0)) | move(-5.5, -6.0, 0) | mat("accent", color=(0.98, 0.55, 0.45), roughness=0.75)
+fin_tubes = box(0.07, 0.07, TOP + 1.6 - G) | align_z0(G + 0.3) | array(2, (11.0, 0, 0)) | move(-5.5, -6.47, 0) | mat("neon-cyan", color=(0.2, 0.9, 1), emissive=(0.2, 0.9, 1))
+
+# The lobby: a wall of glass at the back of its recess, a revolving door in the middle; a canopy reaching out over the
+# pavement, its fascia of the accent colour with the hotel's name on it in neon, lamps under it.
+lobby_glass = box(2.0, 0.02, 4.0) | align_z0(0.1) | array(2, (2.2, 0, 0)) | move(-4.0, -5.43, 0) | add(box(2.0, 0.02, 4.0) | align_z0(0.1) | array(2, (2.2, 0, 0)) | move(1.8, -5.43, 0)) | add(box(2.0, 0.02, 1.4) | align_z0(2.7) | move(0, -5.43, 0))
+  | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+lobby_mullions = box(0.08, 0.08, 4.2) | align_z0(0) | array(6, (2.0, 0, 0)) | move(-5.0, -5.47, 0) | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+revolving_door = cyl(1.0, 2.5, segs=24) | cut(cyl(0.96, 3, segs=24)) | cut(box(3, 1.1, 3) | move(0, -0.9, 0)) | cut(box(3, 1.1, 3) | move(0, 0.9, 0)) | align_z0(0.05) | move(0, -5.7, 0)
+  | mat("door-glass", color=(0.42, 0.56, 0.62), metallic=0.3, roughness=0.08)
+revolving_frame = cyl(1.06, 0.14, segs=24) | align_z0(2.55) | move(0, -5.7, 0) | add(box(0.06, 1.9, 2.4) | align_z0(0.1) | rot(0, 0, 30) | move(0, -5.7, 0)) | add(box(0.06, 1.9, 2.4) | align_z0(0.1) | rot(0, 0, -60) | move(0, -5.7, 0))
+  | mat("chrome", color=(0.85, 0.86, 0.9), metallic=0.9, roughness=0.2)
+canopy = box(9.0, 2.8, 0.3) | align_z0(4.2) | move(0, -7.4, 0) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+canopy_fascia = box(9.1, 2.9, 0.5) | cut(box(8.9, 2.7, 2)) | align_z0(4.1) | move(0, -7.4, 0) | mat("accent", color=(0.98, 0.55, 0.45), roughness=0.75)
+canopy_name = text3d("SUNRISE HOTEL", height=0.32, depth=0.04) | rot(90, 0, 0) | move(0, -8.86, 4.35) | mat("neon-pink", color=(1, 0.3, 0.62), emissive=(1, 0.3, 0.62))
+canopy_lamps = box(0.5, 0.5, 0.03) | align_z0(4.17) | array(4, (2.2, 0, 0)) | move(-3.3, -7.6, 0) | mat("lamp", color=(1, 0.95, 0.82), emissive=(1, 0.86, 0.6))
+lobby_floor = box(10.0, 0.6, 0.05) | align_z0(0) | move(0, -5.7, 0) | mat("granite", color=(0.4, 0.4, 0.43), roughness=0.4)
+# The service door at the back, shut, a lamp over it.
+back_door = at_back(box(1.3, 0.06, 2.35) | align_z0(0) | move(-3.6, 0.25, 0)) | mat("door", color=(0.36, 0.48, 0.58), roughness=0.6)
+back_lamp = at_back(box(0.2, 0.16, 0.3) | align_z0(2.6) | move(-3.6, -0.14, 0)) | mat("lamp", color=(1, 0.95, 0.82), emissive=(1, 0.86, 0.6))
+
+# On the roof: SUNRISE in big neon letters on a steel frame along the front, a sun rising behind them; the lift's
+# motor room, water tanks on legs, air conditioners.
+sign_frame = box(0.16, 0.16, 3.6) | align_z0(TOP) | array(3, (4.2, 0, 0)) | move(-4.2, -4.6, 0) | add(box(9.4, 0.12, 0.12) | align_z0(TOP + 1.5) | move(0, -4.6, 0)) | add(box(9.4, 0.12, 0.12) | align_z0(TOP + 2.9) | move(0, -4.6, 0))
+  | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+sign_letters = text3d("SUNRISE", height=1.4, depth=0.12) | rot(90, 0, 0) | move(0, -4.7, TOP + 2.25) | mat("neon-orange", color=(1, 0.55, 0.15), emissive=(1, 0.55, 0.15))
+sign_sun = cyl(1.6, 0.06, segs=28, axis=y) | cut(box(4, 1, 2) | move(0, 0, -1)) | cut(cyl(1.5, 1, segs=28, axis=y)) | move(0, -4.5, TOP + 3.0) | mat("neon-pink", color=(1, 0.3, 0.62), emissive=(1, 0.3, 0.62))
+lift_room = box(3.0, 3.2, 2.8) | align_z0(TOP) | move(2.8, 2.6, 0) | mat("wall", color=(0.99, 0.93, 0.82), roughness=0.85)
+lift_room_cap = box(3.2, 3.4, 0.12) | align_z0(TOP + 2.8) | move(2.8, 2.6, 0) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+lift_door = box(0.9, 0.06, 2.1) | align_z0(TOP) | move(2.0, 0.98, 0) | mat("door", color=(0.36, 0.48, 0.58), roughness=0.6)
+_tank = cyl(0.7, 1.6, segs=16) | align_z0(TOP + 0.6) | mat("tank", color=(0.78, 0.8, 0.82), metallic=0.3, roughness=0.5)
+inst(_tank, at=[(-3.4, 3.4, 0), (-1.6, 3.4, 0)], name="water_tanks")
+_tank_legs = box(0.08, 0.08, 0.6) | align_z0(TOP) | move(-0.4, -0.4, 0) | add(box(0.08, 0.08, 0.6) | align_z0(TOP) | move(0.4, -0.4, 0)) | add(box(0.08, 0.08, 0.6) | align_z0(TOP) | move(-0.4, 0.4, 0)) | add(box(0.08, 0.08, 0.6) | align_z0(TOP) | move(0.4, 0.4, 0)) | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+inst(_tank_legs, at=[(-3.4, 3.4, 0), (-1.6, 3.4, 0)], name="tank_legs")
+_roof_ac = box(1.2, 0.9, 0.8) | align_z0(TOP) | bevel(vertical, 0.04) | mat("ac", color=(0.84, 0.85, 0.86), metallic=0.2, roughness=0.5)
+inst(_roof_ac, at=[(-3.4, 0.6, 0), (-1.8, 0.6, 0), (3.6, -1.6, 0)], name="roof_ac")
+_roof_fan = cyl(0.3, 0.03, segs=20) | align_z0(TOP + 0.8) | mat("fan", color=(0.18, 0.19, 0.21), roughness=0.6)
+inst(_roof_fan, at=[(-3.4, 0.6, 0), (-1.8, 0.6, 0), (3.6, -1.6, 0)], name="roof_fans")

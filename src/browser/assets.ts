@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VEHICLE_KINDS, type VehicleKind } from '../game/game';
+import { TOWN_BUILDING_DESIGNS, type TownBuildingDesign } from '../game/townBuildings';
 
 /** The models the game draws, loaded before it starts (see CREDITS.md for where they come from), by where they are. */
 const MODELS = {
@@ -25,8 +26,21 @@ const MODELS = {
   mansionProps: 'models/mansion/mansion-props.glb',
   /** The Police Station's building, its canopy, roof and flagpoles. */
   policeStation: 'models/police/police-station.glb',
+  /** Each design of Town Building, named after it: the whole building, its Shop's furnishings with it. */
+  ...Object.fromEntries(TOWN_BUILDING_DESIGNS.map((design) => [design, `models/buildings/${design}.glb`])),
 } as Record<
-  'player' | 'playerMoves' | 'pedestrianMale' | 'pedestrianFemale' | 'seaRocks' | 'anchor' | 'clubProps' | 'mansionProps' | 'pickups' | 'policeStation' | VehicleKind,
+  | 'player'
+  | 'playerMoves'
+  | 'pedestrianMale'
+  | 'pedestrianFemale'
+  | 'seaRocks'
+  | 'anchor'
+  | 'clubProps'
+  | 'mansionProps'
+  | 'pickups'
+  | 'policeStation'
+  | VehicleKind
+  | TownBuildingDesign,
   string
 >;
 

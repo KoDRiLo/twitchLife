@@ -390,6 +390,30 @@ export const PALETTE = {
     concrete: '#b9b5ae',
     post: '#c4c0b9',
   },
+  /**
+   * Ocean Strip's Town Buildings: the paints their walls and accents (balconies, bands, awnings) come in, a pair for
+   * each building in turn; the light in their windows after dark; the lamps in their Shops' ceilings, and the signs
+   * over the Shops' windows (the board, the letters, the marks either side of them): the Pharmacy's white on green with
+   * green crosses, the Gun Shop's red on black with yellow sights.
+   */
+  townBuildings: {
+    paints: [
+      { wall: '#f6c9bd', accent: '#3fa9ad' },
+      { wall: '#bfe8df', accent: '#ef7fa4' },
+      { wall: '#fde3a7', accent: '#4c8fc9' },
+      { wall: '#d9c8f0', accent: '#2fb39a' },
+      { wall: '#f9b8c8', accent: '#5b6fc4' },
+      { wall: '#c9e3f5', accent: '#f08a5d' },
+      { wall: '#f4efe4', accent: '#d9487a' },
+      { wall: '#cdeccb', accent: '#a05fc7' },
+    ],
+    windowLight: ['#ffd59a', '#ffe6bf', '#ffc3e1', '#bfe8ff'],
+    shopLamps: '#fff4e2',
+    signs: {
+      pharmacy: { board: '#0f8a4f', letters: '#ffffff', mark: '#2bff8a' },
+      'gun-shop': { board: '#151319', letters: '#ff3b3b', mark: '#ffd23f' },
+    },
+  },
   /** A broadleaf shade tree: its bark, and the greens of its leaves. */
   shadeTree: { trunk: '#6b4a33', leaves: ['#4f8a3c', '#5e9a44', '#447a35', '#6aa64c'] },
   /** The plaza's floor: its tiles' two tones, laid in a checkerboard, and the grout between them. */

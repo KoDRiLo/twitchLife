@@ -339,16 +339,21 @@ function createHome(home: Home): SolidScenery {
  * Makes `material` darker wherever it is indoors (inside one of `rooms`, world boxes): only INDOORS of the light from
  * outside reaches it there, and it does not light itself (unless by an emissive map: a poster, or unless it keeps
  * its `glow`: a neon strip); the lamps in the ceilings light it instead, `lamps` bright in `lampColour` when the City's
- * lights are full on (see `indoorLampsOf`).
+ * lights are full on (see `indoorLampsOf`), or all day long if they burn `allDay` (a shop's).
  */
 export function dimIndoors(
   material: THREE.MeshStandardMaterial,
   rooms: { west: number; east: number; bottom: number; top: number; north: number; south: number }[],
-  { lamps: full = LAMPS, lampColour = COLOURS.light, glow = false }: { lamps?: number; lampColour?: string; glow?: boolean } = {},
+  {
+    lamps: full = LAMPS,
+    lampColour = COLOURS.light,
+    glow = false,
+    allDay = false,
+  }: { lamps?: number; lampColour?: string; glow?: boolean; allDay?: boolean } = {},
 ) {
   material.userData.indoors = true;
   const lamps = { value: full };
-  material.userData.indoorLamps = { uniform: lamps, full };
+  if (!allDay) material.userData.indoorLamps = { uniform: lamps, full };
   const boxes = rooms.map(({ west, east, bottom, top, north, south }) => ({
     min: new THREE.Vector3(west, bottom, north),
     max: new THREE.Vector3(east, top, south),

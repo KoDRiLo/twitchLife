@@ -1,0 +1,118 @@
+# The offices, a Town Building of six storeys (src/game/townBuildings.ts, TOWN_BUILDINGS): 12 square, a lobby behind a
+# row of columns in the ground storey (4 high), five storeys of offices over it (3.2 each; the roof at 20) with a ribbon
+# of windows round each and pastel spandrels between them, a parapet 1 high round the roof (21.1 to the top of its
+# cap); its corners rise over the parapet, a clock stands over the middle of its front. Standing on z=0, centred on x
+# and y, its front towards -y (the GLB comes out Y-up, the front towards +Z). Metres, Z-up.
+# The game tints "wall" and "accent" for each building, and lights some of the "glass" panes after dark.
+G = 4.0
+S = 3.2
+TOP = 20.0
+
+def at_front(p) = p | move(0, -6, 0)
+def at_back(p) = p | rot(0, 0, 180) | move(0, 6, 0)
+def at_right(p) = p | rot(0, 0, 90) | move(6, 0, 0)
+def at_left(p) = p | rot(0, 0, -90) | move(-6, 0, 0)
+
+# The openings, cut 0.3 into the walls: a ribbon 1.7 high round each office storey, between the corner piers (0.6
+# wide). Downstairs: on the front the lobby, 0.9 deep, behind the columns, a window either side of it; three windows on
+# either side; at the back a service door and two windows.
+_ribbons = box(10.8, 0.6, 1.7) | array(5, (0, 0, S)) | move(0, 0, G + 1.6)
+_lobby = box(7.6, 1.8, 3.4) | align_z0(0)
+_front_ground = _lobby | add(box(1.1, 0.6, 2.2) | move(-4.8, 0, 1.7)) | add(box(1.1, 0.6, 2.2) | move(4.8, 0, 1.7))
+_side_ground = box(1.6, 0.6, 2.2) | array(3, (3.6, 0, 0)) | move(-3.6, 0, 1.7)
+_back_ground = box(1.4, 1.2, 2.4) | align_z0(0) | move(-3.6, 0, 0) | add(box(1.6, 0.6, 2.2) | array(2, (3.6, 0, 0)) | move(0, 0, 1.7))
+walls = box(12, 12, TOP) | align_z0(0)
+  | cut(at_front(_ribbons | add(_front_ground)))
+  | cut(at_back(_ribbons | add(_back_ground)))
+  | cut(at_right(_ribbons | add(_side_ground)))
+  | cut(at_left(_ribbons | add(_side_ground)))
+  | mat("wall", color=(0.93, 0.9, 0.84), roughness=0.85)
+
+# The ground storey clad in stone, a cornice over it; a sill of the trim colour under each ribbon; the spandrels between
+# the ribbons panels of the accent colour; the cornice at the top, the parapet and its cap, the roof's covering.
+stone_base = box(12.12, 12.12, G - 0.15) | cut(box(11.98, 11.98, 20)) | align_z0(0)
+  | cut(at_front(_front_ground)) | cut(at_back(_back_ground)) | cut(at_right(_side_ground)) | cut(at_left(_side_ground))
+  | mat("stone", color=(0.6, 0.58, 0.56), roughness=0.85)
+ground_cornice = box(12.24, 12.24, 0.22) | cut(box(11.9, 11.9, 3)) | align_z0(G - 0.15) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+_sills = box(10.9, 0.26, 0.07) | array(5, (0, 0, S)) | move(0, 0, G + 0.715)
+sills = at_front(_sills) | add(at_back(_sills)) | add(at_right(_sills)) | add(at_left(_sills)) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+_spandrels = box(10.7, 0.06, 1.24) | array(4, (0, 0, S)) | move(0, -0.03, G + S + 0.02)
+spandrels = at_front(_spandrels) | add(at_back(_spandrels)) | add(at_right(_spandrels)) | add(at_left(_spandrels)) | mat("accent", color=(0.55, 0.78, 0.86), roughness=0.75)
+_lines = box(10.7, 0.08, 0.05) | array(4, (0, 0, S)) | move(0, -0.04, G + S + 0.36)
+spandrel_lines = at_front(_lines) | add(at_back(_lines)) | add(at_right(_lines)) | add(at_left(_lines)) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+cornice = box(12.3, 12.3, 0.3) | cut(box(11.9, 11.9, 3)) | align_z0(TOP - 0.3) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+parapet = box(12, 12, 1.0) | cut(box(11.6, 11.6, 3)) | align_z0(TOP) | mat("wall", color=(0.93, 0.9, 0.84), roughness=0.85)
+parapet_cap = box(12.16, 12.16, 0.1) | cut(box(11.5, 11.5, 3)) | align_z0(TOP + 1.0) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+roofing = box(11.62, 11.62, 0.06) | align_z0(TOP) | mat("roofing", color=(0.42, 0.42, 0.45), roughness=0.95)
+
+# The corners rise 1.3 over the parapet, each with a cap.
+_corner = box(0.9, 0.9, 2.4) | align_z0(TOP) | mat("wall", color=(0.93, 0.9, 0.84), roughness=0.85)
+inst(_corner, at=[(5.55, 5.55, 0), (-5.55, 5.55, 0), (5.55, -5.55, 0), (-5.55, -5.55, 0)], name="corner_towers")
+_corner_cap = box(1.06, 1.06, 0.12) | align_z0(TOP + 2.4) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+inst(_corner_cap, at=[(5.55, 5.55, 0), (-5.55, 5.55, 0), (5.55, -5.55, 0), (-5.55, -5.55, 0)], name="corner_caps")
+
+# The ribbons: glass in panes 1.25 wide, 0.2 in from the wall's face, dark mullions between them.
+_panes = box(1.25, 0.02, 1.62) | array(8, (1.35, 0, 0)) | move(-4.725, 0.2, 0) | array(5, (0, 0, S)) | move(0, 0, G + 1.6)
+_mullions = box(0.1, 0.1, 1.7) | array(9, (1.35, 0, 0)) | move(-5.4, 0.15, 0) | array(5, (0, 0, S)) | move(0, 0, G + 1.6)
+_rails = box(10.8, 0.08, 0.07) | array(5, (0, 0, S)) | move(0, 0.16, G + 2.05)
+def pane(w=1.4, h=1.6) = box(w, 0.02, h) | move(0, 0.2, 0)
+def frame(w=1.4, h=1.6) = box(w, 0.06, h) | cut(box(w - 0.12, 1, h - 0.12)) | add(box(0.06, 0.06, h - 0.1)) | move(0, 0.16, 0)
+_front_low = pane(1.1, 2.2) | move(-4.8, 0, 1.7) | add(pane(1.1, 2.2) | move(4.8, 0, 1.7))
+_side_low = pane(1.6, 2.2) | array(3, (3.6, 0, 0)) | move(-3.6, 0, 1.7)
+_back_low = pane(1.6, 2.2) | array(2, (3.6, 0, 0)) | move(0, 0, 1.7)
+glass = at_front(_panes | add(_front_low)) | add(at_back(_panes | add(_back_low))) | add(at_right(_panes | add(_side_low))) | add(at_left(_panes | add(_side_low)))
+  | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+mullions = at_front(_mullions) | add(at_back(_mullions)) | add(at_right(_mullions)) | add(at_left(_mullions))
+  | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+rails = at_front(_rails) | add(at_back(_rails)) | add(at_right(_rails)) | add(at_left(_rails))
+  | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+_front_frames = frame(1.1, 2.2) | move(-4.8, 0, 1.7) | add(frame(1.1, 2.2) | move(4.8, 0, 1.7))
+_side_frames = frame(1.6, 2.2) | array(3, (3.6, 0, 0)) | move(-3.6, 0, 1.7)
+_back_frames = frame(1.6, 2.2) | array(2, (3.6, 0, 0)) | move(0, 0, 1.7)
+frames = at_front(_front_frames) | add(at_back(_back_frames)) | add(at_right(_side_frames)) | add(at_left(_side_frames)) | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+
+# The lobby: a wall of glass at the back of the recess, the doors in its middle under a transom; four white columns in
+# front of it with square bases and capitals; the recess floored in granite; over it OCEAN PLAZA in brass letters, on
+# the stone; lamps in the recess's ceiling.
+lobby_glass = box(1.4, 0.02, 3.3) | align_z0(0.05) | array(2, (1.5, 0, 0)) | move(-3.0, -5.12, 0) | add(box(1.4, 0.02, 3.3) | align_z0(0.05) | array(2, (1.5, 0, 0)) | move(1.5, -5.12, 0)) | add(box(1.4, 0.02, 0.7) | align_z0(2.65) | move(0, -5.12, 0))
+  | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+lobby_doors = box(1.4, 0.03, 2.5) | align_z0(0.06) | move(0, -5.14, 0) | mat("door-glass", color=(0.42, 0.56, 0.62), metallic=0.3, roughness=0.08)
+lobby_mullions = box(0.08, 0.08, 3.4) | align_z0(0) | array(6, (1.5, 0, 0)) | move(-3.75, -5.16, 0) | add(box(7.6, 0.08, 0.08) | align_z0(2.58) | move(0, -5.16, 0)) | add(box(0.04, 0.05, 2.4) | align_z0(0.1) | move(0, -5.18, 0)) | add(box(0.04, 0.06, 0.5) | align_z0(1.0) | move(-0.12, -5.2, 0)) | add(box(0.04, 0.06, 0.5) | align_z0(1.0) | move(0.12, -5.2, 0))
+  | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+_column = cyl(0.2, 3.1, segs=16) | align_z0(0.15) | add(box(0.5, 0.5, 0.15) | align_z0(0)) | add(box(0.56, 0.56, 0.15) | align_z0(3.25))
+columns = _column | array(4, (1.9, 0, 0)) | move(-2.85, -5.6, 0) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+lobby_floor = box(7.6, 0.9, 0.05) | align_z0(0) | move(0, -5.55, 0) | mat("granite", color=(0.4, 0.4, 0.43), roughness=0.4)
+plaza_letters = text3d("OCEAN PLAZA", height=0.3, depth=0.04) | rot(90, 0, 0) | move(0, -6.08, 3.63) | mat("brass", color=(0.86, 0.68, 0.32), metallic=0.85, roughness=0.3)
+lobby_lamps = box(0.5, 0.3, 0.03) | align_z0(3.37) | array(3, (2.6, 0, 0)) | move(-2.6, -5.5, 0) | mat("lamp", color=(1, 0.95, 0.82), emissive=(1, 0.86, 0.6))
+# The service door at the back, shut, a lamp over it.
+back_door = at_back(box(1.3, 0.06, 2.35) | align_z0(0) | move(-3.6, 0.25, 0)) | mat("door", color=(0.36, 0.48, 0.58), roughness=0.6)
+back_lamp = at_back(box(0.2, 0.16, 0.3) | align_z0(2.6) | move(-3.6, -0.14, 0)) | mat("lamp", color=(1, 0.95, 0.82), emissive=(1, 0.86, 0.6))
+
+# The clock over the middle of the front: a panel rising from the parapet, the face on it in a rim, twelve marks round
+# it and its hands at ten past ten.
+clock_panel = box(3.2, 0.5, 2.6) | align_z0(TOP + 0.6) | move(0, -5.75, 0) | mat("wall", color=(0.93, 0.9, 0.84), roughness=0.85)
+clock_cap = box(3.36, 0.62, 0.12) | align_z0(TOP + 3.2) | move(0, -5.75, 0) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+clock_face = cyl(1.0, 0.06, segs=32, axis=y) | move(0, -6.03, TOP + 1.9) | mat("clock-face", color=(0.97, 0.96, 0.9), roughness=0.5)
+clock_rim = torus(1.04, 0.07, segs=24) | rot(90, 0, 0) | move(0, -6.06, TOP + 1.9) | mat("brass", color=(0.86, 0.68, 0.32), metallic=0.85, roughness=0.3)
+_mark = box(0.07, 0.03, 0.2) | move(0, 0, 0.78) | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+inst(_mark, at=[(0, -6.07, TOP + 1.9), (0, -6.07, TOP + 1.9), (0, -6.07, TOP + 1.9), (0, -6.07, TOP + 1.9), (0, -6.07, TOP + 1.9), (0, -6.07, TOP + 1.9), (0, -6.07, TOP + 1.9), (0, -6.07, TOP + 1.9), (0, -6.07, TOP + 1.9), (0, -6.07, TOP + 1.9), (0, -6.07, TOP + 1.9), (0, -6.07, TOP + 1.9)], rot=[(0, 0, 0), (0, 30, 0), (0, 60, 0), (0, 90, 0), (0, 120, 0), (0, 150, 0), (0, 180, 0), (0, 210, 0), (0, 240, 0), (0, 270, 0), (0, 300, 0), (0, 330, 0)], name="clock_marks")
+clock_hands = box(0.1, 0.03, 0.5) | move(0, 0, 0.22) | rot(0, -55, 0) | add(box(0.06, 0.03, 0.75) | move(0, 0, 0.33) | rot(0, 60, 0)) | add(cyl(0.08, 0.04, segs=12, axis=y)) | move(0, -6.09, TOP + 1.9)
+  | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+
+# On the roof: a plant room with louvres and a door, a cooling tower on legs, an aerial mast with a red light on top,
+# air conditioners.
+plant_room = box(4.4, 3.4, 3.0) | align_z0(TOP) | move(2.2, 2.6, 0) | mat("wall", color=(0.93, 0.9, 0.84), roughness=0.85)
+plant_room_cap = box(4.6, 3.6, 0.12) | align_z0(TOP + 3.0) | move(2.2, 2.6, 0) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+louvres = box(2.6, 0.06, 0.07) | align_z0(TOP + 1.0) | array(8, (0, 0, 0.18)) | move(2.9, 0.88, 0) | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+plant_door = box(0.9, 0.06, 2.1) | align_z0(TOP) | move(0.6, 0.88, 0) | mat("door", color=(0.36, 0.48, 0.58), roughness=0.6)
+cooling_tower = cyl(1.0, 1.6, segs=16) | align_z0(TOP + 0.6) | move(-3.0, 3.2, 0) | mat("ac", color=(0.84, 0.85, 0.86), metallic=0.2, roughness=0.5)
+cooling_fan = cyl(0.75, 0.04, segs=16) | align_z0(TOP + 2.2) | move(-3.0, 3.2, 0) | mat("fan", color=(0.18, 0.19, 0.21), roughness=0.6)
+_leg = box(0.1, 0.1, 0.6) | align_z0(TOP)
+cooling_legs = _leg | move(-3.6, 2.6, 0) | add(_leg | move(-2.4, 2.6, 0)) | add(_leg | move(-3.6, 3.8, 0)) | add(_leg | move(-2.4, 3.8, 0)) | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+mast = cyl(0.06, 6.5, segs=8) | align_z0(TOP) | move(-3.2, -1.6, 0) | add(box(1.2, 0.04, 0.04) | align_z0(TOP + 4.0) | move(-3.2, -1.6, 0)) | add(box(0.8, 0.04, 0.04) | align_z0(TOP + 5.2) | move(-3.2, -1.6, 0)) | add(box(0.04, 0.04, 0.9) | align_z0(TOP + 3.6) | move(-3.8, -1.6, 0)) | add(box(0.04, 0.04, 0.9) | align_z0(TOP + 3.6) | move(-2.6, -1.6, 0))
+  | mat("metal", color=(0.7, 0.72, 0.75), metallic=0.8, roughness=0.35)
+mast_light = sphere(0.12, segs=8) | move(-3.2, -1.6, TOP + 6.55) | mat("neon-red", color=(1, 0.15, 0.12), emissive=(1, 0.15, 0.12))
+_roof_ac = box(1.2, 0.9, 0.8) | align_z0(TOP) | bevel(vertical, 0.04) | mat("ac", color=(0.84, 0.85, 0.86), metallic=0.2, roughness=0.5)
+inst(_roof_ac, at=[(-0.6, -2.4, 0), (1.0, -2.4, 0), (2.6, -2.4, 0)], name="roof_ac")
+_roof_fan = cyl(0.3, 0.03, segs=20) | align_z0(TOP + 0.8) | mat("fan", color=(0.18, 0.19, 0.21), roughness=0.6)
+inst(_roof_fan, at=[(-0.6, -2.4, 0), (1.0, -2.4, 0), (2.6, -2.4, 0)], name="roof_fans")

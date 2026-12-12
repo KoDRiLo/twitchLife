@@ -10,7 +10,9 @@ export type PlaceIcon =
   | 'beach'
   | 'lighthouse'
   | 'hospital'
+  | 'pharmacy'
   | 'police'
+  | 'gun-shop'
   | 'houses'
   | 'home'
   | 'mansion'
@@ -44,6 +46,8 @@ const ICONS: Record<LandmarkName, PlaceIcon> = {
   pier: 'pier',
   'beach-hotel': 'hotel',
   club: 'club',
+  pharmacy: 'pharmacy',
+  'gun-shop': 'gun-shop',
   park: 'park',
   mall: 'mall',
   'mall-parking': 'parking',
@@ -179,6 +183,38 @@ const GLYPHS: Record<PlaceIcon, (c: CanvasRenderingContext2D, under: string) => 
   hospital(c) {
     c.fillRect(-0.25, -0.85, 0.5, 1.7);
     c.fillRect(-0.85, -0.25, 1.7, 0.5);
+  },
+  pharmacy(c) {
+    // A capsule aslant, one half of it filled, the other drawn round.
+    const [end, r] = [0.95 - 0.4, 0.4];
+    c.rotate(-Math.PI / 4);
+    c.beginPath();
+    c.moveTo(0, -r);
+    c.lineTo(-end, -r);
+    c.arc(-end, 0, r, -Math.PI / 2, Math.PI / 2, true);
+    c.lineTo(0, r);
+    c.closePath();
+    c.fill();
+    c.beginPath();
+    c.moveTo(0, -r);
+    c.lineTo(end, -r);
+    c.arc(end, 0, r, -Math.PI / 2, Math.PI / 2);
+    c.lineTo(0, r);
+    c.closePath();
+    c.stroke();
+  },
+  'gun-shop'(c) {
+    // A gun's sight: a ring, a cross over it, a dot in its middle.
+    c.beginPath();
+    c.arc(0, 0, 0.6, 0, Math.PI * 2);
+    c.stroke();
+    path(c, [[0, -0.95], [0, -0.3]]);
+    path(c, [[0, 0.3], [0, 0.95]]);
+    path(c, [[-0.95, 0], [-0.3, 0]]);
+    path(c, [[0.3, 0], [0.95, 0]]);
+    c.beginPath();
+    c.arc(0, 0, 0.12, 0, Math.PI * 2);
+    c.fill();
   },
   police(c, under) {
     // A police badge: a shield, a star on it.

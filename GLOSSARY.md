@@ -128,6 +128,18 @@ _Avoid_: Shopping centre, plaza (for the building)
 The Mall's parking, over its parking lot: a ground floor behind a concrete fence, open only at its ways in and out (north and south, at the east and west sides), a deck over it under a roof, and the open roof deck on top, every level of it parking; Vehicles of every kind (but the Player's own sedan) stand in painted bays on its levels, the one yellow sports coupe among them on its roof deck. A ramp along its east side climbs from the ground floor to the deck, another along its west side from the deck to the roof deck; parapets round the decks hold Vehicles in.
 _Avoid_: Car park, multi-storey, parking lot (that is the ground it stands on)
 
+**Town Building**:
+One of the detailed buildings on Ocean Strip's blocks round the Home, each built to one of a handful of designs (apartments with balconies, a deco hotel with HOTEL down its fin, a row of shops under striped awnings, offices with a clock over them, a beach hotel facing the sea) and painted in a pastel pair of its own; after dark some of its windows are lit and its neon glows. The Player cannot go inside one, but for the Pharmacy and the Gun Shop on the ground floors of theirs.
+_Avoid_: Block (that is the ground between the streets), tower, house
+
+**Pharmacy**:
+The shop on the ground floor of a Town Building across the road from the Home, «АПТЕКА» on the green board over its windows and a green neon cross out from its corner. The Player walks in at its open doorway: a counter across the room before shelves of medicines along its back wall, more shelves along its side walls and two gondolas of goods either side of the way in, all lit by its lamps all day. A Health Pack lies on its floor before the counter.
+_Avoid_: Drugstore, chemist
+
+**Gun Shop**:
+The shop on the ground floor of a Town Building west of the Home, «ЗБРОЯ» on the black board over its barred windows and a red neon sight out from its corner. The Player walks in at its open doorway: a glass case of pistols across the room before a rack of long guns on its back wall, another case along one wall, a pegboard of holsters, knives and boxes of rounds along the other, a dummy in a vest by the window, all lit by its lamps all day. An Armor Pickup lies on its floor before the case.
+_Avoid_: Armoury, ammo shop
+
 **Landmark**:
 A named, stable point in a District (e.g. "the pier", "beach hotel") that future missions and respawns refer to by name.
 _Avoid_: Waypoint, marker, POI
@@ -191,7 +203,7 @@ The Player's Health running out: the screen fades out on «ВІДКИНУВСЯ�
 _Avoid_: Wasted, killed, game over
 
 **Armor**:
-What the Player wears over their Health, shown in the HUD under it: it takes the Damage of falls and crashes until it is worn through. The Player has none until they take an Armor Pickup.
+What the Player wears over their Health, shown in the HUD under it: it takes the Damage of falls and crashes until it is worn through. The Player has none until they take an Armor Pickup (by the Police Station's entrance, or in the Gun Shop).
 _Avoid_: Shield, vest (that is how it looks), defence
 
 ## Vehicles
@@ -264,7 +276,7 @@ A spot on a Landmark where the Player, on foot, takes something by walking into 
 _Avoid_: Item, loot, drop, power-up
 
 **Health Pack**:
-The Pickup that gives the Player back some Health, by the Hospital's main entrance.
+The Pickup that gives the Player back some Health: by the Hospital's main entrance, and on the Pharmacy's floor.
 _Avoid_: Medkit, first aid
 
 **Target Dummy**:

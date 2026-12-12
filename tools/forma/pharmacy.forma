@@ -1,0 +1,140 @@
+# The Pharmacy, a Town Building of four storeys (src/game/townBuildings.ts, TOWN_BUILDINGS and SHOP): 12 square, the
+# Pharmacy in its ground storey (4 from the floor to the top of the slab over it, the ceiling at 3.7), three storeys of
+# flats over it (3.2 each; the roof at 13.6), a parapet 1 high round the roof (14.7 to the top of its cap). Standing on
+# z=0, centred on x and y, its front towards -y (the GLB comes out Y-up, the front towards +Z). Metres, Z-up.
+# The Pharmacy (game frame: x the same, z = -y here): inside its walls (0.3 thick) from x=-5.7 to 5.7 and from its back
+# wall (y=2.4) to its front wall (y=-5.7); an open doorway 1.8 wide and 2.6 high in the middle of its front, a shop window
+# either side. What stands in it stands where SHOP_PROPS has it: the counter, the shelves along the back wall and either
+# side wall, two gondolas either side of the way in. The game writes «АПТЕКА» on the green board over the windows.
+# The game tints "wall" and "accent" for each building, and lights some of the "glass" panes after dark.
+G = 4.0
+C = 3.7
+S = 3.2
+TOP = 13.6
+BACK = 2.4
+
+def at_front(p) = p | move(0, -6, 0)
+def at_back(p) = p | rot(0, 0, 180) | move(0, 6, 0)
+def at_right(p) = p | rot(0, 0, 90) | move(6, 0, 0)
+def at_left(p) = p | rot(0, 0, -90) | move(-6, 0, 0)
+
+# The flats over the Pharmacy, from its ceiling up: four windows a storey on the front and at the back, three on either
+# side, cut 0.3 into the walls.
+_up_front = box(1.3, 0.6, 1.6) | array(4, (2.8, 0, 0)) | array(3, (0, 0, S)) | move(-4.2, 0, G + 1.7)
+_up_side = box(1.3, 0.6, 1.6) | array(3, (3.4, 0, 0)) | array(3, (0, 0, S)) | move(-3.4, 0, G + 1.7)
+upper = box(12, 12, TOP - C) | align_z0(C)
+  | cut(at_front(_up_front)) | cut(at_back(_up_front)) | cut(at_right(_up_side)) | cut(at_left(_up_side))
+  | mat("wall", color=(0.86, 0.94, 0.9), roughness=0.85)
+
+# The Pharmacy's walls: the ground storey with the room taken out of it (its floor and its ceiling open: the slab over
+# it is the flats'), the doorway and the shop windows cut through its front; the back rooms behind it solid.
+_room = box(11.4, 8.1, 4.0) | align_z0(-0.2) | move(0, -1.65, 0)
+_doorway = box(1.8, 1.0, 2.7) | align_z0(-0.1) | move(0, -5.85, 0)
+_windows = box(3.9, 1.0, 2.4) | align_z0(0.5) | array(2, (6.6, 0, 0)) | move(-3.3, -5.85, 0)
+shell = box(12, 12, C) | align_z0(0) | cut(_room) | cut(_doorway) | cut(_windows) | mat("wall", color=(0.86, 0.94, 0.9), roughness=0.85)
+
+# The shop front: a plinth of white tiles under the windows; the green board over them for the sign, a white cornice
+# over that round the building; the windows' white frames with a bar across, the glass clear; the doorway's frame;
+# a mat inside it.
+plinth = box(5.0, 0.08, 0.5) | align_z0(0) | array(2, (7.0, 0, 0)) | move(-3.5, -6.04, 0) | mat("tile", color=(0.95, 0.96, 0.95), roughness=0.35)
+sign_board = box(11.2, 0.1, 0.8) | align_z0(3.0) | move(0, -6.05, 0) | mat("sign-green", color=(0.06, 0.54, 0.31), roughness=0.6)
+band = box(12.24, 12.24, 0.2) | cut(box(11.9, 11.9, 3)) | align_z0(3.85) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+_shop_frame = box(3.9, 0.1, 2.4) | cut(box(3.76, 1, 2.26)) | add(box(3.8, 0.1, 0.07) | move(0, 0, 0.6)) | add(box(0.07, 0.1, 1.74) | move(0, 0, -0.28)) | align_z0(0.5)
+_door_frame = box(2.0, 0.34, 2.75) | align_z0(0) | cut(box(1.8, 1, 2.7) | align_z0(-0.1))
+shop_frames = _shop_frame | array(2, (6.6, 0, 0)) | move(-3.3, -5.85, 0) | add(_door_frame | move(0, -5.85, 0))
+  | mat("frame", color=(0.97, 0.97, 0.97), metallic=0.4, roughness=0.35)
+shop_glass = box(3.8, 0.02, 2.3) | align_z0(0.55) | array(2, (6.6, 0, 0)) | move(-3.3, -5.85, 0) | mat("shop-glass", color=(0.7, 0.85, 0.88), alpha=0.22, metallic=0.2, roughness=0.05, double_sided=true)
+door_mat = box(1.7, 1.1, 0.012) | align_z0(0.03) | move(0, -5.1, 0) | mat("mat", color=(0.2, 0.22, 0.24), roughness=0.95)
+
+# The green cross on a bracket standing out from the front's right corner, over the shop, glowing: seen along the street
+# both ways.
+cross = box(0.12, 1.0, 0.34) | add(box(0.12, 0.34, 1.0)) | move(5.4, -6.95, 5.0) | mat("neon-green", color=(0.17, 1.0, 0.54), emissive=(0.17, 1.0, 0.54))
+cross_box = box(0.1, 1.2, 1.2) | cut(box(1, 1.1, 1.1)) | move(5.4, -6.95, 5.0) | add(box(0.06, 0.42, 0.06) | move(5.4, -6.17, 5.55)) | add(box(0.06, 0.42, 0.06) | move(5.4, -6.17, 4.45)) | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+
+# Inside: a tiled floor, a white ceiling, the walls pale green; lamps in the ceiling.
+floor = box(11.4, 8.1, 0.02) | align_z0(0.01) | move(0, -1.65, 0) | mat("floor-tile", color=(0.84, 0.87, 0.86), roughness=0.4)
+ceiling = box(11.4, 8.1, 0.02) | align_z0(C - 0.02) | move(0, -1.65, 0) | mat("ceiling", color=(0.95, 0.96, 0.95), roughness=0.8)
+linings = box(11.4, 0.02, C - 0.04) | align_z0(0.02) | move(0, BACK - 0.01, 0) | add(box(0.02, 8.1, C - 0.04) | align_z0(0.02) | array(2, (11.38, 0, 0)) | move(-5.69, -1.65, 0)) | mat("interior", color=(0.88, 0.96, 0.92), roughness=0.85)
+ceiling_lamps = box(0.25, 2.4, 0.03) | align_z0(C - 0.05) | array(3, (3.0, 0, 0)) | array(2, (0, 3.0, 0)) | move(-3.0, -4.0, 0) | mat("shop-lamp", color=(1, 0.98, 0.92), emissive=(1, 0.98, 0.92))
+
+# Shelving: a back panel, the uprights at its ends, boards up it (the lowest a plinth); `l` long, `d` deep, `h` high,
+# open towards -y, its middle at x=y=0.
+def shelving(l=10.8, d=0.45, h=2.5, n=5) = box(l - 0.02, 0.04, h - 0.02) | align_z0(0) | move(0, d / 2 - 0.03, 0)
+  | add(box(0.05, d, h) | align_z0(0) | array(2, (l - 0.05, 0, 0)) | move(-l / 2 + 0.025, 0, 0))
+  | add(box(l - 0.04, d - 0.04, 0.03) | align_z0(0.1) | array(n, (0, 0, 0.5)) | move(0, -0.01, 0))
+  | add(box(l - 0.04, d - 0.04, 0.11) | align_z0(0) | move(0, -0.01, 0))
+# Goods on shelving's boards: boxes 0.26 wide, 0.29 apart, in four colours by turns (`k` which of them), `m` of each
+# colour on each board, `rows` boards of them; `h` high.
+def goods(l=10.8, d=0.45, m=9, rows=4, h=0.3, k=0) = box(0.26, d - 0.14, h) | align_z0(0.13) | array(m, (1.16, 0, 0)) | move((1 - 4 * m) * 0.145 + k * 0.29, -0.04, 0) | array(rows, (0, 0, 0.5))
+# Where each run of shelving stands: along the back wall; along the left wall facing right, and the right wall facing
+# left (SHOP_PROPS: x -5.4..5.4 y 1.95..2.4 high 2.5; x -5.7..-5.2 and 5.2..5.7 y -4.6..-0.2 high 2.0).
+def on_back(p) = p | move(0, 2.175, 0)
+def on_left(p) = p | rot(0, 0, 90) | move(-5.45, -2.4, 0)
+def on_right(p) = p | rot(0, 0, -90) | move(5.45, -2.4, 0)
+shelves = on_back(shelving(10.8, 0.45, 2.5, 5)) | add(on_left(shelving(4.4, 0.5, 2.0, 4))) | add(on_right(shelving(4.4, 0.5, 2.0, 4)))
+  | mat("shelf", color=(0.96, 0.96, 0.95), roughness=0.6)
+goods_white = on_back(goods(10.8, 0.45, 9, 5, 0.3, 0)) | add(on_left(goods(4.4, 0.5, 3, 4, 0.3, 0))) | add(on_right(goods(4.4, 0.5, 3, 4, 0.3, 0))) | mat("goods-white", color=(0.97, 0.97, 0.98), roughness=0.5)
+goods_green = on_back(goods(10.8, 0.45, 9, 5, 0.22, 1)) | add(on_left(goods(4.4, 0.5, 3, 4, 0.22, 1))) | add(on_right(goods(4.4, 0.5, 3, 4, 0.22, 1))) | mat("goods-green", color=(0.35, 0.78, 0.55), roughness=0.5)
+goods_blue = on_back(goods(10.8, 0.45, 9, 5, 0.26, 2)) | add(on_left(goods(4.4, 0.5, 3, 4, 0.26, 2))) | add(on_right(goods(4.4, 0.5, 3, 4, 0.26, 2))) | mat("goods-blue", color=(0.36, 0.6, 0.9), roughness=0.5)
+goods_pink = on_back(goods(10.8, 0.45, 9, 5, 0.18, 3)) | add(on_left(goods(4.4, 0.5, 3, 4, 0.18, 3))) | add(on_right(goods(4.4, 0.5, 3, 4, 0.18, 3))) | mat("goods-pink", color=(0.98, 0.6, 0.72), roughness=0.5)
+
+# The gondolas, either side of the way in (SHOP_PROPS: x -3.7..-2.5 and 2.5..3.7, y -3.8..-1.2, high 1.5): a plinth, a
+# panel down the middle, three boards on either side of it with goods on them; a green sign on the end towards the door.
+_gondola = box(1.2, 2.6, 0.12) | align_z0(0) | add(box(0.06, 2.58, 1.5) | align_z0(0)) | add(box(1.16, 2.56, 0.03) | align_z0(0.54) | array(2, (0, 0, 0.45)))
+gondolas = _gondola | array(2, (6.2, 0, 0)) | move(-3.1, -2.5, 0) | mat("shelf", color=(0.96, 0.96, 0.95), roughness=0.6)
+def gondola_goods(h=0.3, k=0) = box(0.38, 0.26, h) | align_z0(0.12) | array(2, (0, 1.16, 0)) | move(0, -1.015 + k * 0.29, 0) | array(3, (0, 0, 0.45)) | array(2, (0.8, 0, 0)) | move(-0.4, 0, 0)
+gondola_white = gondola_goods(0.3, 0) | array(2, (6.2, 0, 0)) | move(-3.1, -2.5, 0) | mat("goods-white", color=(0.97, 0.97, 0.98), roughness=0.5)
+gondola_green = gondola_goods(0.22, 1) | array(2, (6.2, 0, 0)) | move(-3.1, -2.5, 0) | mat("goods-green", color=(0.35, 0.78, 0.55), roughness=0.5)
+gondola_blue = gondola_goods(0.26, 2) | array(2, (6.2, 0, 0)) | move(-3.1, -2.5, 0) | mat("goods-blue", color=(0.36, 0.6, 0.9), roughness=0.5)
+gondola_pink = gondola_goods(0.18, 3) | array(2, (6.2, 0, 0)) | move(-3.1, -2.5, 0) | mat("goods-pink", color=(0.98, 0.6, 0.72), roughness=0.5)
+gondola_signs = box(1.2, 0.04, 0.36) | align_z0(1.5) | array(2, (6.2, 0, 0)) | move(-3.1, -3.78, 0) | add(box(0.04, 0.04, 0.2) | align_z0(1.36) | array(2, (6.2, 0, 0)) | move(-3.1, -3.78, 0)) | mat("sign-green", color=(0.06, 0.54, 0.31), roughness=0.6)
+gondola_crosses = box(0.26, 0.02, 0.08) | add(box(0.08, 0.02, 0.26)) | move(0, 0, 1.68) | array(2, (6.2, 0, 0)) | move(-3.1, -3.81, 0) | mat("goods-white", color=(0.97, 0.97, 0.98), roughness=0.5)
+
+# The counter across the room before the back shelves (SHOP_PROPS: x -3.6..3.6, y 0.4..1.0, high 1.05): white, a green
+# stripe along its front, its top pale wood; a till and a card reader on it, a rack of small goods; a green cross hanging
+# over it from the ceiling.
+counter = box(7.2, 0.6, 1.0) | align_z0(0) | move(0, 0.7, 0) | mat("counter", color=(0.97, 0.97, 0.96), roughness=0.5)
+counter_stripe = box(7.2, 0.02, 0.14) | align_z0(0.72) | move(0, 0.39, 0) | add(box(7.2, 0.02, 0.06) | align_z0(0.06) | move(0, 0.39, 0)) | mat("sign-green", color=(0.06, 0.54, 0.31), roughness=0.6)
+counter_top = box(7.3, 0.7, 0.05) | align_z0(1.0) | move(0, 0.7, 0) | mat("counter-top", color=(0.78, 0.66, 0.5), roughness=0.55)
+till = box(0.42, 0.36, 0.14) | align_z0(1.05) | move(1.6, 0.8, 0) | add(box(0.34, 0.06, 0.24) | rot(-15, 0, 0) | align_z0(1.16) | move(1.6, 0.86, 0)) | add(box(0.1, 0.16, 0.05) | align_z0(1.05) | move(-0.4, 0.6, 0))
+  | mat("dark-plastic", color=(0.16, 0.17, 0.19), roughness=0.5)
+till_screen = box(0.28, 0.01, 0.18) | rot(-15, 0, 0) | move(1.6, 0.825, 1.28) | mat("screen", color=(0.35, 0.8, 0.95), emissive=(0.12, 0.35, 0.45), roughness=0.3)
+counter_rack = box(0.6, 0.25, 0.32) | align_z0(1.05) | move(-1.8, 0.55, 0) | mat("shelf", color=(0.96, 0.96, 0.95), roughness=0.6)
+counter_goods = box(0.12, 0.08, 0.14) | align_z0(1.12) | array(4, (0.14, 0, 0)) | move(-2.01, 0.45, 0) | mat("goods-pink", color=(0.98, 0.6, 0.72), roughness=0.5)
+hanging_cross = box(0.5, 0.06, 0.17) | add(box(0.17, 0.06, 0.5)) | move(0, 0.5, 2.9) | mat("neon-green", color=(0.17, 1.0, 0.54), emissive=(0.17, 1.0, 0.54))
+hanging_wires = box(0.01, 0.01, 0.55) | align_z0(3.15) | array(2, (0.4, 0, 0)) | move(-0.2, 0.5, 0) | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+
+
+# The flats: glass 0.2 in from the walls' faces, white frames, sills; a rail across the lower part of each front window;
+# the cornice at the top, the parapet and its cap, the roof's covering; a door at the back of the back rooms, shut, a lamp
+# over it.
+def pane(w=1.4, h=1.6) = box(w, 0.02, h) | move(0, 0.2, 0)
+def frame(w=1.4, h=1.6) = box(w, 0.06, h) | cut(box(w - 0.12, 1, h - 0.12)) | add(box(0.06, 0.06, h - 0.1)) | move(0, 0.16, 0)
+def sill(w=1.4, h=1.6) = box(w + 0.2, 0.25, 0.07) | move(0, 0, -h / 2 - 0.035)
+_fp = pane(1.3, 1.6) | array(4, (2.8, 0, 0)) | array(3, (0, 0, S)) | move(-4.2, 0, G + 1.7)
+_sp = pane(1.3, 1.6) | array(3, (3.4, 0, 0)) | array(3, (0, 0, S)) | move(-3.4, 0, G + 1.7)
+glass = at_front(_fp) | add(at_back(_fp)) | add(at_right(_sp)) | add(at_left(_sp)) | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+_ff = frame(1.3, 1.6) | array(4, (2.8, 0, 0)) | array(3, (0, 0, S)) | move(-4.2, 0, G + 1.7)
+_sf = frame(1.3, 1.6) | array(3, (3.4, 0, 0)) | array(3, (0, 0, S)) | move(-3.4, 0, G + 1.7)
+frames = at_front(_ff) | add(at_back(_ff)) | add(at_right(_sf)) | add(at_left(_sf)) | mat("frame", color=(0.97, 0.97, 0.97), metallic=0.4, roughness=0.35)
+_fs = sill(1.3, 1.6) | array(4, (2.8, 0, 0)) | array(3, (0, 0, S)) | move(-4.2, 0, G + 1.7)
+_ss = sill(1.3, 1.6) | array(3, (3.4, 0, 0)) | array(3, (0, 0, S)) | move(-3.4, 0, G + 1.7)
+sills = at_front(_fs) | add(at_back(_fs)) | add(at_right(_ss)) | add(at_left(_ss)) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+_rail = box(1.4, 0.04, 0.04) | move(0, 0, 0.45) | add(box(1.4, 0.04, 0.04) | move(0, 0, 0.1)) | add(box(0.03, 0.03, 0.4) | array(6, (0.27, 0, 0)) | move(-0.675, 0, 0.275))
+rails = _rail | array(4, (2.8, 0, 0)) | array(3, (0, 0, S)) | move(-4.2, -6.1, G + 0.9) | mat("metal", color=(0.7, 0.72, 0.75), metallic=0.8, roughness=0.35)
+cornice = box(12.3, 12.3, 0.3) | cut(box(11.9, 11.9, 3)) | align_z0(TOP - 0.3) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+parapet = box(12, 12, 1.0) | cut(box(11.6, 11.6, 3)) | align_z0(TOP) | mat("wall", color=(0.86, 0.94, 0.9), roughness=0.85)
+parapet_cap = box(12.16, 12.16, 0.1) | cut(box(11.5, 11.5, 3)) | align_z0(TOP + 1.0) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+roofing = box(11.62, 11.62, 0.06) | align_z0(TOP) | mat("roofing", color=(0.42, 0.42, 0.45), roughness=0.95)
+back_door = at_back(box(1.2, 0.06, 2.3) | align_z0(0) | move(2.6, -0.03, 0)) | mat("door", color=(0.36, 0.48, 0.58), roughness=0.6)
+back_lamp = at_back(box(0.2, 0.16, 0.3) | align_z0(2.55) | move(2.6, -0.08, 0)) | mat("lamp", color=(1, 0.95, 0.82), emissive=(1, 0.86, 0.6))
+_wall_ac = box(0.9, 0.35, 0.6) | bevel(vertical, 0.03) | mat("ac", color=(0.84, 0.85, 0.86), metallic=0.2, roughness=0.5)
+inst(_wall_ac, at=[(6.18, -2.0, G + 2.9), (6.18, 1.4, G + S + 2.9), (-6.18, 1.4, G + 2.9)], rot=[(0, 0, 90), (0, 0, 90), (0, 0, 90)], name="wall_ac")
+
+# On the roof: a water tank on legs, air conditioners.
+water_tank = cyl(0.7, 1.6, segs=16) | align_z0(TOP + 0.6) | move(-3.4, 3.4, 0) | mat("tank", color=(0.78, 0.8, 0.82), metallic=0.3, roughness=0.5)
+tank_legs = box(0.08, 0.08, 0.6) | align_z0(TOP) | array(2, (0.8, 0, 0)) | array(2, (0, 0.8, 0)) | move(-3.8, 3.0, 0) | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+_roof_ac = box(1.2, 0.9, 0.8) | align_z0(TOP) | bevel(vertical, 0.04) | mat("ac", color=(0.84, 0.85, 0.86), metallic=0.2, roughness=0.5)
+inst(_roof_ac, at=[(2.4, 2.6, 0), (4.0, 2.6, 0)], name="roof_ac")
+_roof_fan = cyl(0.3, 0.03, segs=20) | align_z0(TOP + 0.8) | mat("fan", color=(0.18, 0.19, 0.21), roughness=0.6)
+inst(_roof_fan, at=[(2.4, 2.6, 0), (4.0, 2.6, 0)], name="roof_fans")

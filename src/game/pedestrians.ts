@@ -91,9 +91,9 @@ const districtsOf = (layout: WorldLayout): DistrictLayout[] =>
   'districts' in layout ? (layout as CityLayout).districts : 'grid' in layout ? [layout as DistrictLayout] : [];
 
 /**
- * Where Pedestrians may walk: every sidewalk tile (but those the Home or the Club stands on), joined to its neighbours
- * along the sidewalk, and at junctions straight over the road to the sidewalk opposite: from a tile at the end of its
- * run of sidewalk that way (a block's corner), never from the middle of a run.
+ * Where Pedestrians may walk: every sidewalk tile (but those the Home, the Club or a Town Building stands on), joined
+ * to its neighbours along the sidewalk, and at junctions straight over the road to the sidewalk opposite: from a tile
+ * at the end of its run of sidewalk that way (a block's corner), never from the middle of a run.
  */
 export function sidewalkGraph(layout: WorldLayout): SidewalkNode[] {
   const nodes: SidewalkNode[] = [];
@@ -102,6 +102,7 @@ export function sidewalkGraph(layout: WorldLayout): SidewalkNode[] {
     const buildings = [
       ...district.homes.flatMap(({ house, garage }) => [house, garage]),
       ...district.clubs.map(({ building }) => building),
+      ...district.townBuildings.map(({ building }) => building),
       // A Police Station's grounds, all of them: its fence closes them off.
       ...district.policeStations.map(({ grounds: { west, east, north, south } }) => ({
         center: { x: (west + east) / 2, z: (north + south) / 2 },
