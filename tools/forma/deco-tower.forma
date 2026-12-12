@@ -1,0 +1,147 @@
+# The deco tower, a Town Building in Coral Heights (src/game/townBuildings.ts, TOWN_BUILDINGS): a tower that steps back
+# as it rises, 12 square for its ground storey (5 high) and the ten storeys over it (3.4 each, to 39), 9.6 square for
+# three more (to 49.2), 7.2 square for two more (to 56, 57 to the top of its parapet), a lantern on top of it and a
+# spire over that. Piers run up between its windows, which stand in strips with panels of the accent colour between
+# them, a chevron on each; the piers rise over each parapet in steps; a neon tube runs round the top of each parapet.
+# Standing on z=0, centred on x and y, its front towards -y (the GLB comes out Y-up, the front towards +Z). Metres,
+# Z-up. The game tints "wall" and "accent" for each building, and lights some of the "glass" panes after dark.
+G = 5.0
+S = 3.4
+T1 = 39.0
+T2 = 49.2
+T3 = 56.0
+
+def at_front(p, d=6) = p | move(0, -d, 0)
+def at_back(p, d=6) = p | rot(0, 0, 180) | move(0, d, 0)
+def at_right(p, d=6) = p | rot(0, 0, 90) | move(d, 0, 0)
+def at_left(p, d=6) = p | rot(0, 0, -90) | move(-d, 0, 0)
+def all_sides(p, d=6) = at_front(p, d) | add(at_back(p, d)) | add(at_right(p, d)) | add(at_left(p, d))
+def corners(p, d=5.5) = p | move(d, d, 0) | add(p | move(-d, d, 0)) | add(p | move(d, -d, 0)) | add(p | move(-d, -d, 0))
+
+# A chevron, the deco ornament on each panel between the windows: a V pointing down, of white stone.
+_chevron = extrude2d([(-0.55, 0.22), (-0.42, 0.22), (0, -0.12), (0.42, 0.22), (0.55, 0.22), (0, -0.3)], 0, 0.04) | rot(90, 0, 0)
+
+# The first section, 12 square from the ground storey's top to 39: its core set 0.3 back behind its piers, a corner pier
+# 1 wide at each corner and four 0.6 wide on each side between five strips of windows (1.52 wide); in the strips, a
+# pane a storey and a panel of the accent colour between each storey's window and the next, a chevron on each.
+core1 = box(11.4, 11.4, T1 - G) | align_z0(G) | mat("wall", color=(0.97, 0.9, 0.78), roughness=0.85)
+_piers1 = box(0.6, 0.32, T1 - G + 1.5) | align_z0(G) | array(4, (2.12, 0, 0)) | move(-3.18, 0.16, 0)
+_pier_steps1 = box(0.4, 0.22, 0.5) | align_z0(T1 + 1.5) | array(4, (2.12, 0, 0)) | move(-3.18, 0.14, 0)
+piers1 = all_sides(_piers1) | add(corners(box(1.0, 1.0, T1 - G + 2.2) | align_z0(G)))
+  | add(all_sides(_pier_steps1)) | add(corners(box(0.7, 0.7, 0.7) | align_z0(T1 + 2.2), 5.4))
+  | mat("wall", color=(0.97, 0.9, 0.78), roughness=0.85)
+_panels1 = box(1.52, 0.04, 1.4) | array(5, (2.12, 0, 0)) | move(-4.24, 0.28, 0) | array(9, (0, 0, S)) | move(0, 0, G + 3.6)
+panels1 = all_sides(_panels1) | mat("accent", color=(0.42, 0.66, 0.78), roughness=0.75)
+_chevrons1 = _chevron | array(5, (2.12, 0, 0)) | move(-4.24, 0.26, 0) | array(9, (0, 0, S)) | move(0, 0, G + 3.6)
+chevrons1 = all_sides(_chevrons1) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+_panes1 = box(1.3, 0.02, 2.0) | array(5, (2.12, 0, 0)) | move(-4.24, 0.27, 0) | array(10, (0, 0, S)) | move(0, 0, G + 1.9)
+_sills1 = box(1.52, 0.2, 0.08) | array(5, (2.12, 0, 0)) | move(-4.24, 0.2, 0) | array(10, (0, 0, S)) | move(0, 0, G + 0.86)
+parapet1 = box(12, 12, 0.9) | cut(box(11.4, 11.4, 3)) | align_z0(T1) | mat("wall", color=(0.97, 0.9, 0.78), roughness=0.85)
+parapet_cap1 = box(12.12, 12.12, 0.1) | cut(box(11.3, 11.3, 3)) | align_z0(T1 + 0.9) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+roofing1 = box(11.4, 11.4, 0.06) | align_z0(T1) | mat("roofing", color=(0.42, 0.42, 0.45), roughness=0.95)
+
+# The second section, 9.6 square from 39 to 49.2: corner piers 0.9 wide, three piers on each side between four strips
+# (1.5 wide).
+core2 = box(9.0, 9.0, T2 - T1) | align_z0(T1) | mat("wall", color=(0.97, 0.9, 0.78), roughness=0.85)
+_piers2 = box(0.6, 0.32, T2 - T1 + 1.4) | align_z0(T1) | array(3, (2.1, 0, 0)) | move(-2.1, 0.16, 0)
+_pier_steps2 = box(0.4, 0.22, 0.5) | align_z0(T2 + 1.4) | array(3, (2.1, 0, 0)) | move(-2.1, 0.14, 0)
+piers2 = all_sides(_piers2, 4.8) | add(corners(box(0.9, 0.9, T2 - T1 + 2.0) | align_z0(T1), 4.35))
+  | add(all_sides(_pier_steps2, 4.8)) | add(corners(box(0.6, 0.6, 0.6) | align_z0(T2 + 2.0), 4.25))
+  | mat("wall", color=(0.97, 0.9, 0.78), roughness=0.85)
+_panels2 = box(1.5, 0.04, 1.4) | array(4, (2.1, 0, 0)) | move(-3.15, 0.28, 0) | array(2, (0, 0, S)) | move(0, 0, T1 + 3.6)
+panels2 = all_sides(_panels2, 4.8) | mat("accent", color=(0.42, 0.66, 0.78), roughness=0.75)
+_chevrons2 = _chevron | array(4, (2.1, 0, 0)) | move(-3.15, 0.26, 0) | array(2, (0, 0, S)) | move(0, 0, T1 + 3.6)
+chevrons2 = all_sides(_chevrons2, 4.8) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+_panes2 = box(1.28, 0.02, 2.0) | array(4, (2.1, 0, 0)) | move(-3.15, 0.27, 0) | array(3, (0, 0, S)) | move(0, 0, T1 + 1.9)
+_sills2 = box(1.5, 0.2, 0.08) | array(4, (2.1, 0, 0)) | move(-3.15, 0.2, 0) | array(3, (0, 0, S)) | move(0, 0, T1 + 0.86)
+parapet2 = box(9.6, 9.6, 0.9) | cut(box(9.0, 9.0, 3)) | align_z0(T2) | mat("wall", color=(0.97, 0.9, 0.78), roughness=0.85)
+parapet_cap2 = box(9.72, 9.72, 0.1) | cut(box(8.9, 8.9, 3)) | align_z0(T2 + 0.9) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+roofing2 = box(9.0, 9.0, 0.06) | align_z0(T2) | mat("roofing", color=(0.42, 0.42, 0.45), roughness=0.95)
+
+# The third section, 7.2 square from 49.2 to 56: corner piers 0.8 wide, two piers on each side between three strips.
+core3 = box(6.6, 6.6, T3 - T2) | align_z0(T2) | mat("wall", color=(0.97, 0.9, 0.78), roughness=0.85)
+_piers3 = box(0.6, 0.32, T3 - T2 + 1.3) | align_z0(T2) | array(2, (2.07, 0, 0)) | move(-1.035, 0.16, 0)
+piers3 = all_sides(_piers3, 3.6) | add(corners(box(0.8, 0.8, T3 - T2 + 1.8) | align_z0(T2), 3.2))
+  | mat("wall", color=(0.97, 0.9, 0.78), roughness=0.85)
+_panels3 = box(1.47, 0.04, 1.4) | array(3, (2.07, 0, 0)) | move(-2.07, 0.28, 0) | move(0, 0, T2 + 3.6)
+panels3 = all_sides(_panels3, 3.6) | mat("accent", color=(0.42, 0.66, 0.78), roughness=0.75)
+_chevrons3 = _chevron | array(3, (2.07, 0, 0)) | move(-2.07, 0.26, 0) | move(0, 0, T2 + 3.6)
+chevrons3 = all_sides(_chevrons3, 3.6) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+_panes3 = box(1.25, 0.02, 2.0) | array(3, (2.07, 0, 0)) | move(-2.07, 0.27, 0) | array(2, (0, 0, S)) | move(0, 0, T2 + 1.9)
+_sills3 = box(1.47, 0.2, 0.08) | array(3, (2.07, 0, 0)) | move(-2.07, 0.2, 0) | array(2, (0, 0, S)) | move(0, 0, T2 + 0.86)
+parapet3 = box(7.2, 7.2, 0.9) | cut(box(6.6, 6.6, 3)) | align_z0(T3) | mat("wall", color=(0.97, 0.9, 0.78), roughness=0.85)
+parapet_cap3 = box(7.32, 7.32, 0.1) | cut(box(6.5, 6.5, 3)) | align_z0(T3 + 0.9) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+roofing3 = box(6.6, 6.6, 0.06) | align_z0(T3) | mat("roofing", color=(0.42, 0.42, 0.45), roughness=0.95)
+
+glass = all_sides(_panes1) | add(all_sides(_panes2, 4.8)) | add(all_sides(_panes3, 3.6))
+  | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+sills = all_sides(_sills1) | add(all_sides(_sills2, 4.8)) | add(all_sides(_sills3, 3.6)) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+
+# A neon tube round the top of each parapet, just over its cap.
+_ring1 = box(12.2, 12.2, 0.08) | cut(box(12.0, 12.0, 1)) | align_z0(T1 + 1.0)
+_ring2 = box(9.8, 9.8, 0.08) | cut(box(9.6, 9.6, 1)) | align_z0(T2 + 1.0)
+_ring3 = box(7.4, 7.4, 0.08) | cut(box(7.2, 7.2, 1)) | align_z0(T3 + 1.0)
+parapet_neon = _ring1 | add(_ring2) | add(_ring3) | mat("neon-cyan", color=(0.2, 0.9, 1), emissive=(0.2, 0.9, 1))
+
+# The lantern on the top: 4 square, 3.6 high, a tall slit of glass in each side between neon tubes up its corners; a
+# stepped cap over it; the spire, three neon rings round it, a red light on its tip.
+lantern = box(4.0, 4.0, 3.6) | align_z0(T3) | mat("wall", color=(0.97, 0.9, 0.78), roughness=0.85)
+lantern_glass = all_sides(box(1.0, 0.02, 2.6) | align_z0(T3 + 0.6) | array(2, (1.4, 0, 0)) | move(-0.7, -0.01, 0), 2.0) | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+lantern_neon = corners(box(0.08, 0.08, 3.4) | align_z0(T3 + 0.1), 2.02) | mat("neon-pink", color=(1, 0.3, 0.62), emissive=(1, 0.3, 0.62))
+lantern_cap = box(4.5, 4.5, 0.3) | align_z0(T3 + 3.6) | add(box(3.4, 3.4, 0.6) | align_z0(T3 + 3.9)) | add(box(2.4, 2.4, 0.6) | align_z0(T3 + 4.5))
+  | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+spire = cone(1.1, 0.05, 9.0, segs=8) | rot(0, 0, 22.5) | align_z0(T3 + 5.1) | mat("accent", color=(0.42, 0.66, 0.78), roughness=0.75)
+spire_rings = torus(0.92, 0.06, segs=24) | move(0, 0, T3 + 6.6) | add(torus(0.7, 0.06, segs=24) | move(0, 0, T3 + 8.4)) | add(torus(0.48, 0.06, segs=24) | move(0, 0, T3 + 10.2))
+  | mat("neon-pink", color=(1, 0.3, 0.62), emissive=(1, 0.3, 0.62))
+spire_light = sphere(0.14, segs=8) | move(0, 0, T3 + 14.2) | mat("neon-red", color=(1, 0.15, 0.12), emissive=(1, 0.15, 0.12))
+
+# The ground storey, clad in stone: on the front the portal, 3.4 wide and 4.4 high, set 0.8 back, framed by a band of
+# the accent colour and pilasters of white stone, which carry a stepped crown over the cornice; the doors in it under a
+# sunburst of brass; a shop window either side of it; three windows on either side, at the back a service door and two
+# windows. A cornice over it.
+_portal = box(3.4, 1.6, 4.4) | align_z0(0)
+_front_ground = _portal | add(box(2.4, 0.6, 3.0) | array(2, (7.2, 0, 0)) | move(-3.6, 0, 2.0))
+_side_ground = box(2.0, 0.6, 3.0) | array(3, (3.6, 0, 0)) | move(-3.6, 0, 2.0)
+_back_ground = box(1.4, 1.2, 2.5) | align_z0(0) | move(-3.6, 0, 0) | add(box(2.0, 0.6, 3.0) | array(2, (3.6, 0, 0)) | move(0, 0, 2.0))
+base = box(12.1, 12.1, G) | align_z0(0)
+  | cut(at_front(_front_ground)) | cut(at_back(_back_ground)) | cut(at_right(_side_ground)) | cut(at_left(_side_ground))
+  | mat("stone", color=(0.6, 0.58, 0.56), roughness=0.85)
+base_cornice = box(12.4, 12.4, 0.3) | cut(box(11.9, 11.9, 3)) | align_z0(G - 0.3) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+portal_frame = at_front(box(4.2, 0.1, 4.8) | align_z0(0) | cut(box(3.4, 1, 4.4) | align_z0(-0.01)) | move(0, -0.05, 0))
+  | mat("accent", color=(0.42, 0.66, 0.78), roughness=0.75)
+portal_crown = at_front(box(0.4, 0.14, 4.7) | align_z0(0) | array(2, (4.6, 0, 0)) | move(-2.3, -0.07, 0)
+  | add(box(3.0, 0.14, 0.45) | align_z0(G) | move(0, -0.07, 0)) | add(box(1.8, 0.14, 0.45) | align_z0(G + 0.45) | move(0, -0.07, 0)))
+  | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+doors = box(2.4, 0.04, 2.8) | align_z0(0) | move(0, -5.2, 0) | mat("door-glass", color=(0.42, 0.56, 0.62), metallic=0.3, roughness=0.08)
+door_frame = box(2.5, 0.08, 2.9) | align_z0(0) | cut(box(2.34, 1, 2.74) | align_z0(0)) | add(box(0.06, 0.08, 2.8) | align_z0(0)) | add(box(3.4, 0.08, 0.12) | align_z0(2.9)) | move(0, -5.24, 0)
+  | mat("brass", color=(0.86, 0.68, 0.32), metallic=0.85, roughness=0.3)
+_ray = box(0.05, 0.04, 1.3) | move(0, 0, 0.65)
+sunburst = _ray | rot(0, -70, 0) | add(_ray | rot(0, -35, 0)) | add(_ray) | add(_ray | rot(0, 35, 0)) | add(_ray | rot(0, 70, 0))
+  | add(cyl(0.3, 0.05, segs=16, axis=y) | cut(box(1, 1, 1) | move(0, 0, -0.5))) | add(box(3.3, 0.04, 0.05))
+  | move(0, -5.22, 3.05) | mat("brass", color=(0.86, 0.68, 0.32), metallic=0.85, roughness=0.3)
+portal_glass = box(3.3, 0.02, 1.4) | align_z0(3.0) | move(0, -5.18, 0) | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+portal_lamp = box(1.2, 0.5, 0.03) | align_z0(4.37) | move(0, -5.0, 0) | mat("lamp", color=(1, 0.95, 0.82), emissive=(1, 0.86, 0.6))
+step = box(3.6, 0.9, 0.06) | align_z0(0) | move(0, -5.0, 0) | mat("granite", color=(0.4, 0.4, 0.43), roughness=0.4)
+
+# Glass in the windows downstairs, 0.2 in from the stone's face, in brass frames; the service door, shut, a lamp over it.
+def pane(w=1.4, h=1.6) = box(w, 0.02, h) | move(0, 0.2, 0)
+def frame(w=1.4, h=1.6) = box(w, 0.06, h) | cut(box(w - 0.12, 1, h - 0.12)) | add(box(w, 0.06, 0.06) | move(0, 0, h / 2 - 0.5)) | move(0, 0.16, 0)
+_front_panes = pane(2.4, 3.0) | array(2, (7.2, 0, 0)) | move(-3.6, 0, 2.0)
+_front_frames = frame(2.4, 3.0) | array(2, (7.2, 0, 0)) | move(-3.6, 0, 2.0)
+_side_panes = pane(2.0, 3.0) | array(3, (3.6, 0, 0)) | move(-3.6, 0, 2.0)
+_side_frames = frame(2.0, 3.0) | array(3, (3.6, 0, 0)) | move(-3.6, 0, 2.0)
+_back_panes = pane(2.0, 3.0) | array(2, (3.6, 0, 0)) | move(0, 0, 2.0)
+_back_frames = frame(2.0, 3.0) | array(2, (3.6, 0, 0)) | move(0, 0, 2.0)
+ground_glass = at_front(_front_panes) | add(at_right(_side_panes)) | add(at_left(_side_panes)) | add(at_back(_back_panes))
+  | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+ground_frames = at_front(_front_frames) | add(at_right(_side_frames)) | add(at_left(_side_frames)) | add(at_back(_back_frames))
+  | mat("brass", color=(0.86, 0.68, 0.32), metallic=0.85, roughness=0.3)
+back_door = at_back(box(1.3, 0.06, 2.4) | align_z0(0) | move(-3.6, 0.25, 0)) | mat("door", color=(0.36, 0.48, 0.58), roughness=0.6)
+back_lamp = at_back(box(0.2, 0.16, 0.3) | align_z0(2.7) | move(-3.6, -0.14, 0)) | mat("lamp", color=(1, 0.95, 0.82), emissive=(1, 0.86, 0.6))
+
+# On the lower roofs: air conditioners, a water tank.
+_roof_ac = box(1.2, 0.9, 0.8) | align_z0(T1) | bevel(vertical, 0.04) | mat("ac", color=(0.84, 0.85, 0.86), metallic=0.2, roughness=0.5)
+inst(_roof_ac, at=[(-5.0, 2.0, 0), (5.0, -1.0, 0), (5.0, 1.0, 0)], rot=[(0, 0, 90), (0, 0, 90), (0, 0, 90)], name="roof_ac")
+_roof_fan = cyl(0.3, 0.03, segs=20) | align_z0(T1 + 0.8) | mat("fan", color=(0.18, 0.19, 0.21), roughness=0.6)
+inst(_roof_fan, at=[(-5.0, 2.0, 0), (5.0, -1.0, 0), (5.0, 1.0, 0)], name="roof_fans")
+water_tank = cyl(0.55, 1.2, segs=16) | align_z0(T2 + 0.5) | move(-3.6, 3.6, 0) | mat("tank", color=(0.78, 0.8, 0.82), metallic=0.3, roughness=0.5)

@@ -1,0 +1,113 @@
+# The TV tower, a Town Building of twelve storeys in Coral Heights (src/game/townBuildings.ts, TOWN_BUILDINGS): the
+# studios and offices of CBTV, the City's television. 12 square; its ground storey 5 high, eleven storeys over it (3.6
+# each; the roof at 44.6), a parapet 1 high round the roof (45.7 to the top of its cap). Its walls a grid of fins of the
+# accent colour standing out round each window; a screen showing colour bars over its doors, a canopy under it; on the
+# roof CBTV in neon on a frame across the front, dishes, and a lattice mast with red lights up it. Standing on z=0,
+# centred on x and y, its front towards -y (the GLB comes out Y-up, the front towards +Z). Metres, Z-up.
+# The game tints "wall" and "accent" for each building, and lights some of the "glass" panes after dark.
+G = 5.0
+S = 3.6
+N = 11
+TOP = 44.6
+
+def at_front(p) = p | move(0, -6, 0)
+def at_back(p) = p | rot(0, 0, 180) | move(0, 6, 0)
+def at_right(p) = p | rot(0, 0, 90) | move(6, 0, 0)
+def at_left(p) = p | rot(0, 0, -90) | move(-6, 0, 0)
+def all_sides(p) = at_front(p) | add(at_back(p)) | add(at_right(p)) | add(at_left(p))
+
+# The walls, 11.2 square from the ground storey's top to the roof; over them the grid: four fins up each side between its
+# corner posts and a fin along each floor, 0.4 out from the wall; in each of its cells a window 1.8 wide and 2.5 high
+# (glass in front of a dark plate) over a spandrel of the wall. Behind the screen on the front, none.
+walls = box(11.2, 11.2, TOP - G) | align_z0(G) | mat("wall", color=(0.92, 0.92, 0.95), roughness=0.85)
+grid_uprights = all_sides(box(0.24, 0.4, TOP - G) | align_z0(G) | array(4, (2.4, 0, 0)) | move(-3.6, 0.2, 0)) | mat("accent", color=(0.95, 0.45, 0.55), roughness=0.75)
+grid_floors = all_sides(box(10.8, 0.38, 0.24) | array(N + 1, (0, 0, S)) | move(0, 0.21, G)) | mat("accent", color=(0.95, 0.45, 0.55), roughness=0.75)
+_post = box(0.84, 0.84, TOP - G + 1.2) | align_z0(G)
+corner_posts = _post | move(5.62, 5.62, 0) | add(_post | move(-5.62, 5.62, 0)) | add(_post | move(5.62, -5.62, 0)) | add(_post | move(-5.62, -5.62, 0)) | mat("accent", color=(0.95, 0.45, 0.55), roughness=0.75)
+def cells(p) = p | array(5, (2.4, 0, 0)) | move(-4.8, 0, 0) | array(N, (0, 0, S)) | move(0, 0, G + 2.05)
+def front_cells(p) = p | array(2, (9.6, 0, 0)) | move(-4.8, 0, 0) | array(N, (0, 0, S)) | move(0, 0, G + 2.05) | add(p | array(3, (2.4, 0, 0)) | move(-2.4, 0, 0) | array(N - 2, (0, 0, S)) | move(0, 0, G + 2 * S + 2.05))
+_pane = box(1.8, 0.02, 2.5) | move(0, 0.38, 0)
+_plate = box(1.98, 0.02, 2.68) | move(0, 0.395, 0)
+glass = at_front(front_cells(_pane)) | add(at_back(cells(_pane))) | add(at_right(cells(_pane))) | add(at_left(cells(_pane))) | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+window_plates = at_front(front_cells(_plate)) | add(at_back(cells(_plate))) | add(at_right(cells(_plate))) | add(at_left(cells(_plate))) | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+
+# The screen over the doors, 7.2 wide and 6.4 high on the front of the first two storeys in a dark frame: colour bars,
+# the test card, across it, lit by their own light day and night. Screens, not neon: neon is so bright that after dark
+# the bars would bloom into one white glare; a "screen-" material the game leaves as it is, its own emissive light
+# under the bloom's threshold.
+screen_frame = box(7.6, 0.3, 6.8) | align_z0(G + 0.2) | move(0, -6.15, 0) | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+_bar = box(1.03, 0.04, 6.4) | align_z0(G + 0.4)
+bar_white = _bar | move(-3.09, -6.31, 0) | mat("screen-white", color=(0.28, 0.28, 0.28), emissive=(0.88, 0.88, 0.88), roughness=0.4)
+bar_yellow = _bar | move(-2.06, -6.31, 0) | mat("screen-yellow", color=(0.3, 0.27, 0.05), emissive=(0.95, 0.86, 0.14), roughness=0.4)
+bar_cyan = _bar | move(-1.03, -6.31, 0) | mat("screen-cyan", color=(0.06, 0.27, 0.3), emissive=(0.19, 0.86, 0.95), roughness=0.4)
+bar_green = _bar | move(0, -6.31, 0) | mat("screen-green", color=(0.05, 0.3, 0.16), emissive=(0.16, 0.95, 0.51), roughness=0.4)
+bar_magenta = _bar | move(1.03, -6.31, 0) | mat("screen-magenta", color=(0.3, 0.09, 0.27), emissive=(0.95, 0.29, 0.86), roughness=0.4)
+bar_red = _bar | move(2.06, -6.31, 0) | mat("screen-red", color=(0.3, 0.05, 0.04), emissive=(0.95, 0.14, 0.11), roughness=0.4)
+bar_blue = _bar | move(3.09, -6.31, 0) | mat("screen-blue", color=(0.08, 0.1, 0.3), emissive=(0.24, 0.33, 0.95), roughness=0.4)
+
+# The cornice, the parapet and its cap; the roof's covering.
+cornice = box(12.2, 12.2, 0.3) | cut(box(11.0, 11.0, 3)) | align_z0(TOP - 0.3) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+parapet = box(12, 12, 1.0) | cut(box(11.6, 11.6, 3)) | align_z0(TOP) | mat("wall", color=(0.92, 0.92, 0.95), roughness=0.85)
+parapet_cap = box(12.16, 12.16, 0.1) | cut(box(11.5, 11.5, 3)) | align_z0(TOP + 1.0) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+roofing = box(11.62, 11.62, 0.06) | align_z0(TOP) | mat("roofing", color=(0.42, 0.42, 0.45), roughness=0.95)
+
+# The ground storey: dark glass all along the front between steel mullions, the doors in the middle under a canopy
+# reaching out, CBTV on its fascia, lamps under it; its sides and back of stone, windows in them, a loading door at the
+# back.
+ground = box(12, 12, G) | align_z0(0) | cut(box(11.0, 1.2, G - 0.5) | align_z0(0) | move(0, -6, 0)) | mat("stone", color=(0.6, 0.58, 0.56), roughness=0.85)
+ground_glass = box(2.6, 0.02, 4.4) | align_z0(0.05) | array(4, (2.75, 0, 0)) | move(-4.125, -5.4, 0) | cut(box(2.6, 1, 2.8) | align_z0(0) | move(0, -5.4, 0))
+  | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+ground_doors = box(2.6, 0.03, 2.7) | align_z0(0.05) | move(0, -5.42, 0) | mat("door-glass", color=(0.42, 0.56, 0.62), metallic=0.3, roughness=0.08)
+ground_mullions = box(0.1, 0.1, G - 0.5) | align_z0(0) | array(5, (2.75, 0, 0)) | move(-5.5, -5.45, 0) | add(box(11.0, 0.1, 0.1) | align_z0(2.8) | move(0, -5.45, 0))
+  | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+ground_floor = box(11.0, 0.6, 0.05) | align_z0(0) | move(0, -5.7, 0) | mat("granite", color=(0.4, 0.4, 0.43), roughness=0.4)
+canopy = box(6.0, 2.2, 0.25) | align_z0(3.4) | move(0, -7.1, 0) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+canopy_fascia = box(6.1, 2.3, 0.5) | cut(box(5.9, 2.1, 2)) | align_z0(3.3) | move(0, -7.1, 0) | mat("accent", color=(0.95, 0.45, 0.55), roughness=0.75)
+canopy_name = text3d("CBTV", height=0.32, depth=0.04) | rot(90, 0, 0) | move(0, -8.27, 3.55) | mat("neon-white", color=(0.92, 0.92, 0.92), emissive=(0.92, 0.92, 0.92))
+canopy_lamps = box(0.5, 0.5, 0.03) | align_z0(3.37) | array(3, (1.8, 0, 0)) | move(-1.8, -7.2, 0) | mat("lamp", color=(1, 0.95, 0.82), emissive=(1, 0.86, 0.6))
+_side_windows = box(1.8, 0.02, 2.4) | align_z0(1.0) | array(3, (3.6, 0, 0)) | move(-3.6, -0.02, 0)
+side_glass = at_right(_side_windows) | add(at_left(_side_windows)) | add(at_back(box(1.8, 0.02, 2.4) | align_z0(1.0) | move(3.6, -0.02, 0)))
+  | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+loading_door = at_back(box(3.6, 0.04, 3.4) | align_z0(0) | move(-2.4, -0.02, 0)) | mat("shutter", color=(0.5, 0.52, 0.55), metallic=0.5, roughness=0.45)
+loading_ribs = at_back(box(3.6, 0.03, 0.04) | array(16, (0, 0, 0.2)) | move(-2.4, -0.05, 0.2)) | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+back_lamp = at_back(box(0.2, 0.16, 0.3) | align_z0(3.6) | move(-2.4, -0.14, 0)) | mat("lamp", color=(1, 0.95, 0.82), emissive=(1, 0.86, 0.6))
+
+# On the roof: CBTV in big neon letters on a steel frame across the front, an 8 in a ring beside them; three dishes on
+# stands; the plant room; the lattice mast, three legs tapering from 2.4 apart to 0.6 over 22, braced in zigzags, a red
+# light at its top and two on its way up.
+sign_frame = box(0.14, 0.14, 3.4) | align_z0(TOP) | array(3, (4.4, 0, 0)) | move(-4.4, -4.4, 0) | add(box(9.6, 0.12, 0.12) | align_z0(TOP + 1.2) | move(0, -4.4, 0)) | add(box(9.6, 0.12, 0.12) | align_z0(TOP + 3.2) | move(0, -4.4, 0))
+  | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+sign_letters = text3d("CBTV", height=1.7, depth=0.12) | rot(90, 0, 0) | move(-1.2, -4.5, TOP + 2.25) | mat("neon-white", color=(0.92, 0.92, 0.92), emissive=(0.92, 0.92, 0.92))
+sign_eight = text3d("8", height=1.5, depth=0.12) | rot(90, 0, 0) | move(3.5, -4.5, TOP + 2.25)
+  | add(torus(1.0, 0.07, segs=24) | rot(90, 0, 0) | move(3.5, -4.52, TOP + 2.25)) | mat("neon-magenta", color=(1, 0.3, 0.9), emissive=(1, 0.3, 0.9))
+plant_room = box(4.0, 3.4, 2.8) | align_z0(TOP) | move(-3.4, 3.4, 0) | mat("wall", color=(0.92, 0.92, 0.95), roughness=0.85)
+plant_room_cap = box(4.2, 3.6, 0.12) | align_z0(TOP + 2.8) | move(-3.4, 3.4, 0) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+plant_door = box(0.9, 0.06, 2.1) | align_z0(TOP) | move(-2.6, 1.68, 0) | mat("door", color=(0.36, 0.48, 0.58), roughness=0.6)
+_dish = sphere(1.0, segs=16) | cut(box(3, 3, 3) | move(0, 0, 1.18)) | cut(sphere(0.96, segs=16))
+_dish_stand = cyl(0.06, 1.0, segs=8) | align_z0(0) | add(box(0.5, 0.5, 0.1) | align_z0(0))
+dishes = _dish | rot(-60, 0, 0) | move(-4.2, -1.0, TOP + 1.6) | add(_dish | rot(-60, 0, 30) | move(-1.6, -0.6, TOP + 1.6)) | add(_dish | rot(-50, 0, -40) | move(2.4, 1.4, TOP + 1.6))
+  | mat("dish", color=(0.9, 0.9, 0.92), roughness=0.6)
+dish_stands = _dish_stand | move(-4.2, -1.0, TOP) | add(_dish_stand | move(-1.6, -0.6, TOP)) | add(_dish_stand | move(2.4, 1.4, TOP))
+  | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+_mh = 22.0
+_mx = 3.0
+_my = 3.0
+def lerp(a, b, t) = a + (b - a) * t
+def ax(t) = lerp(_mx + 1.2, _mx + 0.3, t)
+def ay(t) = _my
+def bx(t) = lerp(_mx - 0.6, _mx - 0.15, t)
+def by(t) = lerp(_my + 1.04, _my + 0.26, t)
+def cy(t) = lerp(_my - 1.04, _my - 0.26, t)
+def mz(t) = TOP + _mh * t
+mast = tube([(ax(0), ay(0), mz(0)), (ax(1), ay(1), mz(1))], r=0.08)
+  | add(tube([(bx(0), by(0), mz(0)), (bx(1), by(1), mz(1))], r=0.08))
+  | add(tube([(bx(0), cy(0), mz(0)), (bx(1), cy(1), mz(1))], r=0.08))
+  | mat("mast-red", color=(0.85, 0.2, 0.18), roughness=0.6)
+mast_braces = tube([(ax(0), ay(0), mz(0)), (bx(0.125), by(0.125), mz(0.125)), (ax(0.25), ay(0.25), mz(0.25)), (bx(0.375), by(0.375), mz(0.375)), (ax(0.5), ay(0.5), mz(0.5)), (bx(0.625), by(0.625), mz(0.625)), (ax(0.75), ay(0.75), mz(0.75)), (bx(0.875), by(0.875), mz(0.875)), (ax(1), ay(1), mz(1))], r=0.035)
+  | add(tube([(bx(0), by(0), mz(0)), (bx(0.125), cy(0.125), mz(0.125)), (bx(0.25), by(0.25), mz(0.25)), (bx(0.375), cy(0.375), mz(0.375)), (bx(0.5), by(0.5), mz(0.5)), (bx(0.625), cy(0.625), mz(0.625)), (bx(0.75), by(0.75), mz(0.75)), (bx(0.875), cy(0.875), mz(0.875)), (bx(1), by(1), mz(1))], r=0.035))
+  | add(tube([(bx(0), cy(0), mz(0)), (ax(0.125), ay(0.125), mz(0.125)), (bx(0.25), cy(0.25), mz(0.25)), (ax(0.375), ay(0.375), mz(0.375)), (bx(0.5), cy(0.5), mz(0.5)), (ax(0.625), ay(0.625), mz(0.625)), (bx(0.75), cy(0.75), mz(0.75)), (ax(0.875), ay(0.875), mz(0.875)), (bx(1), cy(1), mz(1))], r=0.035))
+  | mat("metal", color=(0.7, 0.72, 0.75), metallic=0.8, roughness=0.35)
+mast_lights = sphere(0.16, segs=8) | move(_mx, _my, TOP + _mh + 2.1) | add(sphere(0.12, segs=8) | move(ax(0.36) + 0.1, _my, mz(0.36))) | add(sphere(0.12, segs=8) | move(ax(0.68) + 0.1, _my, mz(0.68)))
+  | mat("neon-red", color=(1, 0.15, 0.12), emissive=(1, 0.15, 0.12))
+mast_top = cyl(0.05, 2.0, segs=8) | align_z0(TOP + _mh) | move(_mx, _my, 0) | add(box(1.0, 1.0, 0.06) | rot(0, 0, 30) | align_z0(TOP + _mh) | move(_mx, _my, 0))
+  | mat("metal", color=(0.7, 0.72, 0.75), metallic=0.8, roughness=0.35)

@@ -1,0 +1,86 @@
+# The condo tower, a Town Building of fifteen storeys in Coral Heights (src/game/townBuildings.ts, TOWN_BUILDINGS):
+# flats round balconies that wrap all the way round it. Its floors are slabs 12 square with rounded corners, a railing
+# of tinted glass round each; its walls stand 1 back from their edges. The lobby storey 4.5 high, fourteen storeys of
+# flats over it (3.2 each; the roof at 49.3), a parapet 1 high round the roof (50.4 to the top of its rail); on the roof
+# a penthouse at the back and a pool before it; a fin of the accent colour up the middle of the front, a neon tube up its
+# edge. Standing on z=0, centred on x and y, its front towards -y (the GLB comes out Y-up, the front towards +Z).
+# Metres, Z-up. The game tints "wall" and "accent" for each building, and lights some of the "glass" panes after dark.
+G = 4.5
+S = 3.2
+N = 14
+TOP = 49.3
+
+# A square `w` wide with its corners rounded (radius `r`), `h` high: the parts between the corners and a round post at
+# each, turned half a facet so that none of their edges touches a face of the parts.
+def rounded(w=12, r=2.5, h=1) = box(w, w - 2 * r, h) | add(box(w - 2 * r, w, h)) | add(cyl(r, h, segs=16) | rot(0, 0, 11.25) | move(w / 2 - r, w / 2 - r, 0)) | add(cyl(r, h, segs=16) | rot(0, 0, 11.25) | move(r - w / 2, w / 2 - r, 0)) | add(cyl(r, h, segs=16) | rot(0, 0, 11.25) | move(w / 2 - r, r - w / 2, 0)) | add(cyl(r, h, segs=16) | rot(0, 0, 11.25) | move(r - w / 2, r - w / 2, 0))
+# Its outline only, `t` thick.
+def ring(w=12, r=2.5, h=1, t=0.06) = rounded(w, r, h) | cut(rounded(w - 2 * t, r - t, h + 1))
+
+def at_front(p, d=5) = p | move(0, -d, 0)
+def at_back(p, d=5) = p | rot(0, 0, 180) | move(0, d, 0)
+def at_right(p, d=5) = p | rot(0, 0, 90) | move(d, 0, 0)
+def at_left(p, d=5) = p | rot(0, 0, -90) | move(-d, 0, 0)
+
+# The walls, 10 square with corners rounded less, from the lobby's roof to the roof.
+walls = rounded(10, 1.5, TOP - G) | align_z0(G) | mat("wall", color=(0.99, 0.9, 0.86), roughness=0.85)
+
+# Each floor a slab 0.3 thick, its edge white, with a railing of tinted glass round it, 1 high, a rail of the accent
+# colour along its top; the roof's slab the same, its parapet solid.
+slabs = rounded(12, 2.5, 0.3) | align_z0(-0.3) | array(N + 1, (0, 0, S)) | move(0, 0, G) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+railings = ring(11.9, 2.45, 1.0, 0.04) | align_z0(0) | array(N, (0, 0, S)) | move(0, 0, G)
+  | mat("railing-glass", color=(0.55, 0.86, 0.84), alpha=0.45, roughness=0.1)
+rails = ring(12.0, 2.5, 0.08, 0.1) | align_z0(1.0) | array(N, (0, 0, S)) | move(0, 0, G) | mat("accent", color=(0.98, 0.55, 0.45), roughness=0.75)
+parapet = ring(12, 2.5, 1.0, 0.2) | align_z0(TOP) | mat("wall", color=(0.99, 0.9, 0.86), roughness=0.85)
+parapet_rail = ring(12.08, 2.54, 0.1, 0.3) | align_z0(TOP + 1.0) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+roofing = rounded(11.6, 2.3, 0.06) | align_z0(TOP) | mat("roofing", color=(0.42, 0.42, 0.45), roughness=0.95)
+
+# On each side of each storey two sliding doors onto the balcony, in white frames (the glass in front of a white plate,
+# a white mullion over it where its two leaves meet); walls between the neighbours'
+# balconies in the middle of either side and of the back (the fin divides the front's).
+def pane(w=1.4, h=1.6) = box(w - 0.14, 0.02, h - 0.14) | move(0, -0.04, 0)
+def frame(w=1.4, h=1.6) = box(w, 0.02, h) | move(0, -0.015, 0) | add(box(0.06, 0.04, h - 0.1) | move(0, -0.06, 0))
+_doors = pane(2.4, 2.4) | align_z0(0.12) | array(2, (4.0, 0, 0)) | move(-2.0, 0, 0) | array(N, (0, 0, S)) | move(0, 0, G)
+_door_frames = frame(2.4, 2.4) | align_z0(0.05) | array(2, (4.0, 0, 0)) | move(-2.0, 0, 0) | array(N, (0, 0, S)) | move(0, 0, G)
+glass = at_front(_doors) | add(at_back(_doors)) | add(at_right(_doors)) | add(at_left(_doors)) | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+frames = at_front(_door_frames) | add(at_back(_door_frames)) | add(at_right(_door_frames)) | add(at_left(_door_frames)) | mat("frame", color=(0.98, 0.98, 0.98), roughness=0.5)
+_divider = box(0.12, 1.0, S - 0.3) | align_z0(0) | move(0, -0.5, 0) | array(N, (0, 0, S)) | move(0, 0, G)
+dividers = at_back(_divider) | add(at_right(_divider)) | add(at_left(_divider)) | mat("wall", color=(0.99, 0.9, 0.86), roughness=0.85)
+
+# The fin up the middle of the front: a blade 0.5 thick standing 1.6 out of the wall, from the lobby's roof to 3 over the
+# roof, its edge rounded, a neon tube up it, a white cap on it.
+fin = box(0.5, 1.9, TOP + 3.0 - G + 0.3) | align_z0(G - 0.3) | move(0, -5.75, 0) | bevel(vertical, 0.22, segs=4) | mat("accent", color=(0.98, 0.55, 0.45), roughness=0.75)
+fin_cap = box(0.62, 2.02, 0.12) | align_z0(TOP + 3.0) | move(0, -5.75, 0) | bevel(vertical, 0.26, segs=4) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+fin_tube = box(0.07, 0.07, TOP + 2.8 - G) | align_z0(G) | move(0, -6.72, 0) | mat("neon-cyan", color=(0.2, 0.9, 1), emissive=(0.2, 0.9, 1))
+# A neon tube round the top of the parapet.
+roof_neon = ring(12.2, 2.6, 0.08, 0.08) | align_z0(TOP + 1.12) | mat("neon-pink", color=(1, 0.3, 0.62), emissive=(1, 0.3, 0.62))
+
+# The lobby: its walls 10 square, of stone, glass across the front either side of the fin's foot, the doors in the
+# middle of it; a canopy reaches out over them from the wall, lamps under it.
+lobby = rounded(10, 1.5, G - 0.3) | align_z0(0) | cut(box(7.6, 3, 3.6) | align_z0(0) | move(0, -5, 0)) | mat("stone", color=(0.6, 0.58, 0.56), roughness=0.85)
+lobby_glass = box(3.4, 0.02, 3.5) | align_z0(0.05) | array(2, (3.8, 0, 0)) | move(-1.9, -4.6, 0) | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+lobby_doors = box(1.6, 0.03, 2.4) | align_z0(0.05) | move(0, -4.62, 0) | mat("door-glass", color=(0.42, 0.56, 0.62), metallic=0.3, roughness=0.08)
+lobby_mullions = box(0.08, 0.08, 3.6) | align_z0(0) | array(5, (1.9, 0, 0)) | move(-3.8, -4.64, 0) | add(box(7.6, 0.08, 0.08) | align_z0(2.5) | move(0, -4.64, 0))
+  | mat("chrome", color=(0.85, 0.86, 0.9), metallic=0.9, roughness=0.2)
+canopy = box(5.0, 2.8, 0.3) | align_z0(G - 0.6) | move(0, -6.4, 0) | bevel(vertical, 0.9, segs=5) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+canopy_band = box(5.04, 2.84, 0.12) | bevel(vertical, 0.92, segs=5) | cut(box(4.96, 2.76, 1) | bevel(vertical, 0.88, segs=5)) | align_z0(G - 0.5) | move(0, -6.4, 0) | mat("accent", color=(0.98, 0.55, 0.45), roughness=0.75)
+canopy_lamps = cyl(0.25, 0.03, segs=16) | align_z0(G - 0.63) | array(3, (1.4, 0, 0)) | move(-1.4, -6.8, 0) | mat("lamp", color=(1, 0.95, 0.82), emissive=(1, 0.86, 0.6))
+lobby_floor = box(7.6, 1.0, 0.05) | align_z0(0) | move(0, -5.5, 0) | mat("granite", color=(0.4, 0.4, 0.43), roughness=0.4)
+# Planters either side of the doors, a clipped bush in each.
+planters = box(1.0, 1.0, 0.6) | align_z0(0) | array(2, (5.6, 0, 0)) | move(-2.8, -5.6, 0) | mat("stone", color=(0.6, 0.58, 0.56), roughness=0.85)
+bushes = sphere(0.55, segs=12) | scale(1, 1, 0.8) | move(0, 0, 0.9) | array(2, (5.6, 0, 0)) | move(-2.8, -5.6, 0) | mat("leaves", color=(0.25, 0.58, 0.3), roughness=0.9)
+# The windows of the lobby on its sides and at the back, a service door there.
+_lobby_windows = box(2.0, 0.02, 2.6) | align_z0(0.6) | array(2, (4.0, 0, 0)) | move(-2.0, -0.02, 0)
+lobby_windows = at_right(_lobby_windows) | add(at_left(_lobby_windows)) | add(at_back(_lobby_windows | move(2.0, 0, 0) | cut(box(3, 3, 9) | move(-4.0, 0, 0)))) | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+back_door = at_back(box(1.2, 0.04, 2.4) | align_z0(0) | move(-2.0, -0.02, 0)) | mat("door", color=(0.36, 0.48, 0.58), roughness=0.6)
+
+# On the roof: the penthouse across the back, 9 wide and 4.4 deep, its corners rounded, big windows in its front, a
+# white roof reaching out over them; the pool before it, a lounger either side; water tanks.
+penthouse = box(9.0, 4.4, 3.0) | align_z0(TOP) | move(0, 3.2, 0) | bevel(vertical, 1.0, segs=6) | mat("wall", color=(0.99, 0.9, 0.86), roughness=0.85)
+penthouse_roof = box(10.0, 5.6, 0.25) | align_z0(TOP + 3.0) | move(0, 2.8, 0) | bevel(vertical, 1.4, segs=6) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+penthouse_glass = box(1.8, 0.02, 2.3) | align_z0(TOP + 0.2) | array(3, (2.3, 0, 0)) | move(-2.3, 0.99, 0) | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+pool_kerb = box(6.4, 3.2, 0.3) | align_z0(TOP) | move(0, -2.0, 0) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+pool_water = box(5.8, 2.6, 0.04) | align_z0(TOP + 0.28) | move(0, -2.0, 0) | mat("pool-water", color=(0.3, 0.85, 0.9), roughness=0.15)
+_lounger = box(0.7, 1.8, 0.3) | align_z0(TOP) | add(box(0.7, 0.6, 0.06) | rot(40, 0, 0) | move(0, 0.75, 0.55) | move(0, 0, TOP))
+loungers = _lounger | move(-4.2, -2.0, 0) | add(_lounger | move(4.2, -2.0, 0)) | mat("awning-white", color=(0.98, 0.97, 0.95), roughness=0.8)
+_tank = cyl(0.6, 1.4, segs=16) | align_z0(TOP + 3.25) | mat("tank", color=(0.78, 0.8, 0.82), metallic=0.3, roughness=0.5)
+inst(_tank, at=[(-2.6, 3.4, 0), (2.6, 3.4, 0)], name="water_tanks")

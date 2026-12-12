@@ -49,7 +49,7 @@ The edge of a quay (or of the Hangar Yard's concrete) along open water: a concre
 _Avoid_: Quay wall, pier (a pier is the wooden deck out over the water), wharf
 
 **Coral Heights**:
-The City's business heart, north of Ocean Strip across the river: blocks of glowing towers round a central plaza with a fountain, joined to Ocean Strip by the Bridge; at the west end of the road from the plaza, the Hospital.
+The City's business heart, north of Ocean Strip across the river: blocks of glowing towers (Town Buildings) round a central plaza with a fountain, joined to Ocean Strip by the Bridge; at the west end of the road from the plaza, the Hospital.
 _Avoid_: Downtown, CBD
 
 **Bridge**:
@@ -129,7 +129,7 @@ The Mall's parking, over its parking lot: a ground floor behind a concrete fence
 _Avoid_: Car park, multi-storey, parking lot (that is the ground it stands on)
 
 **Town Building**:
-One of the detailed buildings on Ocean Strip's blocks round the Home, each built to one of a handful of designs (apartments with balconies, a deco hotel with HOTEL down its fin, a row of shops under striped awnings, offices with a clock over them, a beach hotel facing the sea) and painted in a pastel pair of its own; after dark some of its windows are lit and its neon glows. The Player cannot go inside one, but for the Pharmacy and the Gun Shop on the ground floors of theirs.
+One of the detailed buildings on Ocean Strip's blocks round the Home and Coral Heights' blocks, each built to one of a handful of designs and painted in a pastel pair of its own; after dark some of its windows are lit and its neon glows. On Ocean Strip: apartments with balconies, a deco hotel with HOTEL down its fin, a row of shops under striped awnings, offices with a clock over them, a beach hotel facing the sea. In Coral Heights, towers of 12 to 20 storeys: a glass tower under a pyramid crown, a deco tower stepping back to a lantern and spire, a condo of rounded balconies with a pool on its roof, a hotel tower with HOTEL down its blade and a sky bar on top, a bank under a broken gable with its banking hall behind a portico, and CBTV's building with its colour-bar screen and a lattice mast. The Player cannot go inside one, but for the Pharmacy and the Gun Shop on the ground floors of theirs.
 _Avoid_: Block (that is the ground between the streets), tower, house
 
 **Pharmacy**:

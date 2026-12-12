@@ -70,6 +70,8 @@ export function createBuildings(layout: WorldLayout): SolidScenery {
     if (box.halfExtents.y * 2 >= 8 && random() < 0.5) addTo(neonByColor, pick(random, PALETTE.neon), neonSign(box, random));
     if (random() < 0.3) addTo(neonByColor, pick(random, PALETTE.neon), roofTrim(box));
   }
+  // The City has no plain buildings left (Town Buildings stand on its blocks), though a District can still have them.
+  if (facades.length === 0) return { group: new THREE.Group(), obstacles: [] };
 
   const facadeMesh = new THREE.Mesh(
     mergeGeometries(facades),

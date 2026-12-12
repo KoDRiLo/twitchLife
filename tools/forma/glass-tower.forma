@@ -1,0 +1,123 @@
+# The glass tower, a Town Building of seventeen storeys in Coral Heights (src/game/townBuildings.ts, TOWN_BUILDINGS):
+# 12 square; its lobby storey (5 high) clad in granite, the entrance set back behind four pillars; sixteen storeys of
+# offices over it (3.5 each; the roof at 61) clad in dark glass, fins of the accent colour up between its panes, its
+# corners notched, a neon tube up each notch; a parapet 1.2 high round the roof (62.3 to the top of its cap); on the
+# roof a crown of glass, two storeys under a pyramid with neon up its edges, and a mast. Standing on z=0, centred on x
+# and y, its front towards -y (the GLB comes out Y-up, the front towards +Z). Metres, Z-up.
+# The game tints "wall" and "accent" for each building, and lights some of the "glass" panes after dark.
+G = 5.0
+S = 3.5
+N = 16
+TOP = 61.0
+H = 56.0
+C = 2 * S
+
+def at_front(p) = p | move(0, -6, 0)
+def at_back(p) = p | rot(0, 0, 180) | move(0, 6, 0)
+def at_right(p) = p | rot(0, 0, 90) | move(6, 0, 0)
+def at_left(p) = p | rot(0, 0, -90) | move(-6, 0, 0)
+def all_sides(p) = at_front(p) | add(at_back(p)) | add(at_right(p)) | add(at_left(p))
+
+# The shaft: 12 square, a notch 1 square out of each corner, all the way up from the lobby's roof to the roof.
+shaft = box(12, 10, H) | add(box(10, 12, H)) | align_z0(G) | mat("wall", color=(0.93, 0.88, 0.92), roughness=0.85)
+
+# Its faces between the notches clad in dark glass: in each storey a row of eight panes (some lit after dark) over a
+# spandrel of darker glass; fins of the accent colour up between the panes, standing 0.4 out; a white line at each
+# floor.
+_skin = box(10, 0.06, H) | align_z0(G) | move(0, -0.03, 0)
+skin = all_sides(_skin) | mat("spandrel", color=(0.1, 0.13, 0.19), metallic=0.5, roughness=0.15)
+_panes = box(1.11, 0.04, 2.3) | array(8, (1.25, 0, 0)) | move(-4.375, -0.08, 0) | array(N, (0, 0, S)) | move(0, 0, G + 1.95)
+glass = all_sides(_panes) | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+_fins = box(0.14, 0.4, H + 0.6) | align_z0(G) | array(9, (1.25, 0, 0)) | move(-5, -0.2, 0)
+fins = all_sides(_fins) | mat("accent", color=(0.55, 0.78, 0.86), roughness=0.75)
+_floors = box(10, 0.12, 0.12) | array(N, (0, 0, S)) | move(0, -0.1, G + S)
+floor_lines = all_sides(_floors) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+
+# A neon tube up the inner corner of each notch, from over the lobby to under the parapet.
+_tube = box(0.09, 0.09, H - 0.6) | align_z0(G + 0.3)
+notch_tubes = _tube | move(5.08, -5.08, 0) | add(_tube | move(-5.08, -5.08, 0)) | add(_tube | move(5.08, 5.08, 0)) | add(_tube | move(-5.08, 5.08, 0))
+  | mat("neon-cyan", color=(0.2, 0.9, 1), emissive=(0.2, 0.9, 1))
+
+# The lobby storey, clad in polished granite: on the front the entrance set back 1.6 behind four pillars; on either
+# side three tall windows; at the back a service door and two windows. A cornice of white stone over it.
+_entrance = box(9.0, 3.2, 4.2) | align_z0(0)
+_side_ground = box(2.4, 0.6, 3.0) | array(3, (3.4, 0, 0)) | move(-3.4, 0, 2.1)
+_back_ground = box(1.4, 1.2, 2.5) | align_z0(0) | move(-3.4, 0, 0) | add(box(2.4, 0.6, 3.0) | array(2, (3.6, 0, 0)) | move(0.2, 0, 2.1))
+podium = box(12.1, 12.1, G) | align_z0(0)
+  | cut(at_front(_entrance)) | cut(at_back(_back_ground)) | cut(at_right(_side_ground)) | cut(at_left(_side_ground))
+  | mat("granite", color=(0.4, 0.4, 0.43), roughness=0.4)
+podium_cornice = box(12.5, 12.5, 0.35) | cut(box(11.9, 11.9, 3)) | align_z0(G - 0.35) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+_band = box(12.24, 12.24, 0.12) | cut(box(11.9, 11.9, 3)) | align_z0(0.5)
+plinth_band = _band | cut(at_front(_entrance)) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+
+# The entrance: a wall of glass across the back of its recess, a revolving door in its middle; four square pillars of
+# granite along its front; its floor stone, lamps in its ceiling; over it an emblem of brass, a ring round a diamond.
+def pane(w=1.4, h=1.6) = box(w, 0.02, h) | move(0, 0.2, 0)
+def frame(w=1.4, h=1.6) = box(w, 0.06, h) | cut(box(w - 0.12, 1, h - 0.12)) | move(0, 0.16, 0)
+entrance_glass = box(1.5, 0.02, 4.0) | align_z0(0.1) | array(2, (1.6, 0, 0)) | move(-4.0, -4.42, 0)
+  | add(box(1.5, 0.02, 4.0) | align_z0(0.1) | array(2, (1.6, 0, 0)) | move(2.4, -4.42, 0))
+  | add(box(2.2, 0.02, 1.5) | align_z0(2.6) | move(0, -4.42, 0))
+  | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+entrance_mullions = box(0.08, 0.08, 4.2) | align_z0(0) | array(4, (1.6, 0, 0)) | move(-4.8, -4.46, 0)
+  | add(box(0.08, 0.08, 4.2) | align_z0(0) | array(4, (1.6, 0, 0)) | move(0, -4.46, 0) | move(1.6, 0, 0))
+  | add(box(9.0, 0.08, 0.08) | align_z0(2.56) | move(0, -4.46, 0))
+  | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+revolving_door = cyl(1.0, 2.5, segs=24) | cut(cyl(0.96, 3, segs=24)) | cut(box(3, 1.1, 3) | move(0, -0.9, 0)) | cut(box(3, 1.1, 3) | move(0, 0.9, 0)) | align_z0(0.05) | move(0, -4.5, 0)
+  | mat("door-glass", color=(0.42, 0.56, 0.62), metallic=0.3, roughness=0.08)
+revolving_frame = cyl(1.06, 0.14, segs=24) | align_z0(2.55) | move(0, -4.5, 0) | add(box(0.06, 1.9, 2.4) | align_z0(0.1) | rot(0, 0, 30) | move(0, -4.5, 0)) | add(box(0.06, 1.9, 2.4) | align_z0(0.1) | rot(0, 0, -60) | move(0, -4.5, 0))
+  | mat("chrome", color=(0.85, 0.86, 0.9), metallic=0.9, roughness=0.2)
+_pillar = box(0.6, 0.6, 4.2) | align_z0(0) | add(box(0.76, 0.76, 0.3) | align_z0(0))
+pillars = _pillar | array(4, (2.5, 0, 0)) | move(-3.75, -5.7, 0) | mat("granite", color=(0.4, 0.4, 0.43), roughness=0.4)
+entrance_floor = box(9.0, 1.6, 0.05) | align_z0(0) | move(0, -5.2, 0) | mat("stone", color=(0.6, 0.58, 0.56), roughness=0.85)
+entrance_lamps = box(0.5, 0.5, 0.03) | align_z0(4.17) | array(4, (2.5, 0, 0)) | move(-3.75, -5.0, 0) | mat("lamp", color=(1, 0.95, 0.82), emissive=(1, 0.86, 0.6))
+emblem = torus(0.26, 0.035, segs=24) | rot(90, 0, 0) | add(box(0.26, 0.04, 0.26) | rot(0, 45, 0)) | move(0, -6.1, 4.42)
+  | mat("brass", color=(0.86, 0.68, 0.32), metallic=0.85, roughness=0.3)
+
+# Glass in the windows downstairs, 0.2 in from the granite's face, in dark frames; the service door, shut, a lamp
+# over it.
+_side_panes = pane(2.4, 3.0) | array(3, (3.4, 0, 0)) | move(-3.4, 0, 2.1)
+_side_frames = frame(2.4, 3.0) | array(3, (3.4, 0, 0)) | move(-3.4, 0, 2.1)
+_back_panes = pane(2.4, 3.0) | array(2, (3.6, 0, 0)) | move(0.2, 0, 2.1)
+_back_frames = frame(2.4, 3.0) | array(2, (3.6, 0, 0)) | move(0.2, 0, 2.1)
+ground_glass = at_right(_side_panes) | add(at_left(_side_panes)) | add(at_back(_back_panes)) | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+ground_frames = at_right(_side_frames) | add(at_left(_side_frames)) | add(at_back(_back_frames)) | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+back_door = at_back(box(1.3, 0.06, 2.4) | align_z0(0) | move(-3.4, 0.25, 0)) | mat("door", color=(0.36, 0.48, 0.58), roughness=0.6)
+back_lamp = at_back(box(0.2, 0.16, 0.3) | align_z0(2.7) | move(-3.4, -0.14, 0)) | mat("lamp", color=(1, 0.95, 0.82), emissive=(1, 0.86, 0.6))
+
+# The parapet round the roof, notched as the shaft is, a white cap on it; the roof's covering.
+_outline = box(12, 10, 1) | add(box(10, 12, 1))
+_inside = box(11.4, 9.4, 3) | add(box(9.4, 11.4, 3))
+parapet = box(12, 10, 1.2) | add(box(10, 12, 1.2)) | cut(_inside) | align_z0(TOP) | mat("wall", color=(0.93, 0.88, 0.92), roughness=0.85)
+parapet_cap = box(12.16, 10.16, 0.1) | add(box(10.16, 12.16, 0.1)) | cut(_inside) | align_z0(TOP + 1.2) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+roofing = box(11.5, 9.5, 0.06) | add(box(9.5, 11.5, 0.06)) | align_z0(TOP) | mat("roofing", color=(0.42, 0.42, 0.45), roughness=0.95)
+
+# The crown: two storeys of glass 7 square set back on the roof, fins of the accent colour up between its panes; over
+# it a pyramid of the accent colour, a neon tube up each of its edges and round its foot; a mast on its top, a red light
+# on it.
+crown = box(7, 7, C) | align_z0(TOP) | mat("wall", color=(0.93, 0.88, 0.92), roughness=0.85)
+def at_crown(p) = p | move(0, -3.5, 0) | add(p | rot(0, 0, 180) | move(0, 3.5, 0)) | add(p | rot(0, 0, 90) | move(3.5, 0, 0)) | add(p | rot(0, 0, -90) | move(-3.5, 0, 0))
+crown_skin = at_crown(box(6.9, 0.06, C) | align_z0(TOP) | move(0, -0.03, 0)) | mat("spandrel", color=(0.1, 0.13, 0.19), metallic=0.5, roughness=0.15)
+crown_glass = at_crown(box(1.06, 0.04, 2.5) | array(6, (1.16, 0, 0)) | move(-2.9, -0.08, 0) | array(2, (0, 0, S)) | move(0, 0, TOP + 1.85)) | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+crown_fins = at_crown(box(0.12, 0.3, C) | align_z0(TOP) | array(7, (1.16, 0, 0)) | move(-3.48, -0.15, 0)) | mat("accent", color=(0.55, 0.78, 0.86), roughness=0.75)
+crown_cornice = box(7.6, 7.6, 0.3) | align_z0(TOP + C) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+pyramid = cone(5.2, 0, 5.5, segs=4) | rot(0, 0, 45) | align_z0(TOP + C + 0.3) | mat("accent", color=(0.55, 0.78, 0.86), roughness=0.75)
+_pz = TOP + C + 0.3
+pyramid_neon = tube([(3.68, 3.68, _pz), (0, 0, _pz + 5.5)], r=0.07)
+  | add(tube([(-3.68, 3.68, _pz), (0, 0, _pz + 5.5)], r=0.07))
+  | add(tube([(3.68, -3.68, _pz), (0, 0, _pz + 5.5)], r=0.07))
+  | add(tube([(-3.68, -3.68, _pz), (0, 0, _pz + 5.5)], r=0.07))
+  | add(box(7.64, 7.64, 0.09) | cut(box(7.46, 7.46, 1)) | align_z0(_pz))
+  | mat("neon-pink", color=(1, 0.3, 0.62), emissive=(1, 0.3, 0.62))
+mast = cyl(0.09, 7.0, segs=8) | align_z0(_pz + 5.2) | add(box(1.0, 0.05, 0.05) | align_z0(_pz + 9.0)) | add(box(0.7, 0.05, 0.05) | align_z0(_pz + 10.4))
+  | mat("metal", color=(0.7, 0.72, 0.75), metallic=0.8, roughness=0.35)
+mast_light = sphere(0.14, segs=8) | move(0, 0, _pz + 12.3) | mat("neon-red", color=(1, 0.15, 0.12), emissive=(1, 0.15, 0.12))
+# A neon tube round the top of the parapet.
+roof_neon = box(12.2, 10.2, 0.08) | add(box(10.2, 12.2, 0.08)) | cut(box(11.98, 9.98, 1) | add(box(9.98, 11.98, 1))) | align_z0(TOP + 1.3)
+  | mat("neon-pink", color=(1, 0.3, 0.62), emissive=(1, 0.3, 0.62))
+
+# On the roof round the crown: air conditioners, a door into the crown.
+crown_door = box(0.9, 0.06, 2.1) | align_z0(TOP) | move(1.8, 3.53, 0) | mat("door", color=(0.36, 0.48, 0.58), roughness=0.6)
+_roof_ac = box(1.2, 0.9, 0.8) | align_z0(TOP) | bevel(vertical, 0.04) | mat("ac", color=(0.84, 0.85, 0.86), metallic=0.2, roughness=0.5)
+inst(_roof_ac, at=[(-4.4, -2.0, 0), (-4.4, 0.0, 0), (-4.4, 2.0, 0), (4.4, -1.2, 0)], name="roof_ac")
+_roof_fan = cyl(0.3, 0.03, segs=20) | align_z0(TOP + 0.8) | mat("fan", color=(0.18, 0.19, 0.21), roughness=0.6)
+inst(_roof_fan, at=[(-4.4, -2.0, 0), (-4.4, 0.0, 0), (-4.4, 2.0, 0), (4.4, -1.2, 0)], name="roof_fans")

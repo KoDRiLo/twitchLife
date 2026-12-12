@@ -3,9 +3,23 @@ import type { Facing } from './district';
 
 /**
  * The designs a Town Building is built to, each modelled once (tools/forma/<design>.forma) and placed many times: the
- * Pharmacy's and the Gun Shop's buildings have their Shop on the ground floor.
+ * Pharmacy's and the Gun Shop's buildings have their Shop on the ground floor. The towers (glass, deco, condo, hotel,
+ * bank and TV) stand in Coral Heights, the rest in Ocean Strip.
  */
-export type TownBuildingDesign = 'apartments' | 'deco-hotel' | 'shop-row' | 'offices' | 'beach-hotel' | 'pharmacy' | 'gun-shop';
+export type TownBuildingDesign =
+  | 'apartments'
+  | 'deco-hotel'
+  | 'shop-row'
+  | 'offices'
+  | 'beach-hotel'
+  | 'pharmacy'
+  | 'gun-shop'
+  | 'glass-tower'
+  | 'deco-tower'
+  | 'condo-tower'
+  | 'hotel-tower'
+  | 'bank-tower'
+  | 'tv-tower';
 
 /** The Shops the Player walks into, each on the ground floor of a Town Building of its own design. */
 export type ShopKind = 'pharmacy' | 'gun-shop';
@@ -19,8 +33,9 @@ export interface TownBuildingDefinition {
 }
 
 /**
- * Each design's build (m): how wide its front is and how deep it is, how high it stands to the top of its parapet
- * (masts, signs and the like stand higher, but nothing reaches them), and the Shop on its ground floor if it has one.
+ * Each design's build (m): how wide its front is and how deep it is, how high it stands to the top of its parapet (the
+ * deco tower to its highest, over its last setback; the bank tower to the tops of its broken gable), and the Shop on
+ * its ground floor if it has one. Crowns, masts, spires, signs and the like stand higher, but nothing reaches them.
  */
 export const TOWN_BUILDINGS: Record<TownBuildingDesign, { width: number; depth: number; height: number; shop?: ShopKind }> = {
   apartments: { width: 12, depth: 12, height: 17.9 },
@@ -30,6 +45,12 @@ export const TOWN_BUILDINGS: Record<TownBuildingDesign, { width: number; depth: 
   'beach-hotel': { width: 12, depth: 12, height: 31.7 },
   pharmacy: { width: 12, depth: 12, height: 14.7, shop: 'pharmacy' },
   'gun-shop': { width: 12, depth: 12, height: 11.5, shop: 'gun-shop' },
+  'glass-tower': { width: 12, depth: 12, height: 62.3 },
+  'deco-tower': { width: 12, depth: 12, height: 57 },
+  'condo-tower': { width: 12, depth: 12, height: 50.4 },
+  'hotel-tower': { width: 12, depth: 12, height: 67.4 },
+  'bank-tower': { width: 12, depth: 12, height: 61 },
+  'tv-tower': { width: 12, depth: 12, height: 45.7 },
 };
 
 /** Every design, in the order TOWN_BUILDINGS lists them. */
