@@ -25,6 +25,7 @@ import { createPickups, PICKUP } from './pickups';
 import { createGarageDoors, garageDoorways } from './garageDoor';
 import { createDockWork } from './dockWork';
 import { createWanted } from './wanted';
+import { createPolice } from './police';
 
 export * from './model';
 export { PLAYER_SHAPE, RUN_SPEED, WALK_SPEED } from './player';
@@ -42,6 +43,7 @@ export type { HornTone, SirenTone } from './vehicleTypes';
 export { FLEEING as PEDESTRIAN_FLEEING, PEDESTRIAN_SHAPE, WALKING as PEDESTRIAN_WALKING, type PedestrianSnapshot, type PedestrianState } from './pedestrians';
 export { RAGDOLL_PARTS, type RagdollPart, type RagdollPose } from './ragdoll';
 export { CRIME_POINTS, TOP_WANTED_LEVEL, WANTED, wantedLevelOf, type WantedLevelCause } from './wanted';
+export { POLICE, RAMMING_FROM, type PoliceCarSnapshot } from './police';
 
 const PLAYER_MAX_HEALTH = 100;
 /** The most Armor the Player can have: what an Armor Pickup gives. */
@@ -239,6 +241,8 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   const targets = createTargets(world, layout);
   const pedestrians = createPedestrians(world, layout);
   const traffic = createTraffic(world, layout);
+  /** The police cars that hunt the Player while they are wanted. */
+  const police = createPolice(world, layout, { graph: traffic.graph });
   /** What Fists, the Pistol and Ramming hit: the Targets and the Pedestrians. */
   const struck = hittables(targets, pedestrians);
   /** The same, struck by the Player (their Weapon, or the Vehicle they drive): harm to a Pedestrian is a Crime. */
@@ -389,7 +393,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         timeOfDay.minutes,
         {
           heard: unheard,
-          speeding: [...vehicles.map(({ body }) => body), ...traffic.bodies()].flatMap((body) => {
+          speeding: [...vehicles.map(({ body }) => body), ...traffic.bodies(), ...police.bodies()].flatMap((body) => {
             const { x, z } = body.velocity();
             return Math.hypot(x, z) >= RAMMING_SPEED ? [body.position()] : [];
           }),
@@ -400,22 +404,23 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
       // The cranes wait for anyone on foot and any Vehicle at the stack they are about to set a container on or take one off.
       dockWork.step(
         [...(seat.seated() ? [] : [player.feet()]), ...pedestrians.snapshot().map(({ position }) => position)],
-        [...vehicles.map(({ body }) => body.position()), ...traffic.bodies().map((body) => body.position())],
+        [...vehicles.map(({ body }) => body), ...traffic.bodies(), ...police.bodies()].map((body) => body.position()),
       );
       for (const vehicle of vehicles) {
         vehicle.body.step(driving(input, vehicle));
         ram(vehicle.body, seat.seated() && seat.vehicle === vehicle ? struckByPlayer : struck);
       }
-      // Traffic stops for the Vehicles, the Player on foot and the Pedestrians in its way.
-      traffic.step(
-        { feet: seat.seated() ? seat.seatPosition() : player.feet(), look, ...(!seat.seated() && { collider: player.collider }) },
-        timeOfDay.minutes,
-        {
-          vehicles: vehicles.map(({ body }) => body),
-          people: [...(seat.seated() ? [] : [player.feet()]), ...pedestrians.snapshot().map(({ position }) => position)],
-        },
-        tick + 1,
-        emit,
+      // Traffic stops for the Vehicles (the police's too), the Player on foot and the Pedestrians in its way.
+      const onlooker = { feet: seat.seated() ? seat.seatPosition() : player.feet(), look, ...(!seat.seated() && { collider: player.collider }) };
+      const people = [...(seat.seated() ? [] : [player.feet()]), ...pedestrians.snapshot().map(({ position }) => position)];
+      traffic.step(onlooker, timeOfDay.minutes, { vehicles: [...vehicles.map(({ body }) => body), ...police.bodies()], people }, tick + 1, emit);
+      // The police go after the Player, as many as their Wanted Level calls for.
+      const atTheWheelOf = seat.seated() ? seat.vehicle?.body : undefined;
+      police.step(
+        wanted.level(),
+        { position: onlooker.feet, ...(atTheWheelOf && { vehicle: atTheWheelOf }), ...(!seat.seated() && { collider: player.collider }) },
+        onlooker,
+        { vehicles: [...vehicles.map(({ body }) => body), ...traffic.bodies()], people },
       );
 
       // A crash: the driver's Vehicle's velocity changes all at once, by how much it had and lost (bouncing back too).
@@ -426,8 +431,8 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         const after = driven.body.velocity();
         takeDamage(crashDamage(Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z)), 'crash');
       }
-      // There are no police yet to see the Player: their Wanted Level falls away.
-      wanted.step(false, tick + 1, emit);
+      // While no police see the Player, their Wanted Level falls away.
+      wanted.step(police.seesPlayer(), tick + 1, emit);
       // Got there (not just Respawned there): the Destination clears itself.
       const place = destination && places.get(destination);
       if (place && !death) {
@@ -484,6 +489,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         dockWork: dockWork.snapshot(),
         pedestrians: pedestrians.snapshot(),
         traffic: traffic.snapshot(),
+        police: police.snapshot(),
         look: { ...look },
         timeOfDay: timeOfDay.minutes,
         ...(destination && { destination }),

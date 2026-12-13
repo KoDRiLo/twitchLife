@@ -4,7 +4,15 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { isSeated, VEHICLE_TYPES, type GameEvent, type GameSnapshot, type Look } from '../game/game';
+import {
+  isSeated,
+  VEHICLE_TYPES,
+  type GameEvent,
+  type GameSnapshot,
+  type Look,
+  type PoliceCarSnapshot,
+  type TrafficSnapshot,
+} from '../game/game';
 import { type CityLayout, type SolidKind, type WorldLayout } from '../game/district';
 import { lerpAngle } from '../game/angles';
 import { ON_FOOT_FRAMING, ThirdPersonCamera, type Framing } from './camera';
@@ -250,8 +258,8 @@ export function createRenderer(
   // Every Vehicle, in the snapshot's order (it never changes).
   const vehicles = initial.vehicles.map(({ kind }) => createVehicleModel(assets[kind], VEHICLE_TYPES[kind]));
   for (const vehicle of vehicles) scene.add(vehicle.object);
-  /** The Vehicles in Traffic, by id: each made as it appears, and taken away as it goes. */
-  const traffic = new Map<number, ReturnType<typeof createVehicleModel>>();
+  /** The Vehicles in Traffic and the police cars, by `traffic:<id>` or `police:<id>`: each made as it appears, and taken away as it goes. */
+  const traffic = new Map<string, ReturnType<typeof createVehicleModel>>();
   const headlights: Headlight[] = [];
   dayAndNight.collectCityLights();
   dayAndNight.update(initial.timeOfDay, new THREE.Vector3());
@@ -356,21 +364,30 @@ export function createRenderer(
         vehicle.setLights(dark && current.vehicles[index]!.occupied);
         vehicle.setBeacons(current.vehicles[index]!.beacons, now / 1000);
       });
-      const trafficBefore = new Map(previous.traffic.map((car) => [car.id, car]));
-      for (const car of current.traffic) {
-        let model = traffic.get(car.id);
+      // The police cars hunting the Player flash their Beacons, as a parked one with its Beacons on does.
+      const byDriver: { key: string; car: PoliceCarSnapshot | TrafficSnapshot; beacons: boolean }[] = [
+        ...current.traffic.map((car) => ({ key: `traffic:${car.id}`, car, beacons: false })),
+        ...current.police.map((car) => ({ key: `police:${car.id}`, car, beacons: car.beacons })),
+      ];
+      const drivenBefore = new Map<string, PoliceCarSnapshot | TrafficSnapshot>([
+        ...previous.traffic.map((car) => [`traffic:${car.id}`, car] as const),
+        ...previous.police.map((car) => [`police:${car.id}`, car] as const),
+      ]);
+      for (const { key, car, beacons } of byDriver) {
+        let model = traffic.get(key);
         if (!model) {
           model = createVehicleModel(assets[car.kind], VEHICLE_TYPES[car.kind]);
           scene.add(model.object);
-          traffic.set(car.id, model);
+          traffic.set(key, model);
         }
-        model.update(trafficBefore.get(car.id) ?? car, car, alpha);
+        model.update(drivenBefore.get(key) ?? car, car, alpha);
         model.setLights(dark);
+        model.setBeacons(beacons, now / 1000);
       }
-      for (const [id, model] of traffic) {
-        if (current.traffic.some((car) => car.id === id)) continue;
+      for (const [key, model] of traffic) {
+        if (byDriver.some((each) => each.key === key)) continue;
         scene.remove(model.object);
-        traffic.delete(id);
+        traffic.delete(key);
       }
       // The headlights that are on light the City round them.
       let lit = 0;

@@ -338,10 +338,13 @@ export interface GameAudio {
         master: number;
         engine: { pitch: number; loudness: number };
         waves: number;
-        /** Traffic's engines sounding, by the Vehicle's id; and the Horns, by `vehicle:` or `traffic:` and its id. */
-        traffic: Record<number, number>;
+        /**
+         * The engines of Traffic and the police cars sounding, by `traffic:` or `police:` and the car's id; and the Horns,
+         * by `vehicle:` or `traffic:` and its id.
+         */
+        traffic: Record<string, number>;
         horns: Record<string, number>;
-        /** The Sirens, by the Vehicle's id. */
+        /** The Sirens, by the Vehicle's id, or by `police:` and the police car's id. */
         sirens: Record<string, number>;
       }
     | undefined;
@@ -365,11 +368,11 @@ export function createAudio(layout: WorldLayout): GameAudio {
         voice: Synth;
         engine: ReturnType<typeof createEngine>;
         waves: ReturnType<typeof createWaves>;
-        /** Traffic's engines near enough to hear, by the Vehicle's id. */
-        trafficEngines: Map<number, ReturnType<typeof createEngine>>;
+        /** The engines of Traffic and of the police cars near enough to hear, by `traffic:` or `police:` and the car's id. */
+        trafficEngines: Map<string, ReturnType<typeof createEngine>>;
         /** The Horns that have sounded, by `vehicle:` or `traffic:` and the Vehicle's id. */
         horns: Map<string, ReturnType<typeof createHorn>>;
-        /** The Sirens that have sounded, by the Vehicle's id. */
+        /** The Sirens that have sounded, by the Vehicle's id, or by `police:` and the police car's id. */
         sirens: Map<string, ReturnType<typeof createSiren>>;
       }
     | undefined;
@@ -426,19 +429,23 @@ export function createAudio(layout: WorldLayout): GameAudio {
     if (!started) return;
     const { context, master, trafficEngines, horns } = started;
     const from = snapshot.player.position;
-    const heard = new Set<number>();
+    const heard = new Set<string>();
     const sounding = new Set<string>();
-    for (const car of snapshot.traffic) {
+    // The engines of the Vehicles in Traffic and of the police cars.
+    const driven = [
+      ...snapshot.traffic.map((car) => [`traffic:${car.id}`, car] as const),
+      ...snapshot.police.map((car) => [`police:${car.id}`, car] as const),
+    ];
+    for (const [key, car] of driven) {
       const away = distance(car.position, from);
-      if (away < TRAFFIC_HEARD) {
-        heard.add(car.id);
-        let engine = trafficEngines.get(car.id);
-        if (!engine) trafficEngines.set(car.id, (engine = createEngine(context, master, TRAFFIC_ENGINE_LOUDNESS)));
-        // Fading to nothing at the edge of hearing.
-        engine(true, car.speed, away / Math.max(0.05, 1 - away / TRAFFIC_HEARD));
-      }
-      if (car.horn || horns.has(`traffic:${car.id}`)) sounding.add(`traffic:${car.id}`);
+      if (away >= TRAFFIC_HEARD) continue;
+      heard.add(key);
+      let engine = trafficEngines.get(key);
+      if (!engine) trafficEngines.set(key, (engine = createEngine(context, master, TRAFFIC_ENGINE_LOUDNESS)));
+      // Fading to nothing at the edge of hearing.
+      engine(true, car.speed, away / Math.max(0.05, 1 - away / TRAFFIC_HEARD));
     }
+    for (const car of snapshot.traffic) if (car.horn || horns.has(`traffic:${car.id}`)) sounding.add(`traffic:${car.id}`);
     for (const [id, engine] of trafficEngines) {
       if (heard.has(id)) continue;
       engine.stop();
@@ -460,13 +467,23 @@ export function createAudio(layout: WorldLayout): GameAudio {
       horn.stop();
       horns.delete(key);
     }
-    // A Vehicle's Siren wails while its Beacons are on: made the first time they are.
+    // A Vehicle's Siren wails while its Beacons are on: made the first time they are. A police car hunting the Player
+    // has its Beacons on; its Siren goes when it does.
     const { sirens } = started;
-    for (const vehicle of snapshot.vehicles) {
-      let siren = sirens.get(vehicle.id);
+    const withSirens = [
+      ...snapshot.vehicles.map((vehicle) => [vehicle.id, vehicle] as const),
+      ...snapshot.police.map((car) => [`police:${car.id}`, car] as const),
+    ];
+    for (const [key, vehicle] of withSirens) {
+      let siren = sirens.get(key);
       if (!siren && !vehicle.beacons) continue;
-      if (!siren) sirens.set(vehicle.id, (siren = createSiren(context, master, VEHICLE_TYPES[vehicle.kind].siren)));
+      if (!siren) sirens.set(key, (siren = createSiren(context, master, VEHICLE_TYPES[vehicle.kind].siren)));
       siren(vehicle.beacons, distance(vehicle.position, from));
+    }
+    for (const [key, siren] of sirens) {
+      if (!key.startsWith('police:') || snapshot.police.some((car) => `police:${car.id}` === key)) continue;
+      siren.stop();
+      sirens.delete(key);
     }
   };
 

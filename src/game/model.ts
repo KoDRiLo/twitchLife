@@ -5,6 +5,7 @@ import type { VehicleKind } from './vehicleTypes';
 import type { PedestrianSnapshot } from './pedestrians';
 import type { TrafficSnapshot } from './traffic';
 import type { WantedLevelCause } from './wanted';
+import type { PoliceCarSnapshot } from './police';
 
 /** Fixed simulation step: every `step` advances the world by exactly this many seconds. */
 export const STEP_SECONDS = 1 / 60;
@@ -208,6 +209,8 @@ export interface GameSnapshot {
   pedestrians: PedestrianSnapshot[];
   /** The Vehicles in Traffic about the Player, each with its Driver. */
   traffic: TrafficSnapshot[];
+  /** The police cars hunting the Player (or leaving, once they no longer do). */
+  police: PoliceCarSnapshot[];
   /** Where the Player looks. */
   look: Look;
   /** The Time of Day: minutes since midnight, 0 up to 1440 (see timeOfDay.ts). */

@@ -313,6 +313,10 @@ _Avoid_: Heat, stars, notoriety, wanted (on its own)
 Harm the Player does to a Pedestrian, a Police Officer, SWAT or a Soldier: a hit, a shot, Ramming, knocking one down; each adds to the Wanted Level, the more the worse the harm and the more for harming those who hunt the Player. The police always know of it, seen or not. Taking a parked Vehicle, shooting into the air or at a Target is no Crime.
 _Avoid_: Offence, violation
 
+**Pursuit**:
+The police cars that hunt the Player while they are wanted, Beacons on and Sirens sounding: one at one star, two at two, three at three, four from four. They come from out of the Player's sight, drive the roads the shortest way to them and, near them or at the road nearest them, straight at them over sidewalk, grass or square, if nothing is in the way; otherwise they wait on the road. At one star they stop beside the Player; from two they ram the Vehicle the Player drives; the Player on foot they never run over. While any of them sees the Player, their Wanted Level does not fall away; once it is cleared, they switch their Beacons off and drive away. Nothing the Player does harms them, and the Player cannot take one.
+_Avoid_: Chase, cops, police AI
+
 **Busted**:
 The police catching the Player, at up to three stars only (from four they only shoot): held still beside them a few moments, the screen fades out on «ЗАТРИМАНО» and the Player Respawns at the Police Station's main entrance, having lost every Weapon but their Fists, and their Armor, their Wanted Level cleared.
 _Avoid_: Arrested, caught, jailed
