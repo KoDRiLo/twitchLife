@@ -3,8 +3,8 @@ import type { DistrictDefinition } from '../district';
 /**
  * Ocean Strip: the first District of Coral Bay. 4 × 4 city blocks between streets, a promenade,
  * the beach and the sea to the east, and a pier; to the west the Mall, and south of it the Parking Garage over its
- * parking lot: one of every kind of Vehicle parked on its ground floor in two lines facing each other, more on its
- * deck and its open roof deck.
+ * parking lot: one of every kind of Vehicle (but the Player's own sedan and the army's truck and Tank) parked on its
+ * ground floor in two lines facing each other, more on its deck and its open roof deck.
  *
  * Tiles: . road, - sidewalk, p park, = promenade, s beach, P pier, ~ shallow water, W deep water,
  * M the Mall, L parking lot. The Player's Home stands in the top row of blocks, and the Club «Flamingo» beside it; a

@@ -28,6 +28,8 @@ export interface DebugHandle {
   trafficAppearing(on: boolean): void;
   /** Sets the Player's Wanted Level: 0 to 6 stars. */
   setWantedLevel(stars: number): void;
+  /** Sets off a Blast at (x, y, z), as a Tank's shell bursting there would. */
+  blastAt(x: number, y: number, z: number): void;
 }
 
 declare global {
@@ -81,6 +83,7 @@ export function installDebugHandle(game: Game): DebugBridge {
     placeTraffic: (kind, x, z, speed) => game.placeTraffic(kind, { x, z }, speed),
     trafficAppearing: (on) => game.setTrafficAppearing(on),
     setWantedLevel: (stars) => game.setWantedLevel(stars),
+    blastAt: (x, y, z) => game.blastAt({ x, y, z }),
   };
 
   return {

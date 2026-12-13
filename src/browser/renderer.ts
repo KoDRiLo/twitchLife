@@ -22,10 +22,12 @@ import { setHeadlights, type Headlight } from './headlights';
 import { createPlayerModel } from './playerModel';
 import type { Assets } from './assets';
 import { createDummyModels } from './dummyModels';
-import { createOfficerModels, createPedestrianModels, createSwatModels } from './pedestrianModels';
+import { createOfficerModels, createPedestrianModels, createSoldierModels, createSwatModels } from './pedestrianModels';
 import { createPropModels } from './propModels';
 import { createEffects } from './effects';
 import { createShotEffects } from './shotEffects';
+import { createBlastEffects } from './blastEffects';
+import { toVector } from './vectors';
 import type { FrameView } from './loop';
 import { createOcean } from './scenery/ocean';
 import { seabedHeight } from '../game/water';
@@ -79,6 +81,11 @@ const FIELD_OF_VIEW = 60;
 const AIM_FIELD_OF_VIEW = 42;
 /** How fast the camera moves into and out of the aiming view (1/s). */
 const AIM_BLEND_RATE = 10;
+/**
+ * The camera shaking (m, s): as hard as `blast` at a Blast right by the Player, `gun` at the Tank's gun firing right by
+ * them, less and less further off, not at all `reach` off; dying away to a third every `dies`.
+ */
+const CAMERA_SHAKE = { blast: 0.35, gun: 0.12, reach: 45, dies: 0.35 };
 
 /** In a Vehicle the camera sits further back, behind it: further still behind a long one. */
 const VEHICLE_FRAMING: Framing = { pivotHeight: 1.3, distance: 7.5 };
@@ -248,7 +255,8 @@ export function createRenderer(
   const pedestrians = createPedestrianModels({ male: assets.pedestrianMale, female: assets.pedestrianFemale }, assets.playerMoves);
   const officers = createOfficerModels({ male: assets.pedestrianMale, female: assets.pedestrianFemale }, assets.playerMoves, assets.policeCap);
   const swat = createSwatModels({ male: assets.pedestrianMale, female: assets.pedestrianFemale }, assets.playerMoves, assets.swatGear);
-  scene.add(pedestrians.object, officers.object, swat.object);
+  const soldiers = createSoldierModels({ male: assets.pedestrianMale, female: assets.pedestrianFemale }, assets.playerMoves, assets.armyGear, assets.swatGear);
+  scene.add(pedestrians.object, officers.object, swat.object, soldiers.object);
 
   const dummies = createDummyModels(initial.dummies);
   const props = createPropModels(initial.props);
@@ -256,7 +264,11 @@ export function createRenderer(
   scene.add(pickups.object);
   const effects = createEffects();
   const shots = createShotEffects();
-  scene.add(dummies.object, props.object, effects.object, shots.object);
+  const blasts = createBlastEffects(assets.armyGear);
+  scene.add(dummies.object, props.object, effects.object, shots.object, blasts.object);
+  /** How hard the camera shakes now (m), from a Blast or the Tank's gun near the Player; it dies away. */
+  let shaking = 0;
+  const shake = new THREE.Vector3();
 
   // Every Vehicle, in the snapshot's order (it never changes).
   const vehicles = initial.vehicles.map(({ kind }) => createVehicleModel(assets[kind], VEHICLE_TYPES[kind]));
@@ -326,8 +338,13 @@ export function createRenderer(
       pedestrians.handle(events);
       officers.handle(events);
       swat.handle(events);
+      soldiers.handle(events);
       props.handle(events);
+      blasts.handle(events);
       for (const event of events) {
+        // A Blast near the Player shakes the camera, the nearer the harder; the Tank's gun firing near them, a little.
+        if (event.type === 'blast') shaking = Math.max(shaking, CAMERA_SHAKE.blast * Math.max(0, 1 - player.position.distanceTo(toVector(event.at)) / CAMERA_SHAKE.reach));
+        if (event.type === 'tank-fired') shaking = Math.max(shaking, CAMERA_SHAKE.gun * Math.max(0, 1 - player.position.distanceTo(toVector(event.from)) / CAMERA_SHAKE.reach));
         if (event.type === 'street-lamp-knocked-down') {
           streetDressing.knockDown(event.lamp);
           props.shatter('lamp-post', event.position, event.push);
@@ -349,16 +366,20 @@ export function createRenderer(
       lastFrame = now;
       dummies.update(current.dummies, seconds);
       pedestrians.update(previous.pedestrians, current.pedestrians, alpha, seconds);
-      // The Police Officers in uniform and the SWAT in armour, each drawn as they look.
-      const inUniform = (officer: OfficerSnapshot) => !officer.swat;
-      const inArmour = (officer: OfficerSnapshot) => officer.swat;
+      // The Police Officers in uniform, the SWAT in armour and the Soldiers in camouflage, each drawn as they look.
+      const inUniform = (officer: OfficerSnapshot) => officer.force === 'police';
+      const inArmour = (officer: OfficerSnapshot) => officer.force === 'swat';
+      const inCamouflage = (officer: OfficerSnapshot) => officer.force === 'army';
       officers.update(previous.officers.filter(inUniform), current.officers.filter(inUniform), alpha, seconds);
       swat.update(previous.officers.filter(inArmour), current.officers.filter(inArmour), alpha, seconds);
+      soldiers.update(previous.officers.filter(inCamouflage), current.officers.filter(inCamouflage), alpha, seconds);
       props.update(current.props, seconds);
       pickups.update(current.pickups, seconds);
       garageDoors.update(current.garageDoors);
       effects.update(seconds);
       shots.update(seconds);
+      // The camera where it was last frame: near enough.
+      blasts.update(seconds, previous.shells, current.shells, alpha, thirdPerson.camera.position);
 
       const aiming = current.player.aiming;
       character.pistol.object.visible = current.player.weapon === 'pistol';
@@ -390,9 +411,12 @@ export function createRenderer(
           scene.add(model.object);
           traffic.set(key, model);
         }
-        model.update(drivenBefore.get(key) ?? car, car, alpha);
+        const before = drivenBefore.get(key) ?? car;
+        model.update(before, car, alpha);
         model.setLights(dark);
         model.setBeacons(beacons, now / 1000);
+        // A Tank's turret turns to the Player.
+        if ('turret' in car && car.turret !== undefined) model.setTurret(lerpAngle(('turret' in before && before.turret) || car.turret, car.turret, alpha));
       }
       for (const [key, model] of traffic) {
         if (byDriver.some((each) => each.key === key)) continue;
@@ -423,6 +447,10 @@ export function createRenderer(
           pivotHeight: 0,
           distance: ON_FOOT_FRAMING.distance + (AIM_DISTANCE - ON_FOOT_FRAMING.distance) * aimBlend,
         });
+      }
+      if (shaking > 0.001) {
+        thirdPerson.camera.position.add(shake.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(2 * shaking));
+        shaking *= Math.exp(-seconds / CAMERA_SHAKE.dies);
       }
       const fov = FIELD_OF_VIEW + (AIM_FIELD_OF_VIEW - FIELD_OF_VIEW) * aimBlend;
       if (Math.abs(thirdPerson.camera.fov - fov) > 0.01) {

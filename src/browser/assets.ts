@@ -30,6 +30,8 @@ const MODELS = {
   policeCap: 'models/police/police-cap.glb',
   /** The SWAT's helmet and vest. */
   swatGear: 'models/police/swat-gear.glb',
+  /** The Soldiers' helmet and rifle, and the Tank's shell. */
+  armyGear: 'models/army/army-gear.glb',
   /** Each design of Town Building, named after it: the whole building, its Shop's furnishings with it. */
   ...Object.fromEntries(TOWN_BUILDING_DESIGNS.map((design) => [design, `models/buildings/${design}.glb`])),
 } as Record<
@@ -45,6 +47,7 @@ const MODELS = {
   | 'policeStation'
   | 'policeCap'
   | 'swatGear'
+  | 'armyGear'
   | VehicleKind
   | TownBuildingDesign,
   string

@@ -1,0 +1,118 @@
+# The Tank: a main battle tank of no real make, in the look of a PS1/PS2 game: few polygons, flat shading, flat blocks
+# of colour (Forma has no image textures). Matte olive drab all over: a long low hull, its glacis sloping up from the
+# nose to a flat deck, grilles over the engine at the back; a track down each side on six road wheels between a raised
+# idler at the front and a sprocket at the back, under a side skirt with the tactical number in white near its front;
+# stowage boxes on the track guards. A low angular turret on its ring, a little behind the hull's middle: a long gun in
+# a square mantlet, with a fume extractor and a muzzle band; a cupola and a hatch on top, a machine gun at the hatch,
+# the gunner's sight, smoke grenade launchers either side, a stowage rack round its back with a canvas roll in it, two
+# whip aerials. Headlights at the front corners and tail lights at the back (headlight, taillight: lit after dark).
+#
+# Made like the other Vehicles' models, at their (toy) scale: the game scales every Vehicle model by
+# (1.385, 1.647, 1.647) back to metres, so it is drawn here in metres and shrunk by that at the end. Nose towards -Y,
+# left towards +X, standing on z = 0 (in the GLB: Y up, nose towards +Z). The turret is its own part, "turret", drawn
+# about its ring's middle on the deck, so the game turns it about that (its gun's bore 0.55 m over the deck, its
+# muzzle 5.5 m ahead of the ring's middle). Four wheels, each its own part named as the game looks for them
+# (wheel-front-left ...), hidden in the tracks: the game rolls and steers them, the tracks stay as they are.
+
+SX = 1/1.385
+SL = 1/1.647
+
+# Real size (m): the hull 6.85 m long, 3.6 m wide over the skirts, its deck 1.5 m up; the turret roof 2.35 m up.
+NOSE = -3.45
+TAIL = 3.40
+DECK = 1.50
+BELLY = 0.45
+# The turret's ring: its middle on the deck, a little behind the hull's middle.
+RING_Y = 0.35
+GUN_Z = 0.55
+MUZZLE = 5.50
+# Where the (hidden) wheels the game drives on are.
+AXLE = 2.40
+TRACK = 1.40
+WHEEL_R = 0.45
+
+OLIVE = (0.26, 0.29, 0.17)
+OLIVE_DARK = (0.18, 0.20, 0.12)
+CANVAS_COLOUR = (0.36, 0.35, 0.24)
+STEEL = (0.07, 0.07, 0.065)
+TRACK_COLOUR = (0.10, 0.10, 0.095)
+WHITE = (0.90, 0.90, 0.86)
+
+# The hull: below, between the tracks, the belly and the lower plate up to the nose; above, over the tracks too, the
+# glacis up from the nose to the deck and the back plate down to the tail. Side profiles (along, up) turned to run along X.
+_lower = extrude2d([(NOSE + 0.40, BELLY), (TAIL - 0.30, BELLY), (TAIL, 0.80), (TAIL, 0.96), (NOSE, 0.96)], -1.10, 1.10) | rot(90, 0, 90)
+_upper = extrude2d([(NOSE, 0.95), (TAIL, 0.95), (TAIL, 1.30), (TAIL - 0.30, DECK), (NOSE + 1.25, DECK)], -1.80, 1.80) | rot(90, 0, 90)
+# The side skirts over the tracks' upper run, hanging from the hull's edge.
+_skirt = box(0.08, 6.30, 0.47, at=(1.76, 0.05, 0.755))
+# Stowage boxes on the track guards, before and behind the turret, clear of it as it turns.
+_boxes = box(0.36, 0.95, 0.22, at=(1.58, -1.425, DECK + 0.11)) | add(box(0.36, 1.25, 0.22, at=(1.58, 2.25, DECK + 0.11)))
+_hull = _lower | add(_upper) | add(_skirt) | add(_skirt | mirror(x)) | add(_boxes) | add(_boxes | mirror(x)) | mat("paint", color=OLIVE, roughness=0.85)
+
+# The tracks: each a loop round its wheels, the lower run on the ground, the upper under the skirt, the idler raised at
+# the front, the sprocket at the back; the road wheels, idler and sprocket on its outer side, their lower halves showing
+# under the skirt.
+_track = extrude2d([(-2.75, 0.0), (2.80, 0.0), (3.30, 0.42), (3.30, 0.70), (3.10, 0.92), (-3.12, 0.92), (-3.40, 0.70), (-3.40, 0.48)], 1.12, 1.68) | rot(90, 0, 90)
+_tracks = _track | add(_track | mirror(x)) | mat("track", color=TRACK_COLOUR, roughness=0.95)
+_road_wheel = cyl(0.34, 0.07, axis=x, segs=10, at=(1.715, -2.35, 0.38)) | array(6, (0, 0.94, 0))
+_ends = cyl(0.25, 0.07, axis=x, segs=10, at=(1.715, -3.12, 0.62)) | add(cyl(0.27, 0.07, axis=x, segs=10, at=(1.715, 3.02, 0.60)))
+_wheels_seen = _road_wheel | add(_ends) | add(_road_wheel | mirror(x)) | add(_ends | mirror(x)) | mat("paint-dark", color=OLIVE_DARK, roughness=0.85)
+_hubs_one = cyl(0.12, 0.09, axis=x, segs=8, at=(1.725, -2.35, 0.38)) | array(6, (0, 0.94, 0))
+_hubs = _hubs_one | add(_hubs_one | mirror(x)) | mat("trim", color=STEEL, roughness=0.8)
+
+# Dark steel: the grilles over the engine and on the back plate, the tow hooks, the driver's hatch, the skirts' seams
+# and the headlights' guards.
+_slat = box(1.90, 0.05, 0.02, at=(0, 1.95, DECK + 0.005))
+_grille = _slat | array(9, (0, 0.13, 0))
+_back_grille = box(1.40, 0.02, 0.05, at=(0, TAIL + 0.005, 1.08)) | array(3, (0, 0, 0.08))
+_hooks = box(0.14, 0.20, 0.14, at=(0.80, NOSE + 0.30, 0.78)) | add(box(0.14, 0.20, 0.14, at=(-0.80, NOSE + 0.30, 0.78))) | add(box(0.14, 0.16, 0.14, at=(0.80, TAIL + 0.05, 0.80))) | add(box(0.14, 0.16, 0.14, at=(-0.80, TAIL + 0.05, 0.80)))
+_hatch = cyl(0.32, 0.05, segs=10, at=(0.0, NOSE + 1.45, DECK + 0.02))
+_seam = box(0.015, 0.03, 0.47, at=(1.805, -1.55, 0.755)) | array(3, (0, 1.55, 0))
+_hguard = box(0.03, 0.03, 0.20, at=(1.30, NOSE + 0.25, 1.32)) | add(box(0.03, 0.03, 0.20, at=(1.50, NOSE + 0.25, 1.32))) | add(box(0.26, 0.03, 0.03, at=(1.40, NOSE + 0.25, 1.43)))
+_trim = _grille | add(_back_grille) | add(_hooks) | add(_hatch) | add(_seam) | add(_seam | mirror(x)) | add(_hguard) | add(_hguard | mirror(x)) | mat("trim", color=STEEL, roughness=0.8)
+
+# Lights: a headlight at each front corner on the glacis, tail lights on the back plate.
+_headlight = cyl(0.08, 0.10, axis=y, segs=10, at=(1.40, NOSE + 0.30, 1.22)) | add(cyl(0.08, 0.10, axis=y, segs=10, at=(-1.40, NOSE + 0.30, 1.22))) | mat("headlight", color=(0.95, 0.95, 0.85))
+_tails = box(0.18, 0.03, 0.09, at=(1.45, TAIL + 0.015, 1.18)) | add(box(0.18, 0.03, 0.09, at=(-1.45, TAIL + 0.015, 1.18))) | mat("taillight", color=(0.75, 0.06, 0.06))
+
+# The tactical number in white on each skirt near its front.
+_number = text3d("201", height=0.30, depth=0.008)
+_numbers = _number | rot(90, 0, 0) | rot(0, 0, 90) | move(1.803, -2.05, 0.76) | add(_number | rot(90, 0, 0) | rot(0, 0, -90) | move(-1.803, -2.05, 0.76)) | mat("lettering", color=WHITE, roughness=0.6)
+
+body = _hull | add(_tracks) | add(_wheels_seen) | add(_hubs) | add(_trim) | add(_headlight) | add(_tails) | add(_numbers) | flat() | scale(SX, SL, SL)
+
+# The turret, about its ring's middle on the deck (z = 0 there): its ring, its sloped sides narrowing from the ring to
+# its roof, its front pointed in a shallow wedge round the mantlet.
+_ring = cyl(1.02, 0.10, segs=16, at=(0, 0, 0.05)) | mat("paint-dark", color=OLIVE_DARK, roughness=0.85)
+_shell = loft([(0.08, [(1.25, -1.05), (1.32, 0.95), (1.10, 1.50), (-1.10, 1.50), (-1.32, 0.95), (-1.25, -1.05), (-0.70, -1.62), (0.70, -1.62)]), (0.85, [(1.08, -0.90), (1.14, 0.88), (0.95, 1.40), (-0.95, 1.40), (-1.14, 0.88), (-1.08, -0.90), (-0.52, -1.32), (0.52, -1.32)])])
+# The gun: the mantlet, the long barrel with its fume extractor and the band at its muzzle.
+_mantlet = box(0.80, 0.42, 0.52, at=(0, -1.50, GUN_Z))
+_barrel = cyl(0.095, MUZZLE - 1.71, axis=y, segs=10, at=(0, -(MUZZLE + 1.71) / 2, GUN_Z))
+_extractor = cyl(0.15, 0.55, axis=y, segs=10, at=(0, -3.30, GUN_Z))
+_band = cyl(0.12, 0.22, axis=y, segs=10, at=(0, -(MUZZLE - 0.11), GUN_Z))
+_gun = _mantlet | add(_barrel) | add(_extractor) | add(_band)
+# On the roof: the commander's cupola with its hatch (right), the loader's hatch (left), the gunner's sight before it.
+_cupola = cyl(0.36, 0.22, segs=10, at=(-0.50, 0.40, 0.96))
+_sight = box(0.30, 0.34, 0.24, at=(0.62, -0.88, 0.97))
+_turret_paint = _shell | add(_gun) | add(_cupola) | add(_sight) | mat("paint", color=OLIVE, roughness=0.85)
+_hatches = cyl(0.32, 0.06, segs=10, at=(-0.50, 0.40, 1.10)) | add(box(0.55, 0.55, 0.05, at=(0.48, 0.38, 0.875))) | mat("paint-dark", color=OLIVE_DARK, roughness=0.85)
+# Dark steel: the bore's mouth, the sight's window, the machine gun at the loader's hatch, the coaxial gun's port, the
+# periscopes round the cupola, the smoke grenade launchers, the stowage rack, the aerials.
+_bore = cyl(0.06, 0.02, axis=y, segs=10, at=(0, -MUZZLE - 0.005, GUN_Z))
+_window = box(0.24, 0.02, 0.12, at=(0.62, -1.055, 1.00))
+_mg = box(0.06, 0.95, 0.06, at=(0.48, -0.30, 1.06)) | add(box(0.12, 0.34, 0.13, at=(0.48, 0.30, 1.04))) | add(box(0.05, 0.05, 0.16, at=(0.48, 0.50, 0.95)))
+_coax = box(0.10, 0.03, 0.08, at=(0.28, -1.715, 0.48))
+_periscope = box(0.10, 0.06, 0.07, at=(-0.50, 0.03, 1.06)) | add(box(0.10, 0.06, 0.07, at=(-0.50, 0.77, 1.06))) | add(box(0.06, 0.10, 0.07, at=(-0.87, 0.40, 1.06))) | add(box(0.06, 0.10, 0.07, at=(-0.13, 0.40, 1.06)))
+_launcher = cyl(0.045, 0.22, axis=y, segs=8, at=(1.20, -0.62, 0.62)) | array(4, (0, 0.11, 0))
+_rack = box(0.04, 0.04, 0.42, at=(0.95, 1.92, 0.36)) | add(box(0.04, 0.04, 0.42, at=(-0.95, 1.92, 0.36))) | add(box(1.94, 0.04, 0.04, at=(0, 1.92, 0.56))) | add(box(1.94, 0.04, 0.04, at=(0, 1.92, 0.24))) | add(box(0.04, 0.42, 0.04, at=(0.95, 1.71, 0.56))) | add(box(0.04, 0.42, 0.04, at=(-0.95, 1.71, 0.56)))
+_aerials = cyl(0.012, 2.20, segs=6, at=(0.85, 1.20, 1.95)) | add(cyl(0.012, 2.20, segs=6, at=(-0.85, 1.20, 1.95)))
+_turret_trim = _bore | add(_window) | add(_mg) | add(_coax) | add(_periscope) | add(_launcher) | add(_launcher | mirror(x)) | add(_rack) | add(_aerials) | mat("trim", color=STEEL, roughness=0.8)
+_roll = cyl(0.17, 1.70, axis=x, segs=8, at=(0, 1.70, 0.42)) | mat("canvas", color=CANVAS_COLOUR, roughness=0.95)
+_turret = _ring | add(_turret_paint) | add(_hatches) | add(_turret_trim) | add(_roll) | flat() | scale(SX, SL, SL)
+turret = inst(_turret, at=[(0, RING_Y * SL, DECK * SL)], name="turret")
+
+# The wheels the game drives on: small dark discs hidden in the tracks.
+_wheel = cyl(0.30, 0.10, axis=x, segs=8) | mat("tyre", color=TRACK_COLOUR, roughness=0.95) | flat() | scale(SX, SL, SL)
+wheel_fl = inst(_wheel, at=[(TRACK * SX, -AXLE * SL, WHEEL_R * SL)], name="wheel-front-left")
+wheel_fr = inst(_wheel, at=[(-TRACK * SX, -AXLE * SL, WHEEL_R * SL)], name="wheel-front-right")
+wheel_bl = inst(_wheel, at=[(TRACK * SX, AXLE * SL, WHEEL_R * SL)], name="wheel-back-left")
+wheel_br = inst(_wheel, at=[(-TRACK * SX, AXLE * SL, WHEEL_R * SL)], name="wheel-back-right")

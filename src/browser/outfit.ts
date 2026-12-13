@@ -283,17 +283,13 @@ function hawaiianPrint() {
 }
 
 /**
- * The shirt's material: its print is laid on from three sides by where each point is on the body (it has no UV
- * layout of its own), so it stays put on the body as it moves.
+ * Lays `map` on `material` from three sides by where each point is on the body (a garment has no UV layout of its own),
+ * `size` m to each repeat of it, so it stays put on the body as it moves.
  */
-function shirtMaterial() {
-  const material = new THREE.MeshStandardMaterial({
-    map: hawaiianPrint(),
-    roughness: 0.85,
-    side: THREE.DoubleSide,
-  });
+export function printOn(material: THREE.MeshStandardMaterial, map: THREE.Texture, size: number) {
+  material.map = map;
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.printScale = { value: 1 / PRINT_SIZE };
+    shader.uniforms.printScale = { value: 1 / size };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vBodyPosition;\nvarying vec3 vBodyNormal;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBodyPosition = position;\nvBodyNormal = normal;');
@@ -310,7 +306,64 @@ function shirtMaterial() {
         diffuseColor *= texture2D(map, at.zy) * side.x + texture2D(map, at.xz) * side.y + texture2D(map, at.xy) * side.z;`,
       );
   };
+}
+
+/** The shirt's material: its Hawaiian print laid on (see printOn). */
+function shirtMaterial() {
+  const material = new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide });
+  printOn(material, hawaiianPrint(), PRINT_SIZE);
   return material;
+}
+
+let camouflage: THREE.Texture | undefined;
+
+/**
+ * Woodland camouflage, for the Soldiers' uniform (see printOn): blotches of green, brown and black on khaki, drawn to
+ * tile seamlessly; one for all of them.
+ */
+export function camouflagePrint() {
+  if (camouflage) return camouflage;
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const paint = canvas.getContext('2d')!;
+  let seed = 11;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const { base, blotches } = PALETTE.camouflage;
+  paint.fillStyle = base;
+  paint.fillRect(0, 0, size, size);
+  /** A blotch at (x, y), and wherever it crosses an edge, on the other side too: a few ellipses run together. */
+  const blotch = (x: number, y: number, reach: number, colour: string) => {
+    const lobes = Array.from({ length: 4 }, () => ({
+      dx: (random() - 0.5) * reach,
+      dy: (random() - 0.5) * reach * 0.6,
+      rx: reach * (0.35 + random() * 0.3),
+      ry: reach * (0.18 + random() * 0.18),
+      angle: random() * Math.PI,
+    }));
+    paint.fillStyle = colour;
+    for (const dx of [-size, 0, size]) {
+      for (const dy of [-size, 0, size]) {
+        for (const lobe of lobes) {
+          paint.beginPath();
+          paint.ellipse(x + dx + lobe.dx, y + dy + lobe.dy, lobe.rx, lobe.ry, lobe.angle, 0, Math.PI * 2);
+          paint.fill();
+        }
+      }
+    }
+  };
+  // The biggest blotches first, the smallest (black) last, over them.
+  blotches.forEach(({ colour, count, reach }) => {
+    for (let i = 0; i < count; i++) blotch(random() * size, random() * size, reach, colour);
+  });
+  camouflage = new THREE.CanvasTexture(canvas);
+  camouflage.colorSpace = THREE.SRGBColorSpace;
+  camouflage.wrapS = camouflage.wrapT = THREE.RepeatWrapping;
+  camouflage.anisotropy = 4;
+  return camouflage;
 }
 
 /** Landmarks of the body the clothes hang from, in the bind pose. */

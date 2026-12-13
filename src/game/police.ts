@@ -62,8 +62,74 @@ export const RAMMING_FROM = 2;
  */
 export const SWAT_VAN = { from: 4, vans: 1, stopShort: 12, again: 30 };
 
-/** The kinds of Vehicle in the Pursuit: the police cars, and the SWAT's van. */
-export type PursuitKind = 'police' | 'swat-van';
+/**
+ * The army's truck (m, s): from `from` stars `trucks` of them hunt the Player along with the police, as a SWAT van does,
+ * stopping `stopShort` from them for its Soldiers to get out; once all are knocked down it drives off for good, and the
+ * next comes no sooner than `again` after (so too after one went, left far behind). Nothing the Player does breaks it.
+ */
+export const ARMY_TRUCK = { from: 5, trucks: 1, stopShort: 12, again: 30 };
+
+/**
+ * The army's Tank (m, s, m/s): from `from` stars `tanks` of them hunt the Player along with the police. It appears on a
+ * road `nearest` to `radius` from them, out of their sight, and drives at them as a police car does, but no faster than
+ * `speed`: it rams the Vehicle they drive, and stops `stopShort` from them on foot; heavy, it shoves other Vehicles
+ * aside. Gone (left far behind), the next comes no sooner than `again` after. Nothing the Player does harms it.
+ */
+export const TANK = { from: 5, tanks: 1, nearest: 120, radius: 150, speed: 15, stopShort: 15, again: 30 };
+
+/** The kinds of Vehicle in the Pursuit: the police cars, the SWAT's van, and the army's truck and Tank. */
+export type PursuitKind = 'police' | 'swat-van' | 'army-truck' | 'tank';
+
+/**
+ * How each kind of the Pursuit's Vehicles hunts the Player: how many come at a Wanted Level, how far off they appear,
+ * how fast they go, whether they ram the Vehicle the Player drives (from RAMMING_FROM stars), how far short of the
+ * Player they stop, how long after one goes the next may come, and who gets out of them (a police car's are its Police
+ * Officers).
+ */
+const PURSUIT: Record<
+  PursuitKind,
+  { count: (level: number) => number; nearest: number; radius: number; speed: number; rams: boolean; stopShort: number; again: number; crew?: 'swat' | 'soldiers' }
+> = {
+  police: {
+    count: (level) => POLICE.cars[Math.max(0, Math.min(POLICE.cars.length - 1, level))]!,
+    nearest: POLICE.nearest,
+    radius: POLICE.radius,
+    speed: POLICE.speed,
+    rams: true,
+    stopShort: POLICE.stopShort,
+    again: 0,
+  },
+  'swat-van': {
+    count: (level) => (level >= SWAT_VAN.from ? SWAT_VAN.vans : 0),
+    nearest: POLICE.nearest,
+    radius: POLICE.radius,
+    speed: POLICE.speed,
+    rams: false,
+    stopShort: SWAT_VAN.stopShort,
+    again: SWAT_VAN.again,
+    crew: 'swat',
+  },
+  'army-truck': {
+    count: (level) => (level >= ARMY_TRUCK.from ? ARMY_TRUCK.trucks : 0),
+    nearest: POLICE.nearest,
+    radius: POLICE.radius,
+    speed: POLICE.speed,
+    rams: false,
+    stopShort: ARMY_TRUCK.stopShort,
+    again: ARMY_TRUCK.again,
+    crew: 'soldiers',
+  },
+  tank: {
+    count: (level) => (level >= TANK.from ? TANK.tanks : 0),
+    nearest: TANK.nearest,
+    radius: TANK.radius,
+    speed: TANK.speed,
+    rams: true,
+    stopShort: TANK.stopShort,
+    again: TANK.again,
+  },
+};
+const PURSUIT_KINDS = Object.keys(PURSUIT) as PursuitKind[];
 
 /** How many places a step tries to put a new police car at, at most. */
 const SPAWN_TRIES = 12;
@@ -81,7 +147,7 @@ const CHECK_EVERY = 2;
 const CHECK_MOVED = 3;
 const SEED = 1984;
 
-/** A police car (or a SWAT van) hunting the Player, or leaving, its Beacons off. */
+/** A police car (or a SWAT van, an army truck, a Tank) hunting the Player, or leaving, its Beacons off. */
 export interface PoliceCarSnapshot {
   /** Its own number, never reused. */
   id: number;
@@ -98,8 +164,10 @@ export interface PoliceCarSnapshot {
   /** How far the wheels have rolled, as an angle in radians. */
   wheelSpin: number;
   flipped: boolean;
-  /** Its Beacons are on, its Siren sounding: while it hunts the Player. */
+  /** Its Beacons are on, its Siren sounding: while it hunts the Player (the army's have none). */
   beacons: boolean;
+  /** A Tank's: which way its turret faces, from its nose (rad; positive turns left). */
+  turret?: number;
 }
 
 /** Where the Player is, for the police to go after and to look for. */
@@ -121,9 +189,8 @@ export interface PoliceSurroundings {
 interface PoliceCar {
   id: number;
   body: VehicleBody;
-  /** A SWAT van: it never rams, and its crew are SWAT. */
-  van: boolean;
-  /** A SWAT van whose SWAT are all knocked down: it leaves for good. */
+  kind: PursuitKind;
+  /** A SWAT van (or army truck) whose crew are all knocked down: it leaves for good. */
   spent: boolean;
   wheelbase: number;
   /** The lanes ahead, the one it is on first; planned the shortest way to the Player. */
@@ -162,8 +229,8 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
   /** Each car's own number, never reused: from `options.ids` where the Roadblocks' cars take theirs too. */
   const nextId = options.ids ?? (() => ++lastId);
   let seen = false;
-  /** How long until a SWAT van may come again (s). */
-  let vanIn = 0;
+  /** How long until another SWAT van, army truck or Tank may come (s). */
+  const comeIn = new Map<PursuitKind, number>();
 
   /** How high the road is at `point`: the top of whatever is highest there (a Bridge's deck over the water). */
   const roadHeight = (point: GroundPoint) => {
@@ -380,13 +447,15 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
     // (or with no way there at all). With something in the way, it waits at that end of its way.
     const left = wayLeft(car);
     const direct = !car.leaving && ((car.clear && (distance < POLICE.direct || left < POLICE.arrived)) || !car.goal);
-    const ramming = !car.leaving && !car.van && level >= RAMMING_FROM && quarry.vehicle !== undefined;
+    const rules = PURSUIT[car.kind];
+    const ramming = !car.leaving && rules.rams && level >= RAMMING_FROM && quarry.vehicle !== undefined;
 
     let aim: GroundPoint;
     let wanted: number;
     const reach = clamp(Math.abs(speed) * 0.6 + 3, 4, 14);
-    // Ramming, flat out into the Player's Vehicle; else stopping short of the Player, beside them (a SWAT van further off).
-    const stopShort = car.van ? SWAT_VAN.stopShort : POLICE.stopShort;
+    // Ramming, flat out into the Player's Vehicle; else stopping short of the Player, beside them (a SWAT van, an army
+    // truck, a Tank further off).
+    const { stopShort } = rules;
     const gap = distance - car.body.type.halfLength - (quarry.vehicle?.type.halfLength ?? 0.5) - stopShort;
     const shortOfThem = ramming ? POLICE.speed : Math.sqrt(2 * POLICE.braking * Math.max(0, gap));
     if (direct) {
@@ -436,11 +505,13 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
       const before = d.x * forward.x + d.z * forward.z;
       const aside = d.x * forward.z - d.z * forward.x;
       if (before > 0 && before < 20 && Math.abs(aside) < car.body.type.halfWidth + 1.2) {
-        wanted = Math.min(wanted, Math.sqrt(2 * POLICE.braking * Math.max(0, before - car.body.type.halfLength - POLICE.stopShort)));
+        wanted = Math.min(wanted, Math.sqrt(2 * POLICE.braking * Math.max(0, before - car.body.type.halfLength - stopShort)));
         if (!direct) steer = clamp(steer - Math.sign(aside || 1) * 0.6, -1, 1);
       }
     }
 
+    // No faster than it goes (a Tank).
+    wanted = Math.min(wanted, rules.speed);
     // Stuck against something while it means to go: it backs up.
     const meaning = wanted > 2;
     car.meaning = meaning;
@@ -457,7 +528,7 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
     return { throttle, steer, handbrake: false };
   };
 
-  /** Puts a police car (or a SWAT van) on lane `laneId`, `along` it, moving at `speed`; gives its id (none if no road is there). */
+  /** Puts a police car (or a SWAT van, ...) on lane `laneId`, `along` it, moving at `speed`; gives its id (none if no road is there). */
   const place = (laneId: number, along: number, speed = 0, kind: PursuitKind = 'police') => {
     const l = lane(laneId);
     const { point, direction } = pointAlong(l, along);
@@ -470,7 +541,7 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
     cars.push({
       id: nextId(),
       body,
-      van: kind === 'swat-van',
+      kind,
       spent: false,
       wheelbase: Math.max(...zs) - Math.min(...zs) || type.halfLength,
       route: [laneId],
@@ -492,8 +563,8 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
   const go = (car: PoliceCar) => {
     car.body.remove();
     cars.splice(cars.indexOf(car), 1);
-    // A SWAT van gone, left behind (one emptied waits from when it was): the next a while after.
-    if (car.van && !car.spent) vanIn = SWAT_VAN.again;
+    // A SWAT van, an army truck or a Tank gone, left behind (one emptied waits from when it was): the next a while after.
+    if (PURSUIT[car.kind].again > 0 && !car.spent) comeIn.set(car.kind, PURSUIT[car.kind].again);
   };
 
   const unseen = (car: PoliceCar, onlooker: Onlooker) => {
@@ -501,13 +572,14 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
     return outOfSight(world, { ...position, y: position.y - car.body.type.rideHeight }, onlooker, 1.2, car.body.chassis);
   };
 
-  /** Puts a new police car (or SWAT van) on a road out of the Player's sight, heading their way if it can; whether there was room. */
+  /** Puts a new police car (or SWAT van, ...) on a road out of the Player's sight, heading their way if it can; whether there was room. */
   const appear = (onlooker: Onlooker, around: PoliceSurroundings, kind: PursuitKind) => {
+    const { nearest, radius } = PURSUIT[kind];
     const near = roadLanes.filter((l) => {
       if (l.length < 14) return false;
       const closest = nearestOnLane(l, onlooker.feet).distance;
       const furthest = Math.max(ground(l.points[0]!, onlooker.feet), ground(l.points.at(-1)!, onlooker.feet));
-      return closest <= POLICE.radius && furthest >= POLICE.nearest;
+      return closest <= radius && furthest >= nearest;
     });
     // Those that run towards the Player first.
     const towards = near.filter((l) => ground(l.points.at(-1)!, onlooker.feet) < ground(l.points[0]!, onlooker.feet));
@@ -517,7 +589,7 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
       const along = 7 + random() * (l.length - 14);
       const { point } = pointAlong(l, along);
       const distance = ground(point, onlooker.feet);
-      if (distance < POLICE.nearest || distance > POLICE.radius) continue;
+      if (distance < nearest || distance > radius) continue;
       if (!outOfSight(world, { x: point.x, y: onlooker.feet.y, z: point.z }, onlooker, 1.2)) continue;
       const bodies = [...around.vehicles, ...cars.map(({ body }) => body)];
       if (bodies.some((body) => ground(body.position(), point) < POLICE.apart)) continue;
@@ -607,14 +679,25 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
     /** Puts a police car on lane `laneId` (for checks). */
     place,
 
-    /** The police cars, for their Police Officers (a SWAT van's are SWAT): each one's id, its body, and whether it leaves. */
-    cars: (): PatrolCar[] => cars.map((car) => ({ id: car.id, body: car.body, leaving: car.leaving, ...(car.van && { crew: 'swat' as const }) })),
+    /**
+     * The police cars, for their Police Officers (a SWAT van's are SWAT, an army truck's Soldiers): each one's id, its
+     * body, and whether it leaves. No one gets out of a Tank.
+     */
+    cars: (): PatrolCar[] =>
+      cars.flatMap((car) => {
+        if (car.kind === 'tank') return [];
+        const { crew } = PURSUIT[car.kind];
+        return [{ id: car.id, body: car.body, leaving: car.leaving, ...(crew && { crew }) }];
+      }),
+
+    /** The Tanks hunting the Player (or leaving), for their guns. */
+    tanks: () => cars.flatMap((car) => (car.kind === 'tank' ? [{ id: car.id, body: car.body, leaving: car.leaving }] : [])),
 
     /**
-     * One step, before the world's: as many police cars (and SWAT vans) hunt the Player as `level` calls for (new ones
-     * appearing out of sight, those too many leaving); a SWAT van whose SWAT are all `spent` (knocked down) leaves for
-     * good; those far off, stuck or on their roof out of sight go; every one drives on, but those `waiting` for their
-     * Police Officers to get back in, which stand where they are.
+     * One step, before the world's: as many police cars (and SWAT vans, army trucks, Tanks) hunt the Player as `level`
+     * calls for (new ones appearing out of sight, those too many leaving); a SWAT van (or army truck) whose crew are all
+     * `spent` (knocked down) leaves for good; those far off, stuck or on their roof out of sight go; every one drives on,
+     * but those `waiting` for their crew to get back in, which stand where they are.
      */
     step(
       level: number,
@@ -624,14 +707,13 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
       waiting: (car: number) => boolean = () => false,
       spent: (car: number) => boolean = () => false,
     ) {
-      const wanted = POLICE.cars[Math.max(0, Math.min(POLICE.cars.length - 1, level))]!;
-      vanIn = Math.max(0, vanIn - STEP_SECONDS);
+      for (const [kind, left] of comeIn) comeIn.set(kind, Math.max(0, left - STEP_SECONDS));
       for (const car of cars) {
-        if (!car.van || car.spent || !spent(car.id)) continue;
+        if (!PURSUIT[car.kind].crew || car.spent || !spent(car.id)) continue;
         car.spent = true;
         car.leaving = true;
         car.replanIn = 0;
-        vanIn = SWAT_VAN.again;
+        comeIn.set(car.kind, PURSUIT[car.kind].again);
       }
       for (const car of [...cars]) {
         const position = car.body.position();
@@ -654,11 +736,11 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
         const far = ground(position, onlooker.feet) > POLICE.gone;
         if ((car.leaving || far || car.lostFor >= POLICE.lost) && unseen(car, onlooker)) go(car);
       }
-      // Too many: the furthest leave. Too few: those leaving turn back, the nearest first (never a spent van), and then
-      // new ones come (a SWAT van once it may).
+      // Too many: the furthest leave. Too few: those leaving turn back, the nearest first (never a spent van or truck),
+      // and then new ones come (a SWAT van, an army truck, a Tank once it may).
       const away = (car: PoliceCar) => ground(car.body.position(), onlooker.feet);
-      const muster = (van: boolean, wanted: number) => {
-        const ofKind = cars.filter((car) => car.van === van && !car.spent);
+      const muster = (kind: PursuitKind, wanted: number) => {
+        const ofKind = cars.filter((car) => car.kind === kind && !car.spent);
         const hunting = ofKind.filter((car) => !car.leaving).sort((a, b) => away(a) - away(b));
         const leaving = ofKind.filter((car) => car.leaving).sort((a, b) => away(a) - away(b));
         for (const car of [...hunting.slice(wanted), ...leaving.slice(0, Math.max(0, wanted - hunting.length))]) {
@@ -667,11 +749,11 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
         }
         return ofKind.filter((car) => !car.leaving).length;
       };
-      let count = muster(false, wanted);
-      while (count < wanted && appear(onlooker, around, 'police')) count++;
-      const vans = level >= SWAT_VAN.from ? SWAT_VAN.vans : 0;
-      let vanCount = muster(true, vans);
-      while (vanCount < vans && vanIn <= 0 && appear(onlooker, around, 'swat-van')) vanCount++;
+      for (const kind of PURSUIT_KINDS) {
+        const wanted = PURSUIT[kind].count(level);
+        let count = muster(kind, wanted);
+        while (count < wanted && (comeIn.get(kind) ?? 0) <= 0 && appear(onlooker, around, kind)) count++;
+      }
 
       const target = quarry.vehicle?.position() ?? quarry.position;
       seen = false;
@@ -710,7 +792,7 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
         steering: car.body.steering,
         wheelSpin: car.body.wheelSpin(),
         flipped: car.body.flipped(),
-        beacons: !car.leaving,
+        beacons: !car.leaving && car.body.type.beacons,
       }));
     },
   };

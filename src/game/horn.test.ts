@@ -34,7 +34,7 @@ describe('the Horn', () => {
   });
 
   it('sounds low on the big Vehicles and high on every other kind', () => {
-    const low: VehicleKind[] = ['truck', 'garbage-truck', 'delivery', 'delivery-flat', 'firetruck', 'ambulance', 'swat-van', 'tractor', 'tractor-police', 'tractor-shovel'];
+    const low: VehicleKind[] = ['truck', 'garbage-truck', 'delivery', 'delivery-flat', 'firetruck', 'ambulance', 'swat-van', 'army-truck', 'tank', 'tractor', 'tractor-police', 'tractor-shovel'];
     for (const kind of VEHICLE_KINDS) expect(VEHICLE_TYPES[kind].horn, kind).toBe(low.includes(kind) ? 'low' : 'high');
     for (const kind of ['sedan', 'sedan-sports', 'hatchback-sports', 'suv', 'suv-luxury', 'taxi', 'race', 'race-future', 'kart-oobi'] as const) {
       expect(VEHICLE_TYPES[kind].horn, kind).toBe('high');

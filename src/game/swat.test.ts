@@ -61,7 +61,7 @@ function setUp(random?: () => number) {
     }
   };
   const vans = () => police.snapshot().filter(({ kind }) => kind === 'swat-van');
-  const swat = () => officers.snapshot().filter((officer) => officer.swat);
+  const swat = () => officers.snapshot().filter((officer) => officer.force === 'swat');
   return { world, police, officers, run, events, hurts, vans, swat, now: () => tick };
 }
 
@@ -115,7 +115,7 @@ describe('SWAT', () => {
     expect(stoppedAt).toBeLessThan(SWAT.getOut);
     // As many police cars as at four stars besides, each with its two Police Officers at most.
     expect(four.police.snapshot().filter(({ kind }) => kind === 'police').length).toBeLessThanOrEqual(POLICE.cars[4]!);
-    expect(four.officers.snapshot().filter((officer) => !officer.swat).length).toBeLessThanOrEqual(2 * POLICE.cars[4]!);
+    expect(four.officers.snapshot().filter((officer) => officer.force === 'police').length).toBeLessThanOrEqual(2 * POLICE.cars[4]!);
     // And they stay four: none more gets out of the van while they are up.
     four.run(4, four.quarry, four.onlooker, 3);
     expect(four.swat().length).toBeLessThanOrEqual(SWAT.perVan);

@@ -39,14 +39,32 @@ export const OFFICERS = { getOut: 25, perCar: 2, most: 8, still: 1, speed: FLEEI
 
 /**
  * A Police Officer's Pistol, from `from` stars: they shoot at the Player they see within `range` (m), once every
- * `every` seconds, the first shot `reaction` seconds after they see them; a hit takes `damage` from the Player (half what
- * a hit from the Player's Pistol does). Of their shots `near` hit within `close` (m), fewer and fewer further off, down
- * to `far` at `range`; half as many at a Player running, or driving faster than `fast` (m/s).
+ * `every` seconds (a `burst` of one shot), the first shot `reaction` seconds after they see them; a hit takes `damage`
+ * from the Player (half what a hit from the Player's Pistol does). Of their shots `near` hit within `close` (m), fewer
+ * and fewer further off, down to `far` at `range`; half as many at a Player running, or driving faster than `fast` (m/s).
  */
-export const OFFICER_PISTOL = { from: 2, range: 30, every: 1.5, reaction: 0.5, damage: PISTOL_DAMAGE / 2, close: 10, near: 0.7, far: 0.2, fast: 10 };
+export const OFFICER_PISTOL = {
+  from: 2,
+  range: 30,
+  every: 1.5,
+  burst: 1,
+  gap: 0,
+  reaction: 0.5,
+  damage: PISTOL_DAMAGE / 2,
+  close: 10,
+  near: 0.7,
+  far: 0.2,
+  fast: 10,
+};
 
 /** The SWAT's Pistol: as a Police Officer's, a hit taking as much, but faster, further and straighter. */
 export const SWAT_PISTOL = { ...OFFICER_PISTOL, range: 40, every: 1, near: 0.9, far: 0.4 };
+
+/**
+ * A Soldier's rifle: as the SWAT's Pistol, a hit taking as much and as likely near, but from further off, and in a
+ * `burst` of rounds `gap` seconds apart, one burst every `every` seconds.
+ */
+export const SOLDIER_RIFLE = { ...SWAT_PISTOL, range: 50, every: 1.5, burst: 3, gap: 0.1 };
 
 /**
  * The SWAT (m): out of a SWAT van standing still within `getOut` of the Player, its `perVan` get out, each but once (a
@@ -54,6 +72,27 @@ export const SWAT_PISTOL = { ...OFFICER_PISTOL, range: 40, every: 1, near: 0.9, 
  * Ramming knocks them down all the same). Otherwise they are as Police Officers.
  */
 export const SWAT = { perVan: 4, getOut: 30, armour: 0.5 };
+
+/**
+ * The Soldiers (m): out of an army truck standing still within `getOut` of the Player its `perTruck` get out by its
+ * tailgate, each but once; armoured as the SWAT, taking `armour` of the Damage. Otherwise they are as the SWAT.
+ */
+export const SOLDIERS = { perTruck: 4, getOut: 30, armour: 0.5 };
+
+/** Who is on foot after the Player: a Police Officer, one of the SWAT, or a Soldier. */
+export type Force = 'police' | 'swat' | 'army';
+
+/** What each shoots with. */
+const WEAPONS: Record<Force, typeof OFFICER_PISTOL> = { police: OFFICER_PISTOL, swat: SWAT_PISTOL, army: SOLDIER_RIFLE };
+
+/** The part of the Damage of the Player's blows and bullets each takes (Ramming knocks any of them down all the same). */
+const ARMOUR: Record<Force, number> = { police: 1, swat: SWAT.armour, army: SOLDIERS.armour };
+
+/** Who gets out of a SWAT van or an army truck, how many (each but once) and how near the Player it must stand. */
+const CREWS = {
+  swat: { force: 'swat', most: SWAT.perVan, getOut: SWAT.getOut },
+  soldiers: { force: 'army', most: SOLDIERS.perTruck, getOut: SOLDIERS.getOut },
+} as const;
 
 /** How likely a shot from `pistol` at the Player `metres` off is to hit them: `fast` when they run or drive fast. */
 function accuracy(pistol: typeof OFFICER_PISTOL, metres: number, fast: boolean) {
@@ -67,6 +106,9 @@ export const officerAccuracy = (metres: number, fast: boolean) => accuracy(OFFIC
 /** How likely a SWAT's shot at the Player `metres` off is to hit them. */
 export const swatAccuracy = (metres: number, fast: boolean) => accuracy(SWAT_PISTOL, metres, fast);
 
+/** How likely a round of a Soldier's burst at the Player `metres` off is to hit them. */
+export const soldierAccuracy = (metres: number, fast: boolean) => accuracy(SOLDIER_RIFLE, metres, fast);
+
 /**
  * What a Police Officer is doing: running at the Player, standing by them, aiming their Pistol at them (and shooting),
  * reeling from a hit, lying knocked down, or running back to their car.
@@ -76,8 +118,8 @@ export type OfficerState = 'running' | 'standing' | 'aiming' | 'reeling' | 'down
 export interface OfficerSnapshot {
   /** Their own number, never reused. */
   id: number;
-  /** One of the SWAT, armoured, out of a SWAT van; else a Police Officer. */
-  swat: boolean;
+  /** A Police Officer; one of the SWAT, out of a SWAT van; or a Soldier, out of an army truck (both armoured). */
+  force: Force;
   /** Where their feet are; thrown, the ground under their hips (in the air while they fly). */
   position: Vec3;
   /** The way they face (rad; 0 faces -Z, positive turns left). */
@@ -103,8 +145,8 @@ export interface PatrolCar {
   leaving: boolean;
   /** A Roadblock's car: its one officer stands guard at `post` from when it appears, and holds it; none gets out of it. */
   post?: Post;
-  /** A SWAT van's crew are SWAT. */
-  crew?: 'swat';
+  /** A SWAT van's crew are SWAT; an army truck's, Soldiers. */
+  crew?: keyof typeof CREWS;
 }
 
 /** The Player as the Police Officers hunt them: also their chest (where a hit strikes) and whether they go fast. */
@@ -114,8 +156,9 @@ export interface Suspect extends Quarry {
   fast: boolean;
 }
 
-/** Where the muzzle of a Police Officer's Pistol is, aiming (m from their feet: up, ahead, to their right). */
+/** Where the muzzle of a Police Officer's Pistol is, aiming (m from their feet: up, ahead, to their right); a Soldier's rifle's. */
 const MUZZLE = { up: 1.45, ahead: 0.55, right: 0.15 };
+const RIFLE_MUZZLE = { up: 1.42, ahead: 0.95, right: 0.1 };
 /** How far from the Player's chest a shot that misses them passes (m), and how far a bullet flies at most. */
 const MISS = { least: 0.6, most: 1.4 };
 const BULLET_RANGE = 150;
@@ -144,8 +187,8 @@ interface Officer {
   exit: Vec3;
   /** At a Roadblock: where they stand guard. */
   post?: Post;
-  /** One of the SWAT: armoured, with the SWAT's Pistol. */
-  swat: boolean;
+  /** Who they are: what they shoot with, how armoured. */
+  force: Force;
   body: RAPIER.RigidBody;
   collider: RAPIER.Collider;
   facing: number;
@@ -167,6 +210,9 @@ interface Officer {
   /** How long they have seen the Player on end, and how long until they may fire again (s). */
   seeing: number;
   cooldown: number;
+  /** Firing a burst: how many rounds of it are left, and how long until the next (s). */
+  burst: number;
+  gap: number;
   /** How long they have been held up; going round it, which way (+1 right) and for how long more. */
   heldUp: number;
   detour: { side: number; left: number };
@@ -181,8 +227,8 @@ function across(forward: Vec3): [Vec3, Vec3] {
 /**
  * The Police Officers: out of the police cars of the Pursuit that stop near the Player, they run at the Player to catch
  * them and, from two stars, shoot at them; the Player's Fists, Pistol and Ramming knock them down as they do
- * Pedestrians. The SWAT, out of a SWAT van, are as they are, but armoured and better shots. `random` decides their
- * shots.
+ * Pedestrians. The SWAT, out of a SWAT van, are as they are, but armoured and better shots; the Soldiers, out of an
+ * army truck, as the SWAT, but with rifles that fire bursts. `random` decides their shots.
  */
 export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED) }: { random?: () => number } = {}) {
   const controller = world.createCharacterController(CONTROLLER_SKIN);
@@ -234,7 +280,7 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
       car: car.id,
       exit,
       ...(post && { post }),
-      swat: car.crew === 'swat',
+      force: car.crew ? CREWS[car.crew].force : 'police',
       body,
       collider,
       facing,
@@ -247,6 +293,8 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
       doing: post ? 'standing' : 'running',
       seeing: 0,
       cooldown: 0,
+      burst: 0,
+      gap: 0,
       heldUp: 0,
       detour: { side: 1, left: 0 },
     });
@@ -255,13 +303,13 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
 
   /**
    * An officer gets out of `car` by the door on `side` (or, shut that way, the other door, or behind it), facing
-   * `towards`; one of a SWAT van's, by its rear doors (or, shut, by its sides).
+   * `towards`; one of a SWAT van's or an army truck's, by its rear (or, shut, by its sides).
    */
   const getOut = (car: PatrolCar, side: number, towards: Vec3) => {
     const { halfWidth, halfLength } = car.body.type;
     const beside = halfWidth + DOOR.out;
     const spots: Vec3[] =
-      car.crew === 'swat'
+      car.crew
         ? [
             { x: DOOR.rear, y: 0, z: halfLength + DOOR.out },
             { x: -DOOR.rear, y: 0, z: halfLength + DOOR.out },
@@ -291,8 +339,8 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
   };
   /** The Roadblocks' cars whose officer has been put at their post (or had no room for it). */
   const manned = new Set<number>();
-  /** How many of each SWAT van's SWAT have been knocked down. */
-  const downed = new Map<number, number>();
+  /** How many of each SWAT van's (or army truck's) crew have been knocked down, of how many. */
+  const downed = new Map<number, { count: number; of: number }>();
 
   const go = (officer: Officer) => {
     officer.ragdoll?.remove();
@@ -398,11 +446,12 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
   const muzzleOf = (officer: Officer, facing: number): Vec3 => {
     const feet = feetOf(officer);
     const ahead = { x: -Math.sin(facing), z: -Math.cos(facing) };
+    const muzzle = officer.force === 'army' ? RIFLE_MUZZLE : MUZZLE;
     // Right of the way they face: (-z, x).
     return {
-      x: feet.x + ahead.x * MUZZLE.ahead - ahead.z * MUZZLE.right,
-      y: feet.y + MUZZLE.up,
-      z: feet.z + ahead.z * MUZZLE.ahead + ahead.x * MUZZLE.right,
+      x: feet.x + ahead.x * muzzle.ahead - ahead.z * muzzle.right,
+      y: feet.y + muzzle.up,
+      z: feet.z + ahead.z * muzzle.ahead + ahead.x * muzzle.right,
     };
   };
 
@@ -422,10 +471,10 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
     const from = muzzleOf(officer, officer.facing);
     const toChest = { x: suspect.chest.x - from.x, y: suspect.chest.y - from.y, z: suspect.chest.z - from.z };
     const forward = unit(toChest);
-    const pistol = pistolOf(officer);
-    if (random() < accuracy(pistol, groundDistance(feet, suspect.position), suspect.fast)) {
+    const weapon = WEAPONS[officer.force];
+    if (random() < accuracy(weapon, groundDistance(feet, suspect.position), suspect.fast)) {
       emit({ type: 'officer-shot', tick, officer: officer.id, from, direction: forward, hit: true, impact: { point: { ...suspect.chest }, normal: { x: -forward.x, y: -forward.y, z: -forward.z } } });
-      hurt(pistol.damage);
+      hurt(weapon.damage);
       return;
     }
     const [side, upwards] = across(forward);
@@ -443,8 +492,6 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
     emit({ type: 'officer-shot', tick, officer: officer.id, from, direction, hit: false, ...(impact && { impact }) });
   };
 
-  const pistolOf = (officer: Officer) => (officer.swat ? SWAT_PISTOL : OFFICER_PISTOL);
-
   /** Knocks `officer` down by `blow`: a Vehicle's throws them, limp; any other fells them where they stand. */
   const knockDown = (officer: Officer, blow: Blow, tick: number, emit: (event: GameEvent) => void) => {
     const { push } = blow;
@@ -455,7 +502,10 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
     officer.shove = { x: 0, z: 0 };
     officer.speed = 0;
     officer.collider.setEnabled(false);
-    if (officer.swat) downed.set(officer.car, (downed.get(officer.car) ?? 0) + 1);
+    if (officer.force !== 'police') {
+      const crew = downed.get(officer.car) ?? { count: 0, of: officer.force === 'swat' ? CREWS.swat.most : CREWS.soldiers.most };
+      downed.set(officer.car, { ...crew, count: crew.count + 1 });
+    }
     if (blow.byVehicle) officer.ragdoll = throwLimp(world, feet, officer.facing, blow);
     else if (Math.hypot(push.x, push.z) > 0) officer.facing = Math.atan2(push.x, push.z);
     emit({ type: 'officer-knocked-down', tick, officer: officer.id, push: { ...push } });
@@ -475,7 +525,7 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
     damage(id, blow, tick, emit) {
       const officer = byId(id);
       if (!officer) return;
-      officer.health -= blow.damage * (officer.swat ? SWAT.armour : 1);
+      officer.health -= blow.damage * ARMOUR[officer.force];
       if (officer.health <= 0) return knockDown(officer, blow, tick, emit);
       officer.reeling = HIT.reel;
       officer.shove = { x: blow.push.x * HIT.shove, z: blow.push.z * HIT.shove };
@@ -488,8 +538,11 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
     /** Whether `car`'s officers are out and up (not lying knocked down): it waits for them. */
     waiting: (car: number) => officers.some((officer) => officer.car === car && up(officer)),
 
-    /** Whether all of SWAT van `car`'s SWAT have been knocked down. */
-    spent: (car: number) => (downed.get(car) ?? 0) >= SWAT.perVan,
+    /** Whether all of SWAT van (or army truck) `car`'s crew have been knocked down. */
+    spent: (car: number) => {
+      const crew = downed.get(car);
+      return crew !== undefined && crew.count >= crew.of;
+    },
 
     /** Whether any of them saw the Player this step. */
     seesPlayer: () => seen,
@@ -536,8 +589,8 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
       const byCar = new Map(cars.map((car) => [car.id, car]));
       for (const id of manned) if (!byCar.has(id)) manned.delete(id);
       for (const id of downed.keys()) if (!byCar.has(id)) downed.delete(id);
-      /** Room for more Police Officers (the SWAT are as many as their van holds). */
-      const room = () => officers.filter((officer) => !officer.swat).length < OFFICERS.most;
+      /** Room for more Police Officers (the SWAT and the Soldiers are as many as their van or truck holds). */
+      const room = () => officers.filter((officer) => officer.force === 'police').length < OFFICERS.most;
       if (level > 0) {
         for (const car of cars) {
           // A Roadblock's officer is at their post from when it appears.
@@ -547,13 +600,14 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
             continue;
           }
           if (car.leaving || car.body.flipped() || Math.abs(car.body.speed()) >= OFFICERS.still) continue;
-          const swat = car.crew === 'swat';
-          if (groundDistance(car.body.position(), suspect.position) > (swat ? SWAT.getOut : OFFICERS.getOut)) continue;
-          // A police car's two get out again and again, those lying knocked down counted; a SWAT van's four but once.
-          const out = officers.filter((officer) => officer.car === car.id && (swat ? up(officer) : true)).length;
-          let crew = out + (swat ? (downed.get(car.id) ?? 0) : 0);
-          const most = swat ? SWAT.perVan : OFFICERS.perCar;
-          while (crew < most && (swat || room()) && getOut(car, crew % 2 === 0 ? -1 : 1, suspect.position)) crew++;
+          const crewed = car.crew && CREWS[car.crew];
+          if (groundDistance(car.body.position(), suspect.position) > (crewed ? crewed.getOut : OFFICERS.getOut)) continue;
+          // A police car's two get out again and again, those lying knocked down counted; a SWAT van's or an army
+          // truck's four but once.
+          const out = officers.filter((officer) => officer.car === car.id && (crewed ? up(officer) : true)).length;
+          let crew = out + (crewed ? (downed.get(car.id)?.count ?? 0) : 0);
+          const most = crewed ? crewed.most : OFFICERS.perCar;
+          while (crew < most && (crewed || room()) && getOut(car, crew % 2 === 0 ? -1 : 1, suspect.position)) crew++;
         }
       }
 
@@ -582,6 +636,7 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
         officer.cooldown = Math.max(0, officer.cooldown - STEP_SECONDS);
         if (officer.reeling > 0) {
           officer.reeling -= STEP_SECONDS;
+          officer.burst = 0;
           move(officer, { x: 0, z: 0 });
           continue;
         }
@@ -590,18 +645,30 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
           if (runTo(officer, door, groundDistance(feet, door) - OFFICERS.door, everyone)) go(officer);
           continue;
         }
-        // From two stars, seeing the Player near enough, with a clear shot at them, they stand and shoot.
-        const pistol = pistolOf(officer);
-        if (level >= pistol.from && seeing && groundDistance(feet, suspect.position) <= pistol.range && clearShot(officer, suspect)) {
+        // From two stars, seeing the Player near enough, with a clear shot at them, they stand and shoot (a Soldier in
+        // bursts, the rest of one a round every `gap`).
+        const weapon = WEAPONS[officer.force];
+        if (level >= weapon.from && seeing && groundDistance(feet, suspect.position) <= weapon.range && clearShot(officer, suspect)) {
           officer.doing = 'aiming';
           move(officer, { x: 0, z: 0 });
           const off = turnTo(officer, suspect.position, AIM.turn);
-          if (officer.seeing >= pistol.reaction && officer.cooldown <= 0 && off <= AIM.facing) {
+          officer.gap -= STEP_SECONDS;
+          if (officer.burst > 0) {
+            if (officer.gap <= 0) {
+              fire(officer, suspect, car!.body, hurt, tick, emit);
+              officer.burst--;
+              officer.gap = weapon.gap;
+            }
+          } else if (officer.seeing >= weapon.reaction && officer.cooldown <= 0 && off <= AIM.facing) {
             fire(officer, suspect, car!.body, hurt, tick, emit);
-            officer.cooldown = pistol.every;
+            officer.burst = weapon.burst - 1;
+            officer.gap = weapon.gap;
+            officer.cooldown = weapon.every;
           }
           continue;
         }
+        // Not shooting: a burst begun is broken off.
+        officer.burst = 0;
         // At their post (back to it, if pushed off it), facing the way the Player comes.
         if (post) {
           if (runTo(officer, post.at, groundDistance(feet, post.at), everyone)) {
@@ -622,7 +689,7 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
     snapshot(): OfficerSnapshot[] {
       return officers.map((officer) => ({
         id: officer.id,
-        swat: officer.swat,
+        force: officer.force,
         position: feetOf(officer),
         facing: officer.facing,
         state: !up(officer) ? 'down' : officer.reeling > 0 ? 'reeling' : officer.doing,

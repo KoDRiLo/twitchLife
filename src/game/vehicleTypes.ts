@@ -4,11 +4,13 @@ import type { Vec3 } from './geometry';
  * Every kind of Vehicle in the City: one per model of the Kenney Car Kit (CC0, see CREDITS.md), the Player's own
  * nineties sedan, made with Forma at the same scale (tools/forma/sedan-classic.forma), and the yellow sports coupe,
  * made in Blender (tools/blender/coupe-sports.py), the ambulance and the police car, made with Forma in place of the
- * Kit's (tools/forma/ambulance.forma, police.forma), and the SWAT's armoured van, made with Forma (swat-van.forma); the
- * renderer draws them. Their sizes come from the models; how each drives (weight, pace) is set here.
+ * Kit's (tools/forma/ambulance.forma, police.forma), the SWAT's armoured van and the army's truck and Tank, made with
+ * Forma (swat-van.forma, army-truck.forma, tank.forma); the renderer draws them. Their sizes come from the models; how
+ * each drives (weight, pace) is set here.
  */
 export type VehicleKind =
   | 'ambulance'
+  | 'army-truck'
   | 'coupe-sports'
   | 'delivery'
   | 'delivery-flat'
@@ -29,6 +31,7 @@ export type VehicleKind =
   | 'suv'
   | 'suv-luxury'
   | 'swat-van'
+  | 'tank'
   | 'taxi'
   | 'tractor'
   | 'tractor-police'
@@ -157,6 +160,18 @@ const MODELS: Record<
     front: { x: 0.425, y: 0.3, z: 0.81, radius: 0.3 },
     back: { x: 0.425, y: 0.3, z: -0.71, radius: 0.3 },
   },
+  // The army's: a 4x4 truck with a canvas-covered bed; and the Tank, its body from its belly to its turret's roof (its
+  // tracks reach down to the ground below that), its wheels hidden in its tracks.
+  'army-truck': {
+    body: { width: 2.072, bottom: 0.348, top: 1.8, back: -1.992, front: 2.162 },
+    front: { x: 0.708, y: 0.334, z: 1.366, radius: 0.334 },
+    back: { x: 0.708, y: 0.334, z: -1.063, radius: 0.334 },
+  },
+  tank: {
+    body: { width: 2.617, bottom: 0.273, top: 1.427, back: -2.143, front: 2.095 },
+    front: { x: 1.011, y: 0.273, z: 1.457, radius: 0.273 },
+    back: { x: 1.011, y: 0.273, z: -1.457, radius: 0.273 },
+  },
   'swat-van': {
     body: { width: 1.733, bottom: 0.24, top: 1.566, back: -1.835, front: 1.888 },
     front: { x: 0.606, y: 0.273, z: 1.093, radius: 0.273 },
@@ -251,6 +266,9 @@ const HANDLING: Record<VehicleKind, Handling> = {
   'suv-luxury': { ...SUV, topSpeed: 30 },
   // Armoured: heavier than a van, but quick enough to keep up with a chase.
   'swat-van': { mass: 3500, topSpeed: 27, acceleration: 6 },
+  'army-truck': { ...TRUCK, mass: 6000 },
+  // Very heavy: it shoves cars aside; slow (15 m/s at most).
+  tank: { mass: 20000, topSpeed: 11, acceleration: 3 },
   taxi: CAR,
   tractor: TRACTOR,
   'tractor-police': TRACTOR,
@@ -303,6 +321,8 @@ const LOW_HORNS: readonly VehicleKind[] = [
   'firetruck',
   'ambulance',
   'swat-van',
+  'army-truck',
+  'tank',
   'tractor',
   'tractor-police',
   'tractor-shovel',

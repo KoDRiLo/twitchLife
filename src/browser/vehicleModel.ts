@@ -88,6 +88,27 @@ export function createVehicleModel(gltf: GLTF, type: VehicleType) {
   });
   let lightsOn = false;
 
+  // A Tank's turret turns on its own: taken out of the body, which is scaled more along than across (turned in it, the
+  // turret would stretch as it turned), its meshes scaled to metres themselves, about its ring's middle.
+  const turretNode = body.getObjectByName('turret');
+  let turret: THREE.Object3D | undefined;
+  if (turretNode) {
+    car.updateMatrixWorld(true);
+    turret = new THREE.Group();
+    turret.position.copy(turretNode.getWorldPosition(new THREE.Vector3()));
+    turret.rotation.y = Math.PI; // its front, like the body's, points along +Z
+    const toTurret = new THREE.Matrix4().makeTranslation(turretNode.matrixWorld.elements[12], turretNode.matrixWorld.elements[13], turretNode.matrixWorld.elements[14]);
+    const unturned = new THREE.Matrix4().makeRotationY(Math.PI);
+    const fromCar = toTurret.multiply(unturned).invert();
+    turretNode.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return;
+      const mesh = new THREE.Mesh(node.geometry.clone().applyMatrix4(fromCar.clone().multiply(node.matrixWorld)), node.material);
+      turret!.add(mesh);
+    });
+    turretNode.removeFromParent();
+    car.add(turret);
+  }
+
   const wheels = WHEELS.map((name) => {
     const wheel = childNamed(body, name, `The ${type.kind} model`);
     wheel.rotation.order = 'YXZ'; // steer, then roll
@@ -116,6 +137,10 @@ export function createVehicleModel(gltf: GLTF, type: VehicleType) {
       if (on === lightsOn) return;
       lightsOn = on;
       for (const { material, intensity } of glows) material.emissiveIntensity = on ? intensity : 0;
+    },
+    /** Turns its turret (a model with none has nothing to turn) `angle` from its nose (rad; positive turns left). */
+    setTurret(angle: number) {
+      if (turret) turret.rotation.y = Math.PI + angle;
     },
     /** Its Beacons (a model with none has nothing to flash): on, flashing, `seconds` into the game's run; or off. */
     setBeacons(on: boolean, seconds: number) {

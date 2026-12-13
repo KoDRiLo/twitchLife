@@ -61,6 +61,21 @@ export const PALETTE = {
   policeOfficer: { shirt: '#2b4a86', trousers: '#172038' },
   /** The SWAT's uniform: a dark grey shirt and near-black trousers, under their black vest and helmet (their own model). */
   swat: { shirt: '#3a404a', trousers: '#22262d' },
+  /** The Soldiers' uniform: white under its camouflage print (see camouflage), the trousers a shade darker. */
+  soldier: { shirt: '#ffffff', trousers: '#e4e4e4' },
+  /** Woodland camouflage: blotches of green, brown and black on khaki, the biggest first. */
+  camouflage: {
+    base: '#7d7a55',
+    blotches: [
+      { colour: '#4b5a30', count: 9, reach: 70 },
+      { colour: '#5e4830', count: 7, reach: 52 },
+      { colour: '#23241a', count: 8, reach: 30 },
+    ],
+  },
+  /** The Soldiers' plate carrier: olive drab, its pouches and webbing a shade darker. */
+  soldierVest: { carrier: '#4d5333', pouches: '#3f4429' },
+  /** A Blast: its flash, its fireball, its smoke (shades of it), its debris; a shell's streak in flight. */
+  blast: { flash: '#ffb45a', fire: '#ff8a2a', smoke: ['#3b3833', '#55514a', '#2b2926'], debris: '#2a2622', streak: '#ffc46b' },
   /** Target Dummies: a sandbag body on a post, with a neon target. */
   dummy: { body: '#d9b98a', post: '#3a2a3a', target: '#ff2e88' },
   /** Breakable Props. */

@@ -1,0 +1,58 @@
+# The army's gear (src/browser/pedestrianModels.ts, src/browser/renderer.ts), in the look of a PS1/PS2 game: few
+# polygons, flat shading, flat blocks of colour. Metres, Z-up (the GLB comes out Y-up), the front towards -y.
+#
+# The Soldiers' helmet, the group "army-helmet": a combat helmet in an olive cover, its rim all round at z = 0 but for
+# a little rise over the brow, centred on x and y; a dark elastic band round it with goggles pushed up on it in front.
+# The game fits its shell (army_helmet_shell) round the head, as the SWAT's helmet.
+#
+# Their rifle, "rifle": a compact assault rifle of no real make, black with olive furniture: a pistol grip, a curved
+# magazine, a short handguard and barrel with a muzzle brake, a red-dot sight on top, a fixed stock. Its origin is where
+# the hand closes round its grip, its barrel towards -y (in the GLB +Z), its sight up, as the Pistol's is held.
+#
+# The Tank's shell, "tank_shell": a 120 mm round in flight, about its middle, its nose towards -y: dark steel with a
+# copper driving band, its tracer glowing at its tail (material tracer).
+
+OLIVE = (0.29, 0.31, 0.19)
+OLIVE_DARK = (0.17, 0.18, 0.11)
+BLACK = (0.045, 0.045, 0.05)
+
+# The helmet's shell: a dome 0.30 across and 0.33 long, 0.168 high, a slight lip at its rim; the rim rises 3.5 cm over
+# the brow.
+_dome = revolve([(0, 0), (0.146, 0), (0.148, 0.012), (0.141, 0.040), (0.136, 0.066), (0.126, 0.097), (0.108, 0.126), (0.082, 0.149), (0.047, 0.163), (0, 0.168)], segs=16) | scale(1, 1.12, 1)
+_brow = box(0.4, 0.4, 0.2) | move(0, -0.2, -0.1) | rot(-12, 0, 0)
+army_helmet_shell = _dome | cut(_brow) | flat() | mat("army-helmet", color=OLIVE, roughness=0.9)
+
+# The band round it, a little off the cover, from 6 to 9.5 cm up; the goggles on it in front: their strap's frame and
+# two smoked lenses.
+_band = _dome | scale(1.04, 1.04, 1) | cut(_dome) | intersect(box(0.5, 0.5, 0.035, at=(0, 0, 0.0775)))
+army_helmet_band = _band | flat() | mat("helmet-band", color=OLIVE_DARK, roughness=0.9)
+_frame = box(0.15, 0.022, 0.05, at=(0, -0.158, 0.080))
+_lenses = box(0.058, 0.012, 0.036, at=(0.036, -0.172, 0.081)) | add(box(0.058, 0.012, 0.036, at=(-0.036, -0.172, 0.081)))
+army_helmet_goggles = _frame | mat("goggles", color=BLACK, roughness=0.6) | add(_lenses | mat("goggles-lens", color=(0.26, 0.20, 0.08), metallic=0.5, roughness=0.15)) | flat()
+
+army_helmet = group("army-helmet", ["army_helmet_shell", "army_helmet_band", "army_helmet_goggles"])
+
+# The rifle, about the hand round its grip: the grip raked back, the receiver over it, the magazine in front of it
+# curving forward, the handguard and barrel ahead, the stock behind.
+_grip = box(0.032, 0.045, 0.11) | rot(15, 0, 0) | move(0, 0.004, -0.005)
+_receiver = box(0.05, 0.34, 0.085, at=(0, -0.07, 0.092))
+_magazine = box(0.03, 0.07, 0.16) | rot(-12, 0, 0) | move(0, -0.135, -0.02)
+_barrel = cyl(0.011, 0.14, axis=y, segs=8, at=(0, -0.47, 0.098))
+_brake = cyl(0.017, 0.05, axis=y, segs=8, at=(0, -0.565, 0.098))
+_front_sight = box(0.012, 0.02, 0.05, at=(0, -0.40, 0.145))
+_optic = box(0.036, 0.09, 0.04, at=(0, -0.08, 0.158)) | add(box(0.012, 0.03, 0.02, at=(0, -0.08, 0.140)))
+_guard = box(0.008, 0.07, 0.008, at=(0, -0.055, 0.022)) | add(box(0.008, 0.008, 0.03, at=(0, -0.09, 0.036)))
+_metal = _receiver | add(_barrel) | add(_brake) | add(_front_sight) | add(_optic) | add(_guard) | mat("rifle-metal", color=BLACK, metallic=0.5, roughness=0.45)
+_handguard = box(0.058, 0.16, 0.07, at=(0, -0.32, 0.090))
+_stock = box(0.036, 0.20, 0.07, at=(0, 0.20, 0.088)) | add(box(0.04, 0.025, 0.12, at=(0, 0.31, 0.070)))
+_furniture = _grip | add(_magazine) | add(_handguard) | add(_stock) | mat("rifle-furniture", color=OLIVE_DARK, roughness=0.8)
+_lens = box(0.026, 0.004, 0.026, at=(0, -0.127, 0.158)) | mat("rifle-lens", color=(0.5, 0.06, 0.05), metallic=0.4, roughness=0.15)
+rifle = _metal | add(_furniture) | add(_lens) | flat()
+
+# The shell: its body, its pointed nose ahead, the driving band behind its middle, the tracer at its tail.
+_body = cyl(0.06, 0.40, axis=y, segs=10, at=(0, 0.02, 0))
+_nose = cone(0.06, 0.006, 0.16, segs=10) | rot(90, 0, 0) | move(0, -0.26, 0)
+_steel = _body | add(_nose) | mat("shell", color=(0.20, 0.21, 0.19), metallic=0.5, roughness=0.4)
+_driving = cyl(0.064, 0.03, axis=y, segs=10, at=(0, 0.10, 0)) | mat("driving-band", color=(0.62, 0.36, 0.18), metallic=0.6, roughness=0.35)
+_tracer = cyl(0.036, 0.03, axis=y, segs=10, at=(0, 0.235, 0)) | mat("tracer", color=(1.0, 0.62, 0.2), emissive=(1.0, 0.5, 0.12))
+tank_shell = _steel | add(_driving) | add(_tracer) | flat()

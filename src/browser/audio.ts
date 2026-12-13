@@ -11,6 +11,8 @@ import { loadSoundSettings, saveSoundSettings, type SoundSettings } from './soun
 
 /** One-off sounds fade with distance: at this many metres they are at half loudness. */
 const HALF_LOUDNESS_DISTANCE = 12;
+/** The Tank's gun and a Blast are heard much further off: at this many metres they are at half loudness. */
+const BOOM_HALF_LOUDNESS_DISTANCE = 70;
 /** m/s, for hearing a ricochet a moment after the shot. */
 const SPEED_OF_SOUND = 340;
 /** The waves are heard from this far (m) from the water, loudest at its edge. */
@@ -100,6 +102,27 @@ const EFFECTS = {
   shot(voice: Synth, out: AudioNode, at: number) {
     voice.noise(out, at, { filter: 'lowpass', frequency: 4000, sweepTo: 600, peak: 0.9, decay: 0.2 });
     voice.tone(out, at, { wave: 'sine', from: 170, to: 55, peak: 0.7, decay: 0.14 });
+  },
+  /** A Soldier's rifle: a sharper, harder crack than a Pistol's. */
+  rifle(voice: Synth, out: AudioNode, at: number) {
+    voice.noise(out, at, { filter: 'lowpass', frequency: 7000, sweepTo: 900, peak: 0.85, decay: 0.12 });
+    voice.noise(out, at, { filter: 'highpass', frequency: 2500, peak: 0.35, decay: 0.03 });
+    voice.tone(out, at, { wave: 'sine', from: 210, to: 60, peak: 0.55, decay: 0.11 });
+  },
+  /** The Tank's gun: a crack, then a deep boom rolling away. */
+  cannon(voice: Synth, out: AudioNode, at: number) {
+    voice.noise(out, at, { filter: 'highpass', frequency: 1800, peak: 0.6, decay: 0.07 });
+    voice.noise(out, at, { filter: 'lowpass', frequency: 1600, sweepTo: 120, peak: 1, attack: 0.006, decay: 1.2 });
+    voice.tone(out, at, { wave: 'sine', from: 95, to: 26, peak: 1, attack: 0.006, decay: 0.9 });
+  },
+  /** A Blast: a heavy boom, a long rumble, and its debris clattering down after. */
+  blast(voice: Synth, out: AudioNode, at: number) {
+    voice.noise(out, at, { filter: 'lowpass', frequency: 2400, sweepTo: 90, peak: 1, attack: 0.008, decay: 1.8 });
+    voice.tone(out, at, { wave: 'sine', from: 75, to: 22, peak: 1, attack: 0.008, decay: 1.4 });
+    voice.tone(out, at, { wave: 'triangle', from: 140, to: 40, peak: 0.45, decay: 0.5 });
+    for (let i = 0; i < 7; i++) {
+      voice.noise(out, at + 0.35 + Math.random() * 0.9, { filter: 'bandpass', frequency: 700 + Math.random() * 1800, q: 3, peak: 0.12 + Math.random() * 0.1, decay: 0.05 });
+    }
   },
   ricochet(voice: Synth, out: AudioNode, at: number) {
     voice.tone(out, at, { wave: 'sine', from: 2600 + Math.random() * 800, to: 1700, peak: 0.08, decay: 0.16 });
@@ -320,7 +343,7 @@ function createWaves(context: AudioContext, noise: AudioBuffer, out: AudioNode) 
 }
 
 /** How loud a sound `distance` metres away is, 0..1. */
-const fade = (distance: number) => 1 / (1 + distance / HALF_LOUDNESS_DISTANCE);
+const fade = (distance: number, half = HALF_LOUDNESS_DISTANCE) => 1 / (1 + distance / half);
 
 export interface GameAudio {
   handle(events: GameEvent[]): void;
@@ -412,11 +435,11 @@ export function createAudio(layout: WorldLayout): GameAudio {
   const listener = (): Vec3 | undefined => latest?.player.position;
 
   /** An output for a sound made at `where`: quieter the further it is from the Player. */
-  const outputNear = (where: Vec3 | undefined): AudioNode | undefined => {
+  const outputNear = (where: Vec3 | undefined, half = HALF_LOUDNESS_DISTANCE): AudioNode | undefined => {
     if (!started) return undefined;
     const from = listener();
     const gain = started.context.createGain();
-    gain.gain.value = where && from ? fade(distance(where, from)) : 1;
+    gain.gain.value = where && from ? fade(distance(where, from), half) : 1;
     gain.connect(started.effects);
     return gain;
   };
@@ -497,6 +520,12 @@ export function createAudio(layout: WorldLayout): GameAudio {
         const out = outputNear(where);
         if (out) effect(out, now + delay);
       };
+      /** Plays a boom (`effect`) at `where`, heard far off, once its sound has come that far. */
+      const boom = (where: Vec3, effect: (out: AudioNode, at: number) => void) => {
+        const out = outputNear(where, BOOM_HALF_LOUDNESS_DISTANCE);
+        const from = listener();
+        if (out) effect(out, now + (from ? distance(where, from) / SPEED_OF_SOUND : 0));
+      };
       const player = latest?.player.position;
       for (const event of events) {
         switch (event.type) {
@@ -511,7 +540,9 @@ export function createAudio(layout: WorldLayout): GameAudio {
             break;
           }
           case 'officer-shot': {
-            play(event.from, (out, at) => EFFECTS.shot(voice, out, at));
+            // A Soldier's rifle cracks; a Police Officer's (or the SWAT's) Pistol bangs.
+            const soldier = latest?.officers.some(({ id, force }) => id === event.officer && force === 'army');
+            play(event.from, (out, at) => (soldier ? EFFECTS.rifle(voice, out, at) : EFFECTS.shot(voice, out, at)));
             const { impact } = event;
             // Striking the Player, the bullet is heard there (their Damage is heard on its own); missing, off what is behind them.
             if (impact) {
@@ -520,6 +551,12 @@ export function createAudio(layout: WorldLayout): GameAudio {
             }
             break;
           }
+          case 'tank-fired':
+            boom(event.from, (out, at) => EFFECTS.cannon(voice, out, at));
+            break;
+          case 'blast':
+            boom(event.at, (out, at) => EFFECTS.blast(voice, out, at));
+            break;
           case 'reload-started':
             play(player, (out, at) => EFFECTS.reloadStarted(voice, out, at));
             break;

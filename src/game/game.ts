@@ -29,6 +29,8 @@ import { createPolice } from './police';
 import { createRoadblock } from './roadblock';
 import { BUSTED, createArrest } from './busted';
 import { createOfficers, OFFICER_PISTOL } from './officers';
+import { createBlasts } from './blast';
+import { createTankGuns } from './tankGun';
 
 export * from './model';
 export { PLAYER_SHAPE, RUN_SPEED, WALK_SPEED } from './player';
@@ -46,9 +48,24 @@ export type { HornTone, SirenTone } from './vehicleTypes';
 export { FLEEING as PEDESTRIAN_FLEEING, PEDESTRIAN_SHAPE, WALKING as PEDESTRIAN_WALKING, type PedestrianSnapshot, type PedestrianState } from './pedestrians';
 export { RAGDOLL_PARTS, type RagdollPart, type RagdollPose } from './ragdoll';
 export { CRIME_POINTS, TOP_WANTED_LEVEL, WANTED, wantedLevelOf, type WantedLevelCause } from './wanted';
-export { POLICE, RAMMING_FROM, SWAT_VAN, type PoliceCarSnapshot } from './police';
+export { ARMY_TRUCK, POLICE, RAMMING_FROM, SWAT_VAN, TANK, type PoliceCarSnapshot } from './police';
 export { BUSTED } from './busted';
-export { OFFICER_PISTOL, OFFICERS, officerAccuracy, SWAT, SWAT_PISTOL, swatAccuracy, type OfficerSnapshot, type OfficerState } from './officers';
+export {
+  OFFICER_PISTOL,
+  OFFICERS,
+  officerAccuracy,
+  SOLDIER_RIFLE,
+  soldierAccuracy,
+  SOLDIERS,
+  SWAT,
+  SWAT_PISTOL,
+  swatAccuracy,
+  type Force,
+  type OfficerSnapshot,
+  type OfficerState,
+} from './officers';
+export { BLAST, blastDamage } from './blast';
+export { TANK_GUN, type ShellSnapshot } from './tankGun';
 
 const PLAYER_MAX_HEALTH = 100;
 /** Where the Player's chest is (m over their feet, or over their seat in a Vehicle): where a bullet strikes them. */
@@ -100,6 +117,8 @@ export interface Game {
   setTrafficAppearing(appearing: boolean): void;
   /** Sets the Player's Wanted Level to `stars` at once (for checks and the dev handle, not for the Player). */
   setWantedLevel(stars: number): void;
+  /** Sets off a Blast at `at`, as a Tank's shell bursting there would (for checks and the dev handle, not for the Player). */
+  blastAt(at: Vec3): void;
 }
 
 let rapierReady: Promise<void> | undefined;
@@ -282,6 +301,10 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   const officers = createOfficers(world);
   /** What Fists, the Pistol and Ramming hit: the Targets, the Pedestrians and the Police Officers. */
   const struck = hittables(targets, pedestrians, officers);
+  /** The Blasts where the Tanks' shells burst: what they do is no one's Crime. */
+  const blasts = createBlasts(world, struck);
+  /** The Tanks' guns, and their shells in flight. */
+  const guns = createTankGuns(world);
   /**
    * The same, struck by the Player (their Weapon, or the Vehicle they drive): harm to a Pedestrian is a Crime, and more
    * of one to a Police Officer, who hunts them.
@@ -376,6 +399,9 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   /** Whether the Player is sounding their Vehicle's Horn: in its driver's seat, holding it. */
   let honking = false;
 
+  /** The Player as a Blast finds them: on foot or in their seat, its Damage taken as a Blast's. */
+  const blastVictim = () => ({ feet: seat.seated() ? seat.seatPosition() : player.feet(), hurt: (damage: number) => takeDamage(damage, 'blast') });
+
   /** Only the driver drives their Vehicle; while Exiting (and with nobody in it) a Vehicle brakes. */
   const driving = (input: InputFrame, vehicle: SeatVehicle) =>
     seat.mode === 'in-vehicle' && seat.vehicle === vehicle ? driverControls(input) : undefined;
@@ -457,7 +483,8 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
       const people = [...(seat.seated() ? [] : [player.feet()]), ...passersBy, ...officers.feet()];
       traffic.step(onlooker, timeOfDay.minutes, { vehicles: [...vehicles.map(({ body }) => body), ...police.bodies(), ...roadblock.bodies()], people }, tick + 1, emit);
       // The police go after the Player, as many as their Wanted Level calls for: the cars, and out of them the officers;
-      // from three stars a Roadblock stands on the road ahead of them; from four a SWAT van comes too, with its SWAT.
+      // from three stars a Roadblock stands on the road ahead of them; from four a SWAT van comes too, with its SWAT; from
+      // five the army, a truck with its Soldiers and a Tank, whose shells burst in Blasts.
       const atTheWheelOf = seat.seated() ? seat.vehicle?.body : undefined;
       const quarry = { position: onlooker.feet, ...(atTheWheelOf && { vehicle: atTheWheelOf }), ...(!seat.seated() && { collider: player.collider }) };
       const others = [...vehicles.map(({ body }) => body), ...traffic.bodies()];
@@ -470,17 +497,22 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         { vehicles: [...others, ...police.bodies()], people },
         (car) => officers.crewUnseen(car, onlooker),
       );
+      const chest = { ...onlooker.feet, y: onlooker.feet.y + (seat.seated() ? SEATED_CHEST : STANDING_CHEST) };
       officers.step(
         wanted.level(),
-        {
-          ...quarry,
-          chest: { ...onlooker.feet, y: onlooker.feet.y + (seat.seated() ? SEATED_CHEST : STANDING_CHEST) },
-          fast: atTheWheelOf ? Math.abs(atTheWheelOf.speed()) > OFFICER_PISTOL.fast : player.locomotion === 'run',
-        },
+        { ...quarry, chest, fast: atTheWheelOf ? Math.abs(atTheWheelOf.speed()) > OFFICER_PISTOL.fast : player.locomotion === 'run' },
         onlooker,
         [...police.cars(), ...roadblock.cars()],
         passersBy,
         (damage) => takeDamage(damage, 'bullet'),
+        tick + 1,
+        emit,
+      );
+      const victim = blastVictim();
+      guns.step(
+        police.tanks(),
+        death || busted ? undefined : { chest, ...(!seat.seated() && { collider: player.collider }) },
+        (at) => blasts.burst(at, victim, tick + 1, emit),
         tick + 1,
         emit,
       );
@@ -569,7 +601,8 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         pedestrians: pedestrians.snapshot(),
         officers: officers.snapshot(),
         traffic: traffic.snapshot(),
-        police: [...police.snapshot(), ...roadblock.snapshot()],
+        police: [...police.snapshot().map((car) => (car.kind === 'tank' ? { ...car, turret: guns.turret(car.id) } : car)), ...roadblock.snapshot()],
+        shells: guns.shells(),
         look: { ...look },
         timeOfDay: timeOfDay.minutes,
         ...(destination && { destination }),
@@ -585,6 +618,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     placeTraffic: (kind, at, speed) => traffic.placeNear(kind, at, speed),
     setTrafficAppearing: (appearing) => traffic.setAppearing(appearing),
     setWantedLevel: (stars) => wanted.set(stars),
+    blastAt: (at) => blasts.burst(at, blastVictim(), tick + 1, emit),
     chooseDestination(place) {
       if (!places.has(place)) return;
       destination = place === destination ? undefined : place;

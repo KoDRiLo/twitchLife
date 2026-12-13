@@ -129,7 +129,7 @@ Coral Bay Mall, the big shopping centre at the west end of Ocean Strip: one soli
 _Avoid_: Shopping centre, plaza (for the building)
 
 **Parking Garage**:
-The Mall's parking, over its parking lot: a ground floor behind a concrete fence, open only at its ways in and out (north and south, at the east and west sides), a deck over it under a roof, and the open roof deck on top, every level of it parking; Vehicles of every kind (but the Player's own sedan) stand in painted bays on its levels, the one yellow sports coupe among them on its roof deck. A ramp along its east side climbs from the ground floor to the deck, another along its west side from the deck to the roof deck; parapets round the decks hold Vehicles in.
+The Mall's parking, over its parking lot: a ground floor behind a concrete fence, open only at its ways in and out (north and south, at the east and west sides), a deck over it under a roof, and the open roof deck on top, every level of it parking; Vehicles of every kind (but the Player's own sedan and the army's) stand in painted bays on its levels, the one yellow sports coupe among them on its roof deck. A ramp along its east side climbs from the ground floor to the deck, another along its west side from the deck to the roof deck; parapets round the decks hold Vehicles in.
 _Avoid_: Car park, multi-storey, parking lot (that is the ground it stands on)
 
 **Town Building**:
@@ -199,7 +199,7 @@ The Player's remaining hit points shown in the HUD, worn down by Damage; a Healt
 _Avoid_: HP, life
 
 **Damage**:
-Health the Player loses at once (a hard fall, a crash at the wheel, a bullet from the police or the army, a shell's blast), taken from their Armor first while it lasts, or steadily (Drowning), which Armor does not stop; each time, the edges of the screen flash red.
+Health the Player loses at once (a hard fall, a crash at the wheel, a bullet from the police or the army, a Blast), taken from their Armor first while it lasts, or steadily (Drowning), which Armor does not stop; each time, the edges of the screen flash red.
 _Avoid_: Hurt, hit (that is for what the Player does to Targets)
 
 **Death**:
@@ -314,7 +314,7 @@ Harm the Player does to a Pedestrian, a Police Officer, SWAT or a Soldier: a hit
 _Avoid_: Offence, violation
 
 **Pursuit**:
-The police cars that hunt the Player while they are wanted, Beacons on and Sirens sounding: one at one star, two at two, three at three, four from four, and from four the SWAT's van with them. They come from out of the Player's sight, drive the roads the shortest way to them and, near them or at the road nearest them, straight at them over sidewalk, grass or square, if nothing is in the way; otherwise they wait on the road. At one star they stop beside the Player; from two they ram the Vehicle the Player drives; the Player on foot they never run over. While any of them sees the Player, their Wanted Level does not fall away; once it is cleared, they switch their Beacons off and drive away. Nothing the Player does harms them, and the Player cannot take one.
+The police cars that hunt the Player while they are wanted, Beacons on and Sirens sounding: one at one star, two at two, three at three, four from four; from four the SWAT's van comes with them, and from five the army's truck and a Tank, which have no Beacons. They come from out of the Player's sight, drive the roads the shortest way to them and, near them or at the road nearest them, straight at them over sidewalk, grass or square, if nothing is in the way; otherwise they wait on the road. At one star they stop beside the Player; from two they ram the Vehicle the Player drives; the Player on foot they never run over. While any of them sees the Player, their Wanted Level does not fall away; once it is cleared, they switch their Beacons off and drive away. Nothing the Player does harms them, and the Player cannot take one.
 _Avoid_: Chase, cops, police AI
 
 **Busted**:
@@ -334,12 +334,16 @@ Police Officers in armour, a black helmet and vest, from four stars: a SWAT van 
 _Avoid_: Special forces, riot police
 
 **Soldier**:
-The army's people on foot, from five stars: they come in army trucks and shoot at the Player.
+The army's people on foot, in camouflage, a helmet and an olive vest, with a rifle, from five stars: the army's truck hunts the Player along with the Pursuit, though it never rams, and stops a little short of them to let out its four by its back, each but once. Wherever they see the Player within 50 m they fire bursts of three, every second and a half, as straight as SWAT, each round taking as much as a Police Officer's bullet; their vests take half the Damage of the Player's blows and bullets, but Ramming knocks one down all the same. Once all four are down the truck drives off for good, and the next comes no sooner than half a minute after; so too after one was left far behind. Nothing the Player does breaks the truck.
 _Avoid_: Army man, trooper
 
 **Tank**:
-The army's tank, from five stars: it chases the Player and fires shells that burst where they land. Nothing the Player does harms it.
+The army's tank, from five stars: one hunts the Player along with the Pursuit, coming from out of their sight a good way off and slower than the rest; it rams the Vehicle the Player drives, stops a little short of them on foot and, heavy, shoves other Vehicles aside. Wherever it sees the Player within 120 m its turret turns to them, and once it has seen them a second with its gun on them it fires, every 6 s at most: the shell flies along the line it saw them by and bursts, a Blast, where they were or on the first thing it touches on its way. Nothing the Player does harms it or moves it. Gone, left far behind, the next comes no sooner than half a minute after.
 _Avoid_: Armoured vehicle
+
+**Blast**:
+A Tank's shell bursting: within 7 m of it the Player takes Damage, up to 80 the nearer they are, from their Armor first; a Pedestrian, a Police Officer, SWAT or a Soldier is knocked down and thrown away from it; a Target breaks; Vehicles are shoved away. It is seen as a flash, a fireball, smoke and flying debris, heard the later the further off it is, and shakes the camera when near. It is no Crime of the Player's.
+_Avoid_: Explosion, shell hit
 
 **Roadblock**:
 Two police cars stopped nose to nose across the whole road ahead of the Player, Beacons on, from three stars: they appear while the Player drives fast along a road, on the way they will most likely take, a good way ahead and out of their sight, with a Police Officer at either end who holds that post and shoots at the Player coming near. One at a time, and not counted among the Pursuit's cars: it goes once the Player has left it behind or is far off and cannot see it, and below three stars it is lifted; the next comes no sooner than half a minute after. The Player can ram its cars aside, crashing as into any Vehicle.

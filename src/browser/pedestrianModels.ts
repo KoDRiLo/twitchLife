@@ -14,7 +14,7 @@ import {
 } from '../game/game';
 import { childNamed } from './assets';
 import { bonePosition, holdInBindPose, strongestBone } from './bindPose';
-import { COLLAR_TOP_HEIGHT, dress, KNEE, type OutfitStyle } from './outfit';
+import { camouflagePrint, COLLAR_TOP_HEIGHT, dress, KNEE, printOn, type OutfitStyle } from './outfit';
 import { createPistolModel } from './pistolModel';
 import { fittedClips, holdInAimingPose, PISTOL_HAND } from './playerModel';
 import { PALETTE } from './scenery/palette';
@@ -108,6 +108,10 @@ interface HeadGear {
 const CAP: HeadGear = { model: 'police-cap', band: 'cap_band', skull: 0.09, roomy: 0.012, above: 0.025 };
 /** The SWAT's helmet: its shell round the skull with room for the padding inside it. */
 const HELMET: HeadGear = { model: 'swat-helmet', band: 'helmet_shell', skull: 0.09, roomy: 0.024, above: 0.026 };
+/** The Soldiers' helmet: as the SWAT's, a little roomier in its cover. */
+const ARMY_HELMET: HeadGear = { model: 'army-helmet', band: 'army_helmet_shell', skull: 0.09, roomy: 0.026, above: 0.028 };
+/** How many m of the Soldiers' uniform each repeat of its camouflage print covers. */
+const CAMOUFLAGE_SIZE = 0.42;
 /**
  * The SWAT's vest (its model's part `model`), made on the male body over its T-shirt: on any body its plates and
  * carrier (the parts `carrier`) stand `side` m off the sides of the shirt's torso (where it is widest), `front` m off it
@@ -225,6 +229,8 @@ interface Cast<S extends PersonSnapshot> {
   doing: (person: S) => Doing;
   flinches: (event: GameEvent) => number | undefined;
   fires?: (event: GameEvent) => number | undefined;
+  /** A print laid on their shirt and trousers (see printOn): its texture, and how many m each repeat of it covers. */
+  print?: { texture: THREE.Texture; size: number };
 }
 
 /**
@@ -434,6 +440,33 @@ function holdPistol(figure: THREE.Object3D, clips: Map<string, THREE.AnimationCl
 }
 
 /**
+ * Puts `rifle` (its origin where the hand closes round its grip, its barrel towards +Z) in the right hand of `figure`
+ * (`name` names it in errors), held as the Pistol is, so that aiming (`clips`) it points ahead.
+ */
+function holdRifle(figure: THREE.Object3D, clips: Map<string, THREE.AnimationClip>, rifle: THREE.Object3D, name: string) {
+  const part = (bone: string) => childNamed(figure, bone, name);
+  const hand = part(PISTOL_HAND.hand);
+  holdInAimingPose(figure, hand, PISTOL_HAND.fingers.map(part), new THREE.Vector3(), clips.get(MOVES.aim)!).decompose(rifle.position, rifle.quaternion, rifle.scale);
+  hand.add(rifle);
+}
+
+/**
+ * The SWAT's vest (`vest`, its model) as a Soldier's plate carrier: olive drab, its pouches and webbing a shade darker,
+ * without the police's lettering.
+ */
+function inOlive(vest: THREE.Object3D) {
+  const carrier = vest.clone();
+  carrier.getObjectByName('vest_lettering')?.removeFromParent();
+  carrier.traverse((node) => {
+    if (!(node instanceof THREE.Mesh) || !(node.material instanceof THREE.MeshStandardMaterial)) return;
+    const material = node.material.clone();
+    material.color.set(VEST.carrier.includes(node.name) ? PALETTE.soldierVest.carrier : PALETTE.soldierVest.pouches);
+    node.material = material;
+  });
+  return carrier;
+}
+
+/**
  * The people of a crowd as the snapshot has them, cast by `cast`: each a man or a woman out of the two models, dressed
  * and coloured as their look has it (picked from their id, so the same every time), walking, running, standing or
  * aiming as the game says, flinching at hits and falling (or thrown limp) when knocked down.
@@ -498,6 +531,7 @@ function createCrowd<S extends PersonSnapshot>(models: Record<Sex, GLTF>, moves:
       // The ribbed band round a T-shirt's neck shows a shade darker than the shirt.
       if (node.name === 'collar') material.color.multiplyScalar(COLLAR_SHADE);
       if (node.name === kind.body) material.side = THREE.FrontSide;
+      if (cast.print && node.name !== kind.body && original.name !== kind.hairMaterial) printOn(material, cast.print.texture, cast.print.size);
       node.material = material;
       materials.push(material);
     });
@@ -807,6 +841,29 @@ function swat(helmet: THREE.Object3D, vest: THREE.Object3D): Cast<OfficerSnapsho
   };
 }
 
+/** The Soldiers' hair is short, under the helmet. */
+const SOLDIER_HAIR = SWAT_HAIR;
+
+/**
+ * The Soldiers, kitted out from `helmet`, `vest` and `rifle` (their models): the helmet on the head, the plate carrier
+ * over the uniform's shirt, both in camouflage, and the rifle in the right hand, held as the Police Officers hold their
+ * Pistols.
+ */
+function soldiers(helmet: THREE.Object3D, vest: THREE.Object3D, rifle: THREE.Object3D): Cast<OfficerSnapshot> {
+  return {
+    name: 'A Soldier model',
+    salt: 8821,
+    ...ON_DUTY,
+    kit(figure, body, clips) {
+      putOnHead(helmet.clone(), body, body.skeleton.getBoneByName('Head')!, ARMY_HELMET);
+      putOnVest(vest.clone(), body);
+      holdRifle(figure, clips, rifle.clone(), 'A Soldier model');
+    },
+    look: (random) => onDuty(random, PALETTE.soldier, SOLDIER_HAIR),
+    print: { texture: camouflagePrint(), size: CAMOUFLAGE_SIZE },
+  };
+}
+
 /**
  * The Pedestrians as the snapshot has them: each a man or a woman out of the two models, dressed in a T-shirt and
  * trousers or shorts, with their own skin tone, hairstyle and colours (all picked from their id, so the same every
@@ -830,4 +887,14 @@ export function createOfficerModels(models: Record<Sex, GLTF>, moves: GLTF, cap:
  */
 export function createSwatModels(models: Record<Sex, GLTF>, moves: GLTF, gear: GLTF) {
   return createCrowd(models, moves, swat(childNamed(gear.scene, HELMET.model, 'swat-gear.glb'), childNamed(gear.scene, VEST.model, 'swat-gear.glb')));
+}
+
+/**
+ * The Soldiers as the snapshot has them: the Police Officers' bodies in camouflage, the helmet and the rifle (out of
+ * `gear`, their models) and the SWAT's vest (out of `swatGear`) in olive; running, standing, or aiming at the Player and
+ * firing bursts as the game says.
+ */
+export function createSoldierModels(models: Record<Sex, GLTF>, moves: GLTF, gear: GLTF, swatGear: GLTF) {
+  const vest = inOlive(childNamed(swatGear.scene, VEST.model, 'swat-gear.glb'));
+  return createCrowd(models, moves, soldiers(childNamed(gear.scene, ARMY_HELMET.model, 'army-gear.glb'), vest, childNamed(gear.scene, 'rifle', 'army-gear.glb')));
 }
