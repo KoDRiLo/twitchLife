@@ -57,6 +57,8 @@ export const PALETTE = {
     shirts: ['#f4f1ea', '#1f2433', '#d9435a', '#2f7d6d', '#e8b730', '#5b4fc4', '#ff8fb1', '#3d8fd1', '#e86f2c', '#7c8a3a', '#2b2b2b', '#c7e0f0'],
     trousers: ['#2a2f45', '#3b3530', '#d6c9a8', '#5c6b4a', '#1b1b1f', '#7a5a43', '#e9e4da', '#4a5568'],
   },
+  /** The Police Officers' uniform: a dark blue shirt and darker trousers (their cap is its own model). */
+  policeOfficer: { shirt: '#2b4a86', trousers: '#172038' },
   /** Target Dummies: a sandbag body on a post, with a neon target. */
   dummy: { body: '#d9b98a', post: '#3a2a3a', target: '#ff2e88' },
   /** Breakable Props. */

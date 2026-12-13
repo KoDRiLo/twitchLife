@@ -11,8 +11,10 @@ import { createPistolModel } from './pistolModel';
 
 /** The material the hair, beard and eyebrows share. */
 const HAIR_MATERIAL = 'MI_Hair_1';
+/** The hand that holds the Pistol, and the bones of the finger that closes round its grip (knuckle, last joint, tip). */
+export const PISTOL_HAND = { hand: 'hand_r', fingers: ['middle_01_r', 'middle_03_r', 'middle_04_leaf_r'] } as const;
 /** Parts of the character model, by name. */
-const PARTS = { body: 'SuperHero_Male', eyes: 'Eyes', head: 'Head', chest: 'spine_03', rightHand: 'hand_r', fingers: ['middle_01_r', 'middle_03_r', 'middle_04_leaf_r'] } as const;
+const PARTS = { body: 'SuperHero_Male', eyes: 'Eyes', head: 'Head', chest: 'spine_03', rightHand: PISTOL_HAND.hand, fingers: PISTOL_HAND.fingers } as const;
 
 /** How long animations take to blend into each other (s); quick moves (punches, a Reload) blend in at once. */
 const BLEND_SECONDS = 0.18;
@@ -159,7 +161,7 @@ function circleCentre(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) {
  * centre of the curl of the `finger` that wraps round it, given as its knuckle, last joint and tip), pointing the way
  * the figure faces (+Z) and upright. The figure is posed only for the measuring.
  */
-function holdInAimingPose(
+export function holdInAimingPose(
   figure: THREE.Object3D,
   hand: THREE.Object3D,
   finger: THREE.Object3D[],

@@ -504,9 +504,19 @@ export function createAudio(layout: WorldLayout): GameAudio {
             play(event.from, (out, at) => EFFECTS.shot(voice, out, at));
             const { impact } = event;
             // Off a wall or the ground (a Target answers with its own hit), heard once the sound gets back.
-            if (impact && !event.target && event.pedestrian === undefined) {
+            if (impact && !event.target && event.pedestrian === undefined && event.officer === undefined) {
               const echo = distance(event.from, impact.point) / SPEED_OF_SOUND;
               play(impact.point, (out, at) => EFFECTS.ricochet(voice, out, at), echo);
+            }
+            break;
+          }
+          case 'officer-shot': {
+            play(event.from, (out, at) => EFFECTS.shot(voice, out, at));
+            const { impact } = event;
+            // Striking the Player, the bullet is heard there (their Damage is heard on its own); missing, off what is behind them.
+            if (impact) {
+              const delay = distance(event.from, impact.point) / SPEED_OF_SOUND;
+              play(impact.point, (out, at) => (event.hit ? EFFECTS.bulletHit(voice, out, at) : EFFECTS.ricochet(voice, out, at)), event.hit ? 0 : delay);
             }
             break;
           }
@@ -527,6 +537,7 @@ export function createAudio(layout: WorldLayout): GameAudio {
             break;
           case 'target-hit':
           case 'pedestrian-hit':
+          case 'officer-hit':
             play(event.point, (out, at) =>
               event.weapon === 'fists'
                 ? EFFECTS.punchHit(voice, out, at, event.knockback)
@@ -536,6 +547,11 @@ export function createAudio(layout: WorldLayout): GameAudio {
           case 'pedestrian-knocked-down': {
             const pedestrian = latest?.pedestrians.find((candidate) => candidate.id === event.pedestrian);
             play(pedestrian?.position, (out, at) => EFFECTS.knockedDown(voice, out, at));
+            break;
+          }
+          case 'officer-knocked-down': {
+            const officer = latest?.officers.find((candidate) => candidate.id === event.officer);
+            play(officer?.position, (out, at) => EFFECTS.knockedDown(voice, out, at));
             break;
           }
           case 'dummy-knocked-down': {

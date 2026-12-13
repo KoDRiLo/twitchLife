@@ -1,0 +1,529 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { angleBetween } from './angles';
+import { PAST_LIMBS, PAST_PEOPLE, WALKER_GROUPS } from './collisionGroups';
+import { along, cross, distance, groundDistance, unit, type Vec3 } from './geometry';
+import type { HittablePeople } from './hits';
+import { GRAVITY, STEP_SECONDS, type GameEvent } from './model';
+import { clamp } from './numbers';
+import {
+  EYE_HEIGHT,
+  FLEEING,
+  HIPS_LYING,
+  HIT,
+  LYING_HEIGHT,
+  outOfSight,
+  PEDESTRIAN_HEALTH,
+  PEDESTRIAN_SHAPE,
+  pushedBy,
+  STRIKE_INSET,
+  throwLimp,
+  WALKING,
+  type Onlooker,
+} from './pedestrians';
+import { PISTOL_DAMAGE } from './pistol';
+import type { Quarry } from './police';
+import type { Ragdoll, RagdollPose } from './ragdoll';
+import { seededRandom } from './random';
+import type { Blow } from './targets';
+import type { VehicleBody } from './vehicle';
+
+/**
+ * Police Officers on foot (m, m/s): two get out of a police car of the Pursuit standing still (slower than `still`)
+ * within `getOut` of the Player, never more than `perCar` of one car's at a time (those lying knocked down too), nor
+ * `most` in all. They run at a Fleeing Pedestrian's `speed` up to `arrest` from the Player (or the Vehicle they are in),
+ * and see them within `sight`. Once the Player is further than `back` from them (or no longer wanted, or their car
+ * leaves), they run back to their car and get in, `door` from its door; or, out of the Player's sight, they are gone at
+ * once.
+ */
+export const OFFICERS = { getOut: 25, perCar: 2, most: 8, still: 1, speed: FLEEING.speed, arrest: 1.2, sight: 60, back: 60, door: 0.9 };
+
+/**
+ * A Police Officer's Pistol, from `from` stars: they shoot at the Player they see within `range` (m), once every
+ * `every` seconds, the first shot `reaction` seconds after they see them; a hit takes `damage` from the Player (half what
+ * a hit from the Player's Pistol does). Of their shots `near` hit within `close` (m), fewer and fewer further off, down
+ * to `far` at `range`; half as many at a Player running, or driving faster than `fast` (m/s).
+ */
+export const OFFICER_PISTOL = { from: 2, range: 30, every: 1.5, reaction: 0.5, damage: PISTOL_DAMAGE / 2, close: 10, near: 0.7, far: 0.2, fast: 10 };
+
+/** How likely a Police Officer's shot at the Player `metres` off is to hit them: `fast` when they run or drive fast. */
+export function officerAccuracy(metres: number, fast: boolean) {
+  const { close, range, near, far } = OFFICER_PISTOL;
+  return (near + (far - near) * clamp((metres - close) / (range - close), 0, 1)) * (fast ? 0.5 : 1);
+}
+
+/**
+ * What a Police Officer is doing: running at the Player, standing by them, aiming their Pistol at them (and shooting),
+ * reeling from a hit, lying knocked down, or running back to their car.
+ */
+export type OfficerState = 'running' | 'standing' | 'aiming' | 'reeling' | 'down' | 'returning';
+
+export interface OfficerSnapshot {
+  /** Their own number, never reused. */
+  id: number;
+  /** Where their feet are; thrown, the ground under their hips (in the air while they fly). */
+  position: Vec3;
+  /** The way they face (rad; 0 faces -Z, positive turns left). */
+  facing: number;
+  state: OfficerState;
+  /** How fast they go over the ground (m/s). */
+  speed: number;
+  /** Thrown by Ramming: where each part of their limp body is. */
+  ragdoll?: RagdollPose;
+}
+
+/** A police car of the Pursuit, as its Police Officers know it. */
+export interface PatrolCar {
+  id: number;
+  body: VehicleBody;
+  /** It no longer hunts the Player: its officers get back in. */
+  leaving: boolean;
+}
+
+/** The Player as the Police Officers hunt them: also their chest (where a hit strikes) and whether they go fast. */
+export interface Suspect extends Quarry {
+  chest: Vec3;
+  /** Running, or driving faster than OFFICER_PISTOL.fast. */
+  fast: boolean;
+}
+
+/** Where the muzzle of a Police Officer's Pistol is, aiming (m from their feet: up, ahead, to their right). */
+const MUZZLE = { up: 1.45, ahead: 0.55, right: 0.15 };
+/** How far from the Player's chest a shot that misses them passes (m), and how far a bullet flies at most. */
+const MISS = { least: 0.6, most: 1.4 };
+const BULLET_RANGE = 150;
+/** Aiming, they turn to the Player this fast (rad/s), and fire once they face them to within `facing` (rad). */
+const AIM = { turn: 8, facing: 0.15 };
+/**
+ * Where they get out (m): beside the front door on their side, `out` from the car's side and `ahead` of its middle (or,
+ * that way shut, at the other door, or behind the car); on ground no further than `drop` under the car's middle.
+ */
+const DOOR = { out: 0.55, ahead: 0.3, drop: 1.8 };
+/** Held up `seconds` while they mean to run, they go round it, turned `angle` (rad) aside, for `detour` seconds. */
+const HELD_UP = { seconds: 1, angle: 1.1, detour: 0.8 };
+/**
+ * Running somewhere, they are there within `there` (m) of it; short of it, they go no slower than `slowest` (m/s): the
+ * character controller makes nothing of a smaller step.
+ */
+const ARRIVING = { there: 0.05, slowest: 1.5 };
+const SEED = 1971;
+const CONTROLLER_SKIN = 0.01;
+
+interface Officer {
+  id: number;
+  /** The police car they came out of, and where by it they got out (and get back in), from its middle. */
+  car: number;
+  exit: Vec3;
+  body: RAPIER.RigidBody;
+  collider: RAPIER.Collider;
+  facing: number;
+  /** Falling (m/s, down negative), and whether they stood on the ground after their last step. */
+  fall: number;
+  grounded: boolean;
+  speed: number;
+  health: number;
+  /** Reeling from a hit for this many seconds more. */
+  reeling: number;
+  /** Pushed (by a blow, a Vehicle), m/s over the ground, dying away. */
+  shove: { x: number; z: number };
+  /** Knocked down: for how long they have lain. */
+  down?: number;
+  /** Thrown by Ramming: their limp body, in place of their upright one. */
+  ragdoll?: Ragdoll;
+  /** What they do, up and about. */
+  doing: 'running' | 'standing' | 'aiming' | 'returning';
+  /** How long they have seen the Player on end, and how long until they may fire again (s). */
+  seeing: number;
+  cooldown: number;
+  /** How long they have been held up; going round it, which way (+1 right) and for how long more. */
+  heldUp: number;
+  detour: { side: number; left: number };
+}
+
+/** Two directions at right angles to `forward` (a unit vector), to spread a missing shot round it. */
+function across(forward: Vec3): [Vec3, Vec3] {
+  const side = unit({ x: -forward.z, y: 0, z: forward.x });
+  return [side, cross(side, forward)];
+}
+
+/**
+ * The Police Officers: out of the police cars of the Pursuit that stop near the Player, they run at the Player to catch
+ * them and, from two stars, shoot at them; the Player's Fists, Pistol and Ramming knock them down as they do
+ * Pedestrians. `random` decides their shots.
+ */
+export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED) }: { random?: () => number } = {}) {
+  const controller = world.createCharacterController(CONTROLLER_SKIN);
+  controller.enableSnapToGround(0.3);
+  controller.enableAutostep(0.35, 0.2, false);
+  const shape = new RAPIER.Capsule(PEDESTRIAN_SHAPE.halfHeight, PEDESTRIAN_SHAPE.radius);
+  const officers: Officer[] = [];
+  let nextId = 1;
+  /** Whether any of them saw the Player this step. */
+  let seen = false;
+
+  const feetOf = (officer: Officer): Vec3 => {
+    if (officer.ragdoll) {
+      const hips = officer.ragdoll.hips();
+      return { x: hips.x, y: hips.y - HIPS_LYING, z: hips.z };
+    }
+    const centre = officer.body.translation();
+    return { x: centre.x, y: centre.y - PEDESTRIAN_SHAPE.feetToCentre, z: centre.z };
+  };
+  const up = (officer: Officer) => officer.down === undefined;
+
+  /** Where the ground is under `point` (its height), looking past people and Vehicles; none within reach, undefined. */
+  const groundUnder = (point: Vec3, reach: number) => {
+    const ray = new RAPIER.Ray(point, { x: 0, y: -1, z: 0 });
+    const flags = RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS;
+    const hit = world.castRay(ray, reach, true, flags, PAST_PEOPLE);
+    return hit ? point.y - hit.timeOfImpact : undefined;
+  };
+
+  /** An officer gets out of `car` by the door on `side` (or, shut that way, the other door, or behind it), facing `towards`. */
+  const getOut = (car: PatrolCar, side: number, towards: Vec3) => {
+    const { halfWidth, halfLength } = car.body.type;
+    const spots: Vec3[] = [
+      { x: side * (halfWidth + DOOR.out), y: 0, z: -DOOR.ahead },
+      { x: -side * (halfWidth + DOOR.out), y: 0, z: -DOOR.ahead },
+      { x: 0, y: 0, z: halfLength + DOOR.out },
+    ];
+    for (const spot of spots) {
+      const door = car.body.toWorld(spot);
+      const ground = groundUnder(door, DOOR.drop);
+      if (ground === undefined) continue;
+      const feet = { x: door.x, y: ground, z: door.z };
+      const centre = { x: feet.x, y: feet.y + PEDESTRIAN_SHAPE.feetToCentre + 0.05, z: feet.z };
+      if (world.intersectionWithShape(centre, { x: 0, y: 0, z: 0, w: 1 }, shape, undefined, PAST_LIMBS)) continue;
+      // Clear of the others too (one out this step is not in the world's queries yet).
+      if (officers.some((other) => up(other) && groundDistance(feetOf(other), feet) < PEDESTRIAN_SHAPE.radius * 2 + 0.2)) continue;
+      const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(centre.x, centre.y, centre.z));
+      const collider = world.createCollider(
+        RAPIER.ColliderDesc.capsule(PEDESTRIAN_SHAPE.halfHeight, PEDESTRIAN_SHAPE.radius).setCollisionGroups(WALKER_GROUPS),
+        body,
+      );
+      officers.push({
+        id: nextId++,
+        car: car.id,
+        exit: spot,
+        body,
+        collider,
+        facing: Math.atan2(-(towards.x - feet.x), -(towards.z - feet.z)),
+        fall: 0,
+        grounded: false,
+        speed: 0,
+        health: PEDESTRIAN_HEALTH,
+        reeling: 0,
+        shove: { x: 0, z: 0 },
+        doing: 'running',
+        seeing: 0,
+        cooldown: 0,
+        heldUp: 0,
+        detour: { side: 1, left: 0 },
+      });
+      return true;
+    }
+    return false;
+  };
+
+  const go = (officer: Officer) => {
+    officer.ragdoll?.remove();
+    world.removeRigidBody(officer.body);
+    officers.splice(officers.indexOf(officer), 1);
+  };
+
+  /** Moves `officer` along at `wanted` (m/s over the ground), as pushed and as gravity has them. */
+  const move = (officer: Officer, wanted: { x: number; z: number }) => {
+    officer.fall = officer.grounded ? 0 : officer.fall + GRAVITY * STEP_SECONDS;
+    const { shove } = officer;
+    controller.computeColliderMovement(
+      officer.collider,
+      { x: (wanted.x + shove.x) * STEP_SECONDS, y: officer.fall * STEP_SECONDS, z: (wanted.z + shove.z) * STEP_SECONDS },
+      undefined,
+      PAST_LIMBS,
+    );
+    const settled = Math.exp(-HIT.settle * STEP_SECONDS);
+    shove.x *= settled;
+    shove.z *= settled;
+    const moved = controller.computedMovement();
+    officer.grounded = controller.computedGrounded();
+    const centre = officer.body.translation();
+    officer.body.setNextKinematicTranslation({ x: centre.x + moved.x, y: centre.y + moved.y, z: centre.z + moved.z });
+    officer.speed = Math.hypot(moved.x, moved.z) / STEP_SECONDS;
+  };
+
+  /** Turns `officer` towards `point`, at most `rate` rad/s; how far they still face from it (rad). */
+  const turnTo = (officer: Officer, point: Vec3, rate: number) => {
+    const feet = feetOf(officer);
+    const towards = Math.atan2(-(point.x - feet.x), -(point.z - feet.z));
+    const most = rate * STEP_SECONDS;
+    officer.facing = angleBetween(0, officer.facing + clamp(angleBetween(officer.facing, towards), -most, most));
+    return Math.abs(angleBetween(officer.facing, towards));
+  };
+
+  /** Others (`others`, at their feet) in the way from `feet` along `heading`, within reach ahead: whether to step aside. */
+  const someoneAhead = (feet: Vec3, heading: { x: number; z: number }, others: readonly Vec3[]) =>
+    others.some((other) => {
+      const dx = other.x - feet.x;
+      const dz = other.z - feet.z;
+      const forward = dx * heading.x + dz * heading.z;
+      if (forward <= 0.05 || forward > WALKING.ahead) return false;
+      return Math.abs(dx * -heading.z + dz * heading.x) < PEDESTRIAN_SHAPE.radius * 2 + 0.25;
+    });
+
+  /**
+   * Runs `officer` towards `to`, `left` metres short of where they stop (none left: they stand), stepping round others
+   * in their way and going round what holds them up. Whether they are there.
+   */
+  const runTo = (officer: Officer, to: Vec3, left: number, others: readonly Vec3[]) => {
+    const feet = feetOf(officer);
+    const dx = to.x - feet.x;
+    const dz = to.z - feet.z;
+    const length = Math.hypot(dx, dz);
+    if (left <= ARRIVING.there || length < 1e-3) {
+      move(officer, { x: 0, z: 0 });
+      officer.heldUp = 0;
+      return true;
+    }
+    let heading = { x: dx / length, z: dz / length };
+    const aside =
+      officer.detour.left > 0
+        ? officer.detour.side * Math.tan(HELD_UP.angle)
+        : someoneAhead(feet, heading, others.filter((other) => other.x !== feet.x || other.z !== feet.z))
+          ? WALKING.aside
+          : 0;
+    officer.detour.left = Math.max(0, officer.detour.left - STEP_SECONDS);
+    // Right of the heading: (-z, x).
+    const x = heading.x - heading.z * aside;
+    const z = heading.z + heading.x * aside;
+    heading = { x: x / Math.hypot(x, z), z: z / Math.hypot(x, z) };
+    // As fast as they run, but no further than they have left to go (and not so slow they get nowhere).
+    const pace = Math.min(OFFICERS.speed, Math.max(ARRIVING.slowest, left / STEP_SECONDS));
+    move(officer, { x: heading.x * pace, z: heading.z * pace });
+    const most = WALKING.turn * STEP_SECONDS;
+    officer.facing = angleBetween(0, officer.facing + clamp(angleBetween(officer.facing, Math.atan2(-heading.x, -heading.z)), -most, most));
+    // Held up (a wall, a car, a crowd): after a while, round it.
+    officer.heldUp = officer.speed < pace * 0.3 ? officer.heldUp + STEP_SECONDS : 0;
+    if (officer.heldUp > HELD_UP.seconds) {
+      officer.heldUp = 0;
+      officer.detour = { side: random() < 0.5 ? -1 : 1, left: HELD_UP.detour };
+    }
+    return false;
+  };
+
+  /** Whether nothing solid is between `from` and the Player's chest: people and the Vehicle the Player is in aside. */
+  const open = (from: Vec3, suspect: Suspect) => {
+    const length = distance(from, suspect.chest);
+    const direction = unit({ x: suspect.chest.x - from.x, y: suspect.chest.y - from.y, z: suspect.chest.z - from.z });
+    const ray = new RAPIER.Ray(from, direction);
+    return world.castRay(ray, length, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, PAST_PEOPLE, undefined, suspect.vehicle?.chassis) === null;
+  };
+
+  /** Whether `officer` sees the Player's chest from their eyes, within `within` (m). */
+  const sees = (officer: Officer, suspect: Suspect, within: number) => {
+    const feet = feetOf(officer);
+    const eye = { x: feet.x, y: feet.y + EYE_HEIGHT, z: feet.z };
+    return distance(eye, suspect.chest) <= within && open(eye, suspect);
+  };
+
+  /** Where the muzzle of `officer`'s Pistol is, aiming the way `facing`. */
+  const muzzleOf = (officer: Officer, facing: number): Vec3 => {
+    const feet = feetOf(officer);
+    const ahead = { x: -Math.sin(facing), z: -Math.cos(facing) };
+    // Right of the way they face: (-z, x).
+    return {
+      x: feet.x + ahead.x * MUZZLE.ahead - ahead.z * MUZZLE.right,
+      y: feet.y + MUZZLE.up,
+      z: feet.z + ahead.z * MUZZLE.ahead + ahead.x * MUZZLE.right,
+    };
+  };
+
+  /** Whether `officer` has a clear shot at the Player: from where their muzzle is when they aim at them. */
+  const clearShot = (officer: Officer, suspect: Suspect) => {
+    const feet = feetOf(officer);
+    return open(muzzleOf(officer, Math.atan2(-(suspect.position.x - feet.x), -(suspect.position.z - feet.z))), suspect);
+  };
+
+  /**
+   * `officer` fires at the Player: a hit (as likely as officerAccuracy has it) takes its Damage from them (`hurt`); a miss
+   * flies by them a little off (over their own `car`, beside them), on to whatever is behind them. Either way it is
+   * heard and seen.
+   */
+  const fire = (officer: Officer, suspect: Suspect, car: VehicleBody, hurt: (damage: number) => void, tick: number, emit: (event: GameEvent) => void) => {
+    const feet = feetOf(officer);
+    const from = muzzleOf(officer, officer.facing);
+    const toChest = { x: suspect.chest.x - from.x, y: suspect.chest.y - from.y, z: suspect.chest.z - from.z };
+    const forward = unit(toChest);
+    if (random() < officerAccuracy(groundDistance(feet, suspect.position), suspect.fast)) {
+      emit({ type: 'officer-shot', tick, officer: officer.id, from, direction: forward, hit: true, impact: { point: { ...suspect.chest }, normal: { x: -forward.x, y: -forward.y, z: -forward.z } } });
+      hurt(OFFICER_PISTOL.damage);
+      return;
+    }
+    const [side, upwards] = across(forward);
+    const angle = random() * Math.PI * 2;
+    const off = MISS.least + random() * (MISS.most - MISS.least);
+    const past = {
+      x: suspect.chest.x + (side.x * Math.cos(angle) + upwards.x * Math.sin(angle)) * off,
+      y: suspect.chest.y + (side.y * Math.cos(angle) + upwards.y * Math.sin(angle)) * off,
+      z: suspect.chest.z + (side.z * Math.cos(angle) + upwards.z * Math.sin(angle)) * off,
+    };
+    const direction = unit({ x: past.x - from.x, y: past.y - from.y, z: past.z - from.z });
+    const ray = new RAPIER.Ray(from, direction);
+    const hit = world.castRayAndGetNormal(ray, BULLET_RANGE, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, PAST_PEOPLE, undefined, car.chassis);
+    const impact = hit && { point: along(from, direction, hit.timeOfImpact), normal: { ...hit.normal } };
+    emit({ type: 'officer-shot', tick, officer: officer.id, from, direction, hit: false, ...(impact && { impact }) });
+  };
+
+  /** Knocks `officer` down by `blow`: a Vehicle's throws them, limp; any other fells them where they stand. */
+  const knockDown = (officer: Officer, blow: Blow, tick: number, emit: (event: GameEvent) => void) => {
+    const { push } = blow;
+    const feet = feetOf(officer);
+    officer.health = 0;
+    officer.down = 0;
+    officer.reeling = 0;
+    officer.shove = { x: 0, z: 0 };
+    officer.speed = 0;
+    officer.collider.setEnabled(false);
+    if (blow.byVehicle) officer.ragdoll = throwLimp(world, feet, officer.facing, blow);
+    else if (Math.hypot(push.x, push.z) > 0) officer.facing = Math.atan2(push.x, push.z);
+    emit({ type: 'officer-knocked-down', tick, officer: officer.id, push: { ...push } });
+  };
+
+  const byCollider = (collider: RAPIER.Collider) => officers.find((officer) => officer.collider.handle === collider.handle && up(officer));
+  const byId = (id: number) => officers.find((officer) => officer.id === id && up(officer));
+
+  const hits: HittablePeople = {
+    at: (collider) => byCollider(collider)?.id,
+    strikePoint(id, from) {
+      const officer = byId(id);
+      if (!officer) return undefined;
+      const feet = feetOf(officer);
+      return { x: feet.x, y: clamp(from.y, feet.y + STRIKE_INSET, feet.y + PEDESTRIAN_SHAPE.height - STRIKE_INSET), z: feet.z };
+    },
+    damage(id, blow, tick, emit) {
+      const officer = byId(id);
+      if (!officer) return;
+      officer.health -= blow.damage;
+      if (officer.health <= 0) return knockDown(officer, blow, tick, emit);
+      officer.reeling = HIT.reel;
+      officer.shove = { x: blow.push.x * HIT.shove, z: blow.push.z * HIT.shove };
+    },
+  };
+
+  return {
+    ...hits,
+
+    /** Whether `car`'s officers are out and up (not lying knocked down): it waits for them. */
+    waiting: (car: number) => officers.some((officer) => officer.car === car && up(officer)),
+
+    /** Whether any of them saw the Player this step. */
+    seesPlayer: () => seen,
+
+    /** Whether one of them, up and after the Player, stands within `within` (m) of any of `points` (over the ground). */
+    standingBy: (points: readonly Vec3[], within: number) =>
+      officers.some(
+        (officer) =>
+          up(officer) && officer.doing !== 'returning' && officer.reeling <= 0 && points.some((point) => groundDistance(feetOf(officer), point) <= within),
+      ),
+
+    /** Where the feet of those up and about are: others keep out of their way. */
+    feet: () => officers.filter(up).map(feetOf),
+
+    /**
+     * One step, before the world's, at Wanted Level `level`: those lying long enough (or out of the Player's sight) go;
+     * out of each of the `cars` standing still near the Player get up to two; each runs at the Player (`suspect`) and,
+     * from two stars, shoots at them when they see them near enough (`hurt` takes a hit's Damage from them); no longer
+     * after them, back to their car. `others` are the people to step round (Pedestrians).
+     */
+    step(
+      level: number,
+      suspect: Suspect,
+      onlooker: Onlooker,
+      cars: readonly PatrolCar[],
+      others: readonly Vec3[],
+      hurt: (damage: number) => void,
+      tick: number,
+      emit: (event: GameEvent) => void,
+    ) {
+      for (const officer of [...officers]) {
+        if (up(officer)) continue;
+        officer.down! += STEP_SECONDS;
+        officer.ragdoll?.step(STEP_SECONDS);
+        const feet = feetOf(officer);
+        const forgotten = groundDistance(feet, onlooker.feet) >= HIT.outOfSight && outOfSight(world, feet, onlooker, LYING_HEIGHT, officer.body);
+        if (officer.down! >= HIT.lies || forgotten) go(officer);
+      }
+
+      if (level > 0) {
+        for (const car of cars) {
+          if (car.leaving || car.body.flipped() || Math.abs(car.body.speed()) >= OFFICERS.still) continue;
+          if (groundDistance(car.body.position(), suspect.position) > OFFICERS.getOut) continue;
+          let crew = officers.filter((officer) => officer.car === car.id).length;
+          while (crew < OFFICERS.perCar && officers.length < OFFICERS.most && getOut(car, crew % 2 === 0 ? -1 : 1, suspect.position)) crew++;
+        }
+      }
+
+      const byCar = new Map(cars.map((car) => [car.id, car]));
+      const everyone = [...others, ...officers.filter(up).map(feetOf)];
+      seen = false;
+      for (const officer of [...officers]) {
+        if (!up(officer)) continue;
+        const shove = pushedBy(world, officer.body.translation());
+        if (shove) officer.shove = shove;
+        const feet = feetOf(officer);
+        const car = byCar.get(officer.car);
+        // No longer after the Player: back to their car (or, unseen, gone).
+        if (level === 0 || !car || car.leaving || groundDistance(feet, suspect.position) > OFFICERS.back) officer.doing = 'returning';
+        else if (officer.doing === 'returning') officer.doing = 'running';
+        const returning = officer.doing === 'returning';
+        if (returning && (!car || outOfSight(world, feet, onlooker, EYE_HEIGHT, officer.body))) {
+          go(officer);
+          continue;
+        }
+
+        const seeing = !returning && sees(officer, suspect, OFFICERS.sight);
+        if (seeing) seen = true;
+        officer.seeing = seeing ? officer.seeing + STEP_SECONDS : 0;
+        officer.cooldown = Math.max(0, officer.cooldown - STEP_SECONDS);
+        if (officer.reeling > 0) {
+          officer.reeling -= STEP_SECONDS;
+          move(officer, { x: 0, z: 0 });
+          continue;
+        }
+        if (returning) {
+          const door = car!.body.toWorld(officer.exit);
+          if (runTo(officer, door, groundDistance(feet, door) - OFFICERS.door, everyone)) go(officer);
+          continue;
+        }
+        // From two stars, seeing the Player near enough, with a clear shot at them, they stand and shoot.
+        if (level >= OFFICER_PISTOL.from && seeing && groundDistance(feet, suspect.position) <= OFFICER_PISTOL.range && clearShot(officer, suspect)) {
+          officer.doing = 'aiming';
+          move(officer, { x: 0, z: 0 });
+          const off = turnTo(officer, suspect.position, AIM.turn);
+          if (officer.seeing >= OFFICER_PISTOL.reaction && officer.cooldown <= 0 && off <= AIM.facing) {
+            fire(officer, suspect, car!.body, hurt, tick, emit);
+            officer.cooldown = OFFICER_PISTOL.every;
+          }
+          continue;
+        }
+        // Otherwise up to the Player (or the Vehicle they are in), to catch them.
+        const gap = suspect.vehicle ? suspect.vehicle.distanceTo(feet) : groundDistance(feet, suspect.position);
+        if (runTo(officer, suspect.position, gap - OFFICERS.arrest, everyone)) {
+          officer.doing = 'standing';
+          turnTo(officer, suspect.position, WALKING.turn);
+        } else officer.doing = 'running';
+      }
+    },
+
+    snapshot(): OfficerSnapshot[] {
+      return officers.map((officer) => ({
+        id: officer.id,
+        position: feetOf(officer),
+        facing: officer.facing,
+        state: !up(officer) ? 'down' : officer.reeling > 0 ? 'reeling' : officer.doing,
+        speed: officer.speed,
+        ...(officer.ragdoll && { ragdoll: officer.ragdoll.pose() }),
+      }));
+    },
+  };
+}
+
+export type Officers = ReturnType<typeof createOfficers>;

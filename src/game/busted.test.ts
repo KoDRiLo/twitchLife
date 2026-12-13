@@ -179,13 +179,19 @@ describe('Busted in the game', () => {
     expect(ground(car().position, where)).toBeLessThan(1);
   });
 
-  it('at four stars the police come round the Player standing still, and they are never Busted', async () => {
+  it('at four stars the police come round the Player standing still, and they are never Busted: shot dead, rather', async () => {
     const { game } = await onTheRoad();
     game.setWantedLevel(4);
-    const seen = until(game, 'player-busted', 40);
+    let near = 0;
+    const seen: GameEvent[] = [];
+    for (let t = 0; t < 60 && !seen.some(({ type }) => type === 'player-died'); t += STEP_SECONDS) {
+      game.step(NO_INPUT);
+      seen.push(...game.drainEvents());
+      const { player, police } = game.snapshot();
+      near = Math.max(near, police.filter((car) => ground(car.position, player.position) < 10).length);
+    }
+    expect(near).toBeGreaterThan(0);
     expect(seen.some(({ type }) => type === 'player-busted')).toBe(false);
-    const { player, police } = game.snapshot();
-    expect(player.busted).toBe(false);
-    expect(police.filter((car) => ground(car.position, player.position) < 10).length).toBeGreaterThan(0);
+    expect(seen.some(({ type }) => type === 'player-died')).toBe(true);
   });
 });

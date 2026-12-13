@@ -2,16 +2,28 @@ import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { lerpAngle } from '../game/angles';
-import { PEDESTRIAN_FLEEING, PEDESTRIAN_WALKING, type GameEvent, type PedestrianSnapshot, type RagdollPart, type RagdollPose } from '../game/game';
+import {
+  PEDESTRIAN_FLEEING,
+  PEDESTRIAN_WALKING,
+  type GameEvent,
+  type OfficerSnapshot,
+  type PedestrianSnapshot,
+  type RagdollPart,
+  type RagdollPose,
+  type Vec3,
+} from '../game/game';
 import { childNamed } from './assets';
-import { bonePosition } from './bindPose';
+import { bonePosition, holdInBindPose, strongestBone } from './bindPose';
 import { COLLAR_TOP_HEIGHT, dress, KNEE, type OutfitStyle } from './outfit';
-import { fittedClips } from './playerModel';
+import { createPistolModel } from './pistolModel';
+import { fittedClips, holdInAimingPose, PISTOL_HAND } from './playerModel';
 import { PALETTE } from './scenery/palette';
 import { putOnShoes } from './shoes';
 import { seededRandom, pick } from '../game/random';
 
 const COLOURS = PALETTE.pedestrians;
+/** A colour as a hex string, or as linear RGB (a skin tone, which may be brighter than white). */
+type Colour = string | readonly [number, number, number];
 
 /** A hairstyle (none: bald), and whether a beard may go with it. */
 interface HairStyle {
@@ -69,26 +81,57 @@ const SHORTS_CHANCE = 0.45;
 const BEARD_CHANCE = 0.35;
 
 /**
- * The moves they play (kept by tools/build_player_assets.py), and the ground speed Walk_Loop covers (m/s, from its root
- * motion): walking, standing, running (Fleeing), flinching from a hit (over the rest), and falling down (held at its
- * end, lying).
+ * Police Officers have the Pedestrians' bodies, in the uniform (a dark blue shirt and trousers) and the cap: their hair
+ * short, or tied up under it, and no beard.
  */
-const MOVES = { walk: 'Walk_Loop', idle: 'Idle_Loop', run: 'Sprint_Loop', hit: 'Hit_Chest', death: 'Death01' } as const;
+const OFFICER_HAIR: Record<Sex, readonly (string | undefined)[]> = {
+  male: ['Hair_Buzzed', undefined],
+  female: ['Hair_Buns', 'Hair_BuzzedFemale'],
+};
+/**
+ * The cap on the head: its band round the skull (measured `skull` m down from the top of the head) with `roomy` m to
+ * spare all round, the top of its crown `above` m over the top of the head. Its model's band is called `band`.
+ */
+const CAP = { model: 'police-cap', band: 'cap_band', skull: 0.09, roomy: 0.012, above: 0.025 };
+
+/**
+ * The moves they play (kept by tools/build_player_assets.py), and the ground speed Walk_Loop covers (m/s, from its root
+ * motion): walking, standing, running (Fleeing, or a Police Officer on their way), flinching from a hit (over the
+ * rest), falling down (held at its end, lying), aiming a Pistol and its recoil as it fires (over the aim).
+ */
+const MOVES = {
+  walk: 'Walk_Loop',
+  idle: 'Idle_Loop',
+  run: 'Sprint_Loop',
+  hit: 'Hit_Chest',
+  death: 'Death01',
+  aim: 'Pistol_Aim_Neutral',
+  shoot: 'Pistol_Shoot',
+} as const;
 const RUN_ANIMATION_SPEED = 8.25;
 /**
- * A flinch from a hit: Hit_Chest (a third of a second) played at `pace` of its speed, laid at most `strength` over the
- * walk or the stand, easing in over `rise` seconds; held at its last pose, it eases out over `fall` seconds.
+ * A move laid over the others for a moment: played at `pace` of its speed, laid at most `strength` over them, easing
+ * in over `rise` seconds; held at its last pose, it eases out over `fall` seconds.
  */
-const FLINCH = { pace: 0.6, strength: 0.6, rise: 0.12, fall: 0.35 };
+interface Overlay {
+  pace: number;
+  strength: number;
+  rise: number;
+  fall: number;
+}
+/** A flinch from a hit: Hit_Chest (a third of a second), over the walk or the stand. */
+const FLINCH: Overlay = { pace: 0.6, strength: 0.6, rise: 0.12, fall: 0.35 };
+/** A shot's recoil: Pistol_Shoot, in place of the aim. */
+const RECOIL: Overlay = { pace: 1, strength: 1, rise: 0.03, fall: 0.12 };
 /** How fast a fall fades in (s). */
 const FALL_FADE = 0.15;
 const WALK_ANIMATION_SPEED = 0.975;
 /**
- * Thrown by Ramming, a Pedestrian's figure lies as its limp body does (see ragdoll.ts): each of these bones turned as
- * its part of the body is turned from the T-pose (a bone between two parts by its `share` of the way from the one to
- * the other: the spine from the pelvis to the chest, the neck from the chest to the head), the pelvis where the hips
- * are; the bones not here (clavicles aside, which keep to the chest as in the T-pose) keep the pose of the move it was
- * in. It eases out of that move into the body's pose over LIMP_BLEND seconds.
+ * Thrown by Ramming, a person's figure lies as its limp body does (see ragdoll.ts): each of these bones turned as its
+ * part of the body is turned from the T-pose (a bone between two parts by its `share` of the way from the one to the
+ * other: the spine from the pelvis to the chest, the neck from the chest to the head), the pelvis where the hips are;
+ * the bones not here (clavicles aside, which keep to the chest as in the T-pose) keep the pose of the move it was in.
+ * It eases out of that move into the body's pose over LIMP_BLEND seconds.
  */
 const LIMP_BONES: readonly { bone: string; part: RagdollPart; towards?: RagdollPart; share?: number }[] = [
   { bone: 'pelvis', part: 'pelvis' },
@@ -111,13 +154,50 @@ const LIMP_BONES: readonly { bone: string; part: RagdollPart; towards?: RagdollP
 const LIMP_BLEND = 0.12;
 /** How far the figure's middle is above its feet (m): thrown, the figure is kept there over its hips, for its bounds. */
 const FIGURE_MIDDLE = 0.9;
-/** How fast a Pedestrian blends between standing and walking (1/s); below this speed (m/s) it stands. */
+/** How fast a person blends between standing, walking, running and aiming (1/s); below this speed (m/s) they stand. */
 const BLEND_RATE = 6;
 const STANDING_SPEED = 0.2;
 
+/** A person as the snapshot has them: a Pedestrian or a Police Officer. */
+interface PersonSnapshot {
+  id: number;
+  position: Vec3;
+  facing: number;
+  speed: number;
+  ragdoll?: RagdollPose;
+}
+
+/** What a person does, by their snapshot: lies down (or is down already), walks, runs or aims a Pistol; else stands. */
+type Doing = 'down' | 'walk' | 'run' | 'aim' | 'stand';
+
+/** How a person looks: their body, the cut of their clothes, their hairstyle and beard, and their colours. */
+interface Look {
+  sex: Sex;
+  legs: Legs;
+  hair: string | undefined;
+  beard: boolean;
+  colours: { skin: Colour; hair: Colour; shirt: Colour; trousers: Colour };
+}
+
 /**
- * One body dressed in one cut of clothes, to copy for each Pedestrian: its figure, its moves fitted to it, and how
- * each of LIMP_BONES is turned in the T-pose, the figure standing at the origin facing -Z.
+ * Who the people of a crowd are (`name` names one of them in errors): the cuts of clothes they come in, each body
+ * dressed in each once and kitted out by `kit`; how each one looks, from `random` (seeded by their id and `salt`); what
+ * each does by their snapshot; and whom an event makes flinch, or fire their Pistol.
+ */
+interface Cast<S extends PersonSnapshot> {
+  name: string;
+  salt: number;
+  cuts: readonly { sex: Sex; legs: Legs }[];
+  kit?: (figure: THREE.Object3D, body: THREE.SkinnedMesh, clips: Map<string, THREE.AnimationClip>) => void;
+  look: (random: () => number) => Look;
+  doing: (person: S) => Doing;
+  flinches: (event: GameEvent) => number | undefined;
+  fires?: (event: GameEvent) => number | undefined;
+}
+
+/**
+ * One body dressed in one cut of clothes (and kitted out), to copy for each person: its figure, its moves fitted to it,
+ * and how each of LIMP_BONES is turned in the T-pose, the figure standing at the origin facing -Z.
  */
 interface Template {
   figure: THREE.Object3D;
@@ -135,7 +215,7 @@ interface Limp {
   since: number;
 }
 
-interface PedestrianView {
+interface PersonView {
   object: THREE.Group;
   mixer: THREE.AnimationMixer;
   walk: THREE.AnimationAction;
@@ -143,16 +223,21 @@ interface PedestrianView {
   run: THREE.AnimationAction;
   hit: THREE.AnimationAction;
   death: THREE.AnimationAction;
+  /** Aiming a Pistol and firing it: only those who carry one. */
+  aim?: THREE.AnimationAction;
+  shoot?: THREE.AnimationAction;
   stride: number;
   /** It has fallen: only the fall plays, held at its end; or, thrown, it lies limp. */
   down: boolean;
   limp?: Limp;
   template: Template;
-  /** Seconds since its last flinch began, while it flinches. */
+  /** Seconds since its last flinch began, while it flinches; since its last shot, while it recoils. */
   flinch?: number;
-  /** How much of each it does now, blending towards what it does: walking, running (the rest of 1 is standing). */
+  recoil?: number;
+  /** How much of each it does now, blending towards what it does: walking, running, aiming (the rest of 1 is standing). */
   walking: number;
   running: number;
+  aiming: number;
   materials: THREE.Material[];
 }
 
@@ -164,79 +249,96 @@ function figureOf(model: GLTF) {
 }
 
 /**
- * The Pedestrians as the snapshot has them: each a man or a woman out of the two models, dressed in a T-shirt and
- * trousers or shorts, with their own skin tone, hairstyle and colours (all picked from their id, so the same every
- * time), walking or standing as the game says.
+ * Puts `cap` (its band's bottom at its origin, its peak towards +Z) on the head, held by the `head` bone: its band
+ * round the skull (the skin `head` moves, near the top of the head) with room to spare, its crown just over the top of
+ * the head. Built in the bind pose, in `body`'s space.
  */
-export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
+function putOnCap(cap: THREE.Object3D, body: THREE.SkinnedMesh, head: THREE.Bone) {
+  const position = body.geometry.getAttribute('position');
+  const ofHead: number[] = [];
+  let top = -Infinity;
+  for (let i = 0; i < position.count; i++) {
+    if (strongestBone(body, i) !== head) continue;
+    ofHead.push(i);
+    top = Math.max(top, position.getY(i));
+  }
+  const skull = new THREE.Box3();
+  const point = new THREE.Vector3();
+  for (const i of ofHead) if (position.getY(i) > top - CAP.skull) skull.expandByPoint(point.fromBufferAttribute(position, i));
+  const band = new THREE.Box3().setFromObject(childNamed(cap, CAP.band, 'The police cap'));
+  const whole = new THREE.Box3().setFromObject(cap);
+  // Its band stretched to the skull's width and depth (a head is longer than it is wide), its height in between.
+  const across = (skull.max.x - skull.min.x + 2 * CAP.roomy) / (band.max.x - band.min.x);
+  const along = (skull.max.z - skull.min.z + 2 * CAP.roomy) / (band.max.z - band.min.z);
+  const up = (across + along) / 2;
+  cap.scale.set(across, up, along);
+  const centre = skull.getCenter(point);
+  cap.position.set(centre.x, top + CAP.above - whole.max.y * up, centre.z);
+  holdInBindPose(cap, body, head);
+}
+
+/**
+ * The people of a crowd as the snapshot has them, cast by `cast`: each a man or a woman out of the two models, dressed
+ * and coloured as their look has it (picked from their id, so the same every time), walking, running, standing or
+ * aiming as the game says, flinching at hits and falling (or thrown limp) when knocked down.
+ */
+function createCrowd<S extends PersonSnapshot>(models: Record<Sex, GLTF>, moves: GLTF, cast: Cast<S>) {
   const group = new THREE.Group();
   // How tall each body is against the Player's (the male body): the clothes are cut to it.
   const headHeight = (figure: THREE.Object3D, sex: Sex) => {
-    const body = childNamed(figure, BODIES[sex].body, 'A Pedestrian model') as THREE.SkinnedMesh;
+    const body = childNamed(figure, BODIES[sex].body, cast.name) as THREE.SkinnedMesh;
     return bonePosition(body, body.skeleton.getBoneByName('Head')!).y;
   };
   const maleHead = headHeight(figureOf(models.male), 'male');
   const placeholder = () => new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide });
 
   const templates = new Map<string, Template>();
-  for (const sex of Object.keys(BODIES) as Sex[]) {
-    for (const legs of Object.keys(LEG_ENDS) as Legs[]) {
-      const figure = figureOf(models[sex]);
-      const body = childNamed(figure, BODIES[sex].body, 'A Pedestrian model') as THREE.SkinnedMesh;
-      const style: OutfitStyle = {
-        shirt: placeholder(),
-        trousers: placeholder(),
-        sleeveEnd: SLEEVE_END,
-        legEnd: LEG_ENDS[legs],
-        ...NECKLINES[sex],
-      };
-      putOnShoes(body);
-      dress(body, style, headHeight(figure, sex) / maleHead);
-      const { clips, stride } = fittedClips(moves, figure);
-      figure.updateMatrixWorld(true);
-      const rest = new Map(
-        LIMP_BONES.map(({ bone }) => [bone, childNamed(figure, bone, 'A Pedestrian model').getWorldQuaternion(new THREE.Quaternion())]),
-      );
-      templates.set(`${sex} ${legs}`, { figure, clips, stride, rest });
-    }
+  for (const { sex, legs } of cast.cuts) {
+    const figure = figureOf(models[sex]);
+    const body = childNamed(figure, BODIES[sex].body, cast.name) as THREE.SkinnedMesh;
+    const style: OutfitStyle = {
+      shirt: placeholder(),
+      trousers: placeholder(),
+      sleeveEnd: SLEEVE_END,
+      legEnd: LEG_ENDS[legs],
+      ...NECKLINES[sex],
+    };
+    putOnShoes(body);
+    dress(body, style, headHeight(figure, sex) / maleHead);
+    const { clips, stride } = fittedClips(moves, figure);
+    cast.kit?.(figure, body, clips);
+    figure.updateMatrixWorld(true);
+    const rest = new Map(LIMP_BONES.map(({ bone }) => [bone, childNamed(figure, bone, cast.name).getWorldQuaternion(new THREE.Quaternion())]));
+    templates.set(`${sex} ${legs}`, { figure, clips, stride, rest });
   }
 
-  /** A new Pedestrian's figure, dressed and coloured for `id`. */
-  const create = (id: number): PedestrianView => {
-    const random = seededRandom(id * 7919 + 17);
-    const sex: Sex = random() < 0.5 ? 'male' : 'female';
-    const legs: Legs = random() < SHORTS_CHANCE ? 'shorts' : 'trousers';
-    const template = templates.get(`${sex} ${legs}`)!;
-    const kind = BODIES[sex];
-    const style: HairStyle = pick<HairStyle>(random, kind.styles);
-    const beard = style.beard && kind.beard !== undefined && random() < BEARD_CHANCE;
-    const colours = {
-      skin: pick(random, COLOURS.skins),
-      hair: pick(random, COLOURS.hair),
-      shirt: pick(random, COLOURS.shirts),
-      trousers: pick(random, COLOURS.trousers),
-    };
+  /** A new person's figure, dressed and coloured for `id`. */
+  const create = (id: number): PersonView => {
+    const random = seededRandom(id * 7919 + cast.salt);
+    const look = cast.look(random);
+    const template = templates.get(`${look.sex} ${look.legs}`)!;
+    const kind = BODIES[look.sex];
 
     const figure = clone(template.figure);
     const materials: THREE.Material[] = [];
     figure.traverse((node) => {
       if (!(node instanceof THREE.Mesh)) return;
-      if (HAIR.test(node.name)) node.visible = node.name === style.hair || (beard && node.name === (kind.beard as string | undefined));
+      if (HAIR.test(node.name)) node.visible = node.name === look.hair || (look.beard && node.name === (kind.beard as string | undefined));
       const original = node.material as THREE.MeshStandardMaterial;
       const colour =
         original.name === kind.hairMaterial
-          ? colours.hair
+          ? look.colours.hair
           : node.name === kind.body
-            ? colours.skin
+            ? look.colours.skin
             : node.name === 'shirt' || node.name === 'collar'
-              ? colours.shirt
+              ? look.colours.shirt
               : node.name === 'trousers'
-                ? colours.trousers
+                ? look.colours.trousers
                 : undefined;
       if (colour === undefined) return;
       const material = original.clone();
       if (typeof colour === 'string') material.color.set(colour);
-      else material.color.setRGB(...colour);
+      else material.color.setRGB(...(colour as [number, number, number]));
       // The ribbed band round a T-shirt's neck shows a shade darker than the shirt.
       if (node.name === 'collar') material.color.multiplyScalar(COLLAR_SHADE);
       if (node.name === kind.body) material.side = THREE.FrontSide;
@@ -248,62 +350,88 @@ export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
     group.add(object);
 
     const mixer = new THREE.AnimationMixer(figure);
-    const walk = mixer.clipAction(template.clips.get(MOVES.walk)!);
-    const idle = mixer.clipAction(template.clips.get(MOVES.idle)!);
+    const action = (move: string) => mixer.clipAction(template.clips.get(move)!);
+    const walk = action(MOVES.walk);
+    const idle = action(MOVES.idle);
     // Not all in step: each starts its walk somewhere else in it.
     walk.time = random() * walk.getClip().duration;
     idle.time = random() * idle.getClip().duration;
-    const run = mixer.clipAction(template.clips.get(MOVES.run)!);
+    const run = action(MOVES.run);
     run.time = random() * run.getClip().duration;
     run.setEffectiveWeight(0);
     walk.play();
     idle.play();
     run.play();
-    const hit = mixer.clipAction(template.clips.get(MOVES.hit)!);
-    const death = mixer.clipAction(template.clips.get(MOVES.death)!);
-    for (const once of [hit, death]) {
-      once.setLoop(THREE.LoopOnce, 1);
-      once.clampWhenFinished = true;
+    const aim = cast.fires ? action(MOVES.aim) : undefined;
+    aim?.setEffectiveWeight(0).play();
+    const hit = action(MOVES.hit);
+    const death = action(MOVES.death);
+    const shoot = cast.fires ? action(MOVES.shoot) : undefined;
+    for (const once of [hit, death, shoot]) {
+      once?.setLoop(THREE.LoopOnce, 1);
+      if (once) once.clampWhenFinished = true;
     }
     hit.setEffectiveTimeScale(FLINCH.pace);
     hit.setEffectiveWeight(0);
-    return { object, mixer, walk, idle, run, hit, death, stride: template.stride, walking: 1, running: 0, down: false, materials, template };
+    return {
+      object,
+      mixer,
+      walk,
+      idle,
+      run,
+      hit,
+      death,
+      aim,
+      shoot,
+      stride: template.stride,
+      walking: 1,
+      running: 0,
+      aiming: 0,
+      down: false,
+      materials,
+      template,
+    };
   };
 
-  const views = new Map<number, PedestrianView>();
+  const views = new Map<number, PersonView>();
   const from = new THREE.Vector3();
   const to = new THREE.Vector3();
 
-  /** How much of the flinch shows now (0 when it does not flinch), `seconds` on since the last frame. */
-  const flinchWeight = (view: PedestrianView, seconds: number) => {
-    if (view.flinch === undefined) return 0;
-    view.flinch += seconds;
-    const played = view.hit.getClip().duration / FLINCH.pace;
-    const out = view.flinch - played;
-    if (out >= FLINCH.fall) {
-      view.flinch = undefined;
-      view.hit.stop();
+  /**
+   * How much of an overlaid move (`action`, as `style` lays it) shows now, `seconds` on since the last frame: `since`
+   * reads and keeps how long ago it began. 0 once it is over, and it stops.
+   */
+  const overlay = (view: PersonView, since: 'flinch' | 'recoil', action: THREE.AnimationAction | undefined, style: Overlay, seconds: number) => {
+    const began = view[since];
+    if (began === undefined || !action) return 0;
+    const now = began + seconds;
+    const out = now - action.getClip().duration / style.pace;
+    if (out >= style.fall) {
+      view[since] = undefined;
+      action.stop();
       return 0;
     }
+    view[since] = now;
     const ease = (t: number) => THREE.MathUtils.smoothstep(t, 0, 1);
-    return FLINCH.strength * ease(view.flinch / FLINCH.rise) * (1 - ease(out / FLINCH.fall));
+    return style.strength * ease(now / style.rise) * (1 - ease(out / style.fall));
   };
 
   /** Plays the fall, everything else fading out: it lies at the end of it. */
-  const fall = (view: PedestrianView) => {
+  const fall = (view: PersonView) => {
     if (view.down) return;
     view.down = true;
     view.flinch = undefined;
-    for (const action of [view.walk, view.idle, view.run, view.hit]) action.fadeOut(FALL_FADE);
+    view.recoil = undefined;
+    for (const action of [view.walk, view.idle, view.run, view.hit, view.aim, view.shoot]) action?.fadeOut(FALL_FADE);
     view.death.reset().setEffectiveWeight(1).fadeIn(FALL_FADE).play();
   };
 
   /** Thrown: its moves stop where they are (every bone keeping its pose), and from now on its body poses it. */
-  const goLimp = (view: PedestrianView) => {
+  const goLimp = (view: PersonView) => {
     const figure = view.object.children[0]!;
     const posed = new Map<THREE.Object3D, THREE.Quaternion>();
     figure.traverse((node) => posed.set(node, node.quaternion.clone()));
-    const pelvis = childNamed(figure, 'pelvis', 'A Pedestrian model') as THREE.Bone;
+    const pelvis = childNamed(figure, 'pelvis', cast.name) as THREE.Bone;
     const pelvisFrom = pelvis.position.clone();
     // Stopped, the mixer puts each bone back as it was before it moved it: posed again as the move had it.
     view.mixer.stopAllAction();
@@ -311,9 +439,10 @@ export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
     pelvis.position.copy(pelvisFrom);
     view.down = true;
     view.flinch = undefined;
+    view.recoil = undefined;
     view.limp = {
       bones: LIMP_BONES.map(({ bone, ...rest }) => {
-        const found = childNamed(figure, bone, 'A Pedestrian model') as THREE.Bone;
+        const found = childNamed(figure, bone, cast.name) as THREE.Bone;
         return { bone: found, rest: view.template.rest.get(bone)!, from: found.quaternion.clone(), ...rest };
       }),
       pelvis,
@@ -337,8 +466,8 @@ export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
     return into.set(x, y, z, w).slerp(turnB.set(now.x, now.y, now.z, now.w), alpha);
   };
 
-  /** Poses a thrown Pedestrian's figure on its body, `alpha` of the way from `last` to `pose`, `seconds` on. */
-  const lie = (view: PedestrianView, last: RagdollPose, pose: RagdollPose, alpha: number, seconds: number) => {
+  /** Poses a thrown person's figure on its body, `alpha` of the way from `last` to `pose`, `seconds` on. */
+  const lie = (view: PersonView, last: RagdollPose, pose: RagdollPose, alpha: number, seconds: number) => {
     const limp = view.limp!;
     limp.since += seconds;
     const blend = THREE.MathUtils.smoothstep(limp.since, 0, LIMP_BLEND);
@@ -363,58 +492,72 @@ export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
   return {
     object: group,
 
-    /** A hit makes a Pedestrian flinch, over its walk or stand (knocked down, it falls or lies limp: see `update`). */
+    /**
+     * A hit makes a person flinch, over its walk or stand (knocked down, it falls or lies limp: see `update`); a shot
+     * makes the one who fired it recoil.
+     */
     handle(events: GameEvent[]) {
       for (const event of events) {
-        const view = event.type === 'pedestrian-hit' ? views.get(event.pedestrian) : undefined;
-        if (!view || view.down) continue;
-        view.hit.reset().setEffectiveTimeScale(FLINCH.pace).play();
-        view.flinch = 0;
+        const hit = cast.flinches(event);
+        const flinching = hit === undefined ? undefined : views.get(hit);
+        if (flinching && !flinching.down) {
+          flinching.hit.reset().setEffectiveTimeScale(FLINCH.pace).play();
+          flinching.flinch = 0;
+        }
+        const shot = cast.fires?.(event);
+        const firing = shot === undefined ? undefined : views.get(shot);
+        if (firing?.shoot && !firing.down) {
+          firing.shoot.reset().setEffectiveTimeScale(RECOIL.pace).play();
+          firing.recoil = 0;
+        }
       }
     },
 
-    update(previous: PedestrianSnapshot[], current: PedestrianSnapshot[], alpha: number, seconds: number) {
-      const before = new Map(previous.map((pedestrian) => [pedestrian.id, pedestrian]));
+    update(previous: S[], current: S[], alpha: number, seconds: number) {
+      const before = new Map(previous.map((person) => [person.id, person]));
       const here = new Set<number>();
-      for (const pedestrian of current) {
-        here.add(pedestrian.id);
-        let view = views.get(pedestrian.id);
+      for (const person of current) {
+        here.add(person.id);
+        let view = views.get(person.id);
         if (!view) {
-          view = create(pedestrian.id);
-          views.set(pedestrian.id, view);
+          view = create(person.id);
+          views.set(person.id, view);
         }
-        const last = before.get(pedestrian.id) ?? pedestrian;
-        to.set(pedestrian.position.x, pedestrian.position.y, pedestrian.position.z);
+        const last = before.get(person.id) ?? person;
+        to.set(person.position.x, person.position.y, person.position.z);
         view.object.position.lerpVectors(from.set(last.position.x, last.position.y, last.position.z), to, alpha);
-        view.object.rotation.y = lerpAngle(last.facing, pedestrian.facing, alpha);
+        view.object.rotation.y = lerpAngle(last.facing, person.facing, alpha);
 
         // Thrown, it lies as its body does; knocked down otherwise (or down already when first seen), it falls.
-        if (pedestrian.ragdoll) {
+        if (person.ragdoll) {
           if (!view.limp) goLimp(view);
-          lie(view, last.ragdoll ?? pedestrian.ragdoll, pedestrian.ragdoll, alpha, seconds);
+          lie(view, last.ragdoll ?? person.ragdoll, person.ragdoll, alpha, seconds);
           continue;
         }
-        if (pedestrian.state === 'down') fall(view);
+        const doing = cast.doing(person);
+        if (doing === 'down') fall(view);
         if (view.down) {
           view.mixer.update(seconds);
           continue;
         }
-        const moving = pedestrian.speed > STANDING_SPEED;
-        const walking = pedestrian.state === 'walking' && moving ? 1 : 0;
-        const running = pedestrian.state === 'fleeing' && moving ? 1 : 0;
+        const moving = person.speed > STANDING_SPEED;
         const blend = Math.min(1, BLEND_RATE * seconds);
-        view.walking += (walking - view.walking) * blend;
-        view.running += (running - view.running) * blend;
-        // A flinch plays over the walk or the stand, easing in and out of it.
-        const flinch = flinchWeight(view, seconds);
+        view.walking += ((doing === 'walk' && moving ? 1 : 0) - view.walking) * blend;
+        view.running += ((doing === 'run' && moving ? 1 : 0) - view.running) * blend;
+        view.aiming += ((doing === 'aim' && view.aim ? 1 : 0) - view.aiming) * blend;
+        // A flinch plays over the walk or the stand, easing in and out of it; a shot's recoil in place of the aim.
+        const flinch = overlay(view, 'flinch', view.hit, FLINCH, seconds);
+        const recoil = overlay(view, 'recoil', view.shoot, RECOIL, seconds) * view.aiming;
         view.hit.setEffectiveWeight(flinch);
-        const under = 1 - flinch;
+        view.shoot?.setEffectiveWeight(recoil * (1 - flinch));
+        const under = (1 - flinch) * (1 - recoil);
         view.walk.setEffectiveWeight(view.walking * under);
         view.run.setEffectiveWeight(view.running * under);
-        view.idle.setEffectiveWeight(Math.max(0, 1 - view.walking - view.running) * under);
+        view.aim?.setEffectiveWeight(view.aiming * under);
+        view.idle.setEffectiveWeight(Math.max(0, 1 - view.walking - view.running - view.aiming) * under);
         // The walk plays as fast as they go, so the feet keep to the ground.
-        view.walk.setEffectiveTimeScale(Math.max(pedestrian.speed, PEDESTRIAN_WALKING.speed * 0.5) / (WALK_ANIMATION_SPEED * view.stride));
-        view.run.setEffectiveTimeScale(Math.max(pedestrian.speed, PEDESTRIAN_FLEEING.speed * 0.5) / (RUN_ANIMATION_SPEED * view.stride));
+        view.walk.setEffectiveTimeScale(Math.max(person.speed, PEDESTRIAN_WALKING.speed * 0.5) / (WALK_ANIMATION_SPEED * view.stride));
+        view.run.setEffectiveTimeScale(Math.max(person.speed, PEDESTRIAN_FLEEING.speed * 0.5) / (RUN_ANIMATION_SPEED * view.stride));
         view.mixer.update(seconds);
       }
       for (const [id, view] of views) {
@@ -426,4 +569,85 @@ export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
       }
     },
   };
+}
+
+/** The Pedestrians: each in a T-shirt and trousers or shorts, with their own skin tone, hairstyle and colours. */
+const PEDESTRIANS: Cast<PedestrianSnapshot> = {
+  name: 'A Pedestrian model',
+  salt: 17,
+  cuts: (Object.keys(BODIES) as Sex[]).flatMap((sex) => (Object.keys(LEG_ENDS) as Legs[]).map((legs) => ({ sex, legs }))),
+  look(random) {
+    const sex: Sex = random() < 0.5 ? 'male' : 'female';
+    const legs: Legs = random() < SHORTS_CHANCE ? 'shorts' : 'trousers';
+    const kind = BODIES[sex];
+    const style = pick<HairStyle>(random, kind.styles);
+    const beard = style.beard && kind.beard !== undefined && random() < BEARD_CHANCE;
+    const colours = {
+      skin: pick(random, COLOURS.skins),
+      hair: pick(random, COLOURS.hair),
+      shirt: pick(random, COLOURS.shirts),
+      trousers: pick(random, COLOURS.trousers),
+    };
+    return { sex, legs, hair: style.hair, beard, colours };
+  },
+  doing: ({ state }) => (state === 'down' ? 'down' : state === 'walking' ? 'walk' : state === 'fleeing' ? 'run' : 'stand'),
+  flinches: (event) => (event.type === 'pedestrian-hit' ? event.pedestrian : undefined),
+};
+
+/**
+ * The Police Officers, kitted out from `cap` (the cap's model): the cap on the head, and the Pistol in the right hand,
+ * held so that in the aiming pose it points the way they face.
+ */
+function officers(cap: THREE.Object3D): Cast<OfficerSnapshot> {
+  return {
+    name: 'A Police Officer model',
+    salt: 4243,
+    cuts: [
+      { sex: 'male', legs: 'trousers' },
+      { sex: 'female', legs: 'trousers' },
+    ],
+    kit(figure, body, clips) {
+      putOnCap(cap.clone(), body, body.skeleton.getBoneByName('Head')!);
+      const part = (name: string) => childNamed(figure, name, 'A Police Officer model');
+      const hand = part(PISTOL_HAND.hand);
+      const pistol = createPistolModel();
+      holdInAimingPose(figure, hand, PISTOL_HAND.fingers.map(part), pistol.grip, clips.get(MOVES.aim)!).decompose(
+        pistol.object.position,
+        pistol.object.quaternion,
+        pistol.object.scale,
+      );
+      hand.add(pistol.object);
+    },
+    look(random) {
+      const sex: Sex = random() < 0.5 ? 'male' : 'female';
+      const colours = {
+        skin: pick(random, COLOURS.skins),
+        hair: pick(random, COLOURS.hair),
+        shirt: PALETTE.policeOfficer.shirt,
+        trousers: PALETTE.policeOfficer.trousers,
+      };
+      return { sex, legs: 'trousers', hair: pick(random, OFFICER_HAIR[sex]), beard: false, colours };
+    },
+    doing: ({ state }) =>
+      state === 'down' ? 'down' : state === 'running' || state === 'returning' ? 'run' : state === 'aiming' ? 'aim' : 'stand',
+    flinches: (event) => (event.type === 'officer-hit' ? event.officer : undefined),
+    fires: (event) => (event.type === 'officer-shot' ? event.officer : undefined),
+  };
+}
+
+/**
+ * The Pedestrians as the snapshot has them: each a man or a woman out of the two models, dressed in a T-shirt and
+ * trousers or shorts, with their own skin tone, hairstyle and colours (all picked from their id, so the same every
+ * time), walking or standing as the game says.
+ */
+export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
+  return createCrowd(models, moves, PEDESTRIANS);
+}
+
+/**
+ * The Police Officers as the snapshot has them: the Pedestrians' bodies in the uniform and the cap (`cap`, its model),
+ * a Pistol in hand; running, standing by the Player, or aiming at them and firing as the game says.
+ */
+export function createOfficerModels(models: Record<Sex, GLTF>, moves: GLTF, cap: GLTF) {
+  return createCrowd(models, moves, officers(childNamed(cap.scene, CAP.model, 'police-cap.glb')));
 }

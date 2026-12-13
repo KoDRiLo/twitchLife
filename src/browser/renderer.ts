@@ -21,7 +21,7 @@ import { setHeadlights, type Headlight } from './headlights';
 import { createPlayerModel } from './playerModel';
 import type { Assets } from './assets';
 import { createDummyModels } from './dummyModels';
-import { createPedestrianModels } from './pedestrianModels';
+import { createOfficerModels, createPedestrianModels } from './pedestrianModels';
 import { createPropModels } from './propModels';
 import { createEffects } from './effects';
 import { createShotEffects } from './shotEffects';
@@ -245,7 +245,8 @@ export function createRenderer(
   const muzzle = new THREE.Vector3();
 
   const pedestrians = createPedestrianModels({ male: assets.pedestrianMale, female: assets.pedestrianFemale }, assets.playerMoves);
-  scene.add(pedestrians.object);
+  const officers = createOfficerModels({ male: assets.pedestrianMale, female: assets.pedestrianFemale }, assets.playerMoves, assets.policeCap);
+  scene.add(pedestrians.object, officers.object);
 
   const dummies = createDummyModels(initial.dummies);
   const props = createPropModels(initial.props);
@@ -321,6 +322,7 @@ export function createRenderer(
       character.handle(events);
       dummies.handle(events);
       pedestrians.handle(events);
+      officers.handle(events);
       props.handle(events);
       for (const event of events) {
         if (event.type === 'street-lamp-knocked-down') {
@@ -344,6 +346,7 @@ export function createRenderer(
       lastFrame = now;
       dummies.update(current.dummies, seconds);
       pedestrians.update(previous.pedestrians, current.pedestrians, alpha, seconds);
+      officers.update(previous.officers, current.officers, alpha, seconds);
       props.update(current.props, seconds);
       pickups.update(current.pickups, seconds);
       garageDoors.update(current.garageDoors);

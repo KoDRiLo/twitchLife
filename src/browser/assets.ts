@@ -26,6 +26,8 @@ const MODELS = {
   mansionProps: 'models/mansion/mansion-props.glb',
   /** The Police Station's building, its canopy, roof and flagpoles. */
   policeStation: 'models/police/police-station.glb',
+  /** The Police Officers' peaked cap. */
+  policeCap: 'models/police/police-cap.glb',
   /** Each design of Town Building, named after it: the whole building, its Shop's furnishings with it. */
   ...Object.fromEntries(TOWN_BUILDING_DESIGNS.map((design) => [design, `models/buildings/${design}.glb`])),
 } as Record<
@@ -39,6 +41,7 @@ const MODELS = {
   | 'mansionProps'
   | 'pickups'
   | 'policeStation'
+  | 'policeCap'
   | VehicleKind
   | TownBuildingDesign,
   string

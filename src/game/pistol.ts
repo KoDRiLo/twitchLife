@@ -11,7 +11,8 @@ const RELOAD_SECONDS = 1.5;
 /** Shortest time between shots. */
 const FIRE_INTERVAL = 0.15;
 const RANGE = 150;
-const DAMAGE = 34;
+/** The Damage a hit from the Player's Pistol does. */
+export const PISTOL_DAMAGE = 34;
 /** How hard (m/s) a bullet pushes what it breaks. */
 const BULLET_PUSH = 3;
 /** Largest angle (radians) a shot from the hip strays from where the Player looks. */
@@ -68,7 +69,7 @@ export function createPistol(world: RAPIER.World, hittables: Hittables, random: 
       emit({ type: 'shot', tick, from, direction, ...(impact && { impact }), ...struck });
       if (struck && impact) {
         emit(hitEvent(struck, { tick, weapon: 'pistol', ...impact, direction, knockback: false }));
-        hittables.damage(struck, { damage: DAMAGE, push: scaled(direction, BULLET_PUSH) }, tick, emit);
+        hittables.damage(struck, { damage: PISTOL_DAMAGE, push: scaled(direction, BULLET_PUSH) }, tick, emit);
       }
 
       magazine--;

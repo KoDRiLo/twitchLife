@@ -582,14 +582,25 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
     /** Puts a police car on lane `laneId` (for checks). */
     place,
 
+    /** The police cars, for their Police Officers: each one's id, its body, and whether it leaves. */
+    cars: () => cars.map((car) => ({ id: car.id, body: car.body, leaving: car.leaving })),
+
     /**
      * One step, before the world's: as many police cars hunt the Player as `level` calls for (new ones appearing out
-     * of sight, those too many leaving); those far off, stuck or on their roof out of sight go; every one drives on.
+     * of sight, those too many leaving); those far off, stuck or on their roof out of sight go; every one drives on,
+     * but those `waiting` for their Police Officers to get back in, which stand where they are.
      */
-    step(level: number, quarry: Quarry, onlooker: Onlooker, around: PoliceSurroundings) {
+    step(level: number, quarry: Quarry, onlooker: Onlooker, around: PoliceSurroundings, waiting: (car: number) => boolean = () => false) {
       const wanted = POLICE.cars[Math.max(0, Math.min(POLICE.cars.length - 1, level))]!;
       for (const car of [...cars]) {
         const position = car.body.position();
+        // Waiting for its officers, it is neither stuck nor going anywhere.
+        if (waiting(car.id)) {
+          car.check = { at: position, since: 0 };
+          car.stuckFor = 0;
+          car.lostFor = 0;
+          continue;
+        }
         // Getting nowhere while it means to go, it is stuck.
         car.check.since += STEP_SECONDS;
         if (car.check.since >= CHECK_EVERY) {
@@ -618,6 +629,12 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
       for (const car of cars) {
         if (car.body.flipped()) {
           car.body.step(undefined);
+          continue;
+        }
+        if (waiting(car.id)) {
+          car.sees = !car.leaving && sees(car, quarry);
+          if (car.sees) seen = true;
+          car.body.step({ throttle: 0, steer: 0, handbrake: true });
           continue;
         }
         car.replanIn -= STEP_SECONDS;

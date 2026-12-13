@@ -4,7 +4,7 @@ import { PAST_LIMBS, WALKER_GROUPS } from './collisionGroups';
 import { SURFACE_TOP, type CityLayout, type DistrictLayout, type WorldLayout } from './district';
 import { tileCentre, tileKindAt } from './district';
 import type { Vec3 } from './geometry';
-import type { HittablePedestrians } from './hits';
+import type { HittablePeople } from './hits';
 import { GRAVITY, STEP_SECONDS, type GameEvent, type Look } from './model';
 import type { Blow } from './targets';
 import { clamp } from './numbers';
@@ -66,18 +66,18 @@ export const FLEEING = { shot: 25, hit: 10, vehicle: 6, safe: 40, speed: 5 };
  */
 export const THROW = { carry: 1, rise: 0.2, highest: 4, tumble: 0.35, fastest: 8, edge: 1, aside: 0.3, turn: 0.25 };
 /** How far above its feet and below its head a blow aims at a Pedestrian (m). */
-const STRIKE_INSET = 0.1;
+export const STRIKE_INSET = 0.1;
 /** How far its hips' middle is above the ground it lies on, thrown (m): the pelvis's thickness, about. */
-const HIPS_LYING = 0.12;
+export const HIPS_LYING = 0.12;
 /** The height a Pedestrian lying knocked down is looked at, over the ground under it (m). */
-const LYING_HEIGHT = 0.3;
+export const LYING_HEIGHT = 0.3;
 
 /** How far across a road a crossing may reach, in tiles (a road is two tiles wide). */
 const CROSSING_TILES = 4;
 /** How wide the Player's view is taken to be either side of where they look (rad): nobody appears inside it. */
 const VIEW_HALF_ANGLE = (70 * Math.PI) / 180;
 /** The eye height a Pedestrian is seen from, and looked at (m over the feet). */
-const EYE_HEIGHT = 1.6;
+export const EYE_HEIGHT = 1.6;
 /** How many places a step tries to put a new Pedestrian at, at most. */
 const SPAWN_TRIES = 6;
 /** Room kept between a new Pedestrian and the others where it appears (m). */
@@ -238,6 +238,56 @@ export function outOfSight(world: RAPIER.World, point: Vec3, { feet, look, colli
   const length = Math.hypot(target.x - eye.x, target.y - eye.y, target.z - eye.z);
   const direction = { x: (target.x - eye.x) / length, y: (target.y - eye.y) / length, z: (target.z - eye.z) / length };
   return world.castRay(new RAPIER.Ray(eye, direction), length, true, undefined, PAST_LIMBS, collider, itself) !== null;
+}
+
+/**
+ * The limp body of someone standing upright at `feet`, facing `facing`, thrown by a Vehicle's `blow` (see THROW): a
+ * Pedestrian or a Police Officer.
+ */
+export function throwLimp(world: RAPIER.World, feet: Vec3, facing: number, { push, from }: Blow) {
+  const speed = Math.hypot(push.x, push.z);
+  const ahead = speed > 0 ? { x: push.x / speed, y: 0, z: push.z / speed } : { x: -Math.sin(facing), y: 0, z: -Math.cos(facing) };
+  // Right of its way (yaw 0 faces -Z, whose right is +X): the line it tumbles over about, too.
+  const right = { x: -ahead.z, y: 0, z: ahead.x };
+  // Struck off the Vehicle's middle: towards its right corner (+1) or its left (-1).
+  const off = from ? clamp(((feet.x - from.x) * right.x + (feet.z - from.z) * right.z) / THROW.edge, -1, 1) : 0;
+  const velocity = {
+    x: push.x * THROW.carry + right.x * off * THROW.aside * speed,
+    y: push.y + Math.min(THROW.highest, THROW.rise * speed),
+    z: push.z * THROW.carry + right.z * off * THROW.aside * speed,
+  };
+  // Over backwards, the legs swept on ahead of the rest; struck by a corner, spun round away from the Vehicle's middle.
+  const tumble = Math.min(THROW.fastest, THROW.tumble * speed);
+  const spin = { x: right.x * tumble, y: -off * THROW.turn * speed, z: right.z * tumble };
+  return createRagdoll(world, feet, facing, velocity, spin);
+}
+
+/**
+ * A Vehicle (anything that moves of itself) touching the upright body with its middle at `centre` (a Pedestrian's or a
+ * Police Officer's): how it pushes it aside, away from it (see PUSHED); none touching, nothing.
+ */
+export function pushedBy(world: RAPIER.World, centre: Vec3): { x: number; z: number } | undefined {
+  let shove: { x: number; z: number } | undefined;
+  const room = new RAPIER.Capsule(PEDESTRIAN_SHAPE.halfHeight, PEDESTRIAN_SHAPE.radius + PUSHED.reach);
+  world.intersectionsWithShape(
+    centre,
+    { x: 0, y: 0, z: 0, w: 1 },
+    room,
+    (collider) => {
+      const body = collider.parent();
+      if (!body?.isDynamic()) return true;
+      const from = body.translation();
+      const velocity = body.linvel();
+      const [dx, dz] = [centre.x - from.x, centre.z - from.z];
+      const length = Math.hypot(dx, dz) || 1;
+      const speed = Math.max(PUSHED.least, Math.hypot(velocity.x, velocity.z) + PUSHED.more);
+      shove = { x: (dx / length) * speed, z: (dz / length) * speed };
+      return false;
+    },
+    undefined,
+    PAST_LIMBS,
+  );
+  return shove;
 }
 
 /** The Pedestrians about the Player: they appear out of the Player's sight, walk the sidewalks, and go far away. */
@@ -436,53 +486,17 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
     }
   };
 
-  /** A Vehicle (anything that moves of itself) touching `pedestrian`: it is pushed aside, away from it. */
+  /** A Vehicle (anything that moves of itself) touching `pedestrian`: it is pushed aside, away from it, and scared. */
   const pushedAside = (pedestrian: Pedestrian, away: Vec3) => {
-    const centre = pedestrian.body.translation();
-    const room = new RAPIER.Capsule(PEDESTRIAN_SHAPE.halfHeight, PEDESTRIAN_SHAPE.radius + PUSHED.reach);
-    world.intersectionsWithShape(
-      centre,
-      { x: 0, y: 0, z: 0, w: 1 },
-      room,
-      (collider) => {
-        const body = collider.parent();
-        if (!body?.isDynamic()) return true;
-        const from = body.translation();
-        const velocity = body.linvel();
-        const [dx, dz] = [centre.x - from.x, centre.z - from.z];
-        const length = Math.hypot(dx, dz) || 1;
-        const speed = Math.max(PUSHED.least, Math.hypot(velocity.x, velocity.z) + PUSHED.more);
-        pedestrian.shove = { x: (dx / length) * speed, z: (dz / length) * speed };
-        scare(pedestrian, away);
-        return false;
-      },
-      undefined,
-      PAST_LIMBS,
-    );
+    const shove = pushedBy(world, pedestrian.body.translation());
+    if (!shove) return;
+    pedestrian.shove = shove;
+    scare(pedestrian, away);
   };
 
   const byCollider = (collider: RAPIER.Collider) =>
     pedestrians.find((pedestrian) => pedestrian.collider.handle === collider.handle && pedestrian.down === undefined);
   const byId = (id: number) => pedestrians.find((pedestrian) => pedestrian.id === id && pedestrian.down === undefined);
-
-  /** The limp body of a Pedestrian standing at `feet`, facing `facing`, thrown by a Vehicle's `blow` (see THROW). */
-  const thrown = (feet: Vec3, facing: number, { push, from }: Blow) => {
-    const speed = Math.hypot(push.x, push.z);
-    const ahead = speed > 0 ? { x: push.x / speed, y: 0, z: push.z / speed } : { x: -Math.sin(facing), y: 0, z: -Math.cos(facing) };
-    // Right of its way (yaw 0 faces -Z, whose right is +X): the line it tumbles over about, too.
-    const right = { x: -ahead.z, y: 0, z: ahead.x };
-    // Struck off the Vehicle's middle: towards its right corner (+1) or its left (-1).
-    const off = from ? clamp(((feet.x - from.x) * right.x + (feet.z - from.z) * right.z) / THROW.edge, -1, 1) : 0;
-    const velocity = {
-      x: push.x * THROW.carry + right.x * off * THROW.aside * speed,
-      y: push.y + Math.min(THROW.highest, THROW.rise * speed),
-      z: push.z * THROW.carry + right.z * off * THROW.aside * speed,
-    };
-    // Over backwards, the legs swept on ahead of the rest; struck by a corner, spun round away from the Vehicle's middle.
-    const tumble = Math.min(THROW.fastest, THROW.tumble * speed);
-    const spin = { x: right.x * tumble, y: -off * THROW.turn * speed, z: right.z * tumble };
-    return createRagdoll(world, feet, facing, velocity, spin);
-  };
 
   /**
    * Knocks `pedestrian` down by `blow`: a Vehicle's throws it, limp (see THROW); any other fells it where it stands,
@@ -498,12 +512,12 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
     pedestrian.shove = { x: 0, z: 0 };
     pedestrian.speed = 0;
     pedestrian.collider.setEnabled(false);
-    if (blow.byVehicle) pedestrian.ragdoll = thrown(feet, pedestrian.facing, blow);
+    if (blow.byVehicle) pedestrian.ragdoll = throwLimp(world, feet, pedestrian.facing, blow);
     else if (Math.hypot(push.x, push.z) > 0) pedestrian.facing = Math.atan2(push.x, push.z);
     emit({ type: 'pedestrian-knocked-down', tick, pedestrian: pedestrian.id, push: { ...push } });
   };
 
-  const hits: HittablePedestrians = {
+  const hits: HittablePeople = {
     at: (collider) => byCollider(collider)?.id,
     strikePoint(id, from) {
       const pedestrian = byId(id);

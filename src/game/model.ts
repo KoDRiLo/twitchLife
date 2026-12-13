@@ -6,6 +6,7 @@ import type { PedestrianSnapshot } from './pedestrians';
 import type { TrafficSnapshot } from './traffic';
 import type { WantedLevelCause } from './wanted';
 import type { PoliceCarSnapshot } from './police';
+import type { OfficerSnapshot } from './officers';
 
 /** Fixed simulation step: every `step` advances the world by exactly this many seconds. */
 export const STEP_SECONDS = 1 / 60;
@@ -213,6 +214,8 @@ export interface GameSnapshot {
   traffic: TrafficSnapshot[];
   /** The police cars hunting the Player (or leaving, once they no longer do). */
   police: PoliceCarSnapshot[];
+  /** The Police Officers out of their cars. */
+  officers: OfficerSnapshot[];
   /** Where the Player looks. */
   look: Look;
   /** The Time of Day: minutes since midnight, 0 up to 1440 (see timeOfDay.ts). */
@@ -222,7 +225,7 @@ export interface GameSnapshot {
 }
 
 /** What a Player's Damage came from. */
-export type DamageCause = 'fall' | 'crash' | 'drowning';
+export type DamageCause = 'fall' | 'crash' | 'drowning' | 'bullet';
 
 /**
  * Death, in seconds: the screen fades out, then «ВІДКИНУВСЯ» shows on black; then the Player Respawns (and the screen
@@ -270,6 +273,25 @@ export type GameEvent =
     }
   /** A Pedestrian was knocked down (its Health gone, or by Ramming), pushed along `push` (m/s). */
   | { type: 'pedestrian-knocked-down'; tick: number; pedestrian: number; push: Vec3 }
+  /** A Police Officer took a hit at `point` on their body (facing `normal`), struck along `direction`. */
+  | {
+      type: 'officer-hit';
+      tick: number;
+      officer: number;
+      weapon: Weapon;
+      point: Vec3;
+      normal: Vec3;
+      direction: Vec3;
+      knockback: boolean;
+    }
+  /** A Police Officer was knocked down (their Health gone, or by Ramming), pushed along `push` (m/s). */
+  | { type: 'officer-knocked-down'; tick: number; officer: number; push: Vec3 }
+  /**
+   * The Police Officer `officer` fired their Pistol at the Player from `from` (its muzzle) along `direction`: `hit`
+   * whether the bullet hit the Player (at `impact`), or else where it stopped behind them (`impact`; nothing within
+   * range: none).
+   */
+  | { type: 'officer-shot'; tick: number; officer: number; from: Vec3; direction: Vec3; hit: boolean; impact?: { point: Vec3; normal: Vec3 } }
   /** A Target Dummy was knocked down, pushed along `push` (m/s). */
   | { type: 'dummy-knocked-down'; tick: number; dummy: LandmarkName; push: Vec3 }
   /** A Breakable Prop broke; its pieces fly along `push` (m/s). */
@@ -278,7 +300,8 @@ export type GameEvent =
   | { type: 'street-lamp-knocked-down'; tick: number; lamp: string; position: Vec3; push: Vec3 }
   /**
    * The Pistol fired from `from` along `direction`; `impact` is where the bullet stopped (nothing within range: none),
-   * `target` the Target Dummy or Breakable Prop it hit, if any, or `pedestrian` the Pedestrian.
+   * `target` the Target Dummy or Breakable Prop it hit, if any, `pedestrian` the Pedestrian or `officer` the Police
+   * Officer.
    */
   | {
       type: 'shot';
@@ -288,6 +311,7 @@ export type GameEvent =
       impact?: { point: Vec3; normal: Vec3 };
       target?: LandmarkName;
       pedestrian?: number;
+      officer?: number;
     }
   | { type: 'reload-started'; tick: number }
   /** The trigger pulled with no Ammo left at all: the Pistol only clicks. */

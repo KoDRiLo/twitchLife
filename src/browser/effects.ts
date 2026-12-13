@@ -33,7 +33,7 @@ interface Particle {
   lifetime: number;
 }
 
-/** Short-lived visual feedback: sparks where a hit lands, a puff of air where a punch misses, a ricochet off walls. */
+/** Short-lived visual feedback: sparks where a hit lands (on anyone), a puff of air where a punch misses, a ricochet off walls. */
 export function createEffects() {
   const object = new THREE.Group();
   const geometry = new THREE.BoxGeometry(0.06, 0.06, 0.06);
@@ -74,9 +74,15 @@ export function createEffects() {
 
     handle(events: GameEvent[]) {
       for (const event of events) {
-        if (event.type === 'target-hit' || event.type === 'pedestrian-hit') burst(event.point, event.knockback ? KNOCKBACK_SPARKS : HIT_SPARKS);
+        if (event.type === 'target-hit' || event.type === 'pedestrian-hit' || event.type === 'officer-hit') {
+          burst(event.point, event.knockback ? KNOCKBACK_SPARKS : HIT_SPARKS);
+        }
         if (event.type === 'punch' && !event.hit) burst(event.point, MISS_PUFF);
-        if (event.type === 'shot' && event.impact && !event.target && event.pedestrian === undefined) burst(event.impact.point, RICOCHET);
+        if (event.type === 'shot' && event.impact && !event.target && event.pedestrian === undefined && event.officer === undefined) {
+          burst(event.impact.point, RICOCHET);
+        }
+        // A Police Officer's bullet: sparks where it strikes the Player, a ricochet off what is behind them if it misses.
+        if (event.type === 'officer-shot' && event.impact) burst(event.impact.point, event.hit ? HIT_SPARKS : RICOCHET);
       }
     },
 

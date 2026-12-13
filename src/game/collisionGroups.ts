@@ -11,7 +11,7 @@ const groups = (memberships: number, filter: number) => (((memberships & ALL) <<
 
 /** A thrown Pedestrian's limb. */
 const LIMB = 1 << 1;
-/** The upright body of the Player or a Pedestrian. */
+/** The upright body of the Player, a Pedestrian or a Police Officer. */
 const WALKER = 1 << 2;
 /** A Vehicle's chassis. */
 const VEHICLE = 1 << 3;
@@ -26,3 +26,5 @@ export const WALKER_GROUPS = groups(WALKER, ALL & ~LIMB);
 export const VEHICLE_GROUPS = groups(VEHICLE, ALL);
 /** For a query (a ray, a shape, a step of a character controller) that looks past limbs. */
 export const PAST_LIMBS = groups(ALL, ALL & ~LIMB);
+/** For a query that looks past people: limbs and upright bodies alike (the police's bullets fly by them harmlessly). */
+export const PAST_PEOPLE = groups(ALL, ALL & ~LIMB & ~WALKER);

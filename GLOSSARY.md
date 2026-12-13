@@ -207,7 +207,7 @@ The Player's Health running out: the screen fades out on «ВІДКИНУВСЯ�
 _Avoid_: Wasted, killed, game over
 
 **Armor**:
-What the Player wears over their Health, shown in the HUD under it: it takes the Damage of falls and crashes until it is worn through. The Player has none until they take an Armor Pickup (by the Police Station's entrance, or in the Gun Shop).
+What the Player wears over their Health, shown in the HUD under it: it takes the Damage of falls, crashes and bullets until it is worn through. The Player has none until they take an Armor Pickup (by the Police Station's entrance, or in the Gun Shop).
 _Avoid_: Shield, vest (that is how it looks), defence
 
 ## Vehicles
@@ -326,7 +326,7 @@ The Pickup that takes one star off the Player's Wanted Level: one in each Distri
 _Avoid_: Bribe, badge
 
 **Police Officer**:
-One of the police on foot, with a Pistol: they get out of their stopped police car to catch the Player, and from two stars shoot at them. Has Health like a Pedestrian, and the Player can knock them down.
+One of the police on foot, with a Pistol: two get out of each police car that stops near the Player, to catch them, and from two stars shoot at them wherever they see them, at half the Damage of the Player's Pistol and less often the further off or the faster the Player is. Has Health like a Pedestrian, and the Player can knock them down; once the Player is far off, or no longer wanted, they get back in their car.
 _Avoid_: Cop, policeman, enemy
 
 **SWAT**:
