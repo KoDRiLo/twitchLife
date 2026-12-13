@@ -118,6 +118,16 @@ const EFFECTS = {
     voice.noise(out, at, { filter: 'bandpass', frequency: 1500, sweepTo: 900, q: 2, peak: 0.35, decay: 0.1 }); // slide
     EFFECTS.click(voice, out, at + 0.1);
   },
+  /** The Wanted Level rising: a quick high-low police warble, twice. */
+  wantedUp(voice: Synth, out: AudioNode, at: number) {
+    for (const [offset, from, to] of [[0, 1320, 1250], [0.11, 880, 840], [0.22, 1320, 1250], [0.33, 880, 840]] as const) {
+      voice.tone(out, at + offset, { wave: 'square', from, to, peak: 0.07, decay: 0.1 });
+    }
+  },
+  /** The Wanted Level falling: one soft note gliding down. */
+  wantedDown(voice: Synth, out: AudioNode, at: number) {
+    voice.tone(out, at, { wave: 'triangle', from: 880, to: 520, peak: 0.18, decay: 0.35 });
+  },
   /** Taking a Pickup: two quick rising notes. */
   pickup(voice: Synth, out: AudioNode, at: number) {
     voice.tone(out, at, { wave: 'triangle', from: 660, to: 700, peak: 0.25, decay: 0.09 });
@@ -532,6 +542,11 @@ export function createAudio(layout: WorldLayout): GameAudio {
           }
           case 'player-drowning':
             play(player, (out, at) => EFFECTS.splash(voice, out, at));
+            break;
+          case 'wanted-level-changed':
+            // Death clears it in silence: the fade says enough.
+            if (event.to > event.from) play(player, (out, at) => EFFECTS.wantedUp(voice, out, at));
+            else if (event.cause !== 'death') play(player, (out, at) => EFFECTS.wantedDown(voice, out, at));
             break;
           case 'player-damaged':
             // Drowning is heard as the struggle, not blow by blow.

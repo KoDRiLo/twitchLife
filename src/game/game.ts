@@ -20,10 +20,11 @@ import { createTimeOfDay, TIME_OF_DAY } from './timeOfDay';
 import { DESTINATION_REACHED } from './destination';
 import { createPedestrians } from './pedestrians';
 import { createTraffic } from './traffic';
-import { hittables } from './hits';
+import { hittables, type Hittables } from './hits';
 import { createPickups, PICKUP } from './pickups';
 import { createGarageDoors, garageDoorways } from './garageDoor';
 import { createDockWork } from './dockWork';
+import { createWanted } from './wanted';
 
 export * from './model';
 export { PLAYER_SHAPE, RUN_SPEED, WALK_SPEED } from './player';
@@ -40,6 +41,7 @@ export { TRAFFIC, DRIVING, HONKING, TRAFFIC_KINDS, type TrafficSnapshot } from '
 export type { HornTone, SirenTone } from './vehicleTypes';
 export { FLEEING as PEDESTRIAN_FLEEING, PEDESTRIAN_SHAPE, WALKING as PEDESTRIAN_WALKING, type PedestrianSnapshot, type PedestrianState } from './pedestrians';
 export { RAGDOLL_PARTS, type RagdollPart, type RagdollPose } from './ragdoll';
+export { CRIME_POINTS, TOP_WANTED_LEVEL, WANTED, wantedLevelOf, type WantedLevelCause } from './wanted';
 
 const PLAYER_MAX_HEALTH = 100;
 /** The most Armor the Player can have: what an Armor Pickup gives. */
@@ -86,6 +88,8 @@ export interface Game {
    */
   placeTraffic(kind: VehicleKind, at: { x: number; z: number }, speed?: number): number | undefined;
   setTrafficAppearing(appearing: boolean): void;
+  /** Sets the Player's Wanted Level to `stars` at once (for checks and the dev handle, not for the Player). */
+  setWantedLevel(stars: number): void;
 }
 
 let rapierReady: Promise<void> | undefined;
@@ -172,6 +176,8 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   };
   /** Set once the Player's Health runs out: how long until their Respawn. */
   let death: { secondsLeft: number } | undefined;
+  /** The Player's Wanted Level, from their Crimes. */
+  const wanted = createWanted();
   /**
    * Takes `amount` of Damage: from a fall or a crash Armor takes what it can first, and Health the rest; Drowning takes
    * Health only. At no Health left, Death.
@@ -186,6 +192,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
       combat.loseWeapons();
       armor = 0;
       emit({ type: 'player-died', tick: tick + 1, cause });
+      wanted.clear('death', tick + 1, emit);
     }
   };
   const timeOfDay = createTimeOfDay();
@@ -234,12 +241,26 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   const traffic = createTraffic(world, layout);
   /** What Fists, the Pistol and Ramming hit: the Targets and the Pedestrians. */
   const struck = hittables(targets, pedestrians);
-  const combat = createCombat(world, player, struck);
+  /** The same, struck by the Player (their Weapon, or the Vehicle they drive): harm to a Pedestrian is a Crime. */
+  const struckByPlayer: Hittables = {
+    ...struck,
+    damage(hit, blow, now, emit) {
+      if (!('pedestrian' in hit)) return struck.damage(hit, blow, now, emit);
+      let knockedDown = false;
+      struck.damage(hit, blow, now, (event) => {
+        if (event.type === 'pedestrian-knocked-down') knockedDown = true;
+        emit(event);
+      });
+      wanted.crime('pedestrian', knockedDown ? 'knocked-down' : 'hit', now, emit);
+    },
+  };
+  const combat = createCombat(world, player, struckByPlayer);
   const pickups = createPickups(layout);
   const garageDoors = createGarageDoors(world, garageDoorways(layout));
   const dockWork = createDockWork(world, layout);
   /** What a Pickup gives the Player, if it gives them anything: a Health Pack nothing at full Health. */
   const give = (kind: PickupKind) => {
+    if (kind === 'star') return wanted.starOff(tick + 1, emit);
     if (kind === 'pistol') {
       combat.takePistol(PICKUP.pistolRounds);
       return true;
@@ -295,13 +316,16 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     }
   };
 
-  /** At speed a Vehicle breaks the targets and knocks down the Pedestrians it is about to hit, so it goes straight through them. */
-  const ram = (vehicle: (typeof vehicles)[number]['body']) => {
+  /**
+   * At speed a Vehicle breaks the targets and knocks down the Pedestrians it is about to hit, so it goes straight through
+   * them: struck by the Player, if they drive it.
+   */
+  const ram = (vehicle: (typeof vehicles)[number]['body'], hittable: Hittables) => {
     const velocity = vehicle.velocity();
     if (Math.hypot(velocity.x, velocity.z) < RAMMING_SPEED) return;
     vehicle.touching(scaled(velocity, STEP_SECONDS * RAMMING_LOOKAHEAD_STEPS), RAMMING_MARGIN, (collider) => {
-      const hit = struck.at(collider);
-      if (hit) struck.damage(hit, { damage: Infinity, push: velocity, byVehicle: true, from: vehicle.position() }, tick + 1, emit);
+      const hit = hittable.at(collider);
+      if (hit) hittable.damage(hit, { damage: Infinity, push: velocity, byVehicle: true, from: vehicle.position() }, tick + 1, emit);
     });
   };
 
@@ -380,7 +404,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
       );
       for (const vehicle of vehicles) {
         vehicle.body.step(driving(input, vehicle));
-        ram(vehicle.body);
+        ram(vehicle.body, seat.seated() && seat.vehicle === vehicle ? struckByPlayer : struck);
       }
       // Traffic stops for the Vehicles, the Player on foot and the Pedestrians in its way.
       traffic.step(
@@ -402,6 +426,8 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         const after = driven.body.velocity();
         takeDamage(crashDamage(Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z)), 'crash');
       }
+      // There are no police yet to see the Player: their Wanted Level falls away.
+      wanted.step(false, tick + 1, emit);
       // Got there (not just Respawned there): the Destination clears itself.
       const place = destination && places.get(destination);
       if (place && !death) {
@@ -433,6 +459,8 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
           health,
           armor,
           dead: death !== undefined,
+          wantedLevel: wanted.level(),
+          crimePoints: wanted.points(),
           ...combat.snapshot(look),
         },
         vehicles: vehicles.map((vehicle) => ({
@@ -470,6 +498,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     },
     placeTraffic: (kind, at, speed) => traffic.placeNear(kind, at, speed),
     setTrafficAppearing: (appearing) => traffic.setAppearing(appearing),
+    setWantedLevel: (stars) => wanted.set(stars),
     chooseDestination(place) {
       if (!places.has(place)) return;
       destination = place === destination ? undefined : place;

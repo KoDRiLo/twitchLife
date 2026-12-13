@@ -4,9 +4,12 @@ import { STEP_SECONDS, type GameEvent, type PickupKind, type PickupSnapshot } fr
 
 /**
  * Pickups (m, s): how near the Player's feet must come to one to take it, across and up or down; how long one is gone
- * once taken; how much Ammo a Pistol Pickup gives, how much Health a Health Pack.
+ * once taken (a Star Pickup not so long); how much Ammo a Pistol Pickup gives, how much Health a Health Pack.
  */
-export const PICKUP = { reach: 0.9, height: 1.2, respawnSeconds: 5 * 60, pistolRounds: 24, health: 50 };
+export const PICKUP = { reach: 0.9, height: 1.2, respawnSeconds: 5 * 60, starRespawnSeconds: 3 * 60, pistolRounds: 24, health: 50 };
+
+/** How long a Pickup of `kind` is gone once taken (s). */
+export const pickupRespawnSeconds = (kind: PickupKind) => (kind === 'star' ? PICKUP.starRespawnSeconds : PICKUP.respawnSeconds);
 
 /**
  * The Pickups on their Landmarks. Each step, the Player on foot (`feet`, or none) walking into one that lies there
@@ -27,7 +30,7 @@ export function createPickups(layout: WorldLayout) {
         }
         if (!feet || groundDistance(feet, pickup.position) > PICKUP.reach || Math.abs(feet.y - pickup.position.y) > PICKUP.height) continue;
         if (!give(pickup.kind)) continue;
-        pickup.respawnIn = PICKUP.respawnSeconds;
+        pickup.respawnIn = pickupRespawnSeconds(pickup.kind);
         emit({ type: 'pickup-taken', tick, pickup: pickup.id, kind: pickup.kind });
       }
     },

@@ -71,6 +71,8 @@ export const sunsetHills: DistrictDefinition = {
   ],
   landmarks: [
     { name: 'mansion', kind: 'place', label: 'Маєток', at: { col: 8, row: 17.5 } },
+    // A Star Pickup in the hedge maze, at the end of its deepest dead end (its cell nine down and seven across).
+    { name: 'maze-star', kind: 'pickup', pickup: 'star', at: { col: 14.667, row: 6 } },
     // The Mansion's garage: a car in each bay, facing out.
     { name: 'mansion-car-1', kind: 'vehicle-parking', vehicle: 'sedan-sports', facing: 'south', at: { col: 11.5, row: 11.5 } },
     { name: 'mansion-car-2', kind: 'vehicle-parking', vehicle: 'suv-luxury', facing: 'south', at: { col: 12.5, row: 11.5 } },

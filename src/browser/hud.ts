@@ -37,6 +37,9 @@ export function createHud(elements: {
   weapon: HTMLElement;
   ammo: HTMLElement;
   crosshair: HTMLElement;
+  /** The Wanted Level, shown only while there is one; and its stars, one for each it may have. */
+  wanted: HTMLElement;
+  stars: HTMLElement[];
 }): Hud {
   let shownAmmo: string | undefined;
   let shownAiming: boolean | undefined;
@@ -45,6 +48,13 @@ export function createHud(elements: {
   let shownHint: string | undefined;
   let shownWeapon: Weapon | undefined;
   let shownClock: string | undefined;
+  let shownWanted = 0;
+  /** Plays a star's `animation` (a class) again from its start. */
+  const replay = (star: HTMLElement, animation: 'flare' | 'lost') => {
+    star.classList.remove('flare', 'lost');
+    void star.offsetWidth; // to play it again
+    star.classList.add(animation);
+  };
   return {
     update(snapshot) {
       const clock = clockText(snapshot.timeOfDay);
@@ -82,6 +92,17 @@ export function createHud(elements: {
       if (snapshot.player.aiming !== shownAiming) {
         shownAiming = snapshot.player.aiming;
         elements.crosshair.hidden = !shownAiming;
+      }
+      const { wantedLevel } = snapshot.player;
+      if (wantedLevel !== shownWanted) {
+        // The stars lit now flare up; those lost fade out.
+        elements.stars.forEach((star, index) => {
+          star.classList.toggle('lit', index < wantedLevel);
+          if (index >= shownWanted && index < wantedLevel) replay(star, 'flare');
+          if (index < shownWanted && index >= wantedLevel) replay(star, 'lost');
+        });
+        elements.wanted.hidden = wantedLevel === 0;
+        shownWanted = wantedLevel;
       }
       const hint = interactHint(snapshot);
       if (hint !== shownHint) {

@@ -4,6 +4,7 @@ import type { Locomotion } from './player';
 import type { VehicleKind } from './vehicleTypes';
 import type { PedestrianSnapshot } from './pedestrians';
 import type { TrafficSnapshot } from './traffic';
+import type { WantedLevelCause } from './wanted';
 
 /** Fixed simulation step: every `step` advances the world by exactly this many seconds. */
 export const STEP_SECONDS = 1 / 60;
@@ -120,8 +121,8 @@ export interface PropSnapshot {
   respawnIn: number;
 }
 
-/** What a Pickup gives: the Pistol with Ammo, Health, or Armor. */
-export type PickupKind = 'pistol' | 'health-pack' | 'armor';
+/** What a Pickup gives: the Pistol with Ammo, Health, Armor, or a star off the Wanted Level. */
+export type PickupKind = 'pistol' | 'health-pack' | 'armor' | 'star';
 
 export interface PickupSnapshot {
   /** The name of the Landmark it lies on. */
@@ -152,6 +153,10 @@ export interface PlayerSnapshot {
   armor: number;
   /** Dead: Health ran out, and they wait for their Respawn. */
   dead: boolean;
+  /** The Wanted Level: 0 (not wanted) up to 6 stars (see wanted.ts). */
+  wantedLevel: number;
+  /** The Crime points it comes from. */
+  crimePoints: number;
   weapon: Weapon;
   /** The Weapons the Player has: Death takes the Pistol. */
   weapons: Weapon[];
@@ -284,7 +289,9 @@ export type GameEvent =
   | { type: 'pickup-taken'; tick: number; pickup: LandmarkName; kind: PickupKind }
   | { type: 'reload-finished'; tick: number }
   /** The Driver of the Vehicle in Traffic `traffic` has been kept waiting long enough to sound the Horn. */
-  | { type: 'traffic-kept-waiting'; tick: number; traffic: number };
+  | { type: 'traffic-kept-waiting'; tick: number; traffic: number }
+  /** The Player's Wanted Level went from `from` stars to `to`, for `cause`. */
+  | { type: 'wanted-level-changed'; tick: number; from: number; to: number; cause: WantedLevelCause };
 
 /** What can Respawn. */
 export type RespawnSubject = 'player' | 'vehicle' | 'target-dummy' | 'breakable-prop' | 'street-lamp' | 'pickup';

@@ -89,6 +89,8 @@ export const oceanStrip: DistrictDefinition = {
     { name: 'gun-shop-armor', kind: 'pickup', pickup: 'armor', at: { col: 24.333, row: 4 } },
     { name: 'home-car', kind: 'vehicle-parking', vehicle: 'sedan-classic', facing: 'south', at: { col: 32.42, row: 3.9 } },
     { name: 'pier', kind: 'place', label: 'Пірс', at: { col: 46.5, row: 13.5 } },
+    // A Star Pickup out at the far end of the pier.
+    { name: 'pier-star', kind: 'pickup', pickup: 'star', at: { col: 49.3, row: 13.5 } },
     { name: 'beach-hotel', kind: 'place', label: 'Пляжний готель', at: { col: 37.6, row: 9.5 } },
     { name: 'park', kind: 'place', label: 'Парк', at: { col: 36, row: 16 } },
     { name: 'dummy-1', kind: 'target-dummy', at: { col: 35, row: 15 } },

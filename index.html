@@ -108,6 +108,18 @@
       #hud-health.low { color: #ff2a3d; text-shadow: 0 0 10px #ff0022; }
       #hud-health.low #hud-heart { animation: heart-low 1.1s ease-in-out infinite; }
       @keyframes heart-low { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.35); } 30% { transform: scale(1); } }
+      /* The Wanted Level: «РОЗШУК» and six stars, lit up to it; a star lit flares, a star lost fades. */
+      #hud-wanted { margin-top: 4px; font-size: 13px; font-weight: 800; letter-spacing: 0.12em; color: #ffd27a;
+        text-shadow: 0 0 6px #ff8a1f; text-align: right; white-space: nowrap; }
+      #hud-wanted[hidden] { display: none; }
+      #hud-wanted-label { margin-right: 6px; vertical-align: 3px; }
+      .hud-star { display: inline-block; width: 1.05em; font-size: 22px; letter-spacing: 0; text-align: center;
+        color: transparent; -webkit-text-stroke: 1.5px rgb(255 210 122 / 0.45); text-shadow: none; }
+      .hud-star.lit { color: #ffc93d; -webkit-text-stroke: 0; text-shadow: 0 0 6px #ff8a1f, 0 0 14px #ff8a1f; }
+      .hud-star.flare { animation: star-flare 0.6s ease-out; }
+      .hud-star.lost { animation: star-lost 0.8s ease-out; }
+      @keyframes star-flare { 0% { transform: scale(2); color: #fff; } 100% { transform: scale(1); } }
+      @keyframes star-lost { 0% { transform: scale(1.4); color: #ffc93d; -webkit-text-stroke: 0; } 100% { transform: scale(1); } }
     </style>
   </head>
   <body>
@@ -117,7 +129,7 @@
     <div id="death">ВІДКИНУВСЯ</div>
     <canvas id="minimap" hidden></canvas>
     <div id="minimap-destination" hidden></div>
-    <div id="hud"><div id="hud-clock"></div><div id="hud-health"><span id="hud-armor" hidden><svg id="hud-shield" viewBox="0 0 20 22" aria-hidden="true"><path d="M10 1 L18.5 4 Q18.5 15 10 21 Q1.5 15 1.5 4 Z" /></svg> <span id="hud-armor-value"></span></span><span id="hud-heart">♥</span> <span id="hud-health-value"></span></div><div id="hud-weapon"></div><div id="hud-ammo"></div></div>
+    <div id="hud"><div id="hud-clock"></div><div id="hud-health"><span id="hud-armor" hidden><svg id="hud-shield" viewBox="0 0 20 22" aria-hidden="true"><path d="M10 1 L18.5 4 Q18.5 15 10 21 Q1.5 15 1.5 4 Z" /></svg> <span id="hud-armor-value"></span></span><span id="hud-heart">♥</span> <span id="hud-health-value"></span></div><div id="hud-wanted" hidden><span id="hud-wanted-label">РОЗШУК</span><span class="hud-star">★</span><span class="hud-star">★</span><span class="hud-star">★</span><span class="hud-star">★</span><span class="hud-star">★</span><span class="hud-star">★</span></div><div id="hud-weapon"></div><div id="hud-ammo"></div></div>
     <div id="crosshair" hidden></div>
     <div id="hud-hint" hidden></div>
     <div id="map-screen" hidden>

@@ -45,6 +45,8 @@ async function main() {
     weapon: element('#hud-weapon'),
     ammo: element('#hud-ammo'),
     crosshair: element('#crosshair'),
+    wanted: element('#hud-wanted'),
+    stars: [...document.querySelectorAll<HTMLElement>('#hud-wanted .hud-star')],
   });
   const minimap = createMinimap(element<HTMLCanvasElement>('#minimap'), element('#minimap-destination'), city);
   const fade = createFade({ fade: element('#fade'), caption: element('#death') });

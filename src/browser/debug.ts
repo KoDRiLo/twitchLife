@@ -26,6 +26,8 @@ export interface DebugHandle {
   placeTraffic(kind: VehicleKind, x: number, z: number, speed?: number): number | undefined;
   /** Lets Traffic appear about the Player of itself (true, as in play) or not (false). */
   trafficAppearing(on: boolean): void;
+  /** Sets the Player's Wanted Level: 0 to 6 stars. */
+  setWantedLevel(stars: number): void;
 }
 
 declare global {
@@ -78,6 +80,7 @@ export function installDebugHandle(game: Game): DebugBridge {
     placePlayer: (x, y, z) => game.placePlayer({ x, y, z }),
     placeTraffic: (kind, x, z, speed) => game.placeTraffic(kind, { x, z }, speed),
     trafficAppearing: (on) => game.setTrafficAppearing(on),
+    setWantedLevel: (stars) => game.setWantedLevel(stars),
   };
 
   return {

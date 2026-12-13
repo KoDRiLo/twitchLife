@@ -318,7 +318,7 @@ The police catching the Player, at up to three stars only (from four they only s
 _Avoid_: Arrested, caught, jailed
 
 **Star Pickup**:
-The Pickup that takes one star off the Player's Wanted Level: one in each District, somewhere out of the way (an alley, a roof, a yard). It does nothing at six stars.
+The Pickup that takes one star off the Player's Wanted Level: one in each District, somewhere out of the way (on the Lighthouse Island's top, at the end of the pier, in a yard between houses, between stacks of containers, deep in the hedge maze). It does nothing at six stars.
 _Avoid_: Bribe, badge
 
 **Police Officer**:

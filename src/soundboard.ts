@@ -41,6 +41,14 @@ const ROWS: Row[] = [
   { label: 'Сплеск (падіння у воду)', search: 'water splash', effects: [{ label: '▶', effect: 'splash' }] },
   { label: 'Гравець отримує шкоду', search: 'body hit punch impact', effects: [{ label: '▶', effect: 'damage' }] },
   { label: 'Потопає: сплески й булькання', search: 'drowning splash bubbles', effects: [{ label: '▶', effect: 'struggle' }] },
+  {
+    label: 'Розшук',
+    search: 'police alert chirp',
+    effects: [
+      { label: '▶ росте', effect: 'wantedUp' },
+      { label: '▶ спадає', effect: 'wantedDown' },
+    ],
+  },
   { label: 'Двигун', search: 'car engine loop', engine: true },
   { label: 'Море', search: 'ocean waves', waves: true },
   { label: 'Клаксон', search: 'car horn', horn: true },

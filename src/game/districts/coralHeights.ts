@@ -156,6 +156,8 @@ export const coralHeights: DistrictDefinition = {
     { name: 'heights-bridge', kind: 'place', label: 'Міст', at: { col: 36.5, row: 42.5 } },
     { name: 'heights-beach-place', kind: 'place', label: 'Пляж Хайтс', at: { col: 42.5, row: 20.5 } },
     { name: 'lighthouse', kind: 'place', label: 'Маяк', at: { col: 52.08, row: 33.3 } },
+    // A Star Pickup on the Lighthouse Island's top, round the far side of the lighthouse from the Rope Bridge.
+    { name: 'lighthouse-star', kind: 'pickup', pickup: 'star', at: { col: 53.1, row: 32.5 } },
     // A Pistol Pickup on the plaza, west of the fountain; a Health Pack by the Hospital's main entrance.
     { name: 'heights-plaza-pistol', kind: 'pickup', pickup: 'pistol', at: { col: 24.5, row: 18.5 } },
     { name: 'heights-hospital-health-pack', kind: 'pickup', pickup: 'health-pack', at: { col: 11.2, row: 15 } },

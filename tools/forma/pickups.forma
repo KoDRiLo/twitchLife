@@ -22,3 +22,14 @@ vest_band = box(0.46, 0.012, 0.08) | move(0, -0.083, 0.3) | add(box(0.46, 0.012,
 vest_badge = cyl(0.04, 0.015, segs=6, axis=y) | move(-0.12, -0.092, 0.3) | mat("vest-badge", color=(0.98, 0.78, 0.18), emissive=(0.4, 0.3, 0.05), metallic=0.6, roughness=0.3)
 vest_pockets = box(0.13, 0.03, 0.1) | move(-0.12, -0.085, 0.12) | add(box(0.13, 0.03, 0.1) | move(0.12, -0.085, 0.12)) | bevel(sharp, 0.01) | mat("vest-pocket", color=(0.05, 0.1, 0.26), roughness=0.8)
 armor = group("armor", ["vest_body", "vest_straps", "vest_band", "vest_badge", "vest_pockets"])
+
+# Star: a five-pointed gold star standing upright, 0.44 across from point to point, 0.14 thick at its middle: each
+# face rises in facets from its edge to a point in the middle, the same on the back.
+_star_outer = 0.22
+_star_inner = 0.09
+def star_radius(i=0)=(_star_outer + _star_inner) / 2 + (_star_outer - _star_inner) / 2 * cos(i * pi)
+_star_outline = [(star_radius(i) * cos(pi / 2 + i * pi / 5), star_radius(i) * sin(pi / 2 + i * pi / 5)) for i in range(10)]
+_star_tip = [(0.04 * star_radius(i) * cos(pi / 2 + i * pi / 5), 0.04 * star_radius(i) * sin(pi / 2 + i * pi / 5)) for i in range(10)]
+_star_front = loft([(0, _star_outline), (0.07, _star_tip)])
+star_body = _star_front | add(_star_front | mirror(z)) | rot(90, 0, 0) | align_z0(0) | flat() | mat("star", color=(1.0, 0.78, 0.12), emissive=(0.55, 0.38, 0.04), metallic=0.6, roughness=0.3)
+star = group("star", ["star_body"])
