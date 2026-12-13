@@ -199,11 +199,11 @@ The Player's remaining hit points shown in the HUD, worn down by Damage; a Healt
 _Avoid_: HP, life
 
 **Damage**:
-Health the Player loses at once (a hard fall, a crash at the wheel), taken from their Armor first while it lasts, or steadily (Drowning), which Armor does not stop; each time, the edges of the screen flash red.
+Health the Player loses at once (a hard fall, a crash at the wheel, a bullet from the police or the army, a shell's blast), taken from their Armor first while it lasts, or steadily (Drowning), which Armor does not stop; each time, the edges of the screen flash red.
 _Avoid_: Hurt, hit (that is for what the Player does to Targets)
 
 **Death**:
-The Player's Health running out: the screen fades out on «ВІДКИНУВСЯ» and the Player Respawns at a Hospital, having lost every Weapon but their Fists, and their Armor.
+The Player's Health running out: the screen fades out on «ВІДКИНУВСЯ» and the Player Respawns at a Hospital, having lost every Weapon but their Fists, and their Armor, their Wanted Level cleared.
 _Avoid_: Wasted, killed, game over
 
 **Armor**:
@@ -276,7 +276,7 @@ The Pistol's rounds: those in its magazine and those in reserve, both shown in t
 _Avoid_: Bullets, rounds, munitions
 
 **Pickup**:
-A spot on a Landmark where the Player, on foot, takes something by walking into it: a Pistol (with Ammo), a Health Pack or Armor. Taken, it is gone a while and then Respawns; one that would give nothing stays where it is.
+A spot on a Landmark where the Player, on foot, takes something by walking into it: a Pistol (with Ammo), a Health Pack, Armor or a Star. Taken, it is gone a while and then Respawns; one that would give nothing stays where it is.
 _Avoid_: Item, loot, drop, power-up
 
 **Health Pack**:
@@ -302,3 +302,45 @@ _Avoid_: Crash, collision
 **Breakable Prop**:
 A street object (crate, lamp post, hydrant) that can be destroyed by Fists and Pistol hits (not a lamp post: only a Vehicle breaks that), or by a Vehicle driven into it at speed (which knocks Target Dummies down too). Destroyed, it breaks into pieces and is gone until its Respawn, which waits while its spot is taken.
 _Avoid_: Destructible, object
+
+## Police
+
+**Wanted Level**:
+How hard the police are after the Player, from none up to six stars shown in the HUD («РОЗШУК»): each star brings more and harder police, then the army, up to the sixth, the last, at which a Fighter's missile kills the Player and nothing can save them. Crimes raise it; below six it falls a star at a time while no police see the Player, and a Star Pickup takes a star off; Death or Busted clears it.
+_Avoid_: Heat, stars, notoriety, wanted (on its own)
+
+**Crime**:
+Harm the Player does to a Pedestrian, a Police Officer, SWAT or a Soldier: a hit, a shot, Ramming, knocking one down; each adds to the Wanted Level, the more the worse the harm and the more for harming those who hunt the Player. The police always know of it, seen or not. Taking a parked Vehicle, shooting into the air or at a Target is no Crime.
+_Avoid_: Offence, violation
+
+**Busted**:
+The police catching the Player, at up to three stars only (from four they only shoot): held still beside them a few moments, the screen fades out on «ЗАТРИМАНО» and the Player Respawns at the Police Station's main entrance, having lost every Weapon but their Fists, and their Armor, their Wanted Level cleared.
+_Avoid_: Arrested, caught, jailed
+
+**Star Pickup**:
+The Pickup that takes one star off the Player's Wanted Level: one in each District, somewhere out of the way (an alley, a roof, a yard). It does nothing at six stars.
+_Avoid_: Bribe, badge
+
+**Police Officer**:
+One of the police on foot, with a Pistol: they get out of their stopped police car to catch the Player, and from two stars shoot at them. Has Health like a Pedestrian, and the Player can knock them down.
+_Avoid_: Cop, policeman, enemy
+
+**SWAT**:
+Police Officers in armour, from four stars: they come in a van, get out and shoot harder.
+_Avoid_: Special forces, riot police
+
+**Soldier**:
+The army's people on foot, from five stars: they come in army trucks and shoot at the Player.
+_Avoid_: Army man, trooper
+
+**Tank**:
+The army's tank, from five stars: it chases the Player and fires shells that burst where they land. Nothing the Player does harms it.
+_Avoid_: Armoured vehicle
+
+**Roadblock**:
+Police cars stopped across a road ahead of the Player, from three stars.
+_Avoid_: Blockade, barrier
+
+**Fighter**:
+The jet that comes at six stars: after a warning roar its missile kills the Player wherever they are.
+_Avoid_: Jet, plane, airstrike
