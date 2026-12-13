@@ -49,6 +49,17 @@ const ROWS: Row[] = [
       { label: '▶ спадає', effect: 'wantedDown' },
     ],
   },
+  { label: 'Гвинтівка солдата', search: 'assault rifle shot', effects: [{ label: '▶', effect: 'rifle' }] },
+  { label: 'Гармата танка', search: 'tank cannon fire', effects: [{ label: '▶', effect: 'cannon' }] },
+  { label: 'Вибух', search: 'explosion', effects: [{ label: '▶', effect: 'blast' }] },
+  {
+    label: 'Ракета винищувача',
+    search: 'missile launch incoming',
+    effects: [
+      { label: '▶ пуск', effect: 'launch' },
+      { label: '▶ летить', effect: 'incoming' },
+    ],
+  },
   { label: 'Двигун', search: 'car engine loop', engine: true },
   { label: 'Море', search: 'ocean waves', waves: true },
   { label: 'Клаксон', search: 'car horn', horn: true },

@@ -1,0 +1,50 @@
+# The Fighter that comes at six stars, and its missile (src/browser/airStrikeEffects.ts), in the look of a PS1/PS2 game:
+# few polygons, flat shading, flat blocks of colour. Metres, Z-up (the GLB comes out Y-up), each with its middle at the
+# origin and its nose towards -y (in the GLB +Z).
+#
+# The Fighter, "fighter": a jet fighter of no real make, grey-blue, 15.4 m long and 10.4 m across its wings: a long nose
+# with a bubble canopy, an intake either side under the wing roots, a cropped delta wing, twin fins canted out,
+# tailplanes, one nozzle glowing with its afterburner (material afterburner). No markings.
+#
+# Its missile, "missile": 2.7 m long and slim, light grey with a dark nose and band, four canards and four tail fins,
+# its motor burning at its tail (material missile-flame).
+
+GREY_BLUE = (0.40, 0.46, 0.54)
+GREY_DARK = (0.24, 0.27, 0.32)
+METAL = (0.13, 0.13, 0.14)
+
+# The fuselage: sections from the nozzle (0) to the tip of the nose (15.4), each an octagon `w` either side of the
+# middle, from `lo` to `hi`; laid along -y, the nozzle at y = 7.6.
+def sec(w, lo, hi) = [(w * 0.5, lo), (w, lo + (hi - lo) * 0.3), (w, lo + (hi - lo) * 0.65), (w * 0.5, hi), (-w * 0.5, hi), (-w, lo + (hi - lo) * 0.65), (-w, lo + (hi - lo) * 0.3), (-w * 0.5, lo)]
+_fuselage = loft([(0, sec(0.62, -0.55, 0.55)), (1.2, sec(0.8, -0.7, 0.75)), (4.5, sec(1.05, -0.8, 0.85)), (8.5, sec(1.0, -0.75, 0.85)), (11.0, sec(0.72, -0.62, 0.72)), (13.5, sec(0.42, -0.4, 0.42)), (15.4, sec(0.05, -0.05, 0.05))]) | rot(90, 0, 0) | move(0, 7.6, 0)
+
+# The wing through the fuselage, its leading edge swept back from the roots, cropped at its tips; the tailplanes behind it.
+_wing = extrude2d([(-5.2, 3.0), (-1.0, -1.2), (1.0, -1.2), (5.2, 3.0), (5.2, 4.3), (1.0, 5.0), (-1.0, 5.0), (-5.2, 4.3)], -0.32, -0.12)
+_tailplanes = extrude2d([(-3.1, 6.4), (-1.0, 5.2), (1.0, 5.2), (3.1, 6.4), (3.1, 7.1), (1.0, 7.5), (-1.0, 7.5), (-3.1, 7.1)], -0.16, -0.04)
+
+# The fins, a side profile along y, canted out 12 degrees from the fuselage's back either side.
+_fin = extrude2d([(4.2, 0.45), (7.3, 0.45), (7.55, 2.9), (6.45, 2.9)], -0.06, 0.06) | rot(90, 0, 90) | rot(0, 12, 0) | move(0.62, 0, 0)
+_fins = _fin | add(_fin | mirror(x))
+
+# The intakes under the wing roots, their dark mouths in front.
+_intakes = box(0.55, 3.2, 0.95, at=(1.08, 0.3, -0.28)) | add(box(0.55, 3.2, 0.95, at=(-1.08, 0.3, -0.28)))
+_mouths = box(0.45, 0.06, 0.8, at=(1.08, -1.3, -0.28)) | add(box(0.45, 0.06, 0.8, at=(-1.08, -1.3, -0.28)))
+
+_skin = _fuselage | add(_wing) | add(_tailplanes) | add(_intakes) | mat("fighter", color=GREY_BLUE, metallic=0.3, roughness=0.55)
+_fin_tips = _fins | mat("fighter-dark", color=GREY_DARK, metallic=0.3, roughness=0.6)
+_canopy = sphere(1) | scale(0.46, 1.75, 0.5) | move(0, -3.9, 0.72) | mat("canopy", color=(0.10, 0.14, 0.22), metallic=0.6, roughness=0.12)
+_nozzle = cyl(0.5, 0.75, axis=y, segs=12, at=(0, 7.9, 0)) | add(_mouths) | mat("nozzle", color=METAL, metallic=0.6, roughness=0.4)
+_afterburner = cyl(0.38, 0.08, axis=y, segs=12, at=(0, 8.25, 0)) | mat("afterburner", color=(1.0, 0.55, 0.2), emissive=(1.0, 0.45, 0.12))
+fighter = _skin | add(_fin_tips) | add(_canopy) | add(_nozzle) | add(_afterburner) | flat()
+
+# The missile: its body, its pointed nose ahead, a dark band, canards behind the nose, fins at the tail, its motor's
+# flame behind.
+_mbody = cyl(0.1, 2.2, axis=y, segs=10, at=(0, 0.1, 0))
+_mfins = box(0.52, 0.34, 0.02, at=(0, 1.0, 0)) | add(box(0.02, 0.34, 0.52, at=(0, 1.0, 0)))
+_mcanards = box(0.34, 0.14, 0.016, at=(0, -0.62, 0)) | add(box(0.016, 0.14, 0.34, at=(0, -0.62, 0)))
+_mlight = _mbody | add(_mfins) | add(_mcanards) | mat("missile", color=(0.80, 0.80, 0.78), metallic=0.3, roughness=0.5)
+_mnose = cone(0.1, 0.012, 0.45, segs=10) | rot(90, 0, 0) | move(0, -1.225, 0)
+_mband = cyl(0.104, 0.06, axis=y, segs=10, at=(0, -0.82, 0))
+_mdark = _mnose | add(_mband) | mat("missile-nose", color=(0.26, 0.26, 0.28), metallic=0.3, roughness=0.5)
+_mflame = cone(0.075, 0.02, 0.3) | rot(-90, 0, 0) | move(0, 1.35, 0) | mat("missile-flame", color=(1.0, 0.75, 0.3), emissive=(1.0, 0.6, 0.2))
+missile = _mlight | add(_mdark) | add(_mflame) | flat()

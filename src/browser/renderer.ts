@@ -26,6 +26,7 @@ import { createOfficerModels, createPedestrianModels, createSoldierModels, creat
 import { createPropModels } from './propModels';
 import { createEffects } from './effects';
 import { createShotEffects } from './shotEffects';
+import { createAirStrikeEffects } from './airStrikeEffects';
 import { createBlastEffects } from './blastEffects';
 import { toVector } from './vectors';
 import type { FrameView } from './loop';
@@ -265,7 +266,8 @@ export function createRenderer(
   const effects = createEffects();
   const shots = createShotEffects();
   const blasts = createBlastEffects(assets.armyGear);
-  scene.add(dummies.object, props.object, effects.object, shots.object, blasts.object);
+  const airStrike = createAirStrikeEffects(assets.fighter, (at) => blasts.trail(at));
+  scene.add(dummies.object, props.object, effects.object, shots.object, blasts.object, airStrike.object);
   /** How hard the camera shakes now (m), from a Blast or the Tank's gun near the Player; it dies away. */
   let shaking = 0;
   const shake = new THREE.Vector3();
@@ -380,6 +382,7 @@ export function createRenderer(
       shots.update(seconds);
       // The camera where it was last frame: near enough.
       blasts.update(seconds, previous.shells, current.shells, alpha, thirdPerson.camera.position);
+      airStrike.update(previous.strike, current.strike, alpha);
 
       const aiming = current.player.aiming;
       character.pistol.object.visible = current.player.weapon === 'pistol';

@@ -32,6 +32,8 @@ const MODELS = {
   swatGear: 'models/police/swat-gear.glb',
   /** The Soldiers' helmet and rifle, and the Tank's shell. */
   armyGear: 'models/army/army-gear.glb',
+  /** The Fighter that comes at six stars, and its missile. */
+  fighter: 'models/army/fighter.glb',
   /** Each design of Town Building, named after it: the whole building, its Shop's furnishings with it. */
   ...Object.fromEntries(TOWN_BUILDING_DESIGNS.map((design) => [design, `models/buildings/${design}.glb`])),
 } as Record<
@@ -48,6 +50,7 @@ const MODELS = {
   | 'policeCap'
   | 'swatGear'
   | 'armyGear'
+  | 'fighter'
   | VehicleKind
   | TownBuildingDesign,
   string

@@ -199,7 +199,7 @@ The Player's remaining hit points shown in the HUD, worn down by Damage; a Healt
 _Avoid_: HP, life
 
 **Damage**:
-Health the Player loses at once (a hard fall, a crash at the wheel, a bullet from the police or the army, a Blast), taken from their Armor first while it lasts, or steadily (Drowning), which Armor does not stop; each time, the edges of the screen flash red.
+Health the Player loses at once (a hard fall, a crash at the wheel, a bullet from the police or the army, a Blast, the Fighter's missile, which takes all there is), taken from their Armor first while it lasts, or steadily (Drowning), which Armor does not stop; each time, the edges of the screen flash red.
 _Avoid_: Hurt, hit (that is for what the Player does to Targets)
 
 **Death**:
@@ -342,7 +342,7 @@ The army's tank, from five stars: one hunts the Player along with the Pursuit, c
 _Avoid_: Armoured vehicle
 
 **Blast**:
-A Tank's shell bursting: within 7 m of it the Player takes Damage, up to 80 the nearer they are, from their Armor first; a Pedestrian, a Police Officer, SWAT or a Soldier is knocked down and thrown away from it; a Target breaks; Vehicles are shoved away. It is seen as a flash, a fireball, smoke and flying debris, heard the later the further off it is, and shakes the camera when near. It is no Crime of the Player's.
+A Tank's shell or the Fighter's missile bursting: within 7 m of it the Player takes Damage, up to 80 the nearer they are, from their Armor first; a Pedestrian, a Police Officer, SWAT or a Soldier is knocked down and thrown away from it; a Target breaks; Vehicles are shoved away. It is seen as a flash, a fireball, smoke and flying debris, heard the later the further off it is, and shakes the camera when near. It is no Crime of the Player's.
 _Avoid_: Explosion, shell hit
 
 **Roadblock**:
@@ -350,5 +350,5 @@ Two police cars stopped nose to nose across the whole road ahead of the Player, 
 _Avoid_: Blockade, barrier
 
 **Fighter**:
-The jet that comes at six stars: after a warning roar its missile kills the Player wherever they are.
+The jet that comes at six stars: from the moment the Wanted Level reaches six its roar swells and the stars blink red for 8 s; then it comes in low, from straight ahead of where the Player looks, and launches its missile, which a second later strikes the Player wherever they are, through any roof or bridge, and kills them, however much Health and Armor they had: a Blast where they are, as the Fighter roars on over them and away. Only Death before those 8 s are out (Drowning, say) spares them the missile. Nothing the Player does harms it.
 _Avoid_: Jet, plane, airstrike

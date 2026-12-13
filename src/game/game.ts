@@ -29,6 +29,7 @@ import { createPolice } from './police';
 import { createRoadblock } from './roadblock';
 import { BUSTED, createArrest } from './busted';
 import { createOfficers, OFFICER_PISTOL } from './officers';
+import { createAirStrike } from './airStrike';
 import { createBlasts } from './blast';
 import { createTankGuns } from './tankGun';
 
@@ -66,6 +67,7 @@ export {
 } from './officers';
 export { BLAST, blastDamage } from './blast';
 export { TANK_GUN, type ShellSnapshot } from './tankGun';
+export { FIGHTER, type AirStrikeSnapshot, type FlyingSnapshot } from './airStrike';
 
 const PLAYER_MAX_HEALTH = 100;
 /** Where the Player's chest is (m over their feet, or over their seat in a Vehicle): where a bullet strikes them. */
@@ -305,6 +307,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   const blasts = createBlasts(world, struck);
   /** The Tanks' guns, and their shells in flight. */
   const guns = createTankGuns(world);
+  const airStrike = createAirStrike();
   /**
    * The same, struck by the Player (their Weapon, or the Vehicle they drive): harm to a Pedestrian is a Crime, and more
    * of one to a Police Officer, who hunts them.
@@ -516,6 +519,18 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         tick + 1,
         emit,
       );
+      // At the top Wanted Level the Fighter comes: its missile kills the Player wherever they are, a Blast there.
+      airStrike.step(
+        wanted.level(),
+        death || busted ? undefined : chest,
+        look.yaw,
+        (at) => {
+          takeDamage(Infinity, 'missile');
+          blasts.burst(at, victim, tick + 1, emit);
+        },
+        tick + 1,
+        emit,
+      );
 
       // A crash: the driver's Vehicle's velocity changes all at once, by how much it had and lost (bouncing back too).
       const driven = seat.seated() ? seat.vehicle : undefined;
@@ -561,6 +576,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
 
     snapshot() {
       const seated = seat.seated();
+      const strike = airStrike.snapshot();
       return {
         tick,
         player: {
@@ -603,6 +619,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         traffic: traffic.snapshot(),
         police: [...police.snapshot().map((car) => (car.kind === 'tank' ? { ...car, turret: guns.turret(car.id) } : car)), ...roadblock.snapshot()],
         shells: guns.shells(),
+        ...(strike && { strike }),
         look: { ...look },
         timeOfDay: timeOfDay.minutes,
         ...(destination && { destination }),

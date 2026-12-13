@@ -75,7 +75,7 @@ export const PALETTE = {
   /** The Soldiers' plate carrier: olive drab, its pouches and webbing a shade darker. */
   soldierVest: { carrier: '#4d5333', pouches: '#3f4429' },
   /** A Blast: its flash, its fireball, its smoke (shades of it), its debris; a shell's streak in flight. */
-  blast: { flash: '#ffb45a', fire: '#ff8a2a', smoke: ['#3b3833', '#55514a', '#2b2926'], debris: '#2a2622', streak: '#ffc46b' },
+  blast: { flash: '#ffb45a', fire: '#ff8a2a', smoke: ['#3b3833', '#55514a', '#2b2926'], debris: '#2a2622', streak: '#ffc46b', trail: '#d8d4cb' },
   /** Target Dummies: a sandbag body on a post, with a neon target. */
   dummy: { body: '#d9b98a', post: '#3a2a3a', target: '#ff2e88' },
   /** Breakable Props. */

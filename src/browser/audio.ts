@@ -1,5 +1,5 @@
 import type { WorldLayout } from '../game/district';
-import { VEHICLE_TYPES, type GameEvent, type GameSnapshot, type HornTone, type PropKind, type SirenTone, type Vec3 } from '../game/game';
+import { FIGHTER, VEHICLE_TYPES, type AirStrikeSnapshot, type GameEvent, type GameSnapshot, type HornTone, type PropKind, type SirenTone, type Vec3 } from '../game/game';
 import { distance } from '../game/geometry';
 import { distanceToWater } from '../game/water';
 import { loadSoundSettings, saveSoundSettings, type SoundSettings } from './soundSettings';
@@ -44,6 +44,12 @@ const SIREN_LOUDNESS = 0.09;
 const STRUGGLE_EVERY = 0.4;
 /** How quickly (s) continuous sounds follow changes. */
 const SMOOTHING = 0.08;
+/**
+ * The Fighter's engine: as loud as `loudness` right over the Player, half that `half` m off; while the warning runs,
+ * unseen far off, it swells up to `far`; its whine (`whine` Hz) shifts by `doppler` of the true Doppler shift as it
+ * comes and goes; it follows changes this slowly (s).
+ */
+const JET = { loudness: 0.5, half: 120, far: 0.17, whine: 2400, doppler: 0.5, smoothing: 0.25 };
 
 /** The pieces sounds are made of, played into `out` at `at` (AudioContext time). */
 function synth(context: AudioContext, noise: AudioBuffer) {
@@ -61,7 +67,7 @@ function synth(context: AudioContext, noise: AudioBuffer) {
     noise(
       out: AudioNode,
       at: number,
-      options: { filter: BiquadFilterType; frequency: number; sweepTo?: number; q?: number; peak: number; attack?: number; decay: number },
+      options: { filter: BiquadFilterType; frequency: number; sweepTo?: number; sweepFor?: number; q?: number; peak: number; attack?: number; decay: number },
     ) {
       const source = context.createBufferSource();
       source.buffer = noise;
@@ -69,7 +75,8 @@ function synth(context: AudioContext, noise: AudioBuffer) {
       const filter = context.createBiquadFilter();
       filter.type = options.filter;
       filter.frequency.setValueAtTime(options.frequency, at);
-      if (options.sweepTo) filter.frequency.exponentialRampToValueAtTime(options.sweepTo, at + options.decay);
+      // Over its decay, or over `sweepFor`.
+      if (options.sweepTo) filter.frequency.exponentialRampToValueAtTime(options.sweepTo, at + (options.sweepFor ?? options.decay));
       filter.Q.value = options.q ?? 1;
       const attack = options.attack ?? 0.004;
       source.connect(filter).connect(envelope(out, at, options.peak, attack, options.decay));
@@ -114,6 +121,14 @@ const EFFECTS = {
     voice.noise(out, at, { filter: 'highpass', frequency: 1800, peak: 0.6, decay: 0.07 });
     voice.noise(out, at, { filter: 'lowpass', frequency: 1600, sweepTo: 120, peak: 1, attack: 0.006, decay: 1.2 });
     voice.tone(out, at, { wave: 'sine', from: 95, to: 26, peak: 1, attack: 0.006, decay: 0.9 });
+  },
+  /** The Fighter's missile leaving it: a rushing whoosh. */
+  launch(voice: Synth, out: AudioNode, at: number) {
+    voice.noise(out, at, { filter: 'bandpass', frequency: 500, sweepTo: 1800, q: 1.2, peak: 0.8, attack: 0.03, decay: 0.7 });
+  },
+  /** The missile coming in on the Player: a shriek rising until it strikes. */
+  incoming(voice: Synth, out: AudioNode, at: number) {
+    voice.noise(out, at, { filter: 'bandpass', frequency: 700, sweepTo: 3600, sweepFor: FIGHTER.flight, q: 4, peak: 0.6, attack: FIGHTER.flight * 0.9, decay: 0.1 });
   },
   /** A Blast: a heavy boom, a long rumble, and its debris clattering down after. */
   blast(voice: Synth, out: AudioNode, at: number) {
@@ -345,6 +360,61 @@ function createWaves(context: AudioContext, noise: AudioBuffer, out: AudioNode) 
 /** How loud a sound `distance` metres away is, 0..1. */
 const fade = (distance: number, half = HALF_LOUDNESS_DISTANCE) => 1 / (1 + distance / half);
 
+/**
+ * The Fighter's engine: a deep roar (noise, its filter opening as it comes) under a turbine's whine (noise through a
+ * narrow filter, its pitch shifting as it comes and goes); silent until it comes.
+ */
+function createJet(context: AudioContext, noise: AudioBuffer, out: AudioNode) {
+  const loudness = context.createGain();
+  loudness.gain.value = 0;
+  loudness.connect(out);
+  const looping = (rate: number) => {
+    const source = context.createBufferSource();
+    source.buffer = noise;
+    source.loop = true;
+    source.playbackRate.value = rate;
+    source.start();
+    return source;
+  };
+  const roar = context.createBiquadFilter();
+  roar.type = 'lowpass';
+  roar.frequency.value = 300;
+  looping(0.7).connect(roar).connect(loudness);
+  const whine = context.createBiquadFilter();
+  whine.type = 'bandpass';
+  whine.frequency.value = JET.whine;
+  whine.Q.value = 8;
+  const whineLoudness = context.createGain();
+  whineLoudness.gain.value = 0.6;
+  looping(1).connect(whine).connect(whineLoudness).connect(loudness);
+  /** As loud as `level`, as bright as `brightness` (0..1), its whine at `pitch` times its own. */
+  const follow = (level: number, brightness: number, pitch: number) => {
+    const now = context.currentTime;
+    loudness.gain.setTargetAtTime(level, now, JET.smoothing);
+    roar.frequency.setTargetAtTime(250 + Math.min(1, brightness) * 2800, now, JET.smoothing);
+    whine.frequency.setTargetAtTime(JET.whine * pitch, now, JET.smoothing);
+  };
+  return Object.assign(follow, { loudness: () => loudness.gain.value });
+}
+
+/**
+ * The Fighter as heard from `from`, `[loudness, brightness, pitch]`: swelling far off through the warning, then roaring
+ * the louder and brighter the nearer it is, loudest as it passes over; its whine higher as it comes, lower as it goes.
+ */
+function jetHeard(strike: AirStrikeSnapshot | undefined, from: Vec3): [number, number, number] {
+  if (!strike) return [0, 0, 1];
+  const coming = 1 - strike.warning / FIGHTER.warning;
+  const swelling = strike.warning > 0 ? JET.far * coming * coming : 0;
+  const dull = 0.2 + 0.3 * coming;
+  if (!strike.fighter) return [swelling, dull, 1];
+  const { position, direction } = strike.fighter;
+  const away = distance(position, from);
+  const near = fade(away, JET.half);
+  const towards = ((from.x - position.x) * direction.x + (from.y - position.y) * direction.y + (from.z - position.z) * direction.z) / Math.max(1, away);
+  const pitch = SPEED_OF_SOUND / (SPEED_OF_SOUND - towards * FIGHTER.speed * JET.doppler);
+  return [Math.max(swelling, JET.loudness * near), Math.max(dull, near * 2), pitch];
+}
+
 export interface GameAudio {
   handle(events: GameEvent[]): void;
   /** Follows the game: where the Player hears from, the engine, the sea. */
@@ -369,6 +439,8 @@ export interface GameAudio {
         horns: Record<string, number>;
         /** The Sirens, by the Vehicle's id, or by `police:` and the police car's id. */
         sirens: Record<string, number>;
+        /** The Fighter's engine. */
+        jet: number;
       }
     | undefined;
 }
@@ -391,6 +463,7 @@ export function createAudio(layout: WorldLayout): GameAudio {
         voice: Synth;
         engine: ReturnType<typeof createEngine>;
         waves: ReturnType<typeof createWaves>;
+        jet: ReturnType<typeof createJet>;
         /** The engines of Traffic and of the police cars near enough to hear, by `traffic:` or `police:` and the car's id. */
         trafficEngines: Map<string, ReturnType<typeof createEngine>>;
         /** The Horns that have sounded, by `vehicle:` or `traffic:` and the Vehicle's id. */
@@ -422,6 +495,7 @@ export function createAudio(layout: WorldLayout): GameAudio {
       voice: synth(context, noise),
       engine: createEngine(context, master),
       waves: createWaves(context, noise, master),
+      jet: createJet(context, noise, master),
       trafficEngines: new Map(),
       horns: new Map(),
       sirens: new Map(),
@@ -557,6 +631,11 @@ export function createAudio(layout: WorldLayout): GameAudio {
           case 'blast':
             boom(event.at, (out, at) => EFFECTS.blast(voice, out, at));
             break;
+          case 'missile-launched':
+            boom(event.from, (out, at) => EFFECTS.launch(voice, out, at));
+            // Its shriek, rising as it comes in on the Player.
+            play(player, (out, at) => EFFECTS.incoming(voice, out, at));
+            break;
           case 'reload-started':
             play(player, (out, at) => EFFECTS.reloadStarted(voice, out, at));
             break;
@@ -636,6 +715,7 @@ export function createAudio(layout: WorldLayout): GameAudio {
       const vehicle = snapshot.vehicles.find((candidate) => candidate.id === player.vehicle);
       started.engine(vehicle !== undefined, vehicle?.speed ?? 0, vehicle ? distance(vehicle.position, player.position) : 0);
       started.waves(distanceToWater(layout, player.position));
+      started.jet(...jetHeard(snapshot.strike, player.position));
       followTraffic(snapshot);
       // Drowning, they splash and gurgle until Death.
       const now = started.context.currentTime;
@@ -678,6 +758,7 @@ export function createAudio(layout: WorldLayout): GameAudio {
         traffic: Object.fromEntries([...started.trafficEngines].map(([id, engine]) => [id, engine.levels().loudness])),
         horns: Object.fromEntries([...started.horns].map(([key, horn]) => [key, horn.loudness()])),
         sirens: Object.fromEntries([...started.sirens].map(([id, siren]) => [id, siren.loudness()])),
+        jet: started.jet.loudness(),
       };
     },
   };

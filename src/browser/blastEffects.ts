@@ -17,12 +17,14 @@ const SMOKE = { puffs: 10, seconds: 5, from: 0.9, to: 4.2, rise: 2.2, spread: 1.
  * Smoke thins out as the camera comes near it (m from its edge): gone within `clear`, whole from `clear + fade` off, so a
  * Blast at the Player does not blind them.
  */
-const NEAR_SMOKE = { clear: 0.5, fade: 3 };
+const NEAR_SMOKE = { clear: 1, fade: 7 };
 const DEBRIS = { pieces: 18, speed: 13, seconds: 2.2, fall: -14, bounce: 0.35, spin: 12 };
 const MUZZLE = { seconds: 0.09, size: 0.8, puffs: 4, smokeSeconds: 1.4, smokeFrom: 0.4, smokeTo: 1.6, intensity: 120, reach: 18 };
 const SHELL = { scale: 1.6, streak: 3.2, thickness: 0.07 };
+/** A missile's smoke trail, puff by puff: pale, thick enough to be seen across the sky, gone in a few seconds. */
+const TRAIL = { seconds: 2.8, from: 0.9, to: 2.8, rise: 0.4, opacity: 0.75 };
 /** How many of each may show at once (the oldest giving way). */
-const MOST = { fireballs: 4, puffs: 48, debris: 96 };
+const MOST = { fireballs: 4, puffs: 160, debris: 96 };
 
 interface Puff {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
@@ -31,6 +33,8 @@ interface Puff {
   seconds: number;
   from: number;
   to: number;
+  /** How thick it is at first. */
+  opacity: number;
 }
 
 interface Piece {
@@ -62,18 +66,18 @@ export function createBlastEffects(gear: GLTF) {
   let nextFireball = 0;
 
   const puffs: Puff[] = [];
-  const puff = (at: THREE.Vector3, velocity: THREE.Vector3, seconds: number, from: number, to: number, colour: string) => {
+  const puff = (at: THREE.Vector3, velocity: THREE.Vector3, seconds: number, from: number, to: number, colour: string, opacity = SMOKE.opacity) => {
     if (puffs.length >= MOST.puffs) {
       const oldest = puffs.shift()!;
       object.remove(oldest.mesh);
       oldest.mesh.material.dispose();
     }
-    const material = new THREE.MeshLambertMaterial({ color: colour, transparent: true, opacity: SMOKE.opacity, depthWrite: false });
+    const material = new THREE.MeshLambertMaterial({ color: colour, transparent: true, opacity, depthWrite: false });
     const mesh = new THREE.Mesh(ballGeometry, material);
     mesh.position.copy(at);
     mesh.rotation.set(Math.random() * 3, Math.random() * 3, 0);
     object.add(mesh);
-    puffs.push({ mesh, velocity, age: 0, seconds, from, to });
+    puffs.push({ mesh, velocity, age: 0, seconds, from, to, opacity });
   };
 
   const pieceGeometry = new THREE.BoxGeometry(0.26, 0.14, 0.32);
@@ -143,6 +147,12 @@ export function createBlastEffects(gear: GLTF) {
   return {
     object,
 
+    /** A puff of a missile's smoke trail at `at`. */
+    trail(at: THREE.Vector3) {
+      const drift = new THREE.Vector3((Math.random() - 0.5) * 0.6, TRAIL.rise, (Math.random() - 0.5) * 0.6);
+      puff(at.clone(), drift, TRAIL.seconds * (0.8 + Math.random() * 0.4), TRAIL.from, TRAIL.to, PALETTE.blast.trail, TRAIL.opacity);
+    },
+
     handle(events: GameEvent[]) {
       for (const event of events) {
         if (event.type === 'blast') blast(event.at, event.radius);
@@ -187,7 +197,7 @@ export function createBlastEffects(gear: GLTF) {
         smoke.mesh.scale.setScalar(size);
         // Thick at first, thinning out towards its end, and close to the camera.
         const near = THREE.MathUtils.clamp((smoke.mesh.position.distanceTo(camera) - size - NEAR_SMOKE.clear) / NEAR_SMOKE.fade, 0, 1);
-        smoke.mesh.material.opacity = SMOKE.opacity * (1 - t * t) * near;
+        smoke.mesh.material.opacity = smoke.opacity * (1 - t * t) * near;
         smoke.mesh.visible = near > 0;
       }
 

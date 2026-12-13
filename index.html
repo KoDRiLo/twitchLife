@@ -120,6 +120,10 @@
       .hud-star.lost { animation: star-lost 0.8s ease-out; }
       @keyframes star-flare { 0% { transform: scale(2); color: #fff; } 100% { transform: scale(1); } }
       @keyframes star-lost { 0% { transform: scale(1.4); color: #ffc93d; -webkit-text-stroke: 0; } 100% { transform: scale(1); } }
+      /* Six stars, the Fighter coming: «РОЗШУК» turns red and the stars blink red. */
+      #hud-wanted.alarm { color: #ff6b6b; text-shadow: 0 0 6px #ff0022; }
+      #hud-wanted.alarm .hud-star.lit { animation: star-alarm 0.5s steps(1, end) infinite; }
+      @keyframes star-alarm { 0% { color: #ff2a3d; text-shadow: 0 0 8px #ff0022, 0 0 18px #ff0022; } 50% { color: #ffc93d; text-shadow: 0 0 6px #ff8a1f, 0 0 14px #ff8a1f; } }
     </style>
   </head>
   <body>

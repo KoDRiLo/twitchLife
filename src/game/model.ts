@@ -7,6 +7,7 @@ import type { TrafficSnapshot } from './traffic';
 import type { WantedLevelCause } from './wanted';
 import type { PoliceCarSnapshot } from './police';
 import type { OfficerSnapshot } from './officers';
+import type { AirStrikeSnapshot } from './airStrike';
 import type { ShellSnapshot } from './tankGun';
 
 /** Fixed simulation step: every `step` advances the world by exactly this many seconds. */
@@ -219,6 +220,8 @@ export interface GameSnapshot {
   officers: OfficerSnapshot[];
   /** The Tanks' shells in flight. */
   shells: ShellSnapshot[];
+  /** At the top Wanted Level, the air strike under way: its warning, its Fighter, its missile. */
+  strike?: AirStrikeSnapshot;
   /** Where the Player looks. */
   look: Look;
   /** The Time of Day: minutes since midnight, 0 up to 1440 (see timeOfDay.ts). */
@@ -228,7 +231,7 @@ export interface GameSnapshot {
 }
 
 /** What a Player's Damage came from. */
-export type DamageCause = 'fall' | 'crash' | 'drowning' | 'bullet' | 'blast';
+export type DamageCause = 'fall' | 'crash' | 'drowning' | 'bullet' | 'blast' | 'missile';
 
 /**
  * Death, in seconds: the screen fades out, then «ВІДКИНУВСЯ» shows on black; then the Player Respawns (and the screen
@@ -297,8 +300,14 @@ export type GameEvent =
   | { type: 'officer-shot'; tick: number; officer: number; from: Vec3; direction: Vec3; hit: boolean; impact?: { point: Vec3; normal: Vec3 } }
   /** The Tank `tank` fired its gun from `from` (its muzzle): its shell flies along `direction`. */
   | { type: 'tank-fired'; tick: number; tank: number; from: Vec3; direction: Vec3 }
-  /** A Blast at `at`, reaching `radius` (m) round: a shell burst there. */
+  /** A Blast at `at`, reaching `radius` (m) round: a shell or a missile burst there. */
   | { type: 'blast'; tick: number; at: Vec3; radius: number }
+  /** The Wanted Level reached the top: the Fighter launches its missile in `seconds`. */
+  | { type: 'fighter-warning'; tick: number; seconds: number }
+  /** The Fighter launched its missile from `from`, along `direction` at first: it homes in on the Player. */
+  | { type: 'missile-launched'; tick: number; from: Vec3; direction: Vec3 }
+  /** The missile struck the Player at `at` (or where they were), a Blast. */
+  | { type: 'missile-struck'; tick: number; at: Vec3 }
   /** A Target Dummy was knocked down, pushed along `push` (m/s). */
   | { type: 'dummy-knocked-down'; tick: number; dummy: LandmarkName; push: Vec3 }
   /** A Breakable Prop broke; its pieces fly along `push` (m/s). */

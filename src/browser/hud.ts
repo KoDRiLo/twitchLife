@@ -49,6 +49,8 @@ export function createHud(elements: {
   let shownWeapon: Weapon | undefined;
   let shownClock: string | undefined;
   let shownWanted = 0;
+  /** Whether the stars blink red: the Fighter coming. */
+  let shownAlarm = false;
   /** Plays a star's `animation` (a class) again from its start. */
   const replay = (star: HTMLElement, animation: 'flare' | 'lost') => {
     star.classList.remove('flare', 'lost');
@@ -103,6 +105,12 @@ export function createHud(elements: {
         });
         elements.wanted.hidden = wantedLevel === 0;
         shownWanted = wantedLevel;
+      }
+      // At six stars, the Fighter coming: the stars blink red until its missile strikes.
+      const alarm = snapshot.strike !== undefined && !snapshot.player.dead;
+      if (alarm !== shownAlarm) {
+        shownAlarm = alarm;
+        elements.wanted.classList.toggle('alarm', alarm);
       }
       const hint = interactHint(snapshot);
       if (hint !== shownHint) {
