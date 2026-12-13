@@ -111,6 +111,8 @@ export type LandmarkKind =
   | 'player-start'
   /** Where the Player Respawns after Death (the nearest one), facing the way it faces: in front of a Hospital. */
   | 'player-respawn'
+  /** Where the Player is brought after Busted (the nearest one), facing the way it faces: before a Police Station's doors. */
+  | 'player-busted'
   | 'vehicle-parking'
   | 'target-dummy'
   | 'breakable-prop'
@@ -1024,7 +1026,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     position: { x: toX(landmark.at.col), y: landmarkTop(landmark, top), z: toZ(landmark.at.row) },
     ...(landmark.prop && { prop: landmark.prop }),
     ...(landmark.vehicle && { vehicle: landmark.vehicle, heading: HEADINGS[landmark.facing ?? 'north'] }),
-    ...(landmark.kind === 'player-respawn' && { heading: HEADINGS[landmark.facing!] }),
+    ...((landmark.kind === 'player-respawn' || landmark.kind === 'player-busted') && { heading: HEADINGS[landmark.facing!] }),
     ...(landmark.kind === 'player-start' && { heading: HEADINGS[landmark.facing ?? 'north'] }),
     ...(landmark.label !== undefined && { label: landmark.label }),
     ...(landmark.pickup && { pickup: landmark.pickup }),
@@ -2183,10 +2185,10 @@ function buildLandmarks(
     if (landmark.label !== undefined && landmark.kind !== 'place') {
       return fail(`Landmark "${landmark.name}": only place Landmarks carry a label`);
     }
-    if (landmark.facing && !(['vehicle-parking', 'player-respawn', 'player-start'] as LandmarkKind[]).includes(landmark.kind)) {
+    if (landmark.facing && !(['vehicle-parking', 'player-respawn', 'player-busted', 'player-start'] as LandmarkKind[]).includes(landmark.kind)) {
       return fail(`Landmark "${landmark.name}": only a parked Vehicle, or the Player starting or Respawning, faces a way`);
     }
-    if (landmark.kind === 'player-respawn' && !landmark.facing) {
+    if ((landmark.kind === 'player-respawn' || landmark.kind === 'player-busted') && !landmark.facing) {
       return fail(`Landmark "${landmark.name}": say which way the Player faces when they Respawn there`);
     }
     const { surface, lift } = tile as { surface: SurfaceKind; lift?: number };
@@ -2232,13 +2234,17 @@ function onlyLandmark(layout: WorldLayout, kind: LandmarkKind): Landmark {
 export const playerStart = (layout: WorldLayout) => onlyLandmark(layout, 'player-start');
 
 /**
- * Where the Player Respawns after a Death at `point`, and which way they face: the nearest player-respawn Landmark;
- * where there is none, where they started.
+ * Where the Player Respawns after a Death at `point` (or, with `kind` player-busted, is brought after Busted there), and
+ * which way they face: the nearest Landmark of that kind; where there is none, where they started.
  */
-export function playerRespawn(layout: WorldLayout, point: GroundPoint): { name: string; position: Vec3; heading: number } {
+export function playerRespawn(
+  layout: WorldLayout,
+  point: GroundPoint,
+  kind: Extract<LandmarkKind, 'player-respawn' | 'player-busted'> = 'player-respawn',
+): { name: string; position: Vec3; heading: number } {
   let best: Landmark | undefined;
   for (const landmark of layout.landmarks) {
-    if (landmark.kind !== 'player-respawn') continue;
+    if (landmark.kind !== kind) continue;
     const from = { ...point, y: 0 };
     if (!best || groundDistance(landmark.position, from) < groundDistance(best.position, from)) best = landmark;
   }

@@ -154,6 +154,8 @@ export interface PlayerSnapshot {
   armor: number;
   /** Dead: Health ran out, and they wait for their Respawn. */
   dead: boolean;
+  /** Busted: caught by the police, until they are brought out before a Police Station. */
+  busted: boolean;
   /** The Wanted Level: 0 (not wanted) up to 6 stars (see wanted.ts). */
   wantedLevel: number;
   /** The Crime points it comes from. */
@@ -234,6 +236,8 @@ export type GameEvent =
   | { type: 'player-damaged'; tick: number; amount: number; absorbed?: number; cause: DamageCause }
   /** The Player's Health ran out: Death, and a Respawn at a Hospital follows. */
   | { type: 'player-died'; tick: number; cause: DamageCause }
+  /** The police caught the Player: Busted, and they are brought out before a Police Station. */
+  | { type: 'player-busted'; tick: number }
   /** The Player went out of their depth in water: Drowning starts, and Death follows. */
   | { type: 'player-drowning'; tick: number }
   /** Something came back at a Landmark. */

@@ -561,9 +561,9 @@ export function createAudio(layout: WorldLayout): GameAudio {
             play(player, (out, at) => EFFECTS.splash(voice, out, at));
             break;
           case 'wanted-level-changed':
-            // Death clears it in silence: the fade says enough.
+            // Death and Busted clear it in silence: the fade says enough.
             if (event.to > event.from) play(player, (out, at) => EFFECTS.wantedUp(voice, out, at));
-            else if (event.cause !== 'death') play(player, (out, at) => EFFECTS.wantedDown(voice, out, at));
+            else if (event.cause !== 'death' && event.cause !== 'busted') play(player, (out, at) => EFFECTS.wantedDown(voice, out, at));
             break;
           case 'player-damaged':
             // Drowning is heard as the struggle, not blow by blow.

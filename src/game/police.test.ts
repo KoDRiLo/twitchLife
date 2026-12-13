@@ -257,15 +257,16 @@ const feetOf = (body: VehicleBody): Vec3 => {
 };
 
 describe('Police in the game', () => {
-  it('while a police car sees the Player their Wanted Level does not fall away', async () => {
+  it('while police cars see the Player their Wanted Level does not fall away', async () => {
     const game = await createGame(buildCity(startingIn(coralBay, oceanStrip, { col: 25, row: 7 })));
-    game.setWantedLevel(1);
+    // At four stars, where standing by the police is no Busted.
+    game.setWantedLevel(4);
     // Longer than it takes a star to fall away unseen.
     hold(game, NO_INPUT, 35);
     const { player, police } = game.snapshot();
-    expect(player.wantedLevel).toBe(1);
-    expect(police).toHaveLength(1);
-    expect(police[0]!.beacons).toBe(true);
-    expect(ground(police[0]!.position, player.position)).toBeLessThan(6);
+    expect(player.wantedLevel).toBe(4);
+    expect(police).toHaveLength(POLICE.cars[4]!);
+    expect(police.every((car) => car.beacons)).toBe(true);
+    expect(police.some((car) => ground(car.position, player.position) < 8)).toBe(true);
   });
 });

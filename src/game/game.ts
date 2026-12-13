@@ -5,7 +5,7 @@ import { groundDistance, scaled, type Vec3 } from './geometry';
 import { canFight, DEATH, GRAVITY, NO_INPUT, STEP_SECONDS, type DamageCause, type GameEvent, type GameSnapshot, type InputFrame, type LandmarkName, type Look, type PickupKind } from './model';
 import { clamp } from './numbers';
 import { createPlayerBody } from './player';
-import { createVehicleBody, type DriverControls } from './vehicle';
+import { createVehicleBody, type DriverControls, type VehicleBody } from './vehicle';
 import { createVehicleSeat, type SeatVehicle } from './vehicleSeat';
 import { VEHICLE_TYPES, type VehicleKind } from './vehicleTypes';
 import { createTargets } from './targets';
@@ -26,6 +26,7 @@ import { createGarageDoors, garageDoorways } from './garageDoor';
 import { createDockWork } from './dockWork';
 import { createWanted } from './wanted';
 import { createPolice } from './police';
+import { BUSTED, createArrest } from './busted';
 
 export * from './model';
 export { PLAYER_SHAPE, RUN_SPEED, WALK_SPEED } from './player';
@@ -44,6 +45,7 @@ export { FLEEING as PEDESTRIAN_FLEEING, PEDESTRIAN_SHAPE, WALKING as PEDESTRIAN_
 export { RAGDOLL_PARTS, type RagdollPart, type RagdollPose } from './ragdoll';
 export { CRIME_POINTS, TOP_WANTED_LEVEL, WANTED, wantedLevelOf, type WantedLevelCause } from './wanted';
 export { POLICE, RAMMING_FROM, type PoliceCarSnapshot } from './police';
+export { BUSTED } from './busted';
 
 const PLAYER_MAX_HEALTH = 100;
 /** The most Armor the Player can have: what an Armor Pickup gives. */
@@ -178,14 +180,20 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   };
   /** Set once the Player's Health runs out: how long until their Respawn. */
   let death: { secondsLeft: number } | undefined;
+  /** Set once the police catch the Player: how long until they are brought out before a Police Station. */
+  let busted: { secondsLeft: number } | undefined;
   /** The Player's Wanted Level, from their Crimes. */
   const wanted = createWanted();
+  /** How long the Player has been held still with the police by them. */
+  const arrest = createArrest();
+  /** Where the Player's feet were the step before: how fast they go on foot. */
+  let lastFeet = player.feet();
   /**
    * Takes `amount` of Damage: from a fall or a crash Armor takes what it can first, and Health the rest; Drowning takes
    * Health only. At no Health left, Death.
    */
   const takeDamage = (amount: number, cause: DamageCause) => {
-    if (amount <= 0 || death) return;
+    if (amount <= 0 || death || busted) return;
     const { absorbed, taken, ...left } = sufferDamage(amount, cause, { armor, health });
     ({ armor, health } = left);
     emit({ type: 'player-damaged', tick: tick + 1, amount: taken, ...(absorbed > 0 && { absorbed }), cause });
@@ -197,26 +205,44 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
       wanted.clear('death', tick + 1, emit);
     }
   };
+  /** Points round a Vehicle's bodywork: its corners and the middles of its sides, at its middle's height. */
+  const outline = (body: VehicleBody) => {
+    const { halfWidth, halfLength } = body.type;
+    return [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((z) => (x === 0 && z === 0 ? [] : [body.toWorld({ x: x * halfWidth, y: 0, z: z * halfLength })])));
+  };
+  /** Busted: the Player loses every Weapon but their Fists, and their Armor; their Wanted Level is cleared. */
+  const bust = () => {
+    busted = { secondsLeft: DEATH.fadeOut + DEATH.caption };
+    combat.loseWeapons();
+    armor = 0;
+    emit({ type: 'player-busted', tick: tick + 1 });
+    wanted.clear('busted', tick + 1, emit);
+  };
   const timeOfDay = createTimeOfDay();
   let destination: LandmarkName | undefined;
   /** Whether the Player has been out of reach of the Destination since they last Respawned: only then does coming within it count as getting there. */
   let awayFromDestination = true;
   /** The named places, any of which may be the Destination. */
   const places = new Map(namedPlaces(layout).map((place) => [place.name, place]));
-  /** After Death: the Player stands up again at the nearest player-respawn Landmark, with full Health. */
-  const respawn = () => {
-    // Out of the Vehicle they died in, which stays where it is.
+  /**
+   * After Death, the Player stands up again at the nearest player-respawn Landmark (by a Hospital), with full Health;
+   * after Busted, they are brought out at the nearest player-busted Landmark (before a Police Station), as they were.
+   */
+  const respawn = (after: 'death' | 'busted') => {
+    // Out of the Vehicle they were in, which stays where it is.
     seat.forceExit(tick + 1);
-    const spot = playerRespawn(layout, player.feet());
+    const spot = playerRespawn(layout, player.feet(), after === 'death' ? 'player-respawn' : 'player-busted');
     player.teleport(spot.position);
     player.face(spot.heading);
     look.yaw = spot.heading;
     look.pitch = 0;
-    health = PLAYER_MAX_HEALTH;
+    if (after === 'death') health = PLAYER_MAX_HEALTH;
     drowning = false;
     drowningFeetY = undefined;
     death = undefined;
+    busted = undefined;
     fallingFrom = undefined;
+    lastFeet = spot.position;
     // Time has passed while they were away: the Time of Day jumps on.
     timeOfDay.jump(TIME_OF_DAY.afterDeath);
     awayFromDestination = false;
@@ -294,7 +320,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   const stepOnFoot = (input: InputFrame) => {
     if (drowning) takeDamage(DROWNING_DAMAGE_PER_SECOND * STEP_SECONDS, 'drowning');
 
-    const stand = drowning || death || seat.mode === 'entering';
+    const stand = drowning || death || busted || seat.mode === 'entering';
     const fighting = combat.restrain(input);
     const { landed } = player.step(stand ? NO_INPUT : fighting.input, look.yaw, fighting.turn);
     if (drowning) {
@@ -313,7 +339,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     // From where they last stood, or the highest they got since.
     fallingFrom = player.onGround ? player.feet().y : Math.max(fallingFrom ?? -Infinity, player.feet().y);
 
-    if (!drowning && !death && isOutOfDepth(layout, player.feet())) {
+    if (!drowning && !death && !busted && isOutOfDepth(layout, player.feet())) {
       drowning = true;
       seat.cancelEntering();
       emit({ type: 'player-drowning', tick: tick + 1 });
@@ -343,10 +369,11 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   return {
     step(input) {
       timeOfDay.pass(STEP_SECONDS);
-      if (death) {
-        death.secondsLeft -= STEP_SECONDS;
-        if (death.secondsLeft <= 0) respawn();
-        // Dead, the Player does nothing: as if no control were touched.
+      const away = death ?? busted;
+      if (away) {
+        away.secondsLeft -= STEP_SECONDS;
+        if (away.secondsLeft <= 0) respawn(death ? 'death' : 'busted');
+        // Dead or Busted, the Player does nothing: as if no control were touched.
         input = NO_INPUT;
       }
       const wasSeated = seat.seated();
@@ -385,8 +412,8 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         });
       }
       targets.step(tick + 1, emit);
-      // Only on foot, alive and not Drowning does the Player take a Pickup they walk into.
-      const takes = seat.mode === 'on-foot' && !death && !drowning;
+      // Only on foot, alive, free and not Drowning does the Player take a Pickup they walk into.
+      const takes = seat.mode === 'on-foot' && !death && !busted && !drowning;
       pickups.step(tick + 1, takes ? player.feet() : undefined, give, emit);
       pedestrians.step(
         { feet: seat.seated() ? seat.seatPosition() : player.feet(), look, ...(!seat.seated() && { collider: player.collider }) },
@@ -431,11 +458,24 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         const after = driven.body.velocity();
         takeDamage(crashDamage(Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z)), 'crash');
       }
+      // Held still with the police by them, at up to three stars, the Player is Busted.
+      const feet = player.feet();
+      const onFoot = groundDistance(feet, lastFeet) / STEP_SECONDS;
+      lastFeet = feet;
+      if (!death && !busted && !drowning) {
+        const atTheWheel = seat.mode === 'in-vehicle' ? seat.vehicle : undefined;
+        const gettingInOrOut = seat.mode === 'entering' || seat.mode === 'exiting';
+        const still = gettingInOrOut || (atTheWheel ? Math.abs(atTheWheel.body.speed()) < BUSTED.stillDriving : onFoot < BUSTED.stillOnFoot);
+        // From the bodywork of the Vehicle they drive, or from them.
+        const from = atTheWheel ? outline(atTheWheel.body) : [seat.seated() ? seat.seatPosition() : feet];
+        const by = police.standingBy(from, BUSTED.carWithin, BUSTED.carStill);
+        if (arrest.step(wanted.level(), still, by)) bust();
+      }
       // While no police see the Player, their Wanted Level falls away.
       wanted.step(police.seesPlayer(), tick + 1, emit);
       // Got there (not just Respawned there): the Destination clears itself.
       const place = destination && places.get(destination);
-      if (place && !death) {
+      if (place && !death && !busted) {
         const within = groundDistance(seat.seated() ? seat.seatPosition() : player.feet(), place.position) < DESTINATION_REACHED;
         if (!within) awayFromDestination = true;
         else if (awayFromDestination) destination = undefined;
@@ -464,6 +504,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
           health,
           armor,
           dead: death !== undefined,
+          busted: busted !== undefined,
           wantedLevel: wanted.level(),
           crimePoints: wanted.points(),
           ...combat.snapshot(look),

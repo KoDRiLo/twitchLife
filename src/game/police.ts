@@ -572,6 +572,13 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
     /** Whether any police car hunting the Player saw them this step. */
     seesPlayer: () => seen,
 
+    /**
+     * Whether a police car hunting the Player, slower than `still` (m/s), has its bodywork within `within` (m) of any of
+     * `points` (the Player's feet, or round the bodywork of the Vehicle they drive).
+     */
+    standingBy: (points: readonly Vec3[], within: number, still: number) =>
+      cars.some((car) => !car.leaving && Math.abs(car.body.speed()) < still && points.some((point) => car.body.distanceTo(point) <= within)),
+
     /** Puts a police car on lane `laneId` (for checks). */
     place,
 

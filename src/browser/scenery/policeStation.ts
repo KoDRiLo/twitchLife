@@ -25,7 +25,10 @@ export function createPoliceStations(city: CityLayout, model: GLTF): SolidScener
   for (const station of city.policeStations) {
     const built = createPoliceStation(station, model);
     group.add(built.group);
-    obstacles.push(built.building);
+    // The model's meshes, not its group: the camera looks for what is in its way among these alone, not their children.
+    built.building.traverse((part) => {
+      if ((part as THREE.Mesh).isMesh) obstacles.push(part);
+    });
   }
   return { group, obstacles };
 }

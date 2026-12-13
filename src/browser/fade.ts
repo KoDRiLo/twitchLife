@@ -1,8 +1,8 @@
 import { DEATH, type GameEvent } from '../game/game';
 
 /**
- * Death on screen: the screen fades to black, «ВІДКИНУВСЯ» shows on it, and after the Player's Respawn it all fades
- * back.
+ * Death and Busted on screen: the screen fades to black, «ВІДКИНУВСЯ» (or «ЗАТРИМАНО») shows on it, and after the
+ * Player's Respawn it all fades back.
  */
 export function createFade(elements: { fade: HTMLElement; caption: HTMLElement }) {
   const show = (element: HTMLElement, opacity: number, seconds: number, delay = 0) => {
@@ -12,7 +12,8 @@ export function createFade(elements: { fade: HTMLElement; caption: HTMLElement }
   return {
     handle(events: GameEvent[]) {
       for (const event of events) {
-        if (event.type === 'player-died') {
+        if (event.type === 'player-died' || event.type === 'player-busted') {
+          elements.caption.textContent = event.type === 'player-died' ? 'ВІДКИНУВСЯ' : 'ЗАТРИМАНО';
           show(elements.fade, 1, DEATH.fadeOut);
           show(elements.caption, 1, 0.25, DEATH.fadeOut);
         }

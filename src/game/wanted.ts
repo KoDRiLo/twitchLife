@@ -21,7 +21,7 @@ export const CRIME_POINTS: Record<CrimeVictim, Record<Harm, number>> = {
 };
 
 /** Why the Wanted Level changed. */
-export type WantedLevelCause = 'crime' | 'fell-away' | 'star-pickup' | 'death';
+export type WantedLevelCause = 'crime' | 'fell-away' | 'star-pickup' | 'death' | 'busted';
 
 /** The Wanted Level `points` Crime points make: 0 to TOP_WANTED_LEVEL stars. */
 export const wantedLevelOf = (points: number) => WANTED.stars.filter((from) => points >= from).length;
@@ -62,8 +62,8 @@ export function createWanted() {
       become(pointsFor(stars - 1), 'star-pickup', tick, emit);
       return true;
     },
-    /** Death: nothing left. */
-    clear(cause: Extract<WantedLevelCause, 'death'>, tick: number, emit: (event: GameEvent) => void) {
+    /** Death, or Busted: nothing left. */
+    clear(cause: Extract<WantedLevelCause, 'death' | 'busted'>, tick: number, emit: (event: GameEvent) => void) {
       become(0, cause, tick, emit);
     },
     /** Sets it to `stars` at once, with the fewest points they take (for checks and the dev handle, not for the Player). */
