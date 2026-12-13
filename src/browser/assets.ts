@@ -28,6 +28,8 @@ const MODELS = {
   policeStation: 'models/police/police-station.glb',
   /** The Police Officers' peaked cap. */
   policeCap: 'models/police/police-cap.glb',
+  /** The SWAT's helmet and vest. */
+  swatGear: 'models/police/swat-gear.glb',
   /** Each design of Town Building, named after it: the whole building, its Shop's furnishings with it. */
   ...Object.fromEntries(TOWN_BUILDING_DESIGNS.map((design) => [design, `models/buildings/${design}.glb`])),
 } as Record<
@@ -42,6 +44,7 @@ const MODELS = {
   | 'pickups'
   | 'policeStation'
   | 'policeCap'
+  | 'swatGear'
   | VehicleKind
   | TownBuildingDesign,
   string

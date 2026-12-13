@@ -3,8 +3,9 @@ import type { Vec3 } from './geometry';
 /**
  * Every kind of Vehicle in the City: one per model of the Kenney Car Kit (CC0, see CREDITS.md), the Player's own
  * nineties sedan, made with Forma at the same scale (tools/forma/sedan-classic.forma), and the yellow sports coupe,
- * made in Blender (tools/blender/coupe-sports.py), and the ambulance and the police car, made with Forma in place of
- * the Kit's (tools/forma/ambulance.forma, police.forma); the renderer draws them. Their sizes come from the models; how each drives (weight, pace) is set here.
+ * made in Blender (tools/blender/coupe-sports.py), the ambulance and the police car, made with Forma in place of the
+ * Kit's (tools/forma/ambulance.forma, police.forma), and the SWAT's armoured van, made with Forma (swat-van.forma); the
+ * renderer draws them. Their sizes come from the models; how each drives (weight, pace) is set here.
  */
 export type VehicleKind =
   | 'ambulance'
@@ -27,6 +28,7 @@ export type VehicleKind =
   | 'sedan-sports'
   | 'suv'
   | 'suv-luxury'
+  | 'swat-van'
   | 'taxi'
   | 'tractor'
   | 'tractor-police'
@@ -155,6 +157,11 @@ const MODELS: Record<
     front: { x: 0.425, y: 0.3, z: 0.81, radius: 0.3 },
     back: { x: 0.425, y: 0.3, z: -0.71, radius: 0.3 },
   },
+  'swat-van': {
+    body: { width: 1.733, bottom: 0.24, top: 1.566, back: -1.835, front: 1.888 },
+    front: { x: 0.606, y: 0.273, z: 1.093, radius: 0.273 },
+    back: { x: 0.606, y: 0.273, z: -1.093, radius: 0.273 },
+  },
   taxi: {
     body: { width: 1.5, bottom: 0.15, top: 1.5, back: -1.4, front: 1.35 },
     front: { x: 0.45, y: 0.3, z: 0.76, radius: 0.3 },
@@ -242,6 +249,8 @@ const HANDLING: Record<VehicleKind, Handling> = {
   'sedan-sports': SPORTS,
   suv: SUV,
   'suv-luxury': { ...SUV, topSpeed: 30 },
+  // Armoured: heavier than a van, but quick enough to keep up with a chase.
+  'swat-van': { mass: 3500, topSpeed: 27, acceleration: 6 },
   taxi: CAR,
   tractor: TRACTOR,
   'tractor-police': TRACTOR,
@@ -293,13 +302,14 @@ const LOW_HORNS: readonly VehicleKind[] = [
   'delivery-flat',
   'firetruck',
   'ambulance',
+  'swat-van',
   'tractor',
   'tractor-police',
   'tractor-shovel',
 ];
 
 /** The kinds with Beacons, each with its Siren: their models have lights to flash (materials beacon-red, beacon-blue). */
-const WITH_BEACONS: Partial<Record<VehicleKind, SirenTone>> = { ambulance: 'wail', police: 'yelp' };
+const WITH_BEACONS: Partial<Record<VehicleKind, SirenTone>> = { ambulance: 'wail', police: 'yelp', 'swat-van': 'yelp' };
 
 function vehicleTypeOf(kind: VehicleKind): VehicleType {
   const { body, front, back } = MODELS[kind];

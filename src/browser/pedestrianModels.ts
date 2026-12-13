@@ -88,11 +88,43 @@ const OFFICER_HAIR: Record<Sex, readonly (string | undefined)[]> = {
   male: ['Hair_Buzzed', undefined],
   female: ['Hair_Buns', 'Hair_BuzzedFemale'],
 };
+/** The SWAT's hair is short, under the helmet (a woman's buns would stick out of it). */
+const SWAT_HAIR: Record<Sex, readonly (string | undefined)[]> = {
+  male: ['Hair_Buzzed', undefined],
+  female: ['Hair_BuzzedFemale'],
+};
 /**
- * The cap on the head: its band round the skull (measured `skull` m down from the top of the head) with `roomy` m to
- * spare all round, the top of its crown `above` m over the top of the head. Its model's band is called `band`.
+ * Something worn on the head (its model's part `model`): its `band` (a part of it) round the skull, measured `skull` m
+ * down from the top of the head, with `roomy` m to spare all round; its top `above` m over the top of the head.
  */
-const CAP = { model: 'police-cap', band: 'cap_band', skull: 0.09, roomy: 0.012, above: 0.025 };
+interface HeadGear {
+  model: string;
+  band: string;
+  skull: number;
+  roomy: number;
+  above: number;
+}
+/** The Police Officers' cap: its band round the skull, the top of its crown just over the head. */
+const CAP: HeadGear = { model: 'police-cap', band: 'cap_band', skull: 0.09, roomy: 0.012, above: 0.025 };
+/** The SWAT's helmet: its shell round the skull with room for the padding inside it. */
+const HELMET: HeadGear = { model: 'swat-helmet', band: 'helmet_shell', skull: 0.09, roomy: 0.024, above: 0.026 };
+/**
+ * The SWAT's vest (its model's part `model`), made on the male body over its T-shirt: on any body its plates and
+ * carrier (the parts `carrier`) stand `side` m off the sides of the shirt's torso (where it is widest), `front` m off it
+ * in front and `back` m behind it, from `bottom` m over the trousers' top to `over` m over the shoulders. Each of its
+ * points is skinned as the shirt's torso about it, the torso's points counting the less the further off they are than
+ * its nearest: one `blur` m further off a third as much.
+ */
+const VEST = {
+  model: 'swat-vest',
+  carrier: ['vest_plates', 'vest_carrier'],
+  side: 0.025,
+  front: 0.035,
+  back: 0.035,
+  bottom: 0.03,
+  over: 0.035,
+  blur: 0.05,
+};
 
 /**
  * The moves they play (kept by tools/build_player_assets.py), and the ground speed Walk_Loop covers (m/s, from its root
@@ -249,11 +281,11 @@ function figureOf(model: GLTF) {
 }
 
 /**
- * Puts `cap` (its band's bottom at its origin, its peak towards +Z) on the head, held by the `head` bone: its band
- * round the skull (the skin `head` moves, near the top of the head) with room to spare, its crown just over the top of
- * the head. Built in the bind pose, in `body`'s space.
+ * Puts `hat` (`gear` says how it is worn: its band's bottom at its origin, its front towards +Z) on the head, held by
+ * the `head` bone: its band round the skull (the skin `head` moves, near the top of the head) with room to spare, its
+ * top just over the top of the head. Built in the bind pose, in `body`'s space.
  */
-function putOnCap(cap: THREE.Object3D, body: THREE.SkinnedMesh, head: THREE.Bone) {
+function putOnHead(hat: THREE.Object3D, body: THREE.SkinnedMesh, head: THREE.Bone, gear: HeadGear) {
   const position = body.geometry.getAttribute('position');
   const ofHead: number[] = [];
   let top = -Infinity;
@@ -264,17 +296,141 @@ function putOnCap(cap: THREE.Object3D, body: THREE.SkinnedMesh, head: THREE.Bone
   }
   const skull = new THREE.Box3();
   const point = new THREE.Vector3();
-  for (const i of ofHead) if (position.getY(i) > top - CAP.skull) skull.expandByPoint(point.fromBufferAttribute(position, i));
-  const band = new THREE.Box3().setFromObject(childNamed(cap, CAP.band, 'The police cap'));
-  const whole = new THREE.Box3().setFromObject(cap);
+  for (const i of ofHead) if (position.getY(i) > top - gear.skull) skull.expandByPoint(point.fromBufferAttribute(position, i));
+  const band = new THREE.Box3().setFromObject(childNamed(hat, gear.band, gear.model));
+  const whole = new THREE.Box3().setFromObject(hat);
   // Its band stretched to the skull's width and depth (a head is longer than it is wide), its height in between.
-  const across = (skull.max.x - skull.min.x + 2 * CAP.roomy) / (band.max.x - band.min.x);
-  const along = (skull.max.z - skull.min.z + 2 * CAP.roomy) / (band.max.z - band.min.z);
+  const across = (skull.max.x - skull.min.x + 2 * gear.roomy) / (band.max.x - band.min.x);
+  const along = (skull.max.z - skull.min.z + 2 * gear.roomy) / (band.max.z - band.min.z);
   const up = (across + along) / 2;
-  cap.scale.set(across, up, along);
+  hat.scale.set(across, up, along);
   const centre = skull.getCenter(point);
-  cap.position.set(centre.x, top + CAP.above - whole.max.y * up, centre.z);
-  holdInBindPose(cap, body, head);
+  hat.position.set(centre.x, top + gear.above - whole.max.y * up, centre.z);
+  holdInBindPose(hat, body, head);
+}
+
+/** The points of `mesh` its triangles use (a garment's geometry keeps all the body's, most of them unused). */
+const usedPoints = (mesh: THREE.Mesh) => [...new Set(mesh.geometry.getIndex()!.array)];
+
+/**
+ * Puts the SWAT's `vest` (made on the male body, standing at the origin facing +Z) on `body`, over the shirt it is
+ * dressed in: its plates and carrier stretched over the shirt's torso as VEST has it, and skinned as the shirt's torso
+ * about each of its points, so it bends with the body as the shirt does, smoothly (what lies on the plates as they do).
+ * Built in the bind pose, in `body`'s space.
+ */
+function putOnVest(vest: THREE.Object3D, body: THREE.SkinnedMesh) {
+  const parent = body.parent!;
+  const shirt = childNamed(parent, 'shirt', 'A SWAT model') as THREE.SkinnedMesh;
+  const trousers = childNamed(parent, 'trousers', 'A SWAT model') as THREE.SkinnedMesh;
+  const position = shirt.geometry.getAttribute('position');
+  // The shirt's torso, its sleeves aside: where the vest goes, and what it is skinned as.
+  const torso = usedPoints(shirt).filter((i) => !/arm|hand/.test(strongestBone(shirt, i).name));
+  const around = new Float32Array(torso.length * 3);
+  torso.forEach((i, k) => around.set([position.getX(i), position.getY(i), position.getZ(i)], k * 3));
+  const ofTrousers = trousers.geometry.getAttribute('position');
+  const bottom = usedPoints(trousers).reduce((top, i) => Math.max(top, ofTrousers.getY(i)), -Infinity) + VEST.bottom;
+  const armpit = bonePosition(body, body.skeleton.getBoneByName('upperarm_l')!).y;
+  let side = 0;
+  let front = -Infinity;
+  let back = Infinity;
+  for (let k = 0; k < torso.length; k++) {
+    const [x, y, z] = [around[k * 3]!, around[k * 3 + 1]!, around[k * 3 + 2]!];
+    if (y < bottom || y > armpit) continue;
+    side = Math.max(side, Math.abs(x));
+    front = Math.max(front, z);
+    back = Math.min(back, z);
+  }
+  // The shoulders' top, where the straps go over them (the shoulders' ends aside).
+  let shoulders = -Infinity;
+  for (let k = 0; k < torso.length; k++) if (Math.abs(around[k * 3]!) < side * 0.6) shoulders = Math.max(shoulders, around[k * 3 + 1]!);
+
+  const carrier = new THREE.Box3();
+  for (const name of VEST.carrier) carrier.union(new THREE.Box3().setFromObject(childNamed(vest, name, VEST.model)));
+  const across = (side + VEST.side) / Math.max(carrier.max.x, -carrier.min.x);
+  const tall = (shoulders + VEST.over - bottom) / (carrier.max.y - carrier.min.y);
+  const deep = (front + VEST.front - back + VEST.back) / (carrier.max.z - carrier.min.z);
+  vest.scale.set(across, tall, deep);
+  vest.position.set(0, bottom - carrier.min.y * tall, front + VEST.front - carrier.max.z * deep);
+  vest.updateMatrixWorld(true);
+
+  // The torso's skinning, read once: each point's four bones and their weights.
+  const skinIndex = shirt.geometry.getAttribute('skinIndex');
+  const skinWeight = shirt.geometry.getAttribute('skinWeight');
+  const torsoBones = new Uint16Array(torso.length * 4);
+  const torsoWeights = new Float32Array(torso.length * 4);
+  torso.forEach((i, k) => {
+    for (let c = 0; c < 4; c++) {
+      torsoBones[k * 4 + c] = skinIndex.getComponent(i, c);
+      torsoWeights[k * 4 + c] = skinWeight.getComponent(i, c);
+    }
+  });
+  const squared = new Float32Array(torso.length);
+  const bones = new Float32Array(body.skeleton.bones.length);
+  /** The four bones a point of the vest at (x, y, z) is skinned to and their weights, as the torso about it is. */
+  const skinning = new Map<string, number[]>();
+  const skinAt = (x: number, y: number, z: number) => {
+    const key = `${x},${y},${z}`;
+    const known = skinning.get(key);
+    if (known) return known;
+    let nearest = Infinity;
+    for (let k = 0; k < torso.length; k++) {
+      squared[k] = (around[k * 3]! - x) ** 2 + (around[k * 3 + 1]! - y) ** 2 + (around[k * 3 + 2]! - z) ** 2;
+      nearest = Math.min(nearest, squared[k]!);
+    }
+    // The torso's bones, each by how much the points about this one count on it.
+    nearest = Math.sqrt(nearest);
+    const reach = (nearest + VEST.blur * 3) ** 2;
+    bones.fill(0);
+    for (let k = 0; k < torso.length; k++) {
+      if (squared[k]! > reach) continue;
+      const counts = Math.exp(-(((Math.sqrt(squared[k]!) - nearest) / VEST.blur) ** 2));
+      for (let c = k * 4; c < k * 4 + 4; c++) {
+        const bone = torsoBones[c]!;
+        bones[bone] = bones[bone]! + counts * torsoWeights[c]!;
+      }
+    }
+    // Skinned to the four it counts most on.
+    const most = [...bones.keys()].sort((a, b) => bones[b]! - bones[a]!).slice(0, 4);
+    const total = most.reduce((sum, bone) => sum + bones[bone]!, 0);
+    const skin = [...most, ...most.map((bone) => bones[bone]! / total)];
+    skinning.set(key, skin);
+    return skin;
+  };
+  const parts: THREE.Mesh[] = [];
+  vest.traverse((node) => {
+    if (node instanceof THREE.Mesh) parts.push(node);
+  });
+  for (const part of parts) {
+    const geometry = part.geometry.clone().applyMatrix4(part.matrixWorld);
+    const placed = geometry.getAttribute('position');
+    const indices = new Uint16Array(placed.count * 4);
+    const weights = new Float32Array(placed.count * 4);
+    for (let i = 0; i < placed.count; i++) {
+      const skin = skinAt(placed.getX(i), placed.getY(i), placed.getZ(i));
+      indices.set(skin.slice(0, 4), i * 4);
+      weights.set(skin.slice(4), i * 4);
+    }
+    geometry.setAttribute('skinIndex', new THREE.BufferAttribute(indices, 4));
+    geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));
+    const worn = new THREE.SkinnedMesh(geometry, part.material);
+    worn.name = part.name;
+    worn.frustumCulled = false;
+    worn.bind(body.skeleton, body.bindMatrix);
+    parent.add(worn);
+  }
+}
+
+/** Puts a Pistol in the right hand of `figure` (`name` names it in errors), held so that aiming (`clips`) it points ahead. */
+function holdPistol(figure: THREE.Object3D, clips: Map<string, THREE.AnimationClip>, name: string) {
+  const part = (bone: string) => childNamed(figure, bone, name);
+  const hand = part(PISTOL_HAND.hand);
+  const pistol = createPistolModel();
+  holdInAimingPose(figure, hand, PISTOL_HAND.fingers.map(part), pistol.grip, clips.get(MOVES.aim)!).decompose(
+    pistol.object.position,
+    pistol.object.quaternion,
+    pistol.object.scale,
+  );
+  hand.add(pistol.object);
 }
 
 /**
@@ -595,6 +751,28 @@ const PEDESTRIANS: Cast<PedestrianSnapshot> = {
 };
 
 /**
+ * What a Police Officer (or one of the SWAT) does by their snapshot; whom a hit makes flinch, and whose shot recoil.
+ * They wear trousers, a man or a woman.
+ */
+const ON_DUTY: Pick<Cast<OfficerSnapshot>, 'cuts' | 'doing' | 'flinches' | 'fires'> = {
+  cuts: [
+    { sex: 'male', legs: 'trousers' },
+    { sex: 'female', legs: 'trousers' },
+  ],
+  doing: ({ state }) =>
+    state === 'down' ? 'down' : state === 'running' || state === 'returning' ? 'run' : state === 'aiming' ? 'aim' : 'stand',
+  flinches: (event) => (event.type === 'officer-hit' ? event.officer : undefined),
+  fires: (event) => (event.type === 'officer-shot' ? event.officer : undefined),
+};
+
+/** How one on duty looks: a man or a woman, in `uniform`, their hair one of `hair`'s for them. */
+const onDuty = (random: () => number, uniform: { shirt: string; trousers: string }, hair: Record<Sex, readonly (string | undefined)[]>): Look => {
+  const sex: Sex = random() < 0.5 ? 'male' : 'female';
+  const colours = { skin: pick(random, COLOURS.skins), hair: pick(random, COLOURS.hair), ...uniform };
+  return { sex, legs: 'trousers', hair: pick(random, hair[sex]), beard: false, colours };
+};
+
+/**
  * The Police Officers, kitted out from `cap` (the cap's model): the cap on the head, and the Pistol in the right hand,
  * held so that in the aiming pose it points the way they face.
  */
@@ -602,36 +780,30 @@ function officers(cap: THREE.Object3D): Cast<OfficerSnapshot> {
   return {
     name: 'A Police Officer model',
     salt: 4243,
-    cuts: [
-      { sex: 'male', legs: 'trousers' },
-      { sex: 'female', legs: 'trousers' },
-    ],
+    ...ON_DUTY,
     kit(figure, body, clips) {
-      putOnCap(cap.clone(), body, body.skeleton.getBoneByName('Head')!);
-      const part = (name: string) => childNamed(figure, name, 'A Police Officer model');
-      const hand = part(PISTOL_HAND.hand);
-      const pistol = createPistolModel();
-      holdInAimingPose(figure, hand, PISTOL_HAND.fingers.map(part), pistol.grip, clips.get(MOVES.aim)!).decompose(
-        pistol.object.position,
-        pistol.object.quaternion,
-        pistol.object.scale,
-      );
-      hand.add(pistol.object);
+      putOnHead(cap.clone(), body, body.skeleton.getBoneByName('Head')!, CAP);
+      holdPistol(figure, clips, 'A Police Officer model');
     },
-    look(random) {
-      const sex: Sex = random() < 0.5 ? 'male' : 'female';
-      const colours = {
-        skin: pick(random, COLOURS.skins),
-        hair: pick(random, COLOURS.hair),
-        shirt: PALETTE.policeOfficer.shirt,
-        trousers: PALETTE.policeOfficer.trousers,
-      };
-      return { sex, legs: 'trousers', hair: pick(random, OFFICER_HAIR[sex]), beard: false, colours };
+    look: (random) => onDuty(random, PALETTE.policeOfficer, OFFICER_HAIR),
+  };
+}
+
+/**
+ * The SWAT, kitted out from `helmet` and `vest` (their models): the helmet on the head, the vest over the uniform's
+ * shirt, and the Pistol in the right hand, as the Police Officers hold theirs.
+ */
+function swat(helmet: THREE.Object3D, vest: THREE.Object3D): Cast<OfficerSnapshot> {
+  return {
+    name: 'A SWAT model',
+    salt: 6173,
+    ...ON_DUTY,
+    kit(figure, body, clips) {
+      putOnHead(helmet.clone(), body, body.skeleton.getBoneByName('Head')!, HELMET);
+      putOnVest(vest.clone(), body);
+      holdPistol(figure, clips, 'A SWAT model');
     },
-    doing: ({ state }) =>
-      state === 'down' ? 'down' : state === 'running' || state === 'returning' ? 'run' : state === 'aiming' ? 'aim' : 'stand',
-    flinches: (event) => (event.type === 'officer-hit' ? event.officer : undefined),
-    fires: (event) => (event.type === 'officer-shot' ? event.officer : undefined),
+    look: (random) => onDuty(random, PALETTE.swat, SWAT_HAIR),
   };
 }
 
@@ -650,4 +822,12 @@ export function createPedestrianModels(models: Record<Sex, GLTF>, moves: GLTF) {
  */
 export function createOfficerModels(models: Record<Sex, GLTF>, moves: GLTF, cap: GLTF) {
   return createCrowd(models, moves, officers(childNamed(cap.scene, CAP.model, 'police-cap.glb')));
+}
+
+/**
+ * The SWAT as the snapshot has them: the Police Officers' bodies in a dark uniform, the helmet and the vest (out of
+ * `gear`, their models), a Pistol in hand; running, standing, or aiming at the Player and firing as the game says.
+ */
+export function createSwatModels(models: Record<Sex, GLTF>, moves: GLTF, gear: GLTF) {
+  return createCrowd(models, moves, swat(childNamed(gear.scene, HELMET.model, 'swat-gear.glb'), childNamed(gear.scene, VEST.model, 'swat-gear.glb')));
 }

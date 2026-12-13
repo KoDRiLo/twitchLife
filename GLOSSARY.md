@@ -314,7 +314,7 @@ Harm the Player does to a Pedestrian, a Police Officer, SWAT or a Soldier: a hit
 _Avoid_: Offence, violation
 
 **Pursuit**:
-The police cars that hunt the Player while they are wanted, Beacons on and Sirens sounding: one at one star, two at two, three at three, four from four. They come from out of the Player's sight, drive the roads the shortest way to them and, near them or at the road nearest them, straight at them over sidewalk, grass or square, if nothing is in the way; otherwise they wait on the road. At one star they stop beside the Player; from two they ram the Vehicle the Player drives; the Player on foot they never run over. While any of them sees the Player, their Wanted Level does not fall away; once it is cleared, they switch their Beacons off and drive away. Nothing the Player does harms them, and the Player cannot take one.
+The police cars that hunt the Player while they are wanted, Beacons on and Sirens sounding: one at one star, two at two, three at three, four from four, and from four the SWAT's van with them. They come from out of the Player's sight, drive the roads the shortest way to them and, near them or at the road nearest them, straight at them over sidewalk, grass or square, if nothing is in the way; otherwise they wait on the road. At one star they stop beside the Player; from two they ram the Vehicle the Player drives; the Player on foot they never run over. While any of them sees the Player, their Wanted Level does not fall away; once it is cleared, they switch their Beacons off and drive away. Nothing the Player does harms them, and the Player cannot take one.
 _Avoid_: Chase, cops, police AI
 
 **Busted**:
@@ -330,7 +330,7 @@ One of the police on foot, with a Pistol: two get out of each police car that st
 _Avoid_: Cop, policeman, enemy
 
 **SWAT**:
-Police Officers in armour, from four stars: they come in a van, get out and shoot harder.
+Police Officers in armour, a black helmet and vest, from four stars: a SWAT van hunts the Player along with the Pursuit's police cars, though it never rams, and stops a little short of them to let out its four by its back doors, each but once. Wherever they see the Player within 40 m they shoot, once a second and straighter than other Police Officers, a hit taking as much; their armour takes half the Damage of the Player's blows and bullets, but Ramming knocks one down all the same. Once all four are down the van drives off for good, and the next comes no sooner than half a minute after; so too after one was left far behind. Nothing the Player does breaks the van.
 _Avoid_: Special forces, riot police
 
 **Soldier**:

@@ -46,9 +46,9 @@ export type { HornTone, SirenTone } from './vehicleTypes';
 export { FLEEING as PEDESTRIAN_FLEEING, PEDESTRIAN_SHAPE, WALKING as PEDESTRIAN_WALKING, type PedestrianSnapshot, type PedestrianState } from './pedestrians';
 export { RAGDOLL_PARTS, type RagdollPart, type RagdollPose } from './ragdoll';
 export { CRIME_POINTS, TOP_WANTED_LEVEL, WANTED, wantedLevelOf, type WantedLevelCause } from './wanted';
-export { POLICE, RAMMING_FROM, type PoliceCarSnapshot } from './police';
+export { POLICE, RAMMING_FROM, SWAT_VAN, type PoliceCarSnapshot } from './police';
 export { BUSTED } from './busted';
-export { OFFICER_PISTOL, OFFICERS, officerAccuracy, type OfficerSnapshot, type OfficerState } from './officers';
+export { OFFICER_PISTOL, OFFICERS, officerAccuracy, SWAT, SWAT_PISTOL, swatAccuracy, type OfficerSnapshot, type OfficerState } from './officers';
 
 const PLAYER_MAX_HEALTH = 100;
 /** Where the Player's chest is (m over their feet, or over their seat in a Vehicle): where a bullet strikes them. */
@@ -457,11 +457,11 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
       const people = [...(seat.seated() ? [] : [player.feet()]), ...passersBy, ...officers.feet()];
       traffic.step(onlooker, timeOfDay.minutes, { vehicles: [...vehicles.map(({ body }) => body), ...police.bodies(), ...roadblock.bodies()], people }, tick + 1, emit);
       // The police go after the Player, as many as their Wanted Level calls for: the cars, and out of them the officers;
-      // from three stars a Roadblock stands on the road ahead of them.
+      // from three stars a Roadblock stands on the road ahead of them; from four a SWAT van comes too, with its SWAT.
       const atTheWheelOf = seat.seated() ? seat.vehicle?.body : undefined;
       const quarry = { position: onlooker.feet, ...(atTheWheelOf && { vehicle: atTheWheelOf }), ...(!seat.seated() && { collider: player.collider }) };
       const others = [...vehicles.map(({ body }) => body), ...traffic.bodies()];
-      police.step(wanted.level(), quarry, onlooker, { vehicles: [...others, ...roadblock.bodies()], people }, officers.waiting);
+      police.step(wanted.level(), quarry, onlooker, { vehicles: [...others, ...roadblock.bodies()], people }, officers.waiting, officers.spent);
       roadblock.step(
         wanted.level(),
         onlooker.feet,

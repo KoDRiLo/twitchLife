@@ -9,7 +9,7 @@ import type { Vec3 } from './geometry';
 import type { Look } from './model';
 import { STEP_SECONDS } from './model';
 import { outOfSight, type Onlooker } from './pedestrians';
-import { createPolice, POLICE, type Quarry } from './police';
+import { createPolice, POLICE, SWAT_VAN, type PursuitKind, type Quarry } from './police';
 import { nearestLane, pointAlong, type RoadGraph } from './roads';
 import { hold, startingIn } from './testing';
 import { createVehicleBody, type VehicleBody } from './vehicle';
@@ -136,12 +136,12 @@ describe('Police', () => {
     expect(cars().filter((car) => ground(car.position, onlooker.feet) < 10).length).toBeGreaterThanOrEqual(2);
   });
 
-  it('as many hunt the Player as their Wanted Level calls for, each coming from out of sight, and those too many leave', () => {
+  it('as many hunt the Player as their Wanted Level calls for (from four stars a SWAT van too), each coming from out of sight, and those too many leave', () => {
     const { world, police, run, cars } = setUp();
     const onlooker = onlookerAt(nearestLane(police.graph, MIDTOWN)!.point);
     const quarry: Quarry = { position: onlooker.feet };
     const known = new Set<number>();
-    const hunting = () => cars().filter((car) => car.beacons).length;
+    const hunting = (kind: PursuitKind = 'police') => cars().filter((car) => car.beacons && car.kind === kind).length;
     for (const level of [1, 2, 3, 4, 5, 6, 2]) {
       let most = 0;
       run(level, quarry, onlooker, 6, {
@@ -157,6 +157,7 @@ describe('Police', () => {
       });
       expect(most).toBe(POLICE.cars[level]);
       expect(hunting()).toBe(POLICE.cars[level]);
+      expect(hunting('swat-van')).toBe(level >= SWAT_VAN.from ? SWAT_VAN.vans : 0);
     }
   });
 

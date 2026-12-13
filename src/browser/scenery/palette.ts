@@ -59,6 +59,8 @@ export const PALETTE = {
   },
   /** The Police Officers' uniform: a dark blue shirt and darker trousers (their cap is its own model). */
   policeOfficer: { shirt: '#2b4a86', trousers: '#172038' },
+  /** The SWAT's uniform: a dark grey shirt and near-black trousers, under their black vest and helmet (their own model). */
+  swat: { shirt: '#3a404a', trousers: '#22262d' },
   /** Target Dummies: a sandbag body on a post, with a neon target. */
   dummy: { body: '#d9b98a', post: '#3a2a3a', target: '#ff2e88' },
   /** Breakable Props. */

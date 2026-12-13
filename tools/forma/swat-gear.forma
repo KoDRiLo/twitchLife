@@ -1,0 +1,74 @@
+# The SWAT's gear (src/browser/pedestrianModels.ts), in the look of a PS1/PS2 game: few polygons, flat shading, flat
+# blocks of colour. Metres, Z-up (the GLB comes out Y-up), the front towards -y.
+#
+# Their helmet, the group "swat-helmet": a black ballistic helmet, its rim at z = 0 at the sides and back and higher over
+# the brow, centred on x and y; its smoked visor raised, on a pivot at each side; a rail along each side. The game fits
+# its shell (helmet_shell) round the head, as the Police Officers' cap.
+#
+# Their vest, the group "swat-vest": a black plate carrier, made on the male body (in its bind pose, standing at the
+# origin) over its T-shirt: a plate in front and one behind, each a little off the shirt and leaning in with the chest,
+# the cummerbund round the flanks between them, padded straps over the shoulders; three magazine pouches across the
+# belly, webbing over the chest, «ПОЛІЦІЯ» in white across the chest and «СПЕЦЗАГІН» across the back, a drag handle at
+# the top of the back. The game stretches its plates and carrier (vest_plates, vest_carrier) over each body's shirt and
+# skins the vest to the body.
+
+BLACK = (0.022, 0.025, 0.029)
+WHITE = (0.92, 0.92, 0.9)
+
+# The helmet's shell: a dome 0.27 across and 0.30 long, 0.166 high; in front the rim rises to 0.055 over the brow.
+_dome = revolve([(0, 0), (0.135, 0), (0.137, 0.028), (0.134, 0.062), (0.125, 0.095), (0.108, 0.124), (0.082, 0.147), (0.048, 0.161), (0, 0.166)], segs=20) | scale(1, 1.12, 1)
+_brow = box(0.4, 0.4, 0.2) | move(0, -0.2, -0.1) | rot(-20, 0, 0)
+helmet_shell = _dome | cut(_brow) | flat() | mat("helmet", color=BLACK, roughness=0.45)
+
+# The visor, raised: smoked plastic lying over the front of the dome, a shell a little off it, from 15 to 50 degrees up
+# from its pivots (seen from the side), so narrowing to them at the sides.
+PIVOT_Y = -0.012
+PIVOT_Z = 0.062
+_over = _dome | move(0, 0, -PIVOT_Z) | scale(1.075, 1.075, 1.075) | move(0, 0, PIVOT_Z)
+_under = _dome | move(0, 0, -PIVOT_Z) | scale(1.045, 1.045, 1.045) | move(0, 0, PIVOT_Z)
+_raised = extrude2d([(PIVOT_Y, PIVOT_Z), (PIVOT_Y - 0.3 * cos(15 * pi / 180), PIVOT_Z + 0.3 * sin(15 * pi / 180)), (PIVOT_Y - 0.3 * cos(50 * pi / 180), PIVOT_Z + 0.3 * sin(50 * pi / 180))], -0.2, 0.2) | rot(90, 0, 90)
+helmet_visor = _over | cut(_under) | intersect(_raised) | flat() | mat("visor", color=(0.05, 0.06, 0.07), alpha=0.6, metallic=0.4, roughness=0.15)
+
+# The visor's pivots at the sides, and a rail along each side under them.
+_pivot = cyl(0.018, 0.014, axis=x, segs=8) | move(0.145, PIVOT_Y, PIVOT_Z)
+_rail = box(0.012, 0.11, 0.018) | move(0.137, 0.03, 0.032)
+helmet_fittings = _pivot | add(_rail) | add(_pivot | mirror(x)) | add(_rail | mirror(x)) | flat() | mat("helmet-fittings", color=(0.06, 0.065, 0.07), metallic=0.5, roughness=0.5)
+
+swat_helmet = group("swat-helmet", ["helmet_shell", "helmet_visor", "helmet_fittings"])
+
+# The plates: in front, 0.31 wide and 2.4 cm thick from 1.04 to 1.40 m up, leaning in 1.5 cm towards its top with the
+# chest; behind, 0.33 wide up to 1.47 m, leaning in 1 cm; their top corners cut off (the front's for the arms). They are
+# cut into small triangles (a bend of nothing) so that, skinned to the body, they bend with it as what lies on them
+# does; a part of their own, as a union with the carrier's straps would join those triangles into big ones again.
+_front = extrude2d([(-0.189, 1.04), (-0.165, 1.04), (-0.150, 1.40), (-0.174, 1.40)], -0.155, 0.155) | rot(90, 0, 90)
+_front_corner = box(0.12, 0.4, 0.12) | rot(0, 45, 0) | move(0.155, 0, 1.40)
+_front_plate = _front | cut(_front_corner) | cut(_front_corner | mirror(x))
+_back = extrude2d([(0.194, 1.04), (0.218, 1.04), (0.208, 1.47), (0.184, 1.47)], -0.165, 0.165) | rot(90, 0, 90)
+_back_corner = box(0.07, 0.4, 0.07) | rot(0, 45, 0) | move(0.165, 0, 1.47)
+_back_plate = _back | cut(_back_corner) | cut(_back_corner | mirror(x))
+vest_plates = _front_plate | add(_back_plate) | deform("bend", axis=z, angle=0, subdivs=2) | flat() | mat("vest", color=BLACK, roughness=0.85)
+
+# The cummerbund round each flank, 1.4 cm thick, from under the front plate to under the back plate, 1.04 to 1.24 m up.
+_cummerbund = extrude2d([(0.1300,-0.1600),(0.1600,-0.1380),(0.1830,-0.1080),(0.2000,-0.0700),(0.2120,-0.0300),(0.2200,0.0100),(0.2280,0.0500),(0.2330,0.0850),(0.2320,0.1180),(0.2220,0.1480),(0.2020,0.1720),(0.1720,0.1880),(0.1400,0.1940),(0.1426,0.2078),(0.1767,0.2012),(0.2107,0.1829),(0.2342,0.1548),(0.2458,0.1204),(0.2470,0.0842),(0.2418,0.0476),(0.2337,0.0073),(0.2256,-0.0334),(0.2131,-0.0749),(0.1951,-0.1151),(0.1698,-0.1480),(0.1383,-0.1713)], 1.04, 1.24)
+
+# A padded strap over each shoulder, 7 cm wide, from behind the front plate's top to behind the back plate's.
+_strap = extrude2d([(-0.1500,1.3800),(-0.1180,1.4300),(-0.0920,1.4700),(-0.0640,1.5100),(-0.0340,1.5450),(0.0050,1.5750),(0.0500,1.5920),(0.0950,1.5830),(0.1300,1.5620),(0.1580,1.5300),(0.1780,1.4920),(0.1900,1.4520),(0.1960,1.4200),(0.2098,1.4226),(0.2036,1.4554),(0.1910,1.4973),(0.1695,1.5379),(0.1390,1.5727),(0.0999,1.5961),(0.0488,1.6059),(-0.0018,1.5872),(-0.0436,1.5552),(-0.0751,1.5186),(-0.1036,1.4778),(-0.1298,1.4376),(-0.1618,1.3875)], 0.065, 0.135) | rot(90, 0, 90)
+
+vest_carrier = _cummerbund | add(_cummerbund | mirror(x)) | add(_strap) | add(_strap | mirror(x)) | flat() | mat("vest", color=BLACK, roughness=0.85)
+
+# Three magazine pouches across the belly, each under a flap; a radio pouch on each side of the cummerbund.
+_pouch = box(0.062, 0.042, 0.105) | move(0, -0.207, 1.135) | add(box(0.068, 0.047, 0.02) | move(0, -0.209, 1.193))
+_radio = box(0.03, 0.06, 0.1) | move(0.256, 0.03, 1.14) | add(cyl(0.004, 0.11, segs=6) | move(0.258, 0.045, 1.24))
+vest_pouches = _pouch | move(-0.072, 0, 0) | add(_pouch) | add(_pouch | move(0.072, 0, 0)) | add(_radio) | add(_radio | mirror(x)) | flat() | mat("vest-pouch", color=(0.03, 0.034, 0.038), roughness=0.9)
+
+# Webbing across the chest, rows of straps a little proud of the plate (its face leans in, as it does), and the drag
+# handle at the top of the back.
+_row = box(0.25, 0.006, 0.013)
+vest_webbing = _row | move(0, -0.182, 1.225) | add(_row | move(0, -0.181, 1.255)) | add(_row | move(0, -0.180, 1.285)) | add(box(0.08, 0.02, 0.016) | move(0, 0.214, 1.452)) | flat() | mat("vest-webbing", color=(0.008, 0.009, 0.011), roughness=0.9)
+
+# «ПОЛІЦІЯ» across the chest over the webbing, read from the front; «СПЕЦЗАГІН» across the back, read from behind.
+_chest_word = box(0.0065,0.0320,0.004,at=(-0.0752,0.0000,0.0020)) | add(box(0.0065,0.0320,0.004,at=(-0.0607,0.0000,0.0020))) | add(box(0.0210,0.0065,0.004,at=(-0.0680,0.0128,0.0020))) | add(box(0.0065,0.0320,0.004,at=(-0.0478,0.0000,0.0020))) | add(box(0.0065,0.0320,0.004,at=(-0.0333,0.0000,0.0020))) | add(box(0.0210,0.0065,0.004,at=(-0.0405,0.0128,0.0020))) | add(box(0.0210,0.0065,0.004,at=(-0.0405,-0.0128,0.0020))) | add(box(0.0065,0.0320,0.004,at=(-0.0057,0.0000,0.0020))) | add(box(0.0147,0.0065,0.004,at=(-0.0098,0.0128,0.0020))) | add(box(0.0065,0.0255,0.004,at=(-0.0140,0.0032,0.0020))) | add(box(0.0128,0.0065,0.004,at=(-0.0171,-0.0128,0.0020))) | add(box(0.0065,0.0320,0.004,at=(0.0073,0.0000,0.0020))) | add(box(0.0065,0.0320,0.004,at=(0.0203,0.0000,0.0020))) | add(box(0.0065,0.0320,0.004,at=(0.0348,0.0000,0.0020))) | add(box(0.0210,0.0065,0.004,at=(0.0275,-0.0128,0.0020))) | add(box(0.0065,0.0074,0.004,at=(0.0367,-0.0197,0.0020))) | add(box(0.0065,0.0320,0.004,at=(0.0478,0.0000,0.0020))) | add(box(0.0065,0.0320,0.004,at=(0.0752,0.0000,0.0020))) | add(box(0.0210,0.0065,0.004,at=(0.0680,0.0128,0.0020))) | add(box(0.0210,0.0065,0.004,at=(0.0680,0.0000,0.0020))) | add(box(0.0065,0.0192,0.004,at=(0.0608,0.0064,0.0020))) | add(box(0.0178,0.0065,0.004) | rot(0,0,-124.48) | move(0.0655,-0.0086,0.0020))
+_back_word = box(0.0085,0.0460,0.004,at=(-0.1380,0.0000,0.0020)) | add(box(0.0270,0.0085,0.004,at=(-0.1288,0.0187,0.0020))) | add(box(0.0270,0.0085,0.004,at=(-0.1288,-0.0187,0.0020))) | add(box(0.0085,0.0460,0.004,at=(-0.1035,0.0000,0.0020))) | add(box(0.0085,0.0460,0.004,at=(-0.0850,0.0000,0.0020))) | add(box(0.0270,0.0085,0.004,at=(-0.0943,0.0187,0.0020))) | add(box(0.0085,0.0460,0.004,at=(-0.0690,0.0000,0.0020))) | add(box(0.0270,0.0085,0.004,at=(-0.0598,0.0187,0.0020))) | add(box(0.0270,0.0085,0.004,at=(-0.0598,-0.0187,0.0020))) | add(box(0.0229,0.0085,0.004,at=(-0.0618,0.0000,0.0020))) | add(box(0.0085,0.0460,0.004,at=(-0.0345,0.0000,0.0020))) | add(box(0.0085,0.0460,0.004,at=(-0.0160,0.0000,0.0020))) | add(box(0.0270,0.0085,0.004,at=(-0.0253,-0.0187,0.0020))) | add(box(0.0085,0.0106,0.004,at=(-0.0135,-0.0283,0.0020))) | add(box(0.0270,0.0085,0.004,at=(0.0093,0.0187,0.0020))) | add(box(0.0270,0.0085,0.004,at=(0.0093,-0.0187,0.0020))) | add(box(0.0085,0.0460,0.004,at=(0.0185,0.0000,0.0020))) | add(box(0.0189,0.0085,0.004,at=(0.0133,0.0000,0.0020))) | add(box(0.0085,0.0460,0.004,at=(0.0345,0.0000,0.0020))) | add(box(0.0085,0.0460,0.004,at=(0.0530,0.0000,0.0020))) | add(box(0.0270,0.0085,0.004,at=(0.0437,0.0187,0.0020))) | add(box(0.0270,0.0085,0.004,at=(0.0437,0.0006,0.0020))) | add(box(0.0085,0.0460,0.004,at=(0.0690,0.0000,0.0020))) | add(box(0.0270,0.0085,0.004,at=(0.0783,0.0187,0.0020))) | add(box(0.0085,0.0460,0.004,at=(0.1035,0.0000,0.0020))) | add(box(0.0085,0.0460,0.004,at=(0.1195,0.0000,0.0020))) | add(box(0.0085,0.0460,0.004,at=(0.1380,0.0000,0.0020))) | add(box(0.0270,0.0085,0.004,at=(0.1288,0.0000,0.0020)))
+vest_lettering = _chest_word | rot(90, 0, 0) | move(0, -0.1785, 1.326) | add(_back_word | rot(90, 0, 0) | rot(0, 0, 180) | move(0, 0.2110, 1.385)) | flat() | mat("vest-lettering", color=WHITE, roughness=0.6)
+
+swat_vest = group("swat-vest", ["vest_plates", "vest_carrier", "vest_pouches", "vest_webbing", "vest_lettering"])

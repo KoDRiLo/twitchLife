@@ -10,6 +10,7 @@ import {
   type GameEvent,
   type GameSnapshot,
   type Look,
+  type OfficerSnapshot,
   type PoliceCarSnapshot,
   type TrafficSnapshot,
 } from '../game/game';
@@ -21,7 +22,7 @@ import { setHeadlights, type Headlight } from './headlights';
 import { createPlayerModel } from './playerModel';
 import type { Assets } from './assets';
 import { createDummyModels } from './dummyModels';
-import { createOfficerModels, createPedestrianModels } from './pedestrianModels';
+import { createOfficerModels, createPedestrianModels, createSwatModels } from './pedestrianModels';
 import { createPropModels } from './propModels';
 import { createEffects } from './effects';
 import { createShotEffects } from './shotEffects';
@@ -246,7 +247,8 @@ export function createRenderer(
 
   const pedestrians = createPedestrianModels({ male: assets.pedestrianMale, female: assets.pedestrianFemale }, assets.playerMoves);
   const officers = createOfficerModels({ male: assets.pedestrianMale, female: assets.pedestrianFemale }, assets.playerMoves, assets.policeCap);
-  scene.add(pedestrians.object, officers.object);
+  const swat = createSwatModels({ male: assets.pedestrianMale, female: assets.pedestrianFemale }, assets.playerMoves, assets.swatGear);
+  scene.add(pedestrians.object, officers.object, swat.object);
 
   const dummies = createDummyModels(initial.dummies);
   const props = createPropModels(initial.props);
@@ -323,6 +325,7 @@ export function createRenderer(
       dummies.handle(events);
       pedestrians.handle(events);
       officers.handle(events);
+      swat.handle(events);
       props.handle(events);
       for (const event of events) {
         if (event.type === 'street-lamp-knocked-down') {
@@ -346,7 +349,11 @@ export function createRenderer(
       lastFrame = now;
       dummies.update(current.dummies, seconds);
       pedestrians.update(previous.pedestrians, current.pedestrians, alpha, seconds);
-      officers.update(previous.officers, current.officers, alpha, seconds);
+      // The Police Officers in uniform and the SWAT in armour, each drawn as they look.
+      const inUniform = (officer: OfficerSnapshot) => !officer.swat;
+      const inArmour = (officer: OfficerSnapshot) => officer.swat;
+      officers.update(previous.officers.filter(inUniform), current.officers.filter(inUniform), alpha, seconds);
+      swat.update(previous.officers.filter(inArmour), current.officers.filter(inArmour), alpha, seconds);
       props.update(current.props, seconds);
       pickups.update(current.pickups, seconds);
       garageDoors.update(current.garageDoors);

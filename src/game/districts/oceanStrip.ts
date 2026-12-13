@@ -112,6 +112,7 @@ export const oceanStrip: DistrictDefinition = {
     { name: 'mall-ambulance', kind: 'vehicle-parking', vehicle: 'ambulance', facing: 'south', at: { col: 9.5, row: 14.67 } },
     { name: 'mall-firetruck', kind: 'vehicle-parking', vehicle: 'firetruck', facing: 'south', at: { col: 10, row: 14.67 } },
     { name: 'mall-garbage-truck', kind: 'vehicle-parking', vehicle: 'garbage-truck', facing: 'south', at: { col: 10.5, row: 14.67 } },
+    { name: 'mall-swat-van', kind: 'vehicle-parking', vehicle: 'swat-van', facing: 'north', at: { col: 4.5, row: 23.33 } },
     { name: 'mall-kart-oobi', kind: 'vehicle-parking', vehicle: 'kart-oobi', facing: 'north', at: { col: 5, row: 23.33 } },
     { name: 'mall-kart-oodi', kind: 'vehicle-parking', vehicle: 'kart-oodi', facing: 'north', at: { col: 5.5, row: 23.33 } },
     { name: 'mall-kart-ooli', kind: 'vehicle-parking', vehicle: 'kart-ooli', facing: 'north', at: { col: 6, row: 23.33 } },
