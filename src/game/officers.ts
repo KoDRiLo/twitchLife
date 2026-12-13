@@ -30,10 +30,10 @@ import type { VehicleBody } from './vehicle';
 /**
  * Police Officers on foot (m, m/s): two get out of a police car of the Pursuit standing still (slower than `still`)
  * within `getOut` of the Player, never more than `perCar` of one car's at a time (those lying knocked down too), nor
- * `most` in all. They run at a Fleeing Pedestrian's `speed` up to `arrest` from the Player (or the Vehicle they are in),
- * and see them within `sight`. Once the Player is further than `back` from them (or no longer wanted, or their car
- * leaves), they run back to their car and get in, `door` from its door; or, out of the Player's sight, they are gone at
- * once.
+ * `most` in all; one of each car of a Roadblock stands guard at its post, at the Roadblock's end, and holds it. They run
+ * at a Fleeing Pedestrian's `speed` up to `arrest` from the Player (or the Vehicle they are in), and see them within
+ * `sight`. Once the Player is further than `back` from them (or no longer wanted, or their car leaves), they run back
+ * to their car and get in, `door` from its door; or, out of the Player's sight, they are gone at once.
  */
 export const OFFICERS = { getOut: 25, perCar: 2, most: 8, still: 1, speed: FLEEING.speed, arrest: 1.2, sight: 60, back: 60, door: 0.9 };
 
@@ -71,12 +71,20 @@ export interface OfficerSnapshot {
   ragdoll?: RagdollPose;
 }
 
-/** A police car of the Pursuit, as its Police Officers know it. */
+/** Where a Police Officer stands guard (their feet), facing the way `facing` says (rad; 0 faces -Z). */
+export interface Post {
+  at: Vec3;
+  facing: number;
+}
+
+/** A police car of the Pursuit or of a Roadblock, as its Police Officers know it. */
 export interface PatrolCar {
   id: number;
   body: VehicleBody;
   /** It no longer hunts the Player: its officers get back in. */
   leaving: boolean;
+  /** A Roadblock's car: its one officer stands guard at `post` from when it appears, and holds it; none gets out of it. */
+  post?: Post;
 }
 
 /** The Player as the Police Officers hunt them: also their chest (where a hit strikes) and whether they go fast. */
@@ -113,6 +121,8 @@ interface Officer {
   /** The police car they came out of, and where by it they got out (and get back in), from its middle. */
   car: number;
   exit: Vec3;
+  /** At a Roadblock: where they stand guard. */
+  post?: Post;
   body: RAPIER.RigidBody;
   collider: RAPIER.Collider;
   facing: number;
@@ -178,6 +188,46 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
     return hit ? point.y - hit.timeOfImpact : undefined;
   };
 
+  /**
+   * An officer of `car` comes to stand on the ground under `at` (within `drop` below it), facing `facing`, if there is
+   * room for them there; they get back in at `exit` (from the car's middle). Whether they could.
+   */
+  const standAt = (car: PatrolCar, at: Vec3, drop: number, exit: Vec3, facing: number, post?: Post) => {
+    const ground = groundUnder(at, drop);
+    if (ground === undefined) return false;
+    const feet = { x: at.x, y: ground, z: at.z };
+    const centre = { x: feet.x, y: feet.y + PEDESTRIAN_SHAPE.feetToCentre + 0.05, z: feet.z };
+    if (world.intersectionWithShape(centre, { x: 0, y: 0, z: 0, w: 1 }, shape, undefined, PAST_LIMBS)) return false;
+    // Clear of the others too (one out this step is not in the world's queries yet).
+    if (officers.some((other) => up(other) && groundDistance(feetOf(other), feet) < PEDESTRIAN_SHAPE.radius * 2 + 0.2)) return false;
+    const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(centre.x, centre.y, centre.z));
+    const collider = world.createCollider(
+      RAPIER.ColliderDesc.capsule(PEDESTRIAN_SHAPE.halfHeight, PEDESTRIAN_SHAPE.radius).setCollisionGroups(WALKER_GROUPS),
+      body,
+    );
+    officers.push({
+      id: nextId++,
+      car: car.id,
+      exit,
+      ...(post && { post }),
+      body,
+      collider,
+      facing,
+      fall: 0,
+      grounded: false,
+      speed: 0,
+      health: PEDESTRIAN_HEALTH,
+      reeling: 0,
+      shove: { x: 0, z: 0 },
+      doing: post ? 'standing' : 'running',
+      seeing: 0,
+      cooldown: 0,
+      heldUp: 0,
+      detour: { side: 1, left: 0 },
+    });
+    return true;
+  };
+
   /** An officer gets out of `car` by the door on `side` (or, shut that way, the other door, or behind it), facing `towards`. */
   const getOut = (car: PatrolCar, side: number, towards: Vec3) => {
     const { halfWidth, halfLength } = car.body.type;
@@ -186,43 +236,22 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
       { x: -side * (halfWidth + DOOR.out), y: 0, z: -DOOR.ahead },
       { x: 0, y: 0, z: halfLength + DOOR.out },
     ];
-    for (const spot of spots) {
+    return spots.some((spot) => {
       const door = car.body.toWorld(spot);
-      const ground = groundUnder(door, DOOR.drop);
-      if (ground === undefined) continue;
-      const feet = { x: door.x, y: ground, z: door.z };
-      const centre = { x: feet.x, y: feet.y + PEDESTRIAN_SHAPE.feetToCentre + 0.05, z: feet.z };
-      if (world.intersectionWithShape(centre, { x: 0, y: 0, z: 0, w: 1 }, shape, undefined, PAST_LIMBS)) continue;
-      // Clear of the others too (one out this step is not in the world's queries yet).
-      if (officers.some((other) => up(other) && groundDistance(feetOf(other), feet) < PEDESTRIAN_SHAPE.radius * 2 + 0.2)) continue;
-      const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(centre.x, centre.y, centre.z));
-      const collider = world.createCollider(
-        RAPIER.ColliderDesc.capsule(PEDESTRIAN_SHAPE.halfHeight, PEDESTRIAN_SHAPE.radius).setCollisionGroups(WALKER_GROUPS),
-        body,
-      );
-      officers.push({
-        id: nextId++,
-        car: car.id,
-        exit: spot,
-        body,
-        collider,
-        facing: Math.atan2(-(towards.x - feet.x), -(towards.z - feet.z)),
-        fall: 0,
-        grounded: false,
-        speed: 0,
-        health: PEDESTRIAN_HEALTH,
-        reeling: 0,
-        shove: { x: 0, z: 0 },
-        doing: 'running',
-        seeing: 0,
-        cooldown: 0,
-        heldUp: 0,
-        detour: { side: 1, left: 0 },
-      });
-      return true;
-    }
-    return false;
+      return standAt(car, door, DOOR.drop, spot, Math.atan2(-(towards.x - door.x), -(towards.z - door.z)));
+    });
   };
+
+  /** `car`'s officer takes up their `post` at a Roadblock; they get back in by the door on the side of the car they stand. */
+  const takeUp = (car: PatrolCar, post: Post) => {
+    const middle = car.body.toWorld({ x: 0, y: 0, z: 0 });
+    const right = car.body.toWorld({ x: 1, y: 0, z: 0 });
+    const side = (post.at.x - middle.x) * (right.x - middle.x) + (post.at.z - middle.z) * (right.z - middle.z) >= 0 ? 1 : -1;
+    const exit = { x: side * (car.body.type.halfWidth + DOOR.out), y: 0, z: -DOOR.ahead };
+    return standAt(car, { ...post.at, y: post.at.y + 1 }, DOOR.drop, exit, post.facing, post);
+  };
+  /** The Roadblocks' cars whose officer has been put at their post (or had no room for it). */
+  const manned = new Set<number>();
 
   const go = (officer: Officer) => {
     officer.ragdoll?.remove();
@@ -427,6 +456,10 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
     /** Where the feet of those up and about are: others keep out of their way. */
     feet: () => officers.filter(up).map(feetOf),
 
+    /** Whether all of `car`'s officers up and about are out of the Player's sight (`onlooker`'s). */
+    crewUnseen: (car: number, onlooker: Onlooker) =>
+      officers.every((officer) => officer.car !== car || !up(officer) || outOfSight(world, feetOf(officer), onlooker, EYE_HEIGHT, officer.body)),
+
     /**
      * One step, before the world's, at Wanted Level `level`: those lying long enough (or out of the Player's sight) go;
      * out of each of the `cars` standing still near the Player get up to two; each runs at the Player (`suspect`) and,
@@ -452,8 +485,16 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
         if (officer.down! >= HIT.lies || forgotten) go(officer);
       }
 
+      const byCar = new Map(cars.map((car) => [car.id, car]));
+      for (const id of manned) if (!byCar.has(id)) manned.delete(id);
       if (level > 0) {
         for (const car of cars) {
+          // A Roadblock's officer is at their post from when it appears.
+          if (car.post) {
+            if (!manned.has(car.id) && !car.leaving && officers.length < OFFICERS.most) takeUp(car, car.post);
+            manned.add(car.id);
+            continue;
+          }
           if (car.leaving || car.body.flipped() || Math.abs(car.body.speed()) >= OFFICERS.still) continue;
           if (groundDistance(car.body.position(), suspect.position) > OFFICERS.getOut) continue;
           let crew = officers.filter((officer) => officer.car === car.id).length;
@@ -461,7 +502,6 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
         }
       }
 
-      const byCar = new Map(cars.map((car) => [car.id, car]));
       const everyone = [...others, ...officers.filter(up).map(feetOf)];
       seen = false;
       for (const officer of [...officers]) {
@@ -470,9 +510,11 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
         if (shove) officer.shove = shove;
         const feet = feetOf(officer);
         const car = byCar.get(officer.car);
+        // At a Roadblock they hold their post, the Player near or far.
+        const post = car && !car.leaving ? officer.post : undefined;
         // No longer after the Player: back to their car (or, unseen, gone).
-        if (level === 0 || !car || car.leaving || groundDistance(feet, suspect.position) > OFFICERS.back) officer.doing = 'returning';
-        else if (officer.doing === 'returning') officer.doing = 'running';
+        if (level === 0 || !car || car.leaving || (!post && groundDistance(feet, suspect.position) > OFFICERS.back)) officer.doing = 'returning';
+        else if (officer.doing === 'returning') officer.doing = post ? 'standing' : 'running';
         const returning = officer.doing === 'returning';
         if (returning && (!car || outOfSight(world, feet, onlooker, EYE_HEIGHT, officer.body))) {
           go(officer);
@@ -502,6 +544,14 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
             fire(officer, suspect, car!.body, hurt, tick, emit);
             officer.cooldown = OFFICER_PISTOL.every;
           }
+          continue;
+        }
+        // At their post (back to it, if pushed off it), facing the way the Player comes.
+        if (post) {
+          if (runTo(officer, post.at, groundDistance(feet, post.at), everyone)) {
+            officer.doing = 'standing';
+            turnTo(officer, { x: feet.x - Math.sin(post.facing), y: feet.y, z: feet.z - Math.cos(post.facing) }, WALKING.turn);
+          } else officer.doing = 'running';
           continue;
         }
         // Otherwise up to the Player (or the Vehicle they are in), to catch them.

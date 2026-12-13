@@ -26,6 +26,7 @@ import { createGarageDoors, garageDoorways } from './garageDoor';
 import { createDockWork } from './dockWork';
 import { createWanted } from './wanted';
 import { createPolice } from './police';
+import { createRoadblock } from './roadblock';
 import { BUSTED, createArrest } from './busted';
 import { createOfficers, OFFICER_PISTOL } from './officers';
 
@@ -272,8 +273,11 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   const targets = createTargets(world, layout);
   const pedestrians = createPedestrians(world, layout);
   const traffic = createTraffic(world, layout);
-  /** The police cars that hunt the Player while they are wanted. */
-  const police = createPolice(world, layout, { graph: traffic.graph });
+  /** The police cars that hunt the Player while they are wanted, and those of a Roadblock, numbered alike. */
+  let lastCarId = 0;
+  const carId = () => ++lastCarId;
+  const police = createPolice(world, layout, { graph: traffic.graph, ids: carId });
+  const roadblock = createRoadblock(world, traffic.graph, carId);
   /** The Police Officers out of the police cars. */
   const officers = createOfficers(world);
   /** What Fists, the Pistol and Ramming hit: the Targets, the Pedestrians and the Police Officers. */
@@ -441,21 +445,31 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
       // The cranes wait for anyone on foot and any Vehicle at the stack they are about to set a container on or take one off.
       dockWork.step(
         [...(seat.seated() ? [] : [player.feet()]), ...pedestrians.snapshot().map(({ position }) => position), ...officers.feet()],
-        [...vehicles.map(({ body }) => body), ...traffic.bodies(), ...police.bodies()].map((body) => body.position()),
+        [...vehicles.map(({ body }) => body), ...traffic.bodies(), ...police.bodies(), ...roadblock.bodies()].map((body) => body.position()),
       );
       for (const vehicle of vehicles) {
         vehicle.body.step(driving(input, vehicle));
         ram(vehicle.body, seat.seated() && seat.vehicle === vehicle ? struckByPlayer : struck);
       }
-      // Traffic stops for the Vehicles (the police's too), the Player on foot, the Pedestrians and the Police Officers in its way.
+      // Traffic stops for the Vehicles (the police's and a Roadblock's too), the Player on foot, the Pedestrians and the Police Officers in its way.
       const onlooker = { feet: seat.seated() ? seat.seatPosition() : player.feet(), look, ...(!seat.seated() && { collider: player.collider }) };
       const passersBy = pedestrians.snapshot().flatMap(({ position, state }) => (state === 'down' ? [] : [position]));
       const people = [...(seat.seated() ? [] : [player.feet()]), ...passersBy, ...officers.feet()];
-      traffic.step(onlooker, timeOfDay.minutes, { vehicles: [...vehicles.map(({ body }) => body), ...police.bodies()], people }, tick + 1, emit);
-      // The police go after the Player, as many as their Wanted Level calls for: the cars, and out of them the officers.
+      traffic.step(onlooker, timeOfDay.minutes, { vehicles: [...vehicles.map(({ body }) => body), ...police.bodies(), ...roadblock.bodies()], people }, tick + 1, emit);
+      // The police go after the Player, as many as their Wanted Level calls for: the cars, and out of them the officers;
+      // from three stars a Roadblock stands on the road ahead of them.
       const atTheWheelOf = seat.seated() ? seat.vehicle?.body : undefined;
       const quarry = { position: onlooker.feet, ...(atTheWheelOf && { vehicle: atTheWheelOf }), ...(!seat.seated() && { collider: player.collider }) };
-      police.step(wanted.level(), quarry, onlooker, { vehicles: [...vehicles.map(({ body }) => body), ...traffic.bodies()], people }, officers.waiting);
+      const others = [...vehicles.map(({ body }) => body), ...traffic.bodies()];
+      police.step(wanted.level(), quarry, onlooker, { vehicles: [...others, ...roadblock.bodies()], people }, officers.waiting);
+      roadblock.step(
+        wanted.level(),
+        onlooker.feet,
+        atTheWheelOf && seat.mode === 'in-vehicle' ? { velocity: atTheWheelOf.velocity(), steering: atTheWheelOf.steering } : undefined,
+        onlooker,
+        { vehicles: [...others, ...police.bodies()], people },
+        (car) => officers.crewUnseen(car, onlooker),
+      );
       officers.step(
         wanted.level(),
         {
@@ -464,7 +478,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
           fast: atTheWheelOf ? Math.abs(atTheWheelOf.speed()) > OFFICER_PISTOL.fast : player.locomotion === 'run',
         },
         onlooker,
-        police.cars(),
+        [...police.cars(), ...roadblock.cars()],
         passersBy,
         (damage) => takeDamage(damage, 'bullet'),
         tick + 1,
@@ -489,7 +503,10 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         const still = gettingInOrOut || (atTheWheel ? Math.abs(atTheWheel.body.speed()) < BUSTED.stillDriving : onFoot < BUSTED.stillOnFoot);
         // From the bodywork of the Vehicle they drive, or from them.
         const from = atTheWheel ? outline(atTheWheel.body) : [seat.seated() ? seat.seatPosition() : feet];
-        const by = police.standingBy(from, BUSTED.carWithin, BUSTED.carStill) || officers.standingBy(from, BUSTED.officerWithin);
+        const by =
+          police.standingBy(from, BUSTED.carWithin, BUSTED.carStill) ||
+          roadblock.standingBy(from, BUSTED.carWithin) ||
+          officers.standingBy(from, BUSTED.officerWithin);
         if (arrest.step(wanted.level(), still, by)) bust();
       }
       // While no police see the Player (in their cars or on foot), their Wanted Level falls away.
@@ -552,7 +569,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         pedestrians: pedestrians.snapshot(),
         officers: officers.snapshot(),
         traffic: traffic.snapshot(),
-        police: police.snapshot(),
+        police: [...police.snapshot(), ...roadblock.snapshot()],
         look: { ...look },
         timeOfDay: timeOfDay.minutes,
         ...(destination && { destination }),

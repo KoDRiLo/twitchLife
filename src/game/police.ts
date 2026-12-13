@@ -136,13 +136,15 @@ interface PoliceCar {
 const ground = (a: GroundPoint, b: GroundPoint) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** The police cars about the Player: as many as their Wanted Level calls for, hunting them along the roads. */
-export function createPolice(world: RAPIER.World, layout: WorldLayout, options: { graph?: RoadGraph } = {}) {
+export function createPolice(world: RAPIER.World, layout: WorldLayout, options: { graph?: RoadGraph; ids?: () => number } = {}) {
   const graph = options.graph ?? buildRoadGraph(layout);
   const lane = (id: number) => graph.lanes[id]!;
   const roadLanes = graph.lanes.filter((l) => l.junction === undefined);
   const random = seededRandom(SEED);
   const cars: PoliceCar[] = [];
-  let nextId = 1;
+  let lastId = 0;
+  /** Each car's own number, never reused: from `options.ids` where the Roadblocks' cars take theirs too. */
+  const nextId = options.ids ?? (() => ++lastId);
   let seen = false;
 
   /** How high the road is at `point`: the top of whatever is highest there (a Bridge's deck over the water). */
@@ -447,7 +449,7 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
     if (speed > 0) body.chassis.setLinvel({ x: direction.x * speed, y: 0, z: direction.z * speed }, true);
     const zs = type.wheels.map((wheel) => wheel.z);
     cars.push({
-      id: nextId++,
+      id: nextId(),
       body,
       wheelbase: Math.max(...zs) - Math.min(...zs) || type.halfLength,
       route: [laneId],

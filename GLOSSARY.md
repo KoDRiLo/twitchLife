@@ -342,7 +342,7 @@ The army's tank, from five stars: it chases the Player and fires shells that bur
 _Avoid_: Armoured vehicle
 
 **Roadblock**:
-Police cars stopped across a road ahead of the Player, from three stars.
+Two police cars stopped nose to nose across the whole road ahead of the Player, Beacons on, from three stars: they appear while the Player drives fast along a road, on the way they will most likely take, a good way ahead and out of their sight, with a Police Officer at either end who holds that post and shoots at the Player coming near. One at a time, and not counted among the Pursuit's cars: it goes once the Player has left it behind or is far off and cannot see it, and below three stars it is lifted; the next comes no sooner than half a minute after. The Player can ram its cars aside, crashing as into any Vehicle.
 _Avoid_: Blockade, barrier
 
 **Fighter**:
