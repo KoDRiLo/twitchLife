@@ -31,7 +31,7 @@ import { createRoadblock } from './roadblock';
 import { BUSTED, createArrest } from './busted';
 import { createOfficers, OFFICER_PISTOL } from './officers';
 import { createAirStrike } from './airStrike';
-import { createBlasts } from './blast';
+import { BLAST, createBlasts } from './blast';
 import { createTankGuns } from './tankGun';
 
 export * from './model';
@@ -438,8 +438,9 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   };
 
   /**
-   * A Burning Vehicle blows up: a Blast at its middle, the Player's doing if they set it Burning (and then, for a police
-   * car, the SWAT's van or the army's truck, a Crime); the Player still in it: Death, whatever their Health and Armor.
+   * A Burning Vehicle blows up: a Blast at its middle, bigger than a shell's, the Player's doing if they set it Burning
+   * (and then, for a police car, the SWAT's van or the army's truck, a Crime); the Player still in it: Death, whatever
+   * their Health and Armor.
    */
   const blowUp = (body: VehicleBody) => {
     const at = body.position();
@@ -447,7 +448,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     emit({ type: 'vehicle-blown-up', tick: tick + 1, kind: body.type.kind, at });
     if (byPlayer && HUNTERS_VEHICLES.includes(body.type.kind)) wanted.crime('hunter', 'blown-up', tick + 1, emit);
     if (seat.seated() && seat.vehicle?.body === body) takeDamage(Infinity, 'blown-up');
-    blasts.burst(at, blastVictim(), tick + 1, emit, byPlayer);
+    blasts.burst(at, blastVictim(), tick + 1, emit, { byPlayer, size: BLAST.vehicle });
   };
 
   /** A Vehicle catches fire: a Driver in it jumps out, a Pedestrian from then on, Fleeing it (a police crew jump out of themselves). */

@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
+  BLAST,
   isFirearm,
   isSeated,
   VEHICLE_TYPES,
@@ -87,7 +88,8 @@ const AIM_FIELD_OF_VIEW = 42;
 const AIM_BLEND_RATE = 10;
 /**
  * The camera shaking (m, s): as hard as `blast` at a Blast right by the Player, `gun` at the Tank's gun firing right by
- * them, less and less further off, not at all `reach` off; dying away to a third every `dies`.
+ * them, less and less further off, not at all `reach` off (a Blast reaching further than a shell's, as much further);
+ * dying away to a third every `dies`.
  */
 const CAMERA_SHAKE = { blast: 0.35, gun: 0.12, reach: 45, dies: 0.35 };
 
@@ -351,7 +353,10 @@ export function createRenderer(
       blasts.handle(events);
       for (const event of events) {
         // A Blast near the Player shakes the camera, the nearer the harder; the Tank's gun firing near them, a little.
-        if (event.type === 'blast') shaking = Math.max(shaking, CAMERA_SHAKE.blast * Math.max(0, 1 - player.position.distanceTo(toVector(event.at)) / CAMERA_SHAKE.reach));
+        if (event.type === 'blast') {
+          const reach = (CAMERA_SHAKE.reach * event.radius) / BLAST.radius;
+          shaking = Math.max(shaking, CAMERA_SHAKE.blast * Math.max(0, 1 - player.position.distanceTo(toVector(event.at)) / reach));
+        }
         if (event.type === 'tank-fired') shaking = Math.max(shaking, CAMERA_SHAKE.gun * Math.max(0, 1 - player.position.distanceTo(toVector(event.from)) / CAMERA_SHAKE.reach));
         if (event.type === 'street-lamp-knocked-down') {
           streetDressing.knockDown(event.lamp);

@@ -94,7 +94,7 @@ describe('Wearing a Vehicle down with bullets', () => {
     expect(typesOf(after).filter((type) => type === 'vehicle-blown-up' || type === 'blast')).toEqual(['vehicle-blown-up', 'blast']);
     const blast = ofType(after, 'blast')[0]!;
     expect(Math.hypot(blast.at.x - middle.x, blast.at.z - middle.z)).toBeLessThan(0.5);
-    expect(blast.radius).toBe(BLAST.radius);
+    expect(blast.radius).toBe(BLAST.radius * BLAST.vehicle);
     expect(target(game).condition).toBe('wreck');
     // 12 m off, out of its reach.
     expect(game.snapshot().player.health).toBe(100);
@@ -274,11 +274,11 @@ describe('The Player and a Burning Vehicle', () => {
     expect(game.snapshot().player.dead).toBe(false);
     const metres = Math.hypot(feet.x - blast.at.x, feet.z - blast.at.z);
     expect(metres).toBeGreaterThan(2);
-    expect(metres).toBeLessThan(BLAST.radius);
+    expect(metres).toBeLessThan(BLAST.radius * BLAST.vehicle);
     const damage = ofType(events, 'player-damaged');
     expect(damage).toHaveLength(1);
     expect(damage[0]!.cause).toBe('blast');
-    expect((damage[0]!.absorbed ?? 0) + damage[0]!.amount).toBeCloseTo(blastDamage(metres), 0);
+    expect((damage[0]!.absorbed ?? 0) + damage[0]!.amount).toBeCloseTo(blastDamage(metres, BLAST.vehicle), 0);
   });
 
   it('nobody gets into a Wreck', async () => {
@@ -297,6 +297,50 @@ describe('The Player and a Burning Vehicle', () => {
     step(game, { interact: true });
     hold(game, NO_INPUT, 1.5);
     expect(game.snapshot().player.mode).toBe('on-foot');
+  });
+});
+
+describe("A Vehicle's Blast", () => {
+  it("is half as big again as a shell's: it reaches the Player 9 m off, and sets Burning the car whose bodywork is 5 m off; a shell's there does neither", async () => {
+    /** Two sedans parked side by side, 6 m apart, 9 m north of the Player. */
+    const twoCars = async () => {
+      const game = await createGame(
+        flatLayout({
+          size: 160,
+          parking: { x: 70, y: 0, z: 70 },
+          vehicles: [
+            { at: { x: 0, y: 0, z: -9 }, vehicle: 'sedan' },
+            { at: { x: 6, y: 0, z: -9 }, vehicle: 'sedan' },
+          ],
+        }),
+      );
+      hold(game, NO_INPUT, 0.5);
+      game.drainEvents();
+      return game;
+    };
+    const conditions = (game: Game) => game.snapshot().vehicles.slice(1).map(({ condition }) => condition);
+    expect(BLAST.vehicle).toBe(1.5);
+
+    const game = await twoCars();
+    game.wearVehicle(game.snapshot().vehicles[1]!.position, Infinity);
+    const events = waitFor(game, VEHICLE_HEALTH.burning + 1, (seen) => seen.some(({ type }) => type === 'blast'));
+    const blast = ofType(events, 'blast')[0]!;
+    expect(blast.radius).toBe(10.5);
+    const feet = game.snapshot().player.position;
+    const metres = Math.hypot(feet.x - blast.at.x, feet.z - blast.at.z);
+    expect(metres).toBeGreaterThan(BLAST.radius + 1);
+    const damage = ofType(events, 'player-damaged');
+    expect(damage).toHaveLength(1);
+    expect(damage[0]!.amount).toBeCloseTo(blastDamage(metres, BLAST.vehicle), 0);
+    step(game);
+    expect(conditions(game)).toEqual(['wreck', 'burning']);
+
+    // A shell bursting where that Blast was: the Player untouched, the other car worn down only a little.
+    const shelled = await twoCars();
+    shelled.blastAt(blast.at);
+    step(shelled);
+    expect(shelled.snapshot().player.health).toBe(100);
+    expect(conditions(shelled)).toEqual(['burning', 'whole']);
   });
 });
 
@@ -380,7 +424,7 @@ describe('Crime', () => {
     }
     const blast = ofType(events, 'blast')[0]!;
     expect(blast).toBeDefined();
-    const near = before.officers.filter(({ state, position }) => state !== 'down' && Math.hypot(position.x - blast.at.x, position.z - blast.at.z) < BLAST.radius - 1);
+    const near = before.officers.filter(({ state, position }) => state !== 'down' && Math.hypot(position.x - blast.at.x, position.z - blast.at.z) < BLAST.radius * BLAST.vehicle - 1);
     expect(near.length).toBeGreaterThan(0);
     const knocked = ofType(events, 'officer-knocked-down').map(({ officer }) => officer);
     for (const { id } of near) expect(knocked).toContain(id);

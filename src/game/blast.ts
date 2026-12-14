@@ -11,19 +11,26 @@ import { vehicleOf } from './vehicle';
  * everyone on foot there is knocked down, thrown away from it (at `throw` m/s from its middle, `throwEdge` from its
  * edge); every Vehicle there is shoved away from it (by up to `push` m/s, `lift` of that upwards) and worn down: one
  * within `burning` of it (its bodywork) is Burning at once, one further off loses up to `wear` of Health, less and less
- * further off, none at its edge; the Breakable Props there break and the Target Dummies fall.
+ * further off, none at its edge; the Breakable Props there break and the Target Dummies fall. A Vehicle's is `vehicle`
+ * times as big as that, a shell's: it reaches as much further, and sets Burning as much further off.
  */
-export const BLAST = { radius: 7, damage: 80, throw: 12, throwEdge: 4, push: 8, lift: 0.5, burning: 4, wear: 50 };
+export const BLAST = { radius: 7, damage: 80, throw: 12, throwEdge: 4, push: 8, lift: 0.5, burning: 4, wear: 50, vehicle: 1.5 };
 
 /** How tall the Player is (m), from their feet (or their seat): a Blast hurts them by how near it is to any of that. */
 const PLAYER_HEIGHT = 1.75;
 
-/** The Damage a Blast `metres` from the Player takes from them. */
-export const blastDamage = (metres: number) => BLAST.damage * clamp(1 - metres / BLAST.radius, 0, 1);
+/** The Damage a Blast `size` times a shell's (see BLAST) takes from the Player `metres` from it. */
+export const blastDamage = (metres: number, size = 1) => BLAST.damage * clamp(1 - metres / (BLAST.radius * size), 0, 1);
 
-/** The Health a Blast `metres` from a Vehicle's bodywork wears off it: all it has, within BLAST.burning. */
-export const blastWear = (metres: number) =>
-  metres <= BLAST.burning ? Infinity : BLAST.wear * clamp((BLAST.radius - metres) / (BLAST.radius - BLAST.burning), 0, 1);
+/**
+ * The Health a Blast `size` times a shell's (see BLAST) wears off a Vehicle whose bodywork is `metres` from it: all it
+ * has, within its `burning`.
+ */
+export function blastWear(metres: number, size = 1) {
+  const radius = BLAST.radius * size;
+  const burning = BLAST.burning * size;
+  return metres <= burning ? Infinity : BLAST.wear * clamp((radius - metres) / (radius - burning), 0, 1);
+}
 
 /** How near (m) `point` is to the upright line `height` tall from `feet`. */
 function nearUpright(point: Vec3, feet: Vec3, height: number) {
@@ -44,16 +51,23 @@ export interface BlastVictim {
 export function createBlasts(world: RAPIER.World, struck: Hittables, struckByPlayer: Hittables = struck) {
   return {
     /**
-     * A Blast at `at`: it hurts the Player (`player`), knocks down, breaks, shoves and wears down what is near it; the
-     * Player's doing if `byPlayer`.
+     * A Blast at `at`, `size` times a shell's (a Vehicle's, BLAST.vehicle): it hurts the Player (`player`), knocks down,
+     * breaks, shoves and wears down what is near it; the Player's doing if `byPlayer`.
      */
-    burst(at: Vec3, player: BlastVictim, tick: number, emit: (event: GameEvent) => void, byPlayer = false) {
-      emit({ type: 'blast', tick, at: { ...at }, radius: BLAST.radius });
-      player.hurt(blastDamage(nearUpright(at, player.feet, PLAYER_HEIGHT)));
+    burst(
+      at: Vec3,
+      player: BlastVictim,
+      tick: number,
+      emit: (event: GameEvent) => void,
+      { byPlayer = false, size = 1 }: { byPlayer?: boolean; size?: number } = {},
+    ) {
+      const radius = BLAST.radius * size;
+      emit({ type: 'blast', tick, at: { ...at }, radius });
+      player.hurt(blastDamage(nearUpright(at, player.feet, PLAYER_HEIGHT), size));
 
       // What is within it, gathered first: the world is not to be changed while it is being searched.
       const within: RAPIER.Collider[] = [];
-      world.intersectionsWithShape(at, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Ball(BLAST.radius), (collider) => {
+      world.intersectionsWithShape(at, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Ball(radius), (collider) => {
         within.push(collider);
         return true;
       });
@@ -62,7 +76,7 @@ export function createBlasts(world: RAPIER.World, struck: Hittables, struckByPla
       const hittable = byPlayer ? struckByPlayer : struck;
       for (const collider of within) {
         const centre = collider.translation();
-        const near = 1 - Math.min(BLAST.radius, distance(at, centre)) / BLAST.radius;
+        const near = 1 - Math.min(radius, distance(at, centre)) / radius;
         // Away from the Blast, over the ground (straight up from right under it).
         const dx = centre.x - at.x;
         const dz = centre.z - at.z;
@@ -79,7 +93,7 @@ export function createBlasts(world: RAPIER.World, struck: Hittables, struckByPla
         if (!body?.isDynamic() || pushed.has(body.handle)) continue;
         pushed.add(body.handle);
         const vehicle = vehicleOf(collider);
-        vehicle?.health.wear(blastWear(vehicle.distanceTo(at)), byPlayer);
+        vehicle?.health.wear(blastWear(vehicle.distanceTo(at), size), byPlayer);
         const shove = BLAST.push * near * body.mass();
         body.applyImpulse({ x: away.x * shove, y: shove * BLAST.lift, z: away.z * shove }, true);
       }

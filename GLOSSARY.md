@@ -374,7 +374,7 @@ The army's tank, from five stars: one hunts the Player along with the Pursuit, c
 _Avoid_: Armoured vehicle
 
 **Blast**:
-A Tank's shell or the Fighter's missile bursting, or a Vehicle blowing up: within 7 m of it the Player takes Damage, up to 80 the nearer they are, from their Armor first; a Pedestrian, a Police Officer, SWAT or a Soldier is knocked down and thrown away from it; a Target breaks; Vehicles are shoved away and worn down, those near it set Burning at once. It is seen as a flash, a fireball, smoke and flying debris, heard the later the further off it is, and shakes the camera when near. A Tank's or the Fighter's is no Crime of the Player's; a Vehicle's is, if the Player set it Burning (see Crime).
+A Tank's shell or the Fighter's missile bursting, or a Vehicle blowing up: within 7 m of it (of a Vehicle's, half as far again: 10.5 m) the Player takes Damage, up to 80 the nearer they are, from their Armor first; a Pedestrian, a Police Officer, SWAT or a Soldier is knocked down and thrown away from it; a Target breaks; Vehicles are shoved away and worn down, those near it set Burning at once. It is seen as a flash, a fireball, smoke and flying debris, heard the later the further off it is, and shakes the camera when near. A Tank's or the Fighter's is no Crime of the Player's; a Vehicle's is, if the Player set it Burning (see Crime).
 _Avoid_: Explosion, shell hit
 
 **Roadblock**:

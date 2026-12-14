@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import type { GameEvent, ShellSnapshot, Vec3 } from '../game/game';
+import { BLAST, type GameEvent, type ShellSnapshot, type Vec3 } from '../game/game';
 import { childNamed } from './assets';
 import { PALETTE } from './scenery/palette';
 import { toVector } from './vectors';
 
 /**
- * A Blast as drawn (s, m, m/s): a flash lighting all round it, a fireball swelling and fading, smoke rolling up and
- * spreading, dark debris thrown out and falling back. The Tank's gun firing: a flash at its muzzle, a little smoke.
- * A shell in flight: its model, a glowing streak behind it.
+ * A Blast as drawn (s, m, m/s), a shell's: a flash lighting all round it, a fireball swelling and fading, smoke rolling
+ * up and spreading, dark debris thrown out and falling back; one reaching further (a Vehicle blowing up), all of it as
+ * much bigger. The Tank's gun firing: a flash at its muzzle, a little smoke. A shell in flight: its model, a glowing
+ * streak behind it.
  */
 const FLASH = { seconds: 0.3, intensity: 400, reach: 40 };
 const FIREBALL = { seconds: 0.5, from: 0.6, to: 4.5, rise: 1.5 };
@@ -95,21 +96,23 @@ export function createBlastEffects(gear: GLTF) {
 
   const blast = (at: Vec3, radius: number) => {
     const middle = toVector(at);
-    flash(middle, FLASH.intensity, FLASH.seconds, FLASH.reach);
+    /** How many times as big as a shell's it is. */
+    const size = radius / BLAST.radius;
+    flash(middle, FLASH.intensity * size, FLASH.seconds, FLASH.reach * size);
     const fireball = fireballs[nextFireball]!;
     nextFireball = (nextFireball + 1) % fireballs.length;
-    Object.assign(fireball, { age: 0, seconds: FIREBALL.seconds, from: FIREBALL.from, to: (FIREBALL.to * radius) / 7, rise: FIREBALL.rise });
+    Object.assign(fireball, { age: 0, seconds: FIREBALL.seconds, from: FIREBALL.from, to: FIREBALL.to * size, rise: FIREBALL.rise });
     fireball.start.copy(middle);
     fireball.mesh.visible = true;
     for (let i = 0; i < SMOKE.puffs; i++) {
-      const out = new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize().multiplyScalar(Math.random() * SMOKE.spread);
+      const out = new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize().multiplyScalar(Math.random() * SMOKE.spread * size);
       const velocity = new THREE.Vector3(out.x, SMOKE.rise * (0.6 + Math.random() * 0.6), out.z);
       const shade = PALETTE.blast.smoke[i % PALETTE.blast.smoke.length]!;
-      puff(middle.clone().addScaledVector(out, 0.4), velocity, SMOKE.seconds * (0.7 + Math.random() * 0.5), SMOKE.from, SMOKE.to * (0.7 + Math.random() * 0.5), shade);
+      puff(middle.clone().addScaledVector(out, 0.4), velocity, SMOKE.seconds * (0.7 + Math.random() * 0.5), SMOKE.from, SMOKE.to * size * (0.7 + Math.random() * 0.5), shade);
     }
     for (let i = 0; i < DEBRIS.pieces; i++) {
       if (pieces.length >= MOST.debris) pieces.shift();
-      const velocity = new THREE.Vector3(Math.random() - 0.5, 0.5 + Math.random(), Math.random() - 0.5).normalize().multiplyScalar(DEBRIS.speed * (0.4 + Math.random() * 0.6));
+      const velocity = new THREE.Vector3(Math.random() - 0.5, 0.5 + Math.random(), Math.random() - 0.5).normalize().multiplyScalar(DEBRIS.speed * Math.sqrt(size) * (0.4 + Math.random() * 0.6));
       const spin = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(DEBRIS.spin);
       // It burst on or just over what it struck: the debris falls back about as low as that.
       pieces.push({ position: middle.clone(), velocity, spin, rotation: new THREE.Euler(), floor: at.y - 0.35, age: 0 });
