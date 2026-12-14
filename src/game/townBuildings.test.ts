@@ -1,43 +1,50 @@
 import { describe, expect, it } from 'vitest';
 import { coralBay } from './coralBay';
-import { buildCity, buildDistrict, type DistrictDefinition } from './district';
+import { buildCity, buildDistrict, type DistrictDefinition, type DistrictLayout } from './district';
 import { oceanStrip as oceanStripDefinition } from './districts/oceanStrip';
 import { createGame, NO_INPUT, PICKUP, PLAYER_MAX_ARMOR, type GameEvent } from './game';
 import type { Box } from './geometry';
 import { sidewalkGraph } from './pedestrians';
-import { SHOP, TOWN_BUILDINGS } from './townBuildings';
+import { SHOP, TOWN_BUILDINGS, type TownBuildingDesign } from './townBuildings';
 import { hold, SOUTH, startingIn, tilePoint, travel, walking, WEST, where } from './testing';
 
 const city = buildCity(coralBay);
 const oceanStrip = city.districts.find(({ name }) => name === 'Ocean Strip')!;
+const coralHeights = city.districts.find(({ name }) => name === 'Coral Heights')!;
 const towns = city.townBuildings;
 const pharmacy = towns.find(({ design }) => design === 'pharmacy')!;
 const gunShop = towns.find(({ design }) => design === 'gun-shop')!;
 const landmark = (name: string) => city.landmarks.find((candidate) => candidate.name === name)!;
 const within = ({ center: c, halfExtents: h }: Box, { x, z }: { x: number; z: number }, margin = 0) =>
   Math.abs(x - c.x) < h.x + margin && Math.abs(z - c.z) < h.z + margin;
-/** Ocean Strip's tile units of a point. */
-const toTiles = ({ x, z }: { x: number; z: number }) => ({
-  col: (x - tilePoint(oceanStrip, 0, 0).x) / oceanStrip.grid.tileSize,
-  row: (z - tilePoint(oceanStrip, 0, 0).z) / oceanStrip.grid.tileSize,
+/** `district`'s tile units of a point (Ocean Strip's if none is given). */
+const toTiles = ({ x, z }: { x: number; z: number }, district: DistrictLayout = oceanStrip) => ({
+  col: (x - tilePoint(district, 0, 0).x) / district.grid.tileSize,
+  row: (z - tilePoint(district, 0, 0).z) / district.grid.tileSize,
 });
+const inDistrict = (district: DistrictLayout, { x, z }: { x: number; z: number }) =>
+  Math.abs(x - district.centre.x) < district.width / 2 && Math.abs(z - district.centre.z) < district.depth / 2;
+/** The towers of Coral Heights' designs. */
+const TOWERS: ReadonlySet<TownBuildingDesign> = new Set(['glass-tower', 'deco-tower', 'condo-tower', 'hotel-tower', 'bank-tower', 'tv-tower']);
 const startingAt = (point: { x: number; z: number }) => createGame(buildCity(startingIn(coralBay, oceanStripDefinition, toTiles(point))));
 const taken = (events: GameEvent[]) => events.filter((event) => event.type === 'pickup-taken');
 
 describe('Town Buildings', () => {
-  it("stand in the middle of Ocean Strip's blocks, a sidewalk all round each, where its plain buildings were; none of those is left", () => {
-    expect(towns).toHaveLength(13);
-    const inOceanStrip = ({ x, z }: { x: number; z: number }) =>
-      Math.abs(x - oceanStrip.centre.x) < oceanStrip.width / 2 && Math.abs(z - oceanStrip.centre.z) < oceanStrip.depth / 2;
-    expect(city.solids.filter(({ kind, box }) => kind === 'building' && inOceanStrip(box.center))).toEqual([]);
-    for (const { building, design } of towns) {
-      expect(inOceanStrip(building.center), design).toBe(true);
-      expect(building.halfExtents.y * 2).toBeCloseTo(TOWN_BUILDINGS[design].height);
-      // A tile of sidewalk out from the middle of each of its sides.
-      const { col, row } = toTiles(building.center);
-      const reach = building.halfExtents.x / oceanStrip.grid.tileSize + 0.5;
-      for (const [dc, dr] of [[reach, 0], [-reach, 0], [0, reach], [0, -reach]] as const) {
-        expect(oceanStrip.grid.kinds[Math.floor(row + dr)]![Math.floor(col + dc)], design).toBe('sidewalk');
+  it("stand in the middle of Ocean Strip's blocks and Coral Heights' (towers there), a sidewalk all round each, where their plain buildings were; none of those is left", () => {
+    expect(towns).toHaveLength(13 + 26);
+    for (const [district, count] of [[oceanStrip, 13], [coralHeights, 26]] as const) {
+      const here = towns.filter(({ building }) => inDistrict(district, building.center));
+      expect(here, district.name).toHaveLength(count);
+      expect(city.solids.filter(({ kind, box }) => kind === 'building' && inDistrict(district, box.center)), district.name).toEqual([]);
+      for (const { building, design } of here) {
+        expect(TOWERS.has(design), design).toBe(district === coralHeights);
+        expect(building.halfExtents.y * 2).toBeCloseTo(TOWN_BUILDINGS[design].height);
+        // A tile of sidewalk out from the middle of each of its sides.
+        const { col, row } = toTiles(building.center, district);
+        const reach = building.halfExtents.x / district.grid.tileSize + 0.5;
+        for (const [dc, dr] of [[reach, 0], [-reach, 0], [0, reach], [0, -reach]] as const) {
+          expect(district.grid.kinds[Math.floor(row + dr)]![Math.floor(col + dc)], design).toBe('sidewalk');
+        }
       }
     }
     expect(new Set(towns.map(({ design }) => design))).toEqual(new Set(Object.keys(TOWN_BUILDINGS)));

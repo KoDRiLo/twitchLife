@@ -2,15 +2,18 @@ import type { DistrictDefinition } from '../district';
 
 /**
  * Coral Heights: the City's business heart, north of Ocean Strip. Blocks of towers between streets around a central
- * plaza of tiles, four steps up, with a fountain, flower beds round it, and lawns railed in at its corners, benches by them; the promenade, the beach and the sea go on along the east, the beach giving way to a rocky
- * shore towards the river. Off the rocks the Lighthouse Island rises from the sea, its sides cliffs, and a Rope Bridge
- * reaches its top from a platform on the rocks. Along its southern edge a river runs into the sea, and the Bridge
- * carries the road along the promenade over it from Ocean Strip. At the west end of the road from the plaza stands the
- * hospital in its grounds; on the big block in the south-west, the Police Station behind its Metal Fence.
+ * plaza of tiles, four steps up, with a fountain, flower beds round it, and lawns railed in at its corners, benches by
+ * them: a tower (a Town Building) in the middle of each block, two on each of the long blocks in the south; the bank,
+ * glass and deco towers and CBTV's face the plaza, hotels and condos look out over the sea and the river. The
+ * promenade, the beach and the sea go on along the east, the beach giving way to a rocky shore towards the river. Off
+ * the rocks the Lighthouse Island rises from the sea, its sides cliffs, and a Rope Bridge reaches its top from a
+ * platform on the rocks. Along its southern edge a river runs into the sea, and the Bridge carries the road along the
+ * promenade over it from Ocean Strip. At the west end of the road from the plaza stands the hospital in its grounds; on
+ * the big block in the south-west, the Police Station behind its Metal Fence.
  *
  * Tiles: . road, - sidewalk, p park, o plaza, * fountain, = promenade, s beach, r rocks, ~ shallow water, W deep water,
- * L parking lot, x u v the hospital's tall, middle and one-storey blocks, A-K tower (10 to 20 storeys); the Bridge: # roadway and | sidewalk over the river, / roadway and : sidewalk of the
- * ramps up to it.
+ * L parking lot, x u v the hospital's tall, middle and one-storey blocks; the Bridge: # roadway and | sidewalk over the
+ * river, / roadway and : sidewalk of the ramps up to it.
  */
 export const coralHeights: DistrictDefinition = {
   name: 'Coral Heights',
@@ -19,40 +22,40 @@ export const coralHeights: DistrictDefinition = {
     '........................................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '........................................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '--------------..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '-pppppppppppp-..-CE-..-GD-..-FJ-..-DF-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '-pppppppppppp-..-DB-..-EH-..-CG-..-BE-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '-pppppppppppp-..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '-pppppppppppp-..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '-pppppppppppp-..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '-ppxxxxxppppp-..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '-ppxxxxxppppp-..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '-ppxxxxxppppp-..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '-ppxxxxxppppp-..-HC-..-KI-..-IK-..-EC-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '-ppxxxxxppppp-..-FD-..-JH-..-GJ-..-DA-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '-ppxxxxxppppp-..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '-ppxxxxxppppp-..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '-ppxxxxxppppp-..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '-ppxxxxxppppp-..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '-ppuuuuuuuoop-..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '-ppuuuuuuuoo--..----..----------..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '-ppuuuuuuuoo--..-BD-..-ppoooopp-..-GE-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '-ppuuuuuuuoop-..-CA-..-poooooop-..-FC-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '-ppuuuuuuuoo--..----..-ppoooopp-..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '-ppuuuuuuuoop-..----..-poooooop-..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '-pppvvvvvpppp-..----..-oooooooo-..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '-p....................-ooo**ooo-........=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '-p....................-ooo**ooo-........=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '-p..vvvvvpppp-..----..-oooooooo-..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '-p..ppppppppp-..-DC-..-poooooop-..-HF-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '-p..LLLLLpppp-..-EB-..-ppoooopp-..-EG-..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '-p..ppppppppp-..----..-poooooop-..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '-p..LLLLLpppp-..----..-ppoooopp-..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '-p..LLLLLpppp-..----..----------..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '-p......................................=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '-p......................................=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '-pppppppppppp-..----..----..----..----..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
-    '-pppppppppppp-..-AC-..-FH-..-JG-..-CE-..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
-    '-pppppppppppp-..-BD-..-GE-..-HI-..-DB-..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '-pppppppppppp-..----..----..----..----..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '-pppppppppppp-..----..----..----..----..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '--------------..----..----..----..----..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '........................................=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '........................................=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '..----..------..----..----..----..----..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
-    '..-AC-..------..-BA-..-DE-..-FE-..-CB-..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
-    '..-BA-..------..-AC-..-CD-..-ED-..-DC-..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
-    '..-CB-..------..-CB-..-EC-..-GF-..-BA-..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
-    '..-AB-..------..-AB-..-DB-..-DE-..-CD-..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..----..------..----..----..----..----..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..----..------..----..----..----..----..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..----..------..----..----..----..----..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    '..----..------..----..----..----..----..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '..----..------..----..----..----..----..=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '........................................=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
     '........................................=rrrWWWWWWWWWWWWWWWWWWWWWWWWWW',
@@ -68,6 +71,35 @@ export const coralHeights: DistrictDefinition = {
     'ppppppppppppppppppppppppppppppppppppp://:sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     'ppppppppppppppppppppppppppppppppppppp://:sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '-------------------------------------://:sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+  ],
+  // A tower in the middle of each block, a sidewalk all round it.
+  townBuildings: [
+    { design: 'glass-tower', from: { col: 17, row: 3 }, to: { col: 19, row: 5 }, facing: 'north' },
+    { design: 'deco-tower', from: { col: 23, row: 3 }, to: { col: 25, row: 5 }, facing: 'south' },
+    { design: 'hotel-tower', from: { col: 29, row: 3 }, to: { col: 31, row: 5 }, facing: 'north' },
+    { design: 'condo-tower', from: { col: 35, row: 3 }, to: { col: 37, row: 5 }, facing: 'east' },
+    { design: 'condo-tower', from: { col: 17, row: 9 }, to: { col: 19, row: 11 }, facing: 'west' },
+    { design: 'bank-tower', from: { col: 23, row: 9 }, to: { col: 25, row: 11 }, facing: 'south' },
+    { design: 'glass-tower', from: { col: 29, row: 9 }, to: { col: 31, row: 11 }, facing: 'south' },
+    { design: 'hotel-tower', from: { col: 35, row: 9 }, to: { col: 37, row: 11 }, facing: 'east' },
+    { design: 'deco-tower', from: { col: 17, row: 15 }, to: { col: 19, row: 17 }, facing: 'east' },
+    { design: 'glass-tower', from: { col: 35, row: 15 }, to: { col: 37, row: 17 }, facing: 'west' },
+    { design: 'glass-tower', from: { col: 17, row: 21 }, to: { col: 19, row: 23 }, facing: 'east' },
+    { design: 'deco-tower', from: { col: 35, row: 21 }, to: { col: 37, row: 23 }, facing: 'west' },
+    { design: 'hotel-tower', from: { col: 17, row: 27 }, to: { col: 19, row: 29 }, facing: 'south' },
+    { design: 'tv-tower', from: { col: 23, row: 27 }, to: { col: 25, row: 29 }, facing: 'north' },
+    { design: 'deco-tower', from: { col: 29, row: 27 }, to: { col: 31, row: 29 }, facing: 'north' },
+    { design: 'condo-tower', from: { col: 35, row: 27 }, to: { col: 37, row: 29 }, facing: 'east' },
+    { design: 'condo-tower', from: { col: 3, row: 33 }, to: { col: 5, row: 35 }, facing: 'north' },
+    { design: 'hotel-tower', from: { col: 3, row: 35 }, to: { col: 5, row: 37 }, facing: 'south' },
+    { design: 'glass-tower', from: { col: 17, row: 33 }, to: { col: 19, row: 35 }, facing: 'north' },
+    { design: 'condo-tower', from: { col: 17, row: 35 }, to: { col: 19, row: 37 }, facing: 'south' },
+    { design: 'deco-tower', from: { col: 23, row: 33 }, to: { col: 25, row: 35 }, facing: 'north' },
+    { design: 'hotel-tower', from: { col: 23, row: 35 }, to: { col: 25, row: 37 }, facing: 'south' },
+    { design: 'bank-tower', from: { col: 29, row: 33 }, to: { col: 31, row: 35 }, facing: 'north' },
+    { design: 'glass-tower', from: { col: 29, row: 35 }, to: { col: 31, row: 37 }, facing: 'south' },
+    { design: 'hotel-tower', from: { col: 35, row: 33 }, to: { col: 37, row: 35 }, facing: 'east' },
+    { design: 'condo-tower', from: { col: 35, row: 35 }, to: { col: 37, row: 37 }, facing: 'south' },
   ],
   hills: [{ name: 'lighthouse-island', at: { col: 52.08, row: 32.5 }, height: 6, top: 12, foot: 16, lighthouse: true }],
   // From a platform just off the rocks to the very edge of the island's top, so its sagging deck nowhere dips into it.

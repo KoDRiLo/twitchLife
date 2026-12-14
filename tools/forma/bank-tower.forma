@@ -1,0 +1,109 @@
+# The bank tower, a Town Building of fifteen storeys in Coral Heights (src/game/townBuildings.ts, TOWN_BUILDINGS): 12
+# square; its banking hall two storeys high (8) clad in granite, a portico on its front, a great arch over its doors in
+# it; thirteen storeys of offices over it (3.5 each, to 53.5), their windows in five bays between pilasters of the
+# accent colour at its corners, a strip of glass up the middle of the front; a band of white stone every fourth storey;
+# over the cornice an attic storey (to 57) and a gabled roof of the accent colour over it, broken at its peak (61 high
+# there), a round window of neon in either gable. Standing on z=0, centred on x and y, its front towards -y (the GLB
+# comes out Y-up, the front towards +Z). Metres, Z-up.
+# The game tints "wall" and "accent" for each building, and lights some of the "glass" panes after dark.
+G = 8.0
+S = 3.5
+N = 13
+TOP = 53.5
+A = 3.5
+P = 4.5
+
+def at_front(p) = p | move(0, -6, 0)
+def at_back(p) = p | rot(0, 0, 180) | move(0, 6, 0)
+def at_right(p) = p | rot(0, 0, 90) | move(6, 0, 0)
+def at_left(p) = p | rot(0, 0, -90) | move(-6, 0, 0)
+def all_sides(p) = at_front(p) | add(at_back(p)) | add(at_right(p)) | add(at_left(p))
+def three_sides(p) = at_back(p) | add(at_right(p)) | add(at_left(p))
+
+# The shaft, from the banking hall's roof to the cornice; a pilaster of the accent colour 1 wide up each corner,
+# standing 0.15 out; a band of white stone round it over every fourth storey.
+shaft = box(11.8, 11.8, TOP - G) | align_z0(G) | cut(box(2.0, 0.6, TOP - G + 1) | align_z0(G - 0.5) | move(0, -5.9, 0)) | mat("wall", color=(0.96, 0.88, 0.8), roughness=0.85)
+_pilaster = box(1.0, 0.15, TOP - G) | align_z0(G)
+pilasters = all_sides(_pilaster | move(-5.4, -0.075, 0) | add(_pilaster | move(5.4, -0.075, 0)))
+  | add(box(0.3, 0.3, TOP - G) | align_z0(G) | move(5.95, 5.95, 0)) | add(box(0.3, 0.3, TOP - G) | align_z0(G) | move(-5.95, 5.95, 0))
+  | add(box(0.3, 0.3, TOP - G) | align_z0(G) | move(5.95, -5.95, 0)) | add(box(0.3, 0.3, TOP - G) | align_z0(G) | move(-5.95, -5.95, 0))
+  | mat("accent", color=(0.33, 0.62, 0.58), roughness=0.75)
+_band = box(12.24, 12.24, 0.35) | cut(box(11.7, 11.7, 3))
+bands = _band | align_z0(G + 4 * S - 0.35) | add(_band | align_z0(G + 8 * S - 0.35)) | add(_band | align_z0(G + 12 * S - 0.35)) | cut(box(2.2, 2, 60) | move(0, -6, 0))
+  | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+
+# The windows: five bays 2 wide between the pilasters, a window 1.2 wide in each (in a white frame, the glass in front of
+# a white plate, a sill under it, a keystone over it); on the front the middle bay is the strip of glass instead, set
+# 0.3 into the wall between two piers of white stone, its panes a storey high between dark mullions.
+def pane(w=1.4, h=1.6) = box(w - 0.14, 0.02, h - 0.14) | move(0, -0.04, 0)
+def plate(w=1.4, h=1.6) = box(w, 0.02, h) | move(0, -0.015, 0)
+def sill(w=1.4, h=1.6) = box(w + 0.2, 0.22, 0.08) | move(0, -0.1, -h / 2 - 0.04)
+def key(w=1.4, h=1.6) = box(0.36, 0.12, 0.34) | move(0, -0.06, h / 2 + 0.17)
+def bays(p) = p | array(5, (2.0, 0, 0)) | move(-4.0, 0, G + 1.85) | array(N, (0, 0, S))
+def side_bays(p) = p | array(2, (2.0, 0, 0)) | move(-4.0, 0, G + 1.85) | array(N, (0, 0, S)) | add(p | array(2, (2.0, 0, 0)) | move(2.0, 0, G + 1.85) | array(N, (0, 0, S)))
+_panes = three_sides(bays(pane(1.2, 1.9))) | add(at_front(side_bays(pane(1.2, 1.9))))
+_plates = three_sides(bays(plate(1.2, 1.9) | add(box(0.05, 0.04, 1.8) | move(0, -0.06, 0)))) | add(at_front(side_bays(plate(1.2, 1.9) | add(box(0.05, 0.04, 1.8) | move(0, -0.06, 0)))))
+frames = _plates | mat("frame", color=(0.98, 0.98, 0.98), roughness=0.5)
+sills = three_sides(bays(sill(1.2, 1.9) | add(key(1.2, 1.9)))) | add(at_front(side_bays(sill(1.2, 1.9) | add(key(1.2, 1.9)))))
+  | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+_strip = box(1.9, 0.02, S - 0.1) | move(0, 0.38, G + S / 2) | array(N, (0, 0, S))
+strip_mullions = at_front(box(2.0, 0.06, 0.12) | move(0, 0.33, G + S) | array(N - 1, (0, 0, S)) | add(box(0.08, 0.06, TOP - G) | align_z0(G) | array(3, (0.66, 0, 0)) | move(-0.66, 0.33, 0)))
+  | mat("dark-metal", color=(0.2, 0.21, 0.25), metallic=0.6, roughness=0.35)
+strip_piers = at_front(box(0.3, 0.45, TOP - G + A) | align_z0(G) | array(2, (2.3, 0, 0)) | move(-1.15, -0.1, 0)) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+
+# The cornice over the shaft; the attic storey over it, 11.6 square, small square windows round it; the gabled roof over
+# that, its ridge front to back, broken at its peak by a round notch; a white raking cornice up the edges of each gable;
+# a round window of neon in each gable.
+cornice = box(12.6, 12.6, 0.5) | align_z0(TOP) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+attic = box(11.6, 11.6, A - 0.3) | align_z0(TOP + 0.5) | mat("wall", color=(0.96, 0.88, 0.8), roughness=0.85)
+_attic_windows = box(0.9, 0.02, 0.9) | array(5, (2.0, 0, 0)) | move(-4.0, -0.01, TOP + 2.1)
+attic_glass = at_front(_attic_windows | cut(box(1.5, 1, 9) | move(0, 0, TOP))) | add(three_sides(_attic_windows))
+  | move(0, 0.2, 0) | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+attic_cornice = box(12.0, 12.0, 0.2) | align_z0(TOP + A) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+_gable = extrude2d([(-5.8, 0), (5.8, 0), (0, P)], 0, 11.6) | rot(90, 0, 0) | move(0, 5.8, TOP + A + 0.2)
+roof = _gable | cut(cyl(1.2, 14, segs=24, axis=y) | move(0, 0, TOP + A + 0.2 + P)) | mat("accent", color=(0.33, 0.62, 0.58), roughness=0.75)
+_slope = atan2(P, 5.8) * 180 / pi
+_rake_len = sqrt(5.8 * 5.8 + P * P)
+_rake = box(_rake_len - 1.2, 0.3, 0.3)
+_rakes = _rake | move(-(_rake_len - 1.2) / 2, 0, 0) | rot(0, _slope, 0) | move(6.0, 0, TOP + A + 0.2)
+  | add(_rake | move((_rake_len - 1.2) / 2, 0, 0) | rot(0, -_slope, 0) | move(-6.0, 0, TOP + A + 0.2))
+raking_cornices = _rakes | move(0, -5.9, 0) | add(_rakes | move(0, 5.9, 0)) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+_oculus = torus(0.75, 0.09, segs=20) | rot(90, 0, 0) | move(0, 0, TOP + A + 1.7)
+oculus_neon = _oculus | move(0, -5.84, 0) | add(_oculus | move(0, 5.84, 0)) | mat("neon-pink", color=(1, 0.3, 0.62), emissive=(1, 0.3, 0.62))
+oculus_glass = cyl(0.68, 0.04, segs=24, axis=y) | move(0, -5.8, TOP + A + 1.7) | add(cyl(0.68, 0.04, segs=24, axis=y) | move(0, 5.8, TOP + A + 1.7))
+  | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+
+# The banking hall, clad in granite: its front set 0.85 back between piers at its corners, a portico, two round
+# columns of granite standing in it under a beam; the great arch in its front, 5 wide and 7 high, 1 deep; on either
+# side three tall windows with round heads, at the back a service door and two of them. A frieze of white stone over
+# it with CORAL BAY SAVINGS on its front in brass.
+def arched(w=2, h=5) = box(w, 3, h - w / 2) | align_z0(0) | add(cyl(w / 2, 3, segs=24, axis=y) | move(0, 0, h - w / 2))
+_arch = arched(5.0, 7.0) | scale(1, 0.67, 1) | move(0, -5.2, 0)
+_tall = arched(2.0, 5.0) | scale(1, 0.2, 1) | move(0, 0, 0.8)
+hall = box(12.1, 12.1, G - 0.8) | align_z0(0)
+  | cut(box(10.1, 1.7, G) | align_z0(-0.1) | move(0, -6.05, 0))
+  | cut(_arch) | cut(at_right(_tall | array(3, (3.6, 0, 0)) | move(-3.6, 0, 0))) | cut(at_left(_tall | array(3, (3.6, 0, 0)) | move(-3.6, 0, 0)))
+  | cut(at_back(_tall | array(2, (3.6, 0, 0)))) | cut(at_back(box(1.4, 1.2, 2.5) | align_z0(0) | move(-3.6, 0, 0)))
+  | mat("granite", color=(0.4, 0.4, 0.43), roughness=0.4)
+frieze = box(12.3, 12.3, 0.8) | align_z0(G - 0.8) | cut(box(11.9, 11.9, 3)) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+portico_beam = box(10.1, 0.9, 0.4) | align_z0(G - 0.4) | move(0, -5.6, 0) | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+name_letters = text3d("CORAL BAY SAVINGS", height=0.36, depth=0.05) | rot(90, 0, 0) | move(0, -6.17, G - 0.4) | mat("brass", color=(0.86, 0.68, 0.32), metallic=0.85, roughness=0.3)
+columns = cyl(0.3, 7.0, segs=16) | align_z0(0.3) | add(box(0.74, 0.74, 0.3) | align_z0(0.15)) | add(box(0.74, 0.74, 0.3) | align_z0(7.3)) | array(2, (7.4, 0, 0)) | move(-3.7, -5.62, 0)
+  | mat("granite", color=(0.4, 0.4, 0.43), roughness=0.4)
+portico_floor = box(10.1, 0.85, 0.15) | align_z0(0) | move(0, -5.625, 0) | mat("stone", color=(0.6, 0.58, 0.56), roughness=0.85)
+# In the arch: the doors under a fan of glass with mullions spreading from its middle; lamps either side of the doors.
+arch_glass = box(4.9, 0.02, 4.5) | align_z0(0) | add(cyl(2.45, 0.02, segs=24, axis=y) | move(0, 0, 4.5)) | cut(box(2.6, 1, 2.8) | align_z0(0)) | move(0, -4.23, 0)
+  | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+arch_doors = box(2.6, 0.04, 2.8) | align_z0(0) | move(0, -4.25, 0) | mat("door-glass", color=(0.42, 0.56, 0.62), metallic=0.3, roughness=0.08)
+_spoke = box(0.07, 0.06, 2.45) | move(0, 0, 1.225)
+arch_mullions = _spoke | rot(0, -60, 0) | add(_spoke | rot(0, -30, 0)) | add(_spoke) | add(_spoke | rot(0, 30, 0)) | add(_spoke | rot(0, 60, 0)) | add(box(4.9, 0.06, 0.1)) | move(0, -4.28, 4.5)
+  | add(box(2.8, 0.06, 0.1) | move(0, -4.28, 2.85)) | add(box(0.07, 0.06, 2.8) | align_z0(0) | move(0, -4.3, 0)) | add(box(0.07, 0.06, 4.5) | align_z0(0) | array(2, (4.9, 0, 0)) | move(-2.45, -4.28, 0))
+  | mat("brass", color=(0.86, 0.68, 0.32), metallic=0.85, roughness=0.3)
+arch_lamps = box(0.25, 0.2, 0.45) | align_z0(2.2) | array(2, (3.4, 0, 0)) | move(-1.7, -4.4, 0) | mat("lamp", color=(1, 0.95, 0.82), emissive=(1, 0.86, 0.6))
+arch_floor = box(5.0, 1.0, 0.05) | align_z0(0) | move(0, -4.7, 0) | mat("stone", color=(0.6, 0.58, 0.56), roughness=0.85)
+_tall_glass = box(1.9, 0.02, 4.0) | align_z0(0.8) | add(cyl(0.95, 0.02, segs=24, axis=y) | cut(box(2, 1, 1) | move(0, 0, -0.5)) | move(0, 0, 4.8)) | move(0, 0.2, 0)
+tall_glass = at_right(_tall_glass | array(3, (3.6, 0, 0)) | move(-3.6, 0, 0)) | add(at_left(_tall_glass | array(3, (3.6, 0, 0)) | move(-3.6, 0, 0))) | add(at_back(_tall_glass | array(2, (3.6, 0, 0))))
+  | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
+back_door = at_back(box(1.3, 0.06, 2.4) | align_z0(0) | move(-3.6, 0.25, 0)) | mat("door", color=(0.36, 0.48, 0.58), roughness=0.6)
+back_lamp = at_back(box(0.2, 0.16, 0.3) | align_z0(2.7) | move(-3.6, -0.14, 0)) | mat("lamp", color=(1, 0.95, 0.82), emissive=(1, 0.86, 0.6))
+glass = _panes | add(at_front(_strip)) | mat("glass", color=(0.22, 0.32, 0.44), metallic=0.3, roughness=0.1)
