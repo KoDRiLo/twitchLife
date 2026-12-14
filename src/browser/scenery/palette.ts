@@ -76,12 +76,12 @@ export const PALETTE = {
   soldierVest: { carrier: '#4d5333', pouches: '#3f4429' },
   /** A Blast: its flash, its fireball, its smoke (shades of it), its debris; a shell's streak in flight. */
   blast: { flash: '#ffb45a', fire: '#ff8a2a', smoke: ['#3b3833', '#55514a', '#2b2926'], debris: '#2a2622', streak: '#ffc46b', trail: '#d8d4cb' },
-  /** A Vehicle Smoking, Burning, a Wreck: its smoke, its flames and their light, the black it chars to. */
+  /** A Vehicle Smoking, Burning, a Wreck: its smoke, its flames (through their life) and their light, the black it chars to. */
   vehicleFire: {
     whiteSmoke: '#ecebe6',
     blackSmoke: '#3a3733',
     burningSmoke: '#211f1d',
-    flames: ['#ff9a1f', '#ff6a14', '#ff4a10', '#ffc23a'],
+    flames: ['#ffd25a', '#ff9a2a', '#ff5a14', '#a8240a'],
     light: '#ff8a2a',
     charred: '#2b2724',
   },

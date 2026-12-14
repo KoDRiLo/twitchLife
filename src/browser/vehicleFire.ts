@@ -18,14 +18,19 @@ const SMOKE: Record<Exclude<VehicleCondition, 'whole'>, { every: number; colour:
  * the older it is: at its end, `spreading` times the breeze; the column leans over as it rises.
  */
 const DRIFT = { rising: 0.15, breeze: new THREE.Vector3(0.5, 0, 0.2), spreading: 1.2 };
-/** Its flames: `tongues` of them over it, about `height` tall and `width` across, flickering `flicker` times a second. */
-const FLAMES = { tongues: 7, height: 1.1, width: 0.65, flicker: 7 };
+/**
+ * Its flames: tongues of fire licking up off it, a new one `every` so often from somewhere over it (most over its
+ * bonnet), each rising at about `rise` m/s, swelling to about `size` across (`tall` times as tall) and dying away in about
+ * `seconds`: pale yellow at first, then orange, then a deep red, glowing (`glow` times as bright) enough to bloom, as a
+ * Blast's fireball does. A burning one's smoke rises from `over` above it, over its flames.
+ */
+const FLAMES = { every: 0.02, seconds: 0.65, size: 0.6, tall: 1.5, rise: 2, glow: 1.7, over: 0.9 };
 /** The light of the fire nearest the camera, flickering about `intensity`. */
 const FIRE_LIGHT = { intensity: 110, reach: 18, decay: 1.6, over: 1.2 };
 /** Smoke thins out as the camera comes near it (m from its edge): gone within `clear`, whole from `clear + fade` off. */
 const NEAR_SMOKE = { clear: 0.8, fade: 5 };
 /** How many of each may show at once (the oldest puff giving way). */
-const MOST = { puffs: 160, flames: 56 };
+const MOST = { puffs: 160, flames: 240 };
 
 interface Puff {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
@@ -37,10 +42,20 @@ interface Puff {
   opacity: number;
 }
 
-/** What is kept of each Vehicle shown: when it puffs next, and where its flames are on it (−1 to 1 of its size). */
+interface Flame {
+  position: THREE.Vector3;
+  velocity: THREE.Vector3;
+  age: number;
+  seconds: number;
+  size: number;
+  /** Which way it is turned about the upright (rad). */
+  turn: number;
+}
+
+/** What is kept of each Vehicle shown: when it puffs next, and when a flame licks up off it next (s). */
 interface Kept {
   puffIn: number;
-  tongues: { x: number; z: number; phase: number; size: number }[];
+  flameIn: number;
 }
 
 /**
@@ -70,28 +85,48 @@ export function createVehicleFires() {
     puffs.push(smoke);
   };
 
-  // The flames: upright tongues, glowing enough to bloom (not added to what is behind them, which by day bleaches them
-  // white), each its own shade of the fire's.
-  const flameGeometry = new THREE.ConeGeometry(0.5, 1, 6).translate(0, 0.5, 0);
-  const flames = new THREE.InstancedMesh(
-    flameGeometry,
-    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false }),
+  // The flames: low, glowing balls of fire (not added to what is behind them, which by day bleaches them white), each
+  // shaded by its age.
+  const flames: Flame[] = [];
+  const spareFlames: Flame[] = [];
+  const flameMesh = new THREE.InstancedMesh(
+    new THREE.IcosahedronGeometry(0.5, 1),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }),
     MOST.flames,
   );
-  flames.count = 0;
-  flames.frustumCulled = false;
+  flameMesh.count = 0;
+  flameMesh.frustumCulled = false;
   // Drawn after the smoke: the flames show through the smoke over them.
-  flames.renderOrder = 1;
-  const shades = PALETTE.vehicleFire.flames.map((shade) => new THREE.Color(shade).multiplyScalar(1.5));
-  for (let i = 0; i < MOST.flames; i++) flames.setColorAt(i, shades[i % shades.length]!);
-  object.add(flames);
+  flameMesh.renderOrder = 1;
+  flameMesh.setColorAt(0, new THREE.Color());
+  object.add(flameMesh);
+  const shades = PALETTE.vehicleFire.flames.map((shade) => new THREE.Color(shade));
+  /** A flame's colour `t` (0–1) through its life, along the fire's shades, dimming as it dies away. */
+  const shade = (t: number, into: THREE.Color) => {
+    const along = t * (shades.length - 1);
+    const from = Math.min(shades.length - 2, Math.floor(along));
+    return into.lerpColors(shades[from]!, shades[from + 1]!, along - from).multiplyScalar(FLAMES.glow * (1 - 0.6 * t));
+  };
+  const lick = (car: THREE.Object3D, type: VehicleType) => {
+    if (flames.length >= MOST.flames) spareFlames.push(flames.shift()!);
+    const flame = spareFlames.pop() ?? { position: new THREE.Vector3(), velocity: new THREE.Vector3(), age: 0, seconds: 0, size: 0, turn: 0 };
+    // From anywhere over it, most over its bonnet.
+    const along = Math.random() < 0.55 ? -0.8 + Math.random() * 0.45 : Math.random() * 1.6 - 0.8;
+    car.localToWorld(flame.position.set((Math.random() * 2 - 1) * 0.75 * type.halfWidth, type.halfHeight * 0.5, along * type.halfLength));
+    flame.velocity.set((Math.random() - 0.5) * 0.5, FLAMES.rise * (0.7 + Math.random() * 0.6), (Math.random() - 0.5) * 0.5);
+    flame.age = 0;
+    flame.seconds = FLAMES.seconds * (0.7 + Math.random() * 0.6);
+    flame.size = FLAMES.size * (0.6 + Math.random() * 0.8);
+    flame.turn = Math.random() * Math.PI * 2;
+    flames.push(flame);
+  };
 
   const light = new THREE.PointLight(PALETTE.vehicleFire.light, 0, FIRE_LIGHT.reach, FIRE_LIGHT.decay);
   object.add(light);
 
   const kept = new WeakMap<THREE.Object3D, Kept>();
-  /** The Vehicles shown this frame that are burning: their model, their type. */
-  let burning: { car: THREE.Object3D; type: VehicleType; tongues: Kept['tongues'] }[] = [];
+  /** The Vehicles shown this frame that are burning: their model, their type, what is kept of them. */
+  let burning: { car: THREE.Object3D; type: VehicleType; kept: Kept }[] = [];
   let shown: { car: THREE.Object3D; type: VehicleType; condition: Exclude<VehicleCondition, 'whole'>; kept: Kept }[] = [];
   let time = 0;
 
@@ -99,6 +134,7 @@ export function createVehicleFires() {
   const matrix = new THREE.Matrix4();
   const upright = new THREE.Quaternion();
   const size = new THREE.Vector3();
+  const colour = new THREE.Color();
   const nearest = new THREE.Vector3();
   return {
     object,
@@ -108,23 +144,14 @@ export function createVehicleFires() {
       if (condition === 'whole') return;
       let mine = kept.get(car);
       if (!mine) {
-        mine = {
-          puffIn: Math.random() * 0.2,
-          tongues: Array.from({ length: FLAMES.tongues }, (_, i) => ({
-            x: (Math.random() * 2 - 1) * 0.6,
-            // Most of them over the bonnet, the rest along it.
-            z: i < 3 ? -0.55 + Math.random() * 0.3 : Math.random() * 1.4 - 0.7,
-            phase: Math.random() * Math.PI * 2,
-            size: 0.7 + Math.random() * 0.6,
-          })),
-        };
+        mine = { puffIn: Math.random() * 0.2, flameIn: 0 };
         kept.set(car, mine);
       }
       shown.push({ car, type, condition, kept: mine });
-      if (condition === 'burning') burning.push({ car, type, tongues: mine.tongues });
+      if (condition === 'burning') burning.push({ car, type, kept: mine });
     },
 
-    /** Moves everything on by `seconds`: the smoke made since, the flames flickering; thins the smoke near `camera`. */
+    /** Moves everything on by `seconds`: the smoke and the flames made since rise; thins the smoke near `camera`. */
     update(seconds: number, camera: THREE.Vector3) {
       time += seconds;
       for (const { car, type, condition, kept: mine } of shown) {
@@ -135,7 +162,7 @@ export function createVehicleFires() {
           // From under the bonnet; a burning one's from all over it, over its flames.
           const burning = condition === 'burning';
           const along = burning ? Math.random() * 1.4 - 0.8 : -0.55;
-          local.set((Math.random() - 0.5) * type.halfWidth, type.halfHeight * 0.8 + (burning ? FLAMES.height * 0.8 : 0), along * type.halfLength);
+          local.set((Math.random() - 0.5) * type.halfWidth, type.halfHeight * 0.8 + (burning ? FLAMES.over : 0), along * type.halfLength);
           puff(car.localToWorld(local.clone()), style.colour, style);
         }
       }
@@ -159,19 +186,14 @@ export function createVehicleFires() {
         smoke.mesh.visible = near > 0;
       }
 
-      // Flames over each burning Vehicle, upright whichever way it lies; the light at the one nearest the camera.
-      let count = 0;
+      // Flames licking up off each burning Vehicle, rising straight up whichever way it lies; the light at the one nearest
+      // the camera.
       let closest = Infinity;
-      for (const { car, type, tongues } of burning) {
-        for (const tongue of tongues) {
-          if (count >= MOST.flames) break;
-          local.set(tongue.x * type.halfWidth, type.halfHeight * 0.6, tongue.z * type.halfLength);
-          car.localToWorld(local);
-          const flicker = 0.75 + 0.25 * Math.sin(time * FLAMES.flicker * tongue.size + tongue.phase) + 0.12 * Math.sin(time * 23 + tongue.phase * 3);
-          const width = FLAMES.width * tongue.size * (0.85 + 0.15 * flicker);
-          size.set(width, FLAMES.height * tongue.size * flicker, width);
-          upright.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, tongue.phase + time * 0.6);
-          flames.setMatrixAt(count++, matrix.compose(local, upright, size));
+      for (const { car, type, kept: mine } of burning) {
+        mine.flameIn -= seconds;
+        while (mine.flameIn <= 0) {
+          mine.flameIn += FLAMES.every * (0.6 + Math.random() * 0.8);
+          lick(car, type);
         }
         const metres = car.position.distanceTo(camera);
         if (metres < closest) {
@@ -179,8 +201,26 @@ export function createVehicleFires() {
           nearest.copy(car.position);
         }
       }
-      flames.count = count;
-      flames.instanceMatrix.needsUpdate = true;
+      let count = 0;
+      for (let i = flames.length - 1; i >= 0; i--) {
+        const flame = flames[i]!;
+        flame.age += seconds;
+        const t = flame.age / flame.seconds;
+        if (t >= 1) {
+          spareFlames.push(...flames.splice(i, 1));
+          continue;
+        }
+        flame.position.addScaledVector(flame.velocity, seconds);
+        // Swelling at first, then dying away to nothing.
+        const grown = flame.size * (t < 0.2 ? 0.55 + 2.25 * t : 1 - ((t - 0.2) / 0.8) ** 1.5);
+        size.set(grown, grown * FLAMES.tall, grown);
+        upright.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, flame.turn + t * 2);
+        flameMesh.setMatrixAt(count, matrix.compose(flame.position, upright, size));
+        flameMesh.setColorAt(count++, shade(t, colour));
+      }
+      flameMesh.count = count;
+      flameMesh.instanceMatrix.needsUpdate = true;
+      if (flameMesh.instanceColor) flameMesh.instanceColor.needsUpdate = true;
       if (closest < Infinity) {
         light.position.copy(nearest).y += FIRE_LIGHT.over;
         light.intensity = FIRE_LIGHT.intensity * (0.75 + 0.2 * Math.sin(time * 13) + 0.1 * Math.sin(time * 31));
