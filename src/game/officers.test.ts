@@ -224,6 +224,24 @@ describe('Police Officers', () => {
     for (const officer of standing) expect(ground(officer.position, feet)).toBeLessThan(BUSTED.officerWithin);
   });
 
+  it('on the level over the officers (a Parking Garage storey up, a roof), the Player is never by them, though they come right under them: not Busted from below', () => {
+    const { run, along, officers } = setUp(() => 0);
+    const below = along(14);
+    const over = { ...below, y: below.y + 4 };
+    let under = false;
+    run(1, over, 10, {
+      each: () => {
+        under ||= officers.snapshot().some(({ position }) => ground(position, over) < BUSTED.officerWithin);
+        expect(officers.standingBy([over], BUSTED.officerWithin)).toBe(false);
+      },
+    });
+    expect(under).toBe(true);
+    // On their level they would be by them, sitting at the wheel there too; on the level under them, no more than over.
+    expect(officers.standingBy([below], BUSTED.officerWithin)).toBe(true);
+    expect(officers.standingBy([{ ...below, y: below.y + 1.2 }], BUSTED.officerWithin)).toBe(true);
+    expect(officers.standingBy([{ ...below, y: below.y - 4 }], BUSTED.officerWithin)).toBe(false);
+  });
+
   it('once the Player is over 60 m off, they run back to their car and get in, and it no longer waits for them; unseen, they are gone at once', () => {
     const watched = setUp();
     watched.run(1, watched.along(10), 3);

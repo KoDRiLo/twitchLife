@@ -4,7 +4,8 @@ import { STEP_SECONDS } from './model';
  * Busted (s, m/s, m): at a Wanted Level from one up to `upTo` stars, the Player held still `seconds` on end with the
  * police by them is caught. Still is slower than `stillOnFoot` on foot, their Vehicle slower than `stillDriving` at its
  * wheel (getting in or out counts as still). By them is a police car slower than `carStill` with its bodywork within
- * `carWithin` of them (of their Vehicle's, at its wheel), or a Police Officer within `officerWithin`. Caught, the screen
+ * `carWithin` of them (of their Vehicle's, at its wheel), or a Police Officer within `officerWithin`, either on their
+ * level: not on a Parking Garage's storey over or under them, nor down below a roof they are on. Caught, the screen
  * fades out and «ЗАТРИМАНО» shows on black as long as after Death (DEATH), and then they are brought out before a Police
  * Station.
  */

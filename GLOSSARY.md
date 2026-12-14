@@ -318,7 +318,7 @@ The police cars that hunt the Player while they are wanted, Beacons on and Siren
 _Avoid_: Chase, cops, police AI
 
 **Busted**:
-The police catching the Player, at up to three stars only (from four they only shoot): held still a couple of seconds, on foot or at the wheel, with a police car standing by them or a Police Officer at their side, the screen fades out on «ЗАТРИМАНО» and the Player Respawns on foot before the nearest Police Station's main entrance, facing away from it, having lost every Weapon but their Fists, and their Armor; their Health is as it was, their Wanted Level cleared, and a Vehicle they were in stays where it was. Death never brings them there, nor Busted to a Hospital.
+The police catching the Player, at up to three stars only (from four they only shoot): held still a couple of seconds, on foot or at the wheel, with a police car standing by them or a Police Officer at their side, on their own level (not on a storey over or under them, nor down below a roof they are on), the screen fades out on «ЗАТРИМАНО» and the Player Respawns on foot before the nearest Police Station's main entrance, facing away from it, having lost every Weapon but their Fists, and their Armor; their Health is as it was, their Wanted Level cleared, and a Vehicle they were in stays where it was. Death never brings them there, nor Busted to a Hospital.
 _Avoid_: Arrested, caught, jailed
 
 **Star Pickup**:

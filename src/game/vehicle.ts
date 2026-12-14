@@ -8,10 +8,10 @@ import { SPEED_SCALE, SUSPENSION_STIFFNESS, type VehicleType } from './vehicleTy
 /** Forces and impulses below are for a Vehicle of this mass (kg); heavier ones get proportionally more. */
 const REFERENCE_MASS = 1000;
 /**
- * How far below the ground a Vehicle stands on, or above its roof, someone can still be at its height (m): a kerb, a
- * slope, a crate stood on; far less than a Parking Garage's storey.
+ * How far below the ground a Vehicle (or a Police Officer) stands on, or above its roof (their head), someone can still
+ * be at its height (m): a kerb, a slope, a crate stood on; far less than a Parking Garage's storey.
  */
-const LEVEL_GAP = 1;
+export const LEVEL_GAP = 1;
 const MAX_SUSPENSION_FORCE = 20000;
 const SUSPENSION_COMPRESSION = 4.4;
 const SUSPENSION_RELAXATION = 5.5;

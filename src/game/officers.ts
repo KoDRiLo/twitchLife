@@ -25,7 +25,7 @@ import type { Quarry } from './police';
 import type { Ragdoll, RagdollPose } from './ragdoll';
 import { seededRandom } from './random';
 import type { Blow } from './targets';
-import type { VehicleBody } from './vehicle';
+import { LEVEL_GAP, type VehicleBody } from './vehicle';
 
 /**
  * Police Officers on foot (m, m/s): two get out of a police car of the Pursuit standing still (slower than `still`)
@@ -547,12 +547,22 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
     /** Whether any of them saw the Player this step. */
     seesPlayer: () => seen,
 
-    /** Whether one of them, up and after the Player, stands within `within` (m) of any of `points` (over the ground). */
+    /**
+     * Whether one of them, up and after the Player, stands within `within` (m) of any of `points` (over the ground) at
+     * its height: no further below their feet, nor above their head, than LEVEL_GAP (so not on a Parking Garage's
+     * storey over or under it, nor down below a roof it is on).
+     */
     standingBy: (points: readonly Vec3[], within: number) =>
-      officers.some(
-        (officer) =>
-          up(officer) && officer.doing !== 'returning' && officer.reeling <= 0 && points.some((point) => groundDistance(feetOf(officer), point) <= within),
-      ),
+      officers.some((officer) => {
+        if (!up(officer) || officer.doing === 'returning' || officer.reeling > 0) return false;
+        const feet = feetOf(officer);
+        return points.some(
+          (point) =>
+            groundDistance(feet, point) <= within &&
+            point.y >= feet.y - LEVEL_GAP &&
+            point.y <= feet.y + PEDESTRIAN_SHAPE.height + LEVEL_GAP,
+        );
+      }),
 
     /** Where the feet of those up and about are: others keep out of their way. */
     feet: () => officers.filter(up).map(feetOf),
