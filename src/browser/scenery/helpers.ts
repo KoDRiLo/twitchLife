@@ -74,6 +74,19 @@ export function addTo<K, V>(map: Map<K, V[]>, key: K, item: V) {
 }
 
 /** A part of the scenery: what to add to the scene, and which of its meshes the camera must not look through. */
+/** A copy of a model's geometry moved by `matrix`: its positions and normals only, indexed, so that all of them merge. */
+export function bakedGeometry(source: THREE.BufferGeometry, matrix: THREE.Matrix4) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', source.getAttribute('position').clone());
+  const normal = source.getAttribute('normal');
+  if (normal) geometry.setAttribute('normal', normal.clone());
+  const count = geometry.getAttribute('position').count;
+  geometry.setIndex(source.index ? Array.from(source.index.array) : Array.from({ length: count }, (_, i) => i));
+  geometry.applyMatrix4(matrix);
+  if (!normal) geometry.computeVertexNormals();
+  return geometry;
+}
+
 export interface SolidScenery {
   group: THREE.Group;
   obstacles: THREE.Object3D[];

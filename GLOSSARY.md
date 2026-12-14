@@ -125,8 +125,16 @@ A big broadleaf tree (not a palm), set by hand: a Fixture, its trunk solid, its 
 _Avoid_: Oak, deciduous tree
 
 **Mall**:
-Coral Bay Mall, the big shopping centre at the west end of Ocean Strip: one solid block of glass and concrete with its entrance on the south side, facing its Parking Garage across the street.
+Coral Bay Mall, the big shopping centre at the west end of Ocean Strip, facing its Parking Garage across the street: two pastel storeys round an atrium under a glass vault, a corner tower at each corner with «MALL» down the front ones in neon, «CORAL BAY MALL» over the arched glass entrance in the middle of its south front, bollards before the door that keep Vehicles out. The Player walks in through the entrance hall into the atrium: shops all round it on both floors, seen into through their glass fronts but never entered, a gallery round it upstairs behind a glass railing, an Escalator up to it at each end, the Showcase in its middle. Lit inside by day and by night alike. Pedestrians do not go in.
 _Avoid_: Shopping centre, plaza (for the building)
+
+**Showcase**:
+The installation in the middle of the Mall's atrium: a round fountain with jets of water arching into it, a podium in the middle of it where a race car turns round on a turntable, neon rings hanging over it all from the vault. The Player can wade in the fountain but never get onto the podium.
+_Avoid_: Exhibition, display, fountain (for the whole)
+
+**Escalator**:
+One of the Mall's two stopped escalators: steps between glass balustrades, climbed as stairs from the atrium's floor to the gallery upstairs.
+_Avoid_: Stairs, staircase, moving stairway
 
 **Parking Garage**:
 The Mall's parking, over its parking lot: a ground floor behind a concrete fence, open only at its ways in and out (north and south, at the east and west sides), a deck over it under a roof, and the open roof deck on top, every level of it parking; Vehicles of every kind (but the Player's own sedan and the army's) stand in painted bays on its levels, the one yellow sports coupe among them on its roof deck. A ramp along its east side climbs from the ground floor to the deck, another along its west side from the deck to the roof deck; parapets round the decks hold Vehicles in.

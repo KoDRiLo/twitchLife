@@ -6,10 +6,10 @@ import type { DistrictDefinition } from '../district';
  * parking lot: one of every kind of Vehicle (but the Player's own sedan and the army's truck and Tank) parked on its
  * ground floor in two lines facing each other, more on its deck and its open roof deck.
  *
- * Tiles: . road, - sidewalk, p park, = promenade, s beach, P pier, ~ shallow water, W deep water,
- * M the Mall, L parking lot. The Player's Home stands in the top row of blocks, and the Club «Flamingo» beside it; a
- * Town Building in the middle of each other block: the Pharmacy across the road from the Home, the Gun Shop west of
- * it, the beach hotel by the promenade.
+ * Tiles: . road, - sidewalk, p park, = promenade, s beach, P pier, ~ shallow water, W deep water, L parking lot. The
+ * Mall fills the west block, but for the sidewalk round it; the Player's Home stands in the top row of blocks, and the
+ * Club «Flamingo» beside it; a Town Building in the middle of each other block: the Pharmacy across the road from the
+ * Home, the Gun Shop west of it, the beach hotel by the promenade.
  */
 export const oceanStrip: DistrictDefinition = {
   name: 'Ocean Strip',
@@ -18,13 +18,13 @@ export const oceanStrip: DistrictDefinition = {
     '........................................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '........................................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..------------..----..----..----------..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..-MMMMMMMMMM-..----..----..----------..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..-MMMMMMMMMM-..----..----..----------..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..-MMMMMMMMMM-..----..----..----------..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..-MMMMMMMMMM-..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..-MMMMMMMMMM-..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..-MMMMMMMMMM-..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
-    '..-MMMMMMMMMM-..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '..------------..----..----..----------..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '..------------..----..----..----------..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '..------------..----..----..----------..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '..------------..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '..------------..........................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '..------------..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
+    '..------------..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..------------..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '..------------..----..----..----..----..=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
     '........................................=sss~~~WWWWWWWWWWWWWWWWWWWWWWW',
@@ -44,6 +44,7 @@ export const oceanStrip: DistrictDefinition = {
   ],
   home: { from: { col: 29, row: 3 }, to: { col: 33, row: 5 } },
   club: { from: { col: 34, row: 2 }, to: { col: 38, row: 5 } },
+  mall: { from: { col: 3, row: 3 }, to: { col: 13, row: 10 } },
   parkingGarage: { from: { col: 2, row: 14 }, to: { col: 14, row: 24 } },
   townBuildings: [
     { design: 'offices', from: { col: 17, row: 3 }, to: { col: 19, row: 5 }, facing: 'south' },

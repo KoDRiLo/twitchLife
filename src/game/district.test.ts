@@ -3,7 +3,6 @@ import {
   BRIDGE_DECK_TOP,
   buildDistrict,
   FOUNTAIN,
-  MALL_HEIGHT,
   playerStart,
   SURFACE_TOP,
   vehicleParkings,
@@ -297,13 +296,8 @@ describe('District', () => {
     expect(game.snapshot().player.position.x).toBeGreaterThan(-layout.width / 2);
   });
 
-  it('an M tile is part of the Mall, MALL_HEIGHT tall, and an L tile is parking lot at road level', () => {
-    const layout = buildDistrict(withRows(['-----ssW', '-MM--ssW', '-MM--ssW', '..LL...W', '-----ssW']));
-    const malls = layout.solids.filter(({ kind }) => kind === 'mall');
-    expect(malls.length).toBeGreaterThan(0);
-    for (const { box } of malls) expect(box.center.y + box.halfExtents.y).toBe(MALL_HEIGHT);
-    expect(layout.solids.some(({ kind }) => kind === 'building')).toBe(false);
-    expect(layout.grid.kinds[1]![1]).toBe('building'); // nothing stands or grows on it
+  it('an L tile is parking lot at road level', () => {
+    const layout = buildDistrict(withRows(['-----ssW', '-----ssW', '-----ssW', '..LL...W', '-----ssW']));
     expect(layout.grid.kinds[3]![2]).toBe('parking-lot');
     expect(SURFACE_TOP['parking-lot']).toBe(SURFACE_TOP.road);
   });

@@ -1,0 +1,659 @@
+# The Mall «Coral Bay Mall» (src/game/mall.ts, MALL): 60 by 42, two storeys of Shops round an atrium under a glass vault,
+# the Showcase in its middle; its entrance in the middle of its south front. Standing on z=0 (its floor: the sidewalk's
+# top), centred on x and y, its front towards -y (the GLB comes out Y-up, the front towards +Z). Metres, Z-up.
+# Game frame: x the same, z = -y here. Everything the game makes solid (mallParts) stands where it has it; only trim,
+# the entrance's pylons and canopy, the corner towers and the signs stand a little out of its box.
+# - The outer walls 0.4 thick, the parapet to 11.6. The upper floor's top at 5.4 (its slab 0.4), the ceiling over it at
+#   10, the roof's top at 10.6.
+# - The Shops fill the sides on both floors, solid in the game from their glass fronts out: the fronts' lines at y=+-13
+#   and x=+-21. Each Shop is 6 deep inside (its room's back wall), 3.6 high to its ceiling, its sign on a dark board over
+#   its front (to 5 downstairs, to 10 upstairs). The north row has five Shops 8.4 wide, the south row four 8 wide either
+#   side of the entrance hall, the west and east rows three 8.67 wide.
+# - The atrium: x from -13 to 13, y from -8 to 8, open to the vault (its ridge 3 over the roof). Upstairs the gallery
+#   runs round it, a glass railing 1.1 high along its edge, open where the escalators come up.
+# - The entrance hall: x from -5 to 5, from the front to the shops' line, open to the ceiling; the door 8 wide, 3.6 high.
+# - Two stopped escalators: 27 steps 0.32 deep and 0.2 high, 1 wide, a balustrade 0.3 wide either side, rising along the
+#   atrium's south edge to the east gallery and (turned half round) along its north edge to the west gallery.
+# - The Showcase: a round fountain (its kerb from r 4.55 to 5, 0.5 high, the water at 0.35), a podium of r 2.6 in its
+#   middle to 0.9 with the turntable on it (the game puts a car on it and turns it), jets arching from the kerb into the
+#   water round the podium, neon rings hanging over it.
+# The browser: "turntable" turns, "jets" play; "directory-face" gets the Mall's plan; "street-*" lights go out by day as
+# the City's do, the rest burn all day (the Mall is open); "window" is lit after dark.
+W = 30
+D = 21
+TOP = 10.6
+PAR = 11.6
+UP = 5.4
+CEIL = 10.0
+SY = 13
+SX = 21
+AX = 13
+AY = 8
+HALL = 5
+DOOR = 4
+DOOR_H = 3.6
+
+# Materials.
+def m_stucco(p) = p | mat("stucco", color=(0.96, 0.8, 0.74), roughness=0.85)
+def m_mint(p) = p | mat("stucco-mint", color=(0.55, 0.85, 0.78), roughness=0.85)
+def m_trim(p) = p | mat("trim", color=(0.98, 0.97, 0.94), roughness=0.7)
+def m_roof(p) = p | mat("roof", color=(0.55, 0.53, 0.58), roughness=0.95)
+def m_hvac(p) = p | mat("hvac", color=(0.78, 0.79, 0.82), metallic=0.3, roughness=0.6)
+def m_glass(p) = p | mat("glass", color=(0.75, 0.92, 0.95), alpha=0.22, metallic=0.2, roughness=0.05, double_sided=true)
+def m_vault(p) = p | mat("vault-glass", color=(0.72, 0.9, 0.96), alpha=0.16, metallic=0.2, roughness=0.05, double_sided=true)
+def m_window(p) = p | mat("window", color=(0.16, 0.25, 0.4), metallic=0.4, roughness=0.15)
+def m_frame(p) = p | mat("frame", color=(0.86, 0.88, 0.92), metallic=0.6, roughness=0.3)
+def m_floor(p) = p | mat("terrazzo", color=(0.62, 0.54, 0.47), roughness=0.35)
+def m_inlay_pink(p) = p | mat("inlay-pink", color=(0.95, 0.55, 0.68), roughness=0.35)
+def m_inlay_teal(p) = p | mat("inlay-teal", color=(0.28, 0.74, 0.73), roughness=0.35)
+def m_ceiling(p) = p | mat("ceiling", color=(0.8, 0.77, 0.82), roughness=0.9)
+def m_fascia(p) = p | mat("fascia", color=(0.5, 0.36, 0.76), roughness=0.6)
+def m_board(p) = p | mat("sign-board", color=(0.24, 0.17, 0.38), roughness=0.5)
+def m_lamp(p) = p | mat("lamp", color=(1, 0.95, 0.86), emissive=(1, 0.95, 0.86))
+def m_street_lamp(p) = p | mat("street-lamp", color=(1, 0.93, 0.8), emissive=(1, 0.93, 0.8))
+def m_neon_pink(p) = p | mat("neon-pink", color=(1, 0.18, 0.53), emissive=(1, 0.18, 0.53))
+def m_neon_cyan(p) = p | mat("neon-cyan", color=(0.13, 0.9, 1), emissive=(0.13, 0.9, 1))
+def m_neon_yellow(p) = p | mat("neon-yellow", color=(1, 0.88, 0.3), emissive=(1, 0.88, 0.3))
+def m_neon_violet(p) = p | mat("neon-violet", color=(0.71, 0.36, 1), emissive=(0.71, 0.36, 1))
+def m_street_pink(p) = p | mat("street-neon-pink", color=(1, 0.18, 0.53), emissive=(1, 0.18, 0.53))
+def m_street_cyan(p) = p | mat("street-neon-cyan", color=(0.13, 0.9, 1), emissive=(0.13, 0.9, 1))
+def m_street_yellow(p) = p | mat("street-neon-yellow", color=(1, 0.88, 0.3), emissive=(1, 0.88, 0.3))
+def m_peach(p) = p | mat("shop-peach", color=(1, 0.84, 0.76), roughness=0.8)
+def m_mintwall(p) = p | mat("shop-mint", color=(0.78, 0.95, 0.89), roughness=0.8)
+def m_lilac(p) = p | mat("shop-lilac", color=(0.88, 0.83, 0.97), roughness=0.8)
+def m_sky(p) = p | mat("shop-sky", color=(0.8, 0.9, 1), roughness=0.8)
+def m_lemon(p) = p | mat("shop-lemon", color=(1, 0.95, 0.72), roughness=0.8)
+def m_dark(p) = p | mat("shop-dark", color=(0.14, 0.11, 0.22), roughness=0.8)
+def m_shop_floor(p) = p | mat("shop-floor", color=(0.82, 0.7, 0.56), roughness=0.6)
+def m_fixture(p) = p | mat("fixture", color=(0.96, 0.95, 0.93), roughness=0.5)
+def m_pink(p) = p | mat("goods-pink", color=(1, 0.42, 0.62), roughness=0.7)
+def m_cyan(p) = p | mat("goods-cyan", color=(0.25, 0.78, 0.9), roughness=0.7)
+def m_yellow(p) = p | mat("goods-yellow", color=(1, 0.83, 0.3), roughness=0.7)
+def m_violet(p) = p | mat("goods-violet", color=(0.55, 0.38, 0.85), roughness=0.7)
+def m_screen(p) = p | mat("screen", color=(0.45, 0.85, 1), emissive=(0.45, 0.85, 1))
+def m_cabinet(p) = p | mat("cabinet", color=(0.1, 0.08, 0.16), roughness=0.5)
+def m_mannequin(p) = p | mat("mannequin", color=(0.96, 0.95, 0.94), roughness=0.4)
+def m_steel(p) = p | mat("steel", color=(0.72, 0.74, 0.78), metallic=0.6, roughness=0.35)
+def m_rubber(p) = p | mat("rubber", color=(0.08, 0.08, 0.1), roughness=0.8)
+def m_escalator(p) = p | mat("escalator", color=(0.56, 0.5, 0.7), roughness=0.5)
+def m_kerb(p) = p | mat("kerb", color=(0.97, 0.74, 0.8), roughness=0.4)
+def m_pool(p) = p | mat("pool", color=(0.18, 0.6, 0.76), roughness=0.3)
+def m_water(p) = p | mat("water", color=(0.4, 0.85, 0.95), alpha=0.5, roughness=0.05, double_sided=true)
+def m_jet(p) = p | mat("jet", color=(0.88, 0.97, 1), alpha=0.6, roughness=0.05)
+def m_podium(p) = p | mat("podium", color=(0.2, 0.15, 0.32), metallic=0.3, roughness=0.2)
+def m_turntable(p) = p | mat("turntable", color=(0.92, 0.92, 0.96), metallic=0.5, roughness=0.25)
+def m_planter(p) = p | mat("planter", color=(0.98, 0.95, 0.92), roughness=0.5)
+def m_soil(p) = p | mat("soil", color=(0.3, 0.22, 0.16), roughness=1)
+def m_trunk(p) = p | mat("palm-trunk", color=(0.55, 0.42, 0.3), roughness=0.9)
+def m_leaf(p) = p | mat("palm-leaf", color=(0.22, 0.6, 0.3), roughness=0.7, double_sided=true)
+def m_wood(p) = p | mat("wood", color=(0.74, 0.52, 0.33), roughness=0.6)
+def m_kiosk(p) = p | mat("kiosk", color=(1, 0.55, 0.7), roughness=0.5)
+def m_directory(p) = p | mat("directory-face", color=(0.15, 0.15, 0.25), emissive=(0.3, 0.3, 0.45))
+def m_bollard(p) = p | mat("bollard", color=(0.93, 0.9, 0.87), roughness=0.8)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Outside.
+# The walls and the parapet in one, the entrance hall's front cut out (the parapet over it stays), the street's shop
+# windows cut into the south, east and west fronts (3.4 high from 0.6), each over a Shop of the row behind it.
+_vitrines = box(5, 1, 2.8) | align_z0(0.6) | move(-17, -D, 0) | add(box(5, 1, 2.8) | align_z0(0.6), at=[(17, -D, 0)])
+  | add(box(4.5, 1, 2.8) | align_z0(0.6), at=[(-9.75, -D, 0), (9.75, -D, 0)])
+  | add(box(1, 5, 2.8) | align_z0(0.6), at=[(W, -8.667, 0), (W, 0, 0), (W, 8.667, 0), (-W, -8.667, 0), (-W, 0, 0), (-W, 8.667, 0)])
+_walls = box(2 * W, 2 * D, PAR) | align_z0(0) | cut(box(2 * W - 0.8, 2 * D - 0.8, PAR + 2) | align_z0(-1))
+  | cut(box(2 * HALL, 1, TOP) | align_z0(-0.01) | move(0, -D, 0)) | cut(_vitrines)
+walls = m_stucco(_walls)
+
+# A mint plinth round the foot, three thin mint lines round the top of the walls (not across the entrance's pylons), a
+# white cornice where the roof is and a cap on the parapet.
+_ring = box(2 * W + 0.1, 2 * D + 0.1, 1) | cut(box(2 * W - 0.2, 2 * D - 0.2, 3))
+_plinth = _ring | scale(1, 1, 0.5) | align_z0(0) | cut(box(2 * HALL, 1, 2) | move(0, -D, 0))
+plinth = m_mint(_plinth)
+_lines = box(2 * W + 0.08, 2 * D + 0.08, 0.12) | cut(box(2 * W - 0.2, 2 * D - 0.2, 1)) | align_z0(9.0) | array(3, (0, 0, 0.3))
+_speed_lines = _lines | cut(box(14.4, 1, 3) | align_z0(8) | move(0, -D, 0))
+speed_lines = m_mint(_speed_lines)
+_cornice = box(2 * W + 0.3, 2 * D + 0.3, 0.3) | cut(box(2 * W - 0.2, 2 * D - 0.2, 1)) | align_z0(10.5)
+  | cut(box(14, 1, 1) | align_z0(10) | move(0, -D, 0))
+cornice = m_trim(_cornice)
+_parapet_cap = box(2 * W + 0.1, 2 * D + 0.1, 0.15) | cut(box(2 * W - 0.9, 2 * D - 0.9, 1)) | align_z0(PAR - 0.05)
+parapet_cap = m_trim(_parapet_cap)
+
+# The corner towers, 4.6 square standing 0.3 out of both fronts, to 13 and a step over that; a mint band near the top.
+_tower = box(4.6, 4.6, 13) | align_z0(0) | add(box(3.8, 3.8, 0.6) | align_z0(13))
+_towers = _tower | move(27.85, 18.85, 0) | add(_tower, at=[(-27.85, 18.85, 0), (27.85, -18.85, 0), (-27.85, -18.85, 0)])
+towers = m_stucco(_towers)
+_band = box(4.7, 4.7, 0.4) | align_z0(11.9)
+_tower_bands = _band | move(27.85, 18.85, 0) | add(_band, at=[(-27.85, 18.85, 0), (27.85, -18.85, 0), (-27.85, -18.85, 0)])
+  | add(box(4.0, 4.0, 0.15) | align_z0(13.6), at=[(27.85, 18.85, 0), (-27.85, 18.85, 0), (27.85, -18.85, 0), (-27.85, -18.85, 0)])
+tower_bands = m_mint(_tower_bands)
+# Pink neon up the towers' outer faces (but the south towers' south faces: «MALL» down them in cyan on dark boards).
+_tube_x = box(0.08, 0.08, 11) | align_z0(1)
+_tube_y = box(0.08, 0.08, 11) | align_z0(1)
+_tower_neon = _tube_y | move(30.19, 18.25, 0) | add(_tube_y, at=[(30.19, 19.45, 0), (-30.19, 18.25, 0), (-30.19, 19.45, 0), (30.19, -18.25, 0), (30.19, -19.45, 0), (-30.19, -18.25, 0), (-30.19, -19.45, 0)])
+  | add(_tube_x, at=[(27.25, 21.19, 0), (28.45, 21.19, 0), (-27.25, 21.19, 0), (-28.45, 21.19, 0)])
+tower_neon = m_street_pink(_tower_neon)
+_mall_boards = box(1.7, 0.1, 7.6) | align_z0(3.8) | move(27.85, -21.2, 0) | add(box(1.7, 0.1, 7.6) | align_z0(3.8), at=[(-27.85, -21.2, 0)])
+mall_boards = m_board(_mall_boards)
+def _letter(t, x, z) = text3d(t, height=1.4, depth=0.05) | rot(90, 0, 0) | move(x, -21.26, z)
+_mall_letters = _letter("M", 27.85, 10.3) | add(_letter("A", 27.85, 8.5)) | add(_letter("L", 27.85, 6.7)) | add(_letter("L", 27.85, 4.9))
+  | add(_letter("M", -27.85, 10.3)) | add(_letter("A", -27.85, 8.5)) | add(_letter("L", -27.85, 6.7)) | add(_letter("L", -27.85, 4.9))
+mall_letters = m_street_cyan(_mall_letters)
+
+# The entrance: a mint pylon either side of the hall's front, standing out of the front to 14.6, pink neon up them; the
+# front glass from the floor to the roof in an arch over the door, its frame a mint arch with pink neon inside it and a
+# sunburst of white bars from a yellow neon half-sun; a white canopy over the door, cyan neon along its edge; the sign
+# over it all, between the pylons: «CORAL BAY» in cyan over «MALL» in pink on a dark board.
+_pylons = box(2, 0.4, 14.6) | align_z0(0) | move(-6, -D - 0.2, 0) | add(box(2, 0.4, 14.6) | align_z0(0), at=[(6, -D - 0.2, 0)])
+pylons = m_mint(_pylons)
+_pylon_caps = box(2.3, 0.7, 0.3) | align_z0(14.6) | move(-6, -D - 0.15, 0) | add(box(2.3, 0.7, 0.3) | align_z0(14.6), at=[(6, -D - 0.15, 0)])
+pylon_caps = m_trim(_pylon_caps)
+_pylon_neon = _tube_x | scale(1, 1, 1.2) | align_z0(0.8) | move(-6.45, -D - 0.44, 0)
+  | add(_tube_x | scale(1, 1, 1.2) | align_z0(0.8), at=[(-5.55, -D - 0.44, 0), (5.55, -D - 0.44, 0), (6.45, -D - 0.44, 0)])
+pylon_neon = m_street_pink(_pylon_neon)
+_arch_glass = cyl(HALL, 0.02, segs=96, axis=y) | move(0, -D + 0.2, 5.6) | intersect(box(2 * HALL, 1, 5) | align_z0(5.6) | move(0, -D, 0))
+_front_glass = _arch_glass | add(box(2 * HALL, 0.02, 2.0) | align_z0(DOOR_H) | move(0, -D + 0.2, 0))
+  | add(box(1, 0.02, DOOR_H) | align_z0(0), at=[(-4.5, -D + 0.2, 0), (4.5, -D + 0.2, 0)])
+front_glass = m_glass(_front_glass)
+_spandrels = box(2 * HALL, 0.4, 5) | align_z0(5.6) | move(0, -D + 0.2, 0) | cut(cyl(HALL, 1, segs=96, axis=y) | move(0, -D + 0.2, 5.6))
+spandrels = m_stucco(_spandrels)
+_arch = arc_tube(center=(0, -D - 0.15, 5.6), rx=HALL + 0.1, rz=HALL + 0.1, start=0, end=180, r=0.25)
+arch = m_mint(_arch)
+_arch_neon = arc_tube(center=(0, -D - 0.12, 5.6), rx=4.75, rz=4.75, start=0, end=180, r=0.045)
+arch_neon = m_street_pink(_arch_neon)
+_ray = box(4.2, 0.08, 0.1) | move(2.75, 0, 0)
+_sunburst = _ray | rot(0, -22.5, 0) | add(_ray | rot(0, -45, 0)) | add(_ray | rot(0, -67.5, 0)) | add(_ray | rot(0, -90, 0))
+  | add(_ray | rot(0, -112.5, 0)) | add(_ray | rot(0, -135, 0)) | add(_ray | rot(0, -157.5, 0)) | move(0, -D + 0.12, 5.6)
+  | add(box(2 * HALL, 0.12, 0.14) | align_z0(5.53) | move(0, -D + 0.12, 0))
+  | add(box(2 * HALL, 0.12, 0.14) | align_z0(DOOR_H - 0.07) | move(0, -D + 0.12, 0))
+  | add(box(0.12, 0.12, 2.0) | align_z0(DOOR_H), at=[(-2, -D + 0.12, 0), (0, -D + 0.12, 0), (2, -D + 0.12, 0)])
+  | add(box(0.12, 0.3, DOOR_H) | align_z0(0), at=[(-DOOR, -D + 0.2, 0), (DOOR, -D + 0.2, 0), (-HALL + 0.06, -D + 0.2, 0), (HALL - 0.06, -D + 0.2, 0)])
+sunburst = m_trim(_sunburst)
+_sun = cyl(0.7, 0.1, segs=48, axis=y) | intersect(box(2, 1, 1) | align_z0(0)) | move(0, -D + 0.05, 5.67)
+sun = m_street_yellow(_sun)
+_canopy = box(11, 2.2, 0.25) | align_z0(4.0) | move(0, -D - 1.1, 0)
+canopy = m_trim(_canopy)
+_canopy_neon = box(11.04, 0.06, 0.06) | align_z0(3.98) | move(0, -D - 2.21, 0)
+  | add(box(0.06, 2.2, 0.06) | align_z0(3.98), at=[(-5.51, -D - 1.1, 0), (5.51, -D - 1.1, 0)])
+canopy_neon = m_street_cyan(_canopy_neon)
+_canopy_lamps = cyl(0.16, 0.03, segs=16) | align_z0(3.98) | move(-3.6, -D - 1.1, 0) | array(4, (2.4, 0, 0))
+canopy_lamps = m_street_lamp(_canopy_lamps)
+_canopy_rods = tube([(-5.3, -D - 2.0, 4.25), (-5.3, -D - 0.4, 6.4)], r=0.04) | add(tube([(5.3, -D - 2.0, 4.25), (5.3, -D - 0.4, 6.4)], r=0.04))
+canopy_rods = m_frame(_canopy_rods)
+_sign_board = box(2 * HALL, 0.3, 2.8) | align_z0(PAR) | move(0, -D - 0.1, 0)
+sign_board = m_board(_sign_board)
+_sign_coral_bay = text3d("CORAL BAY", height=0.85, depth=0.06) | rot(90, 0, 0) | move(0, -D - 0.26, 13.7)
+sign_coral_bay = m_street_cyan(_sign_coral_bay)
+_sign_mall = text3d("MALL", height=1.1, depth=0.06) | rot(90, 0, 0) | move(0, -D - 0.26, 12.35)
+sign_mall = m_street_pink(_sign_mall)
+_sign_lines = box(2 * HALL, 0.05, 0.05) | align_z0(PAR + 0.08) | move(0, -D - 0.27, 0) | add(box(2 * HALL, 0.05, 0.05) | align_z0(PAR + 2.67) | move(0, -D - 0.27, 0))
+sign_lines = m_street_yellow(_sign_lines)
+
+# Bollards across the front before the door, so close that no Vehicle gets through (MALL.bollards), a lamp ring on each.
+_bollards = box(0.3, 0.3, 1.0) | align_z0(0) | move(-5.25, -22.5, 0) | array(8, (1.5, 0, 0))
+bollards = m_bollard(_bollards)
+_bollard_lamps = box(0.32, 0.32, 0.08) | align_z0(0.78) | move(-5.25, -22.5, 0) | array(8, (1.5, 0, 0))
+bollard_lamps = m_street_lamp(_bollard_lamps)
+
+# The back: two service doors and a roll-up door, a lamp over each.
+_service_doors = box(1.4, 0.06, 2.6) | align_z0(0) | move(-24, D + 0.03, 0) | add(box(1.4, 0.06, 2.6) | align_z0(0), at=[(24, D + 0.03, 0)])
+  | add(box(4.0, 0.06, 3.6) | align_z0(0) | move(0, D + 0.03, 0))
+service_doors = m_hvac(_service_doors)
+_service_lamps = box(0.5, 0.15, 0.12) | align_z0(2.9) | move(-24, D + 0.08, 0) | add(box(0.5, 0.15, 0.12) | align_z0(2.9), at=[(24, D + 0.08, 0)])
+  | add(box(0.5, 0.15, 0.12) | align_z0(3.9) | move(0, D + 0.08, 0))
+service_lamps = m_street_lamp(_service_lamps)
+
+# The upper floor's windows on every front, one over each Shop: dark glass in a white frame, two mullions.
+_ribbon_glass = box(5, 0.04, 2.2) | align_z0(6.4) | move(0, -0.02, 0)
+_ribbon_frame = box(5.3, 0.1, 0.15) | align_z0(6.25) | add(box(5.3, 0.1, 0.15) | align_z0(8.6)) | add(box(0.15, 0.1, 2.5) | align_z0(6.25), at=[(-2.575, 0, 0), (2.575, 0, 0)])
+  | add(box(0.08, 0.06, 2.2) | align_z0(6.4), at=[(-0.83, -0.03, 0), (0.83, -0.03, 0)])
+_ribbon_at = [(-17, -D, 0), (-9.75, -D, 0), (9.75, -D, 0), (17, -D, 0), (-16.8, D, 0), (-8.4, D, 0), (0, D, 0), (8.4, D, 0), (16.8, D, 0), (W, -8.667, 0), (W, 0, 0), (W, 8.667, 0), (-W, -8.667, 0), (-W, 0, 0), (-W, 8.667, 0)]
+_ribbon_rot = [(0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 180), (0, 0, 180), (0, 0, 180), (0, 0, 180), (0, 0, 180), (0, 0, 90), (0, 0, 90), (0, 0, 90), (0, 0, -90), (0, 0, -90), (0, 0, -90)]
+_ribbon_scale = [(1, 1, 1), (0.9, 1, 1), (0.9, 1, 1), (1, 1, 1), (1, 1, 1), (1, 1, 1), (1, 1, 1), (1, 1, 1), (1, 1, 1), (1, 1, 1), (1, 1, 1), (1, 1, 1), (1, 1, 1), (1, 1, 1), (1, 1, 1)]
+ribbon_windows = inst(m_window(_ribbon_glass), at=_ribbon_at, rot=_ribbon_rot, scale=_ribbon_scale, name="ribbon-window")
+ribbon_frames = inst(m_trim(_ribbon_frame), at=_ribbon_at, rot=_ribbon_rot, scale=_ribbon_scale, name="ribbon-frame")
+
+# The street's shop windows: each a shallow lit box behind its glass (its own frame: the front's face at y=0, inside
+# towards +y), two mannequins and a stand of goods in it, a striped awning over it.
+_v_liner = box(5, 1.4, 0.05) | align_z0(0.55) | move(0, 0.7, 0) | add(box(5, 1.4, 0.05) | align_z0(3.4) | move(0, 0.7, 0))
+  | add(box(0.05, 1.4, 2.8) | align_z0(0.6), at=[(-2.475, 0.7, 0), (2.475, 0.7, 0)])
+_v_back = box(5, 0.05, 2.8) | align_z0(0.6) | move(0, 1.4, 0)
+_v_lamp = box(4.6, 0.08, 0.04) | align_z0(3.34) | move(0, 0.5, 0)
+_v_glass = box(5, 0.02, 2.8) | align_z0(0.6) | move(0, 0.1, 0)
+_v_frame = box(5.16, 0.1, 0.08) | align_z0(0.52) | add(box(5.16, 0.1, 0.08) | align_z0(3.4)) | add(box(0.08, 0.1, 2.96) | align_z0(0.52), at=[(-2.54, 0, 0), (2.54, 0, 0)])
+_v_body = cone(0.15, 0.12, 0.55) | align_z0(1.6) | add(sphere(0.11) | move(0, 0, 2.32)) | add(cyl(0.04, 0.12) | align_z0(2.13))
+  | add(cyl(0.025, 1.0, segs=8) | align_z0(0.62)) | add(cyl(0.2, 0.03, segs=16) | align_z0(0.6))
+_v_mannequins = _v_body | move(-1.3, 0.9, 0) | add(_v_body | move(1.3, 0.9, 0))
+_v_dress_pink = cone(0.3, 0.15, 0.55) | align_z0(1.15) | move(-1.3, 0.9, 0)
+_v_dress_cyan = cone(0.3, 0.15, 0.55) | align_z0(1.15) | move(1.3, 0.9, 0)
+_v_stand = box(0.8, 0.6, 0.35) | align_z0(0.6) | move(0, 1.0, 0) | add(box(0.5, 0.5, 0.3) | align_z0(0.95) | move(0, 1.0, 0))
+_v_goods = box(0.3, 0.25, 0.4) | align_z0(1.25) | move(-0.1, 1.0, 0) | add(box(0.2, 0.2, 0.25) | align_z0(1.25) | move(0.2, 1.05, 0))
+_stripe = box(0.5556, 1.0, 0.04) | rot(22, 0, 0) | align_z0(3.6)
+_awning_mint = _stripe | move(-2.2222, -0.5, 0) | array(5, (1.1111, 0, 0))
+_awning_white = _stripe | move(-1.6667, -0.5, 0) | array(4, (1.1111, 0, 0))
+_v_at = [(-17, -D, 0), (-9.75, -D, 0), (9.75, -D, 0), (17, -D, 0), (W, -8.667, 0), (W, 0, 0), (W, 8.667, 0), (-W, -8.667, 0), (-W, 0, 0), (-W, 8.667, 0)]
+_v_rot = [(0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 90), (0, 0, 90), (0, 0, 90), (0, 0, -90), (0, 0, -90), (0, 0, -90)]
+_v_scale = [(1, 1, 1), (0.9, 1, 1), (0.9, 1, 1), (1, 1, 1), (1, 1, 1), (1, 1, 1), (1, 1, 1), (1, 1, 1), (1, 1, 1), (1, 1, 1)]
+vitrine_liners = inst(m_trim(_v_liner), at=_v_at, rot=_v_rot, scale=_v_scale, name="vitrine-liner")
+vitrine_backs = inst(m_lilac(_v_back), at=_v_at, rot=_v_rot, scale=_v_scale, name="vitrine-back")
+vitrine_lamps = inst(m_lamp(_v_lamp), at=_v_at, rot=_v_rot, scale=_v_scale, name="vitrine-lamp")
+vitrine_glass = inst(m_glass(_v_glass), at=_v_at, rot=_v_rot, scale=_v_scale, name="vitrine-glass")
+vitrine_frames = inst(m_frame(_v_frame), at=_v_at, rot=_v_rot, scale=_v_scale, name="vitrine-frame")
+vitrine_mannequins = inst(m_mannequin(_v_mannequins), at=_v_at, rot=_v_rot, scale=_v_scale, name="vitrine-mannequins")
+vitrine_dresses_pink = inst(m_pink(_v_dress_pink), at=_v_at, rot=_v_rot, scale=_v_scale, name="vitrine-dress-pink")
+vitrine_dresses_cyan = inst(m_cyan(_v_dress_cyan), at=_v_at, rot=_v_rot, scale=_v_scale, name="vitrine-dress-cyan")
+vitrine_stands = inst(m_fixture(_v_stand), at=_v_at, rot=_v_rot, scale=_v_scale, name="vitrine-stand")
+vitrine_goods = inst(m_yellow(_v_goods), at=_v_at, rot=_v_rot, scale=_v_scale, name="vitrine-goods")
+awnings_mint = inst(m_mint(_awning_mint), at=_v_at, rot=_v_rot, scale=_v_scale, name="awning-mint")
+awnings_white = inst(m_trim(_awning_white), at=_v_at, rot=_v_rot, scale=_v_scale, name="awning-white")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The roof: grey over all but the atrium; three plant boxes on it; over the atrium the glass vault on white steel: an
+# arch every 2.6 along it, bars along it, glass ends.
+R = 12.1667
+ZC = TOP + 3 - R
+A0 = asin(AY / R)
+_atrium_hole = box(2 * AX, 2 * AY, 4) | align_z0(CEIL - 1)
+_roof = box(2 * W - 0.8, 2 * D - 0.8, 0.04) | align_z0(TOP - 0.02) | cut(_atrium_hole)
+roof = m_roof(_roof)
+_ceiling_slab = box(2 * W - 0.8, 2 * D - 0.8, TOP - CEIL - 0.02) | align_z0(CEIL) | cut(_atrium_hole)
+ceiling_slab = m_ceiling(_ceiling_slab)
+_hvac = box(3, 2, 1.4) | align_z0(TOP) | move(-22, 14, 0) | add(box(3, 2, 1.4) | align_z0(TOP), at=[(22, 14, 0), (-22, -14.5, 0)])
+  | add(cyl(0.6, 0.15, segs=24) | align_z0(TOP + 1.4), at=[(-22.7, 14, 0), (-21.3, 14, 0), (21.3, 14, 0), (22.7, 14, 0), (-22.7, -14.5, 0), (-21.3, -14.5, 0)])
+hvac = m_hvac(_hvac)
+def _arc_point(x, k) = (x, R * sin(-A0 + 2 * A0 * k / 24), ZC + R * cos(-A0 + 2 * A0 * k / 24))
+_vault = sheet([[_arc_point(-AX, k) for k in range(25)], [_arc_point(AX, k) for k in range(25)]], t=0.03)
+vault = m_vault(_vault)
+_gable = cyl(R, 0.03, segs=128, axis=x) | move(0, 0, ZC) | intersect(box(1, 2 * AY, 3.2) | align_z0(TOP))
+_vault_ends = _gable | move(-AX, 0, 0) | add(_gable | move(AX, 0, 0))
+vault_ends = m_vault(_vault_ends)
+_rib = arc_tube(center=(0, 0, ZC), rx=R + 0.05, rz=R + 0.05, start=90 - A0 * 180 / pi, end=90 + A0 * 180 / pi, r=0.07) | rot(0, 0, 90)
+_purlin = box(2 * AX, 0.08, 0.08)
+_vault_ribs = _rib | move(-AX, 0, 0) | array(11, (2.6, 0, 0))
+vault_ribs = m_trim(_vault_ribs)
+_vault_purlins = _purlin | move(0, R * sin(-A0), ZC + R * cos(-A0) + 0.06)
+  | add(_purlin, at=[(0, R * sin(-A0 + 2 * A0 * k / 6), ZC + R * cos(-A0 + 2 * A0 * k / 6) + 0.06) for k in range(1, 7)])
+vault_purlins = m_trim(_vault_purlins)
+_vault_beams = box(2 * AX + 0.4, 0.3, 0.3) | align_z0(TOP) | move(0, AY + 0.15, 0) | add(box(2 * AX + 0.4, 0.3, 0.3) | align_z0(TOP) | move(0, -AY - 0.15, 0))
+  | add(box(0.06, 0.06, 2.62) | align_z0(TOP), at=[(-AX, 3, 0), (-AX, -3, 0), (AX, 3, 0), (AX, -3, 0)])
+  | add(box(0.06, 0.06, 1.42) | align_z0(TOP), at=[(-AX, 6, 0), (-AX, -6, 0), (AX, 6, 0), (AX, -6, 0)])
+  | add(box(0.06, 0.06, 3.0) | align_z0(TOP), at=[(-AX, 0, 0), (AX, 0, 0)])
+vault_beams = m_trim(_vault_beams)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Inside: the floors, the gallery, the ceilings and their lamps.
+# Terrazzo over the concourse and the hall (its top 0.01 over the sidewalk's), pink and teal inlaid round the Showcase
+# and along the Shops' fronts on both floors.
+_terrazzo = box(2 * SX, 2 * SY, 0.05) | align_z0(-0.04) | add(box(2 * HALL, D - SY - 0.4, 0.05) | align_z0(-0.04) | move(0, -(SY + D - 0.4) / 2, 0))
+  | add(box(2 * SX, SY - AY, 0.02) | align_z0(UP - 0.01), at=[(0, (SY + AY) / 2, 0), (0, -(SY + AY) / 2, 0)])
+  | add(box(SX - AX, 2 * AY, 0.02) | align_z0(UP - 0.01), at=[((SX + AX) / 2, 0, 0), (-(SX + AX) / 2, 0, 0)])
+terrazzo = m_floor(_terrazzo)
+_gallery_slab = box(2 * SX, SY - AY, 0.39) | align_z0(UP - 0.4) | move(0, (SY + AY) / 2, 0)
+  | add(box(2 * SX, SY - AY, 0.39) | align_z0(UP - 0.4), at=[(0, -(SY + AY) / 2, 0)])
+  | add(box(SX - AX, 2 * AY, 0.39) | align_z0(UP - 0.4), at=[((SX + AX) / 2, 0, 0), (-(SX + AX) / 2, 0, 0)])
+gallery_slab = m_ceiling(_gallery_slab)
+_loop = box(2 * SX - 2, 2 * SY - 2, 0.004) | cut(box(2 * SX - 2.3, 2 * SY - 2.3, 1))
+_inlay_pink = pipe(6.0, 5.6, 0.004) | align_z0(0.011) | add(_loop | align_z0(0.011)) | add(_loop | align_z0(UP + 0.011))
+inlay_pink = m_inlay_pink(_inlay_pink)
+_ray_inlay = box(1.0, 0.14, 0.004) | move(6.5, 0, 0) | radial(8)
+_inlay_teal = pipe(7.2, 7.0, 0.004) | align_z0(0.011) | add(_ray_inlay | rot(0, 0, 22.5) | align_z0(0.011))
+  | add(box(2 * SX - 2.6, 2 * SY - 2.6, 0.004) | cut(box(2 * SX - 2.75, 2 * SY - 2.75, 1)) | align_z0(0.011))
+  | add(box(2 * SX - 2.6, 2 * SY - 2.6, 0.004) | cut(box(2 * SX - 2.75, 2 * SY - 2.75, 1)) | align_z0(UP + 0.011))
+inlay_teal = m_inlay_teal(_inlay_teal)
+
+# The gallery's edge round the atrium: a lilac fascia standing a little proud of it and a kerb's height over its floor,
+# cyan neon along its foot (both stopping where an escalator comes up); pink neon round the roof's edge over the atrium.
+_gallery_fascia = box(2 * AX + 0.2, 0.1, 0.85) | align_z0(4.6) | move(0, AY + 0.03, 0)
+  | add(box(2 * AX + 0.2, 0.1, 0.85) | align_z0(4.6), at=[(0, -AY - 0.03, 0)])
+  | add(box(0.1, 2 * AY - 1.6, 0.85) | align_z0(4.6), at=[(AX + 0.03, 0.8, 0), (-AX - 0.03, -0.8, 0)])
+gallery_fascia = m_fascia(_gallery_fascia)
+_gallery_neon = box(2 * AX + 0.2, 0.05, 0.05) | align_z0(4.6) | move(0, AY - 0.04, 0)
+  | add(box(2 * AX + 0.2, 0.05, 0.05) | align_z0(4.6), at=[(0, -AY + 0.04, 0)])
+  | add(box(0.05, 2 * AY - 1.6, 0.05) | align_z0(4.6), at=[(AX - 0.04, 0.8, 0), (-AX + 0.04, -0.8, 0)])
+gallery_neon = m_neon_cyan(_gallery_neon)
+_roof_edge_neon = box(2 * AX, 0.05, 0.05) | align_z0(CEIL + 0.02) | move(0, AY - 0.03, 0)
+  | add(box(2 * AX, 0.05, 0.05) | align_z0(CEIL + 0.02), at=[(0, -AY + 0.03, 0)])
+  | add(box(0.05, 2 * AY, 0.05) | align_z0(CEIL + 0.02), at=[(AX - 0.03, 0, 0), (-AX + 0.03, 0, 0)])
+roof_edge_neon = m_neon_pink(_roof_edge_neon)
+
+# Round lamps in the ceilings over the concourse on both floors, and over the hall.
+_downlight = cyl(0.18, 0.03, segs=16) | align_z0(0)
+def _lamp_rows(z) = _downlight | add(_downlight, at=[(-19.5 + 3 * k, 10.5, z) for k in range(14)]) | add(_downlight, at=[(-19.5 + 3 * k, -10.5, z) for k in range(14)])
+  | add(_downlight, at=[(-17, -6 + 3 * k, z) for k in range(5)]) | add(_downlight, at=[(17, -6 + 3 * k, z) for k in range(5)])
+_downlights = _downlight | move(-2.5, -15, CEIL - 0.03) | add(_downlight, at=[(2.5, -15, CEIL - 0.03), (-2.5, -18.5, CEIL - 0.03), (2.5, -18.5, CEIL - 0.03)])
+  | add(_lamp_rows(UP - 0.43) | cut(box(1, 1, 1) | align_z0(-0.5))) | add(_lamp_rows(CEIL - 0.03) | cut(box(1, 1, 1) | align_z0(-0.5)))
+downlights = m_lamp(_downlights)
+
+# The entrance hall's walls, stucco to the ceiling; yellow neon zigzags along them; a dark mat inside the door.
+_hall_walls = box(0.1, D - SY - 0.4, CEIL) | align_z0(0) | move(HALL + 0.05, -(SY + D - 0.4) / 2, 0)
+  | add(box(0.1, D - SY - 0.4, CEIL) | align_z0(0), at=[(-HALL - 0.05, -(SY + D - 0.4) / 2, 0)])
+hall_walls = m_stucco(_hall_walls)
+_zig = [(4.97, -20.2 + 1.0 * k, 7.3 - 0.3 * cos(pi * k)) for k in range(8)]
+_hall_neon = tube(_zig, r=0.035) | add(tube(_zig, r=0.035) | mirror(x))
+hall_neon = m_neon_yellow(_hall_neon)
+_door_mat = box(2 * DOOR, 2.0, 0.012) | align_z0(0.01) | move(0, -D + 1.4, 0)
+door_mat = m_rubber(_door_mat)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The Shops. Each in its own frame: the middle of its front on its floor, its front along x (8.4 wide), facing -y, its
+# room behind (+y): the side walls 0.1 inside its ends (the piers between two Shops hide the gap), the back wall 6 in,
+# the ceiling at 3.6, six lamps in it; the glass front in a steel frame, a double door in its middle, a white pier
+# either end; the dark board for its sign over it. Placed in the rows (turned to face the concourse, stretched to each
+# row's width), downstairs and upstairs; then furnished by kind.
+_partitions = box(0.1, 6, 3.6) | align_z0(0) | move(-4.05, 3, 0) | add(box(0.1, 6, 3.6) | align_z0(0), at=[(4.05, 3, 0)])
+  | add(box(8.2, 0.1, 3.6) | align_z0(0) | move(0, 6.05, 0))
+_shop_floor = box(8.0, 6, 0.02) | align_z0(0) | move(0, 3, 0)
+_shop_ceiling = box(8.0, 6, 0.06) | align_z0(3.54) | move(0, 3, 0)
+_shop_lamps = box(0.9, 0.9, 0.02) | align_z0(3.52) | move(-2.6, 1.8, 0) | array(3, (2.6, 0, 0)) | array(2, (0, 2.4, 0))
+_front_glass = box(7.95, 0.02, 3.36) | align_z0(0.12) | move(0, 0.05, 0)
+_front_frame = box(7.95, 0.12, 0.12) | align_z0(0) | move(0, 0.06, 0)
+  | add(box(7.95, 0.12, 0.12) | align_z0(3.48) | move(0, 0.06, 0))
+  | add(box(0.08, 0.1, 3.36) | align_z0(0.12), at=[(-2.55, 0.05, 0), (-1.0, 0.05, 0), (1.0, 0.05, 0), (2.55, 0.05, 0)])
+  | add(box(2.0, 0.1, 0.08) | align_z0(2.6) | move(0, 0.05, 0))
+  | add(box(0.06, 0.1, 2.48) | align_z0(0.12) | move(0, 0.05, 0))
+  | add(box(0.03, 0.06, 0.6) | align_z0(0.9), at=[(-0.12, -0.02, 0), (0.12, -0.02, 0)])
+_front_piers = box(0.15, 0.25, 3.6) | align_z0(0) | move(-4.125, 0.125, 0) | add(box(0.15, 0.25, 3.6) | align_z0(0), at=[(4.125, 0.125, 0)])
+_fascia_down = box(8.4, 0.25, 1.4) | align_z0(3.6) | move(0, 0.125, 0)
+_fascia_up = box(8.4, 0.25, 1.0) | align_z0(3.6) | move(0, 0.125, 0)
+
+# The rows, in order: north (five, west to east), south (four), west (three, south to north), east (three).
+_down_at = [(-16.8, SY, 0), (-8.4, SY, 0), (0, SY, 0), (8.4, SY, 0), (16.8, SY, 0), (-17, -SY, 0), (-9, -SY, 0), (9, -SY, 0), (17, -SY, 0), (-SX, -8.667, 0), (-SX, 0, 0), (-SX, 8.667, 0), (SX, -8.667, 0), (SX, 0, 0), (SX, 8.667, 0)]
+_up_at = [(-16.8, SY, UP), (-8.4, SY, UP), (0, SY, UP), (8.4, SY, UP), (16.8, SY, UP), (-17, -SY, UP), (-9, -SY, UP), (9, -SY, UP), (17, -SY, UP), (-SX, -8.667, UP), (-SX, 0, UP), (-SX, 8.667, UP), (SX, -8.667, UP), (SX, 0, UP), (SX, 8.667, UP)]
+_row_rot = [(0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 180), (0, 0, 180), (0, 0, 180), (0, 0, 180), (0, 0, 90), (0, 0, 90), (0, 0, 90), (0, 0, -90), (0, 0, -90), (0, 0, -90)]
+_row_scale = [(1, 1, 1), (1, 1, 1), (1, 1, 1), (1, 1, 1), (1, 1, 1), (0.9524, 1, 1), (0.9524, 1, 1), (0.9524, 1, 1), (0.9524, 1, 1), (1.0317, 1, 1), (1.0317, 1, 1), (1.0317, 1, 1), (1.0317, 1, 1), (1.0317, 1, 1), (1.0317, 1, 1)]
+shop_floors_down = inst(m_shop_floor(_shop_floor), at=_down_at, rot=_row_rot, scale=_row_scale, name="shop-floor-down")
+shop_floors_up = inst(m_shop_floor(_shop_floor), at=_up_at, rot=_row_rot, scale=_row_scale, name="shop-floor-up")
+shop_ceilings_down = inst(m_ceiling(_shop_ceiling), at=_down_at, rot=_row_rot, scale=_row_scale, name="shop-ceiling-down")
+shop_ceilings_up = inst(m_ceiling(_shop_ceiling), at=_up_at, rot=_row_rot, scale=_row_scale, name="shop-ceiling-up")
+shop_lamps_down = inst(m_lamp(_shop_lamps), at=_down_at, rot=_row_rot, scale=_row_scale, name="shop-lamps-down")
+shop_lamps_up = inst(m_lamp(_shop_lamps), at=_up_at, rot=_row_rot, scale=_row_scale, name="shop-lamps-up")
+shop_glass_down = inst(m_glass(_front_glass), at=_down_at, rot=_row_rot, scale=_row_scale, name="shop-glass-down")
+shop_glass_up = inst(m_glass(_front_glass), at=_up_at, rot=_row_rot, scale=_row_scale, name="shop-glass-up")
+shop_frames_down = inst(m_frame(_front_frame), at=_down_at, rot=_row_rot, scale=_row_scale, name="shop-frame-down")
+shop_frames_up = inst(m_frame(_front_frame), at=_up_at, rot=_row_rot, scale=_row_scale, name="shop-frame-up")
+shop_piers_down = inst(m_trim(_front_piers), at=_down_at, rot=_row_rot, scale=_row_scale, name="shop-piers-down")
+shop_piers_up = inst(m_trim(_front_piers), at=_up_at, rot=_row_rot, scale=_row_scale, name="shop-piers-up")
+shop_boards_down = inst(m_board(_fascia_down), at=_down_at, rot=_row_rot, scale=_row_scale, name="shop-board-down")
+shop_boards_up = inst(m_board(_fascia_up), at=_up_at, rot=_row_rot, scale=_row_scale, name="shop-board-up")
+
+# Each Shop's walls in its colour.
+rooms_peach = inst(m_peach(_partitions), at=[(0, SY, 0), (9, -SY, 0), (-SX, 8.667, 0), (SX, -8.667, 0), (16.8, SY, UP), (-SX, 8.667, UP), (SX, 8.667, UP)],
+  rot=[(0, 0, 0), (0, 0, 180), (0, 0, 90), (0, 0, -90), (0, 0, 0), (0, 0, 90), (0, 0, -90)],
+  scale=[(1, 1, 1), (0.9524, 1, 1), (1.0317, 1, 1), (1.0317, 1, 1), (1, 1, 1), (1.0317, 1, 1), (1.0317, 1, 1)], name="room-peach")
+rooms_mint = inst(m_mintwall(_partitions), at=[(16.8, SY, 0), (17, -SY, 0), (SX, 0, 0), (-17, -SY, UP), (-SX, -8.667, UP), (SX, -8.667, UP)],
+  rot=[(0, 0, 0), (0, 0, 180), (0, 0, -90), (0, 0, 180), (0, 0, 90), (0, 0, -90)],
+  scale=[(1, 1, 1), (0.9524, 1, 1), (1.0317, 1, 1), (0.9524, 1, 1), (1.0317, 1, 1), (1.0317, 1, 1)], name="room-mint")
+rooms_lilac = inst(m_lilac(_partitions), at=[(-16.8, SY, 0), (-9, -SY, 0), (-16.8, SY, UP), (-9, -SY, UP)],
+  rot=[(0, 0, 0), (0, 0, 180), (0, 0, 0), (0, 0, 180)], scale=[(1, 1, 1), (0.9524, 1, 1), (1, 1, 1), (0.9524, 1, 1)], name="room-lilac")
+rooms_sky = inst(m_sky(_partitions), at=[(8.4, SY, 0), (-SX, 0, 0), (SX, 8.667, 0), (-8.4, SY, UP), (17, -SY, UP), (-SX, 0, UP)],
+  rot=[(0, 0, 0), (0, 0, 90), (0, 0, -90), (0, 0, 0), (0, 0, 180), (0, 0, 90)],
+  scale=[(1, 1, 1), (1.0317, 1, 1), (1.0317, 1, 1), (1, 1, 1), (0.9524, 1, 1), (1.0317, 1, 1)], name="room-sky")
+rooms_lemon = inst(m_lemon(_partitions), at=[(-17, -SY, 0), (-SX, -8.667, 0), (0, SY, UP), (9, -SY, UP), (SX, 0, UP)],
+  rot=[(0, 0, 180), (0, 0, 90), (0, 0, 0), (0, 0, 180), (0, 0, -90)],
+  scale=[(0.9524, 1, 1), (1.0317, 1, 1), (1, 1, 1), (0.9524, 1, 1), (1.0317, 1, 1)], name="room-lemon")
+rooms_dark = inst(m_dark(_partitions), at=[(-8.4, SY, 0), (8.4, SY, UP)], rot=[(0, 0, 0), (0, 0, 0)], scale=[(1, 1, 1), (1, 1, 1)], name="room-dark")
+
+# Their signs: each Shop's name in neon over its front, on its board.
+def _sign_n(t, x, z, h) = text3d(t, height=h, depth=0.04) | rot(90, 0, 0) | move(x, SY - 0.01, z)
+def _sign_s(t, x, z, h) = text3d(t, height=h, depth=0.04) | rot(90, 0, 0) | rot(0, 0, 180) | move(x, -SY + 0.01, z)
+def _sign_w(t, y, z, h) = text3d(t, height=h, depth=0.04) | rot(90, 0, 0) | rot(0, 0, 90) | move(-SX + 0.01, y, z)
+def _sign_e(t, y, z, h) = text3d(t, height=h, depth=0.04) | rot(90, 0, 0) | rot(0, 0, -90) | move(SX - 0.01, y, z)
+_signs_pink = _sign_n("NEON THREADS", 0, 4.3, 0.5) | add(_sign_s("CORAL JEWELS", -9, 4.3, 0.5)) | add(_sign_w("TROPIC TOYS", -8.667, 4.3, 0.5))
+  | add(_sign_w("BEACH BEAUTY", 8.667, 4.3, 0.5)) | add(_sign_e("SUGAR WAVE", -8.667, 4.3, 0.5)) | add(_sign_n("TURBO GAMES", 8.4, 9.5, 0.45))
+  | add(_sign_s("DREAM PERFUME", -9, 9.5, 0.45)) | add(_sign_w("ATOMIC HAIR", -8.667, 9.5, 0.45)) | add(_sign_e("BOOGIE BOARDS", 8.667, 9.5, 0.45))
+signs_pink = m_neon_pink(_signs_pink)
+_signs_cyan = _sign_n("PIXEL ARCADE", -8.4, 4.3, 0.5) | add(_sign_n("CHROME TECH", 8.4, 4.3, 0.5)) | add(_sign_s("OCEAN BOOKS", -17, 4.3, 0.5))
+  | add(_sign_e("SURF SHACK", 0, 4.3, 0.5)) | add(_sign_n("HI-FI HEAVEN", -8.4, 9.5, 0.45)) | add(_sign_s("COMET COMICS", -17, 9.5, 0.45))
+  | add(_sign_s("LAGOON SWIM", 17, 9.5, 0.45)) | add(_sign_w("NOVA OPTICS", 0, 9.5, 0.45)) | add(_sign_e("SPLASH SODA", -8.667, 9.5, 0.45))
+signs_cyan = m_neon_cyan(_signs_cyan)
+_signs_yellow = _sign_n("PALM SHOES", 16.8, 4.3, 0.5) | add(_sign_s("LAGUNA CAFE", 9, 4.3, 0.5)) | add(_sign_w("VHS VIDEO", 0, 4.3, 0.5))
+  | add(_sign_e("BAY DENIM", 8.667, 4.3, 0.5)) | add(_sign_n("LUCKY STAR PIZZA", 0, 9.5, 0.45)) | add(_sign_n("GOLD WATCHES", 16.8, 9.5, 0.45))
+  | add(_sign_e("RETRO RADIO", 0, 9.5, 0.45))
+signs_yellow = m_neon_yellow(_signs_yellow)
+_signs_violet = _sign_n("SUNSET RECORDS", -16.8, 4.3, 0.5) | add(_sign_s("RADICAL SPORTS", 17, 4.3, 0.5)) | add(_sign_n("VELVET MOON", -16.8, 9.5, 0.45))
+  | add(_sign_s("SKATE CITY", 9, 9.5, 0.45)) | add(_sign_w("PASTEL HOME", 8.667, 9.5, 0.45))
+signs_violet = m_neon_violet(_signs_violet)
+
+# Clothes (NEON THREADS, RADICAL SPORTS, SURF SHACK, BAY DENIM; VELVET MOON, SKATE CITY, LAGOON SWIM): two rails of
+# clothes, a table of folded ones, two mannequins in the window, shelves along the back wall, the till in the corner.
+_clothes_at = [(0, SY, 0), (17, -SY, 0), (SX, 0, 0), (SX, 8.667, 0), (-16.8, SY, UP), (9, -SY, UP), (17, -SY, UP)]
+_clothes_rot = [(0, 0, 0), (0, 0, 180), (0, 0, -90), (0, 0, -90), (0, 0, 0), (0, 0, 180), (0, 0, 180)]
+_clothes_scale = [(1, 1, 1), (0.9524, 1, 1), (1.0317, 1, 1), (1.0317, 1, 1), (1, 1, 1), (0.9524, 1, 1), (0.9524, 1, 1)]
+_c_fixture = box(1.8, 0.7, 1.0) | align_z0(0) | move(-2.6, 5.0, 0) | add(box(1.6, 0.8, 0.75) | align_z0(0) | move(0, 1.7, 0))
+  | add(box(7.6, 0.35, 0.04) | align_z0(1.0) | move(0, 5.8, 0) | array(3, (0, 0, 0.6)))
+_rack = box(2.6, 0.04, 0.04) | align_z0(1.55) | add(box(0.04, 0.04, 1.55) | align_z0(0), at=[(-1.28, 0, 0), (1.28, 0, 0)])
+  | add(box(0.05, 0.5, 0.03) | align_z0(0), at=[(-1.28, 0, 0), (1.28, 0, 0)])
+_stand = cyl(0.025, 0.95, segs=8) | align_z0(0.03) | add(cyl(0.2, 0.03, segs=16) | align_z0(0))
+_c_frame = _rack | move(-1.9, 3.4, 0) | add(_rack, at=[(1.9, 3.4, 0)]) | add(_stand, at=[(-3.2, 1.0, 0), (3.2, 1.0, 0)])
+_body = cone(0.17, 0.12, 0.55) | align_z0(1.0) | add(sphere(0.11) | move(0, 0, 1.75)) | add(cyl(0.045, 0.14) | align_z0(1.53))
+_c_mannequins = _body | move(-3.2, 1.0, 0) | add(_body, at=[(3.2, 1.0, 0)])
+_garment = box(0.05, 0.42, 0.85) | align_z0(0.65)
+def _garments(c) = _garment | move(-3.1 + 0.3 * c, 3.4, 0) | array(3, (0.9, 0, 0)) | add(_garment | move(0.7 + 0.3 * c, 3.4, 0) | array(3, (0.9, 0, 0)))
+_fold = box(0.34, 0.28, 0.06) | align_z0(0.75) | array(3, (0, 0, 0.065))
+_item = box(0.9, 0.28, 0.24) | align_z0(0)
+_dress = cone(0.3, 0.15, 0.55) | align_z0(0.55)
+_c_pink = _garments(0) | add(_fold, at=[(-0.5, 1.7, 0)]) | add(_dress, at=[(-3.2, 1.0, 0)])
+  | add(_item, at=[(-3.3, 5.8, 1.04), (0, 5.8, 1.04), (3.3, 5.8, 1.04), (-1.1, 5.8, 1.64), (2.2, 5.8, 1.64), (-2.2, 5.8, 2.24), (1.1, 5.8, 2.24)])
+_c_cyan = _garments(1) | add(_fold, at=[(0, 1.7, 0)]) | add(_dress, at=[(3.2, 1.0, 0)])
+  | add(_item, at=[(-2.2, 5.8, 1.04), (1.1, 5.8, 1.04), (-3.3, 5.8, 1.64), (0, 5.8, 1.64), (3.3, 5.8, 1.64), (-1.1, 5.8, 2.24), (2.2, 5.8, 2.24)])
+_c_yellow = _garments(2) | add(_fold, at=[(0.5, 1.7, 0)])
+  | add(_item, at=[(-1.1, 5.8, 1.04), (2.2, 5.8, 1.04), (-2.2, 5.8, 1.64), (1.1, 5.8, 1.64), (-3.3, 5.8, 2.24), (0, 5.8, 2.24), (3.3, 5.8, 2.24)])
+_till = box(0.4, 0.35, 0.25) | align_z0(1.0)
+clothes_fixtures = inst(m_fixture(_c_fixture), at=_clothes_at, rot=_clothes_rot, scale=_clothes_scale, name="clothes-fixtures")
+clothes_frames = inst(m_frame(_c_frame), at=_clothes_at, rot=_clothes_rot, scale=_clothes_scale, name="clothes-frames")
+clothes_mannequins = inst(m_mannequin(_c_mannequins), at=_clothes_at, rot=_clothes_rot, scale=_clothes_scale, name="clothes-mannequins")
+clothes_pink = inst(m_pink(_c_pink), at=_clothes_at, rot=_clothes_rot, scale=_clothes_scale, name="clothes-pink")
+clothes_cyan = inst(m_cyan(_c_cyan), at=_clothes_at, rot=_clothes_rot, scale=_clothes_scale, name="clothes-cyan")
+clothes_yellow = inst(m_yellow(_c_yellow), at=_clothes_at, rot=_clothes_rot, scale=_clothes_scale, name="clothes-yellow")
+clothes_tills = inst(m_rubber(_till | move(-2.6, 5.0, 0)), at=_clothes_at, rot=_clothes_rot, scale=_clothes_scale, name="clothes-till")
+
+# Shelves of goods (SUNSET RECORDS, PALM SHOES, OCEAN BOOKS, TROPIC TOYS, VHS VIDEO, SUGAR WAVE; COMET COMICS, PASTEL
+# HOME, BOOGIE BOARDS): three free-standing shelves across the room, full both sides, shelves along the back wall, the
+# till by the window.
+_shelves_at = [(-16.8, SY, 0), (16.8, SY, 0), (-17, -SY, 0), (-SX, -8.667, 0), (-SX, 0, 0), (SX, -8.667, 0), (-17, -SY, UP), (-SX, 8.667, UP), (SX, 8.667, UP)]
+_shelves_rot = [(0, 0, 0), (0, 0, 0), (0, 0, 180), (0, 0, 90), (0, 0, 90), (0, 0, -90), (0, 0, 180), (0, 0, 90), (0, 0, -90)]
+_shelves_scale = [(1, 1, 1), (1, 1, 1), (0.9524, 1, 1), (1.0317, 1, 1), (1.0317, 1, 1), (1.0317, 1, 1), (0.9524, 1, 1), (1.0317, 1, 1), (1.0317, 1, 1)]
+_s_fixture = box(0.5, 2.8, 1.5) | align_z0(0) | move(-2.6, 3.0, 0) | array(3, (2.6, 0, 0))
+  | add(box(0.62, 2.9, 0.04) | align_z0(1.5) | move(-2.6, 3.0, 0) | array(3, (2.6, 0, 0)))
+  | add(box(7.6, 0.35, 0.04) | align_z0(0.6) | move(0, 5.8, 0) | array(4, (0, 0, 0.6)))
+  | add(box(1.6, 0.6, 1.0) | align_z0(0) | move(2.9, 0.9, 0))
+_slab = box(0.06, 2.6, 0.26) | align_z0(0)
+_box = box(1.0, 0.26, 0.3) | align_z0(0)
+def _faces(x, z) = _slab | move(x - 0.28, 3.0, z) | add(_slab, at=[(x + 0.28, 3.0, z)])
+_s_pink = _faces(-2.6, 0.12) | add(_faces(0, 1.2)) | add(_faces(2.6, 0.84))
+  | add(_box, at=[(-3.0, 5.8, 0.64), (3.0, 5.8, 0.64), (1.5, 5.8, 1.24), (0, 5.8, 1.84), (-1.5, 5.8, 2.44)])
+_s_cyan = _faces(-2.6, 0.48) | add(_faces(0, 0.12)) | add(_faces(2.6, 1.2))
+  | add(_box, at=[(-1.5, 5.8, 0.64), (-3.0, 5.8, 1.24), (3.0, 5.8, 1.24), (1.5, 5.8, 1.84), (0, 5.8, 2.44)])
+_s_yellow = _faces(-2.6, 0.84) | add(_faces(0, 0.48)) | add(_faces(2.6, 0.12))
+  | add(_box, at=[(0, 5.8, 0.64), (-1.5, 5.8, 1.24), (-3.0, 5.8, 1.84), (3.0, 5.8, 1.84), (1.5, 5.8, 2.44)])
+_s_violet = _faces(-2.6, 1.2) | add(_faces(0, 0.84)) | add(_faces(2.6, 0.48))
+  | add(_box, at=[(1.5, 5.8, 0.64), (0, 5.8, 1.24), (-1.5, 5.8, 1.84), (-3.0, 5.8, 2.44), (3.0, 5.8, 2.44)])
+shelves_fixtures = inst(m_fixture(_s_fixture), at=_shelves_at, rot=_shelves_rot, scale=_shelves_scale, name="shelves-fixtures")
+shelves_pink = inst(m_pink(_s_pink), at=_shelves_at, rot=_shelves_rot, scale=_shelves_scale, name="shelves-pink")
+shelves_cyan = inst(m_cyan(_s_cyan), at=_shelves_at, rot=_shelves_rot, scale=_shelves_scale, name="shelves-cyan")
+shelves_yellow = inst(m_yellow(_s_yellow), at=_shelves_at, rot=_shelves_rot, scale=_shelves_scale, name="shelves-yellow")
+shelves_violet = inst(m_violet(_s_violet), at=_shelves_at, rot=_shelves_rot, scale=_shelves_scale, name="shelves-violet")
+shelves_tills = inst(m_rubber(_till | move(3.3, 0.9, 0)), at=_shelves_at, rot=_shelves_rot, scale=_shelves_scale, name="shelves-till")
+
+# Glass counters (CORAL JEWELS, BEACH BEAUTY; GOLD WATCHES, DREAM PERFUME, ATOMIC HAIR, NOVA OPTICS): three counters
+# with glass tops, gold things in them, a long counter at the back, mirrors on the side walls, a velvet pouf.
+_boutique_at = [(-9, -SY, 0), (-SX, 8.667, 0), (16.8, SY, UP), (-9, -SY, UP), (-SX, -8.667, UP), (-SX, 0, UP)]
+_boutique_rot = [(0, 0, 180), (0, 0, 90), (0, 0, 0), (0, 0, 180), (0, 0, 90), (0, 0, 90)]
+_boutique_scale = [(0.9524, 1, 1), (1.0317, 1, 1), (1, 1, 1), (0.9524, 1, 1), (1.0317, 1, 1), (1.0317, 1, 1)]
+_counter = box(2.0, 0.6, 0.9) | align_z0(0)
+_b_fixture = _counter | move(-2.5, 3.0, 0) | add(_counter, at=[(2.5, 3.0, 0), (0, 1.6, 0)]) | add(box(6.0, 0.5, 0.9) | align_z0(0) | move(0, 5.6, 0))
+_top = box(2.0, 0.6, 0.3) | align_z0(0.9)
+_b_glass = _top | move(-2.5, 3.0, 0) | add(_top, at=[(2.5, 3.0, 0), (0, 1.6, 0)])
+_gem = box(0.14, 0.14, 0.05) | align_z0(0.9)
+_b_gold = _gem | move(-3.1, 3.0, 0) | add(_gem, at=[(-2.5, 3.0, 0), (-1.9, 3.0, 0), (1.9, 3.0, 0), (2.5, 3.0, 0), (3.1, 3.0, 0), (-0.6, 1.6, 0), (0, 1.6, 0), (0.6, 1.6, 0)])
+  | add(box(0.2, 0.2, 0.3) | align_z0(0.9), at=[(-2, 5.6, 0), (-1, 5.6, 0), (0, 5.6, 0), (1, 5.6, 0), (2, 5.6, 0)])
+_b_mirrors = box(0.04, 1.4, 2.0) | align_z0(0.7) | move(-3.93, 3.0, 0) | add(box(0.04, 1.4, 2.0) | align_z0(0.7), at=[(3.93, 3.0, 0)])
+boutique_fixtures = inst(m_fixture(_b_fixture), at=_boutique_at, rot=_boutique_rot, scale=_boutique_scale, name="boutique-fixtures")
+boutique_glass = inst(m_glass(_b_glass), at=_boutique_at, rot=_boutique_rot, scale=_boutique_scale, name="boutique-glass")
+boutique_gold = inst(m_yellow(_b_gold), at=_boutique_at, rot=_boutique_rot, scale=_boutique_scale, name="boutique-gold")
+boutique_mirrors = inst(m_frame(_b_mirrors), at=_boutique_at, rot=_boutique_rot, scale=_boutique_scale, name="boutique-mirrors")
+boutique_poufs = inst(m_violet(cyl(0.45, 0.45, segs=24) | align_z0(0) | move(0, 4.3, 0)), at=_boutique_at, rot=_boutique_rot, scale=_boutique_scale, name="boutique-pouf")
+
+# Cafés (LAGUNA CAFE; LUCKY STAR PIZZA, SPLASH SODA): the counter along the back with its coffee machine, the menu over
+# it, three round tables with two chairs each.
+_cafe_at = [(9, -SY, 0), (0, SY, UP), (SX, -8.667, UP)]
+_cafe_rot = [(0, 0, 180), (0, 0, 0), (0, 0, -90)]
+_cafe_scale = [(0.9524, 1, 1), (1, 1, 1), (1.0317, 1, 1)]
+_table_top = cyl(0.45, 0.04, segs=24) | align_z0(0.74)
+_f_fixture = box(5.0, 0.8, 1.05) | align_z0(0) | move(0.5, 4.9, 0) | add(_table_top, at=[(-2.6, 1.7, 0), (0, 2.1, 0), (2.6, 1.7, 0)])
+_table_leg = cyl(0.05, 0.74, segs=12) | align_z0(0) | add(cyl(0.25, 0.03, segs=16) | align_z0(0))
+_chair_leg = cyl(0.03, 0.45, segs=8) | align_z0(0) | add(cyl(0.18, 0.02, segs=12) | align_z0(0))
+_f_frame = _table_leg | move(-2.6, 1.7, 0) | add(_table_leg, at=[(0, 2.1, 0), (2.6, 1.7, 0)])
+  | add(_chair_leg, at=[(-3.3, 1.7, 0), (-1.9, 1.7, 0), (-0.7, 2.1, 0), (0.7, 2.1, 0), (1.9, 1.7, 0), (3.3, 1.7, 0)])
+  | add(box(0.7, 0.45, 0.5) | align_z0(1.05) | move(2.0, 4.9, 0))
+_seat = box(0.42, 0.42, 0.05) | align_z0(0.45)
+_back_l = box(0.05, 0.42, 0.42) | align_z0(0.5) | move(-0.21, 0, 0)
+_back_r = box(0.05, 0.42, 0.42) | align_z0(0.5) | move(0.21, 0, 0)
+def _chairs(x, y) = _seat | move(x - 0.7, y, 0) | add(_seat, at=[(x + 0.7, y, 0)]) | add(_back_l, at=[(x - 0.7, y, 0)]) | add(_back_r, at=[(x + 0.7, y, 0)])
+cafe_fixtures = inst(m_fixture(_f_fixture), at=_cafe_at, rot=_cafe_rot, scale=_cafe_scale, name="cafe-fixtures")
+cafe_frames = inst(m_frame(_f_frame), at=_cafe_at, rot=_cafe_rot, scale=_cafe_scale, name="cafe-frames")
+cafe_pink = inst(m_pink(_chairs(-2.6, 1.7)), at=_cafe_at, rot=_cafe_rot, scale=_cafe_scale, name="cafe-pink")
+cafe_cyan = inst(m_cyan(_chairs(0, 2.1)), at=_cafe_at, rot=_cafe_rot, scale=_cafe_scale, name="cafe-cyan")
+cafe_yellow = inst(m_yellow(_chairs(2.6, 1.7)), at=_cafe_at, rot=_cafe_rot, scale=_cafe_scale, name="cafe-yellow")
+cafe_fronts = inst(m_violet(box(5.0, 0.03, 0.9) | align_z0(0.05) | move(0.5, 4.485, 0)), at=_cafe_at, rot=_cafe_rot, scale=_cafe_scale, name="cafe-front")
+cafe_menus = inst(m_screen(box(3.6, 0.04, 0.9) | align_z0(2.3) | move(0.5, 5.93, 0)), at=_cafe_at, rot=_cafe_rot, scale=_cafe_scale, name="cafe-menu")
+
+# Electronics (CHROME TECH; HI-FI HEAVEN, RETRO RADIO): a wall of televisions, two tables of gadgets, the till.
+_tech_at = [(8.4, SY, 0), (-8.4, SY, UP), (SX, 0, UP)]
+_tech_rot = [(0, 0, 0), (0, 0, 0), (0, 0, -90)]
+_tech_scale = [(1, 1, 1), (1, 1, 1), (1.0317, 1, 1)]
+_t_fixture = box(1.8, 0.9, 0.85) | align_z0(0) | move(-1.7, 2.0, 0) | add(box(1.8, 0.9, 0.85) | align_z0(0), at=[(1.7, 2.0, 0)])
+  | add(box(1.8, 0.7, 1.0) | align_z0(0) | move(2.6, 4.5, 0))
+_t_bezels = box(1.3, 0.08, 0.8) | move(-2.85, 5.92, 1.3) | array(4, (1.9, 0, 0)) | array(3, (0, 0, 0.85)) | add(_till | move(2.9, 4.5, 0))
+_t_screens = box(1.2, 0.04, 0.7) | move(-2.85, 5.86, 1.3) | array(4, (1.9, 0, 0)) | array(3, (0, 0, 0.85))
+_gadget = box(0.3, 0.22, 0.12) | align_z0(0.85)
+tech_fixtures = inst(m_fixture(_t_fixture), at=_tech_at, rot=_tech_rot, scale=_tech_scale, name="tech-fixtures")
+tech_bezels = inst(m_rubber(_t_bezels), at=_tech_at, rot=_tech_rot, scale=_tech_scale, name="tech-bezels")
+tech_screens = inst(m_screen(_t_screens), at=_tech_at, rot=_tech_rot, scale=_tech_scale, name="tech-screens")
+tech_cyan = inst(m_cyan(_gadget | move(-2.2, 2.0, 0) | add(_gadget, at=[(1.2, 2.0, 0)])), at=_tech_at, rot=_tech_rot, scale=_tech_scale, name="tech-cyan")
+tech_violet = inst(m_violet(_gadget | move(-1.2, 2.0, 0) | add(_gadget, at=[(2.2, 2.0, 0)])), at=_tech_at, rot=_tech_rot, scale=_tech_scale, name="tech-violet")
+
+# Arcades (PIXEL ARCADE; TURBO GAMES): two rows of arcade machines, dark, their screens and their marquees alight.
+_arcade_at = [(-8.4, SY, 0), (8.4, SY, UP)]
+_arcade_rot = [(0, 0, 0), (0, 0, 0)]
+_arcade_scale = [(1, 1, 1), (1, 1, 1)]
+_cab = box(0.72, 0.75, 1.85) | align_z0(0) | add(box(0.72, 0.4, 0.12) | align_z0(0.95) | move(0, -0.55, 0))
+_cab_at = [(-0.9, 2.4, 0), (0.9, 2.4, 0), (2.7, 2.4, 0), (-2.7, 4.9, 0), (-0.9, 4.9, 0), (0.9, 4.9, 0), (2.7, 4.9, 0)]
+_screen = box(0.56, 0.04, 0.45) | align_z0(1.2) | move(0, -0.395, 0)
+_marquee = box(0.66, 0.06, 0.2) | align_z0(1.62) | move(0, -0.405, 0)
+arcade_cabinets = inst(m_cabinet(_cab | move(-2.7, 2.4, 0) | add(_cab, at=_cab_at)), at=_arcade_at, rot=_arcade_rot, scale=_arcade_scale, name="arcade-cabinets")
+arcade_screens = inst(m_screen(_screen | move(-2.7, 2.4, 0) | add(_screen, at=_cab_at)), at=_arcade_at, rot=_arcade_rot, scale=_arcade_scale, name="arcade-screens")
+arcade_pink = inst(m_neon_pink(_marquee | move(-2.7, 2.4, 0) | add(_marquee, at=[(-2.7, 4.9, 0)])), at=_arcade_at, rot=_arcade_rot, scale=_arcade_scale, name="arcade-pink")
+arcade_cyan = inst(m_neon_cyan(_marquee | move(-0.9, 2.4, 0) | add(_marquee, at=[(-0.9, 4.9, 0)])), at=_arcade_at, rot=_arcade_rot, scale=_arcade_scale, name="arcade-cyan")
+arcade_yellow = inst(m_neon_yellow(_marquee | move(0.9, 2.4, 0) | add(_marquee, at=[(0.9, 4.9, 0)])), at=_arcade_at, rot=_arcade_rot, scale=_arcade_scale, name="arcade-yellow")
+arcade_violet = inst(m_neon_violet(_marquee | move(2.7, 2.4, 0) | add(_marquee, at=[(2.7, 4.9, 0)])), at=_arcade_at, rot=_arcade_rot, scale=_arcade_scale, name="arcade-violet")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The escalators (stopped: the game climbs them as stairs). The one rising east along the atrium's south edge, from its
+# bottom step's front (x=4.36) to the east gallery (x=13): its steps, a lilac body under them and its sides, glass
+# balustrades with black handrails, cyan neon along the sides, steel plates where one steps on and off. The other is
+# the same turned half round: rising west along the north edge to the west gallery.
+EB = 4.36
+ET = AX
+_steps = box(0.32, 1.0, 0.2) | align_z0(0) | move(EB + 0.16, -7.2, 0) | array(27, (0.32, 0, 0.2))
+  | add(box(0.8, 1.0, 0.02) | align_z0(0.01) | move(EB - 0.4, -7.2, 0)) | add(box(0.8, 1.0, 0.02) | align_z0(UP + 0.01) | move(ET + 0.4, -7.2, 0))
+escalator_steps = m_steel(_steps | add(_steps | rot(0, 0, 180)))
+_core = extrude2d([(EB, 0), (ET, 0), (ET, 5.2), (ET - 0.32, 5.2)], 0, 1.0) | rot(90, 0, 0) | move(0, -6.7, 0)
+_skirt = extrude2d([(EB, 0), (ET, 0), (ET, 5.55), (ET - 0.32, 5.55), (EB, 0.35)], 0, 0.3) | rot(90, 0, 0)
+_body_one = _skirt | move(0, -7.7, 0) | add(_skirt | move(0, -6.4, 0)) | add(_core)
+escalator_bodies = m_escalator(_body_one | add(_body_one | rot(0, 0, 180)))
+_bal = extrude2d([(EB, 0.35), (ET - 0.32, 5.55), (ET, 5.55), (ET, 6.32), (ET - 0.32, 6.32), (EB, 1.12)], 0, 0.02) | rot(90, 0, 0)
+_bal_one = _bal | move(0, -7.84, 0) | add(_bal | move(0, -6.54, 0))
+escalator_glass = m_glass(_bal_one | add(_bal_one | rot(0, 0, 180)))
+def _handrail(y) = tube([(EB - 0.3, y, 1.0), (EB, y, 1.2), (ET - 0.32, y, 6.4), (ET + 0.2, y, 6.4)], r=0.045)
+_rails_one = _handrail(-7.85) | add(_handrail(-6.55))
+escalator_rails = m_rubber(_rails_one | add(_rails_one | rot(0, 0, 180)))
+def _glow_line(y) = tube([(EB, y, 0.33), (ET - 0.32, y, 5.53), (ET, y, 5.53)], r=0.025)
+_glow_one = _glow_line(-8.03) | add(_glow_line(-6.37))
+escalator_neon = m_neon_cyan(_glow_one | add(_glow_one | rot(0, 0, 180)))
+# Pink and teal stripes along both sides of each escalator's body, under its neon.
+_stripe_pink = extrude2d([(5.0, 0.05), (ET - 0.32, 4.85), (ET - 0.32, 5.0), (5.0, 0.2)], 0, 0.012) | rot(90, 0, 0)
+_stripe_teal = extrude2d([(5.48, 0.05), (ET - 0.32, 4.55), (ET - 0.32, 4.7), (5.48, 0.2)], 0, 0.012) | rot(90, 0, 0)
+_pink_one = _stripe_pink | move(0, -8.0, 0) | add(_stripe_pink | move(0, -6.388, 0))
+_teal_one = _stripe_teal | move(0, -8.0, 0) | add(_stripe_teal | move(0, -6.388, 0))
+escalator_stripes_pink = m_inlay_pink(_pink_one | add(_pink_one | rot(0, 0, 180)))
+escalator_stripes_teal = m_inlay_teal(_teal_one | add(_teal_one | rot(0, 0, 180)))
+
+# The glass railing round the atrium upstairs (open where the escalators come up) and along the entrance hall's end:
+# glass from just over the floor, steel posts, a steel handrail on top.
+_railing_glass = box(2 * AX, 0.02, 0.95) | align_z0(UP + 0.05) | move(0, AY + 0.05, 0) | add(box(2 * AX, 0.02, 0.95) | align_z0(UP + 0.05) | move(0, -AY - 0.05, 0))
+  | add(box(0.02, 14.5, 0.95) | align_z0(UP + 0.05) | move(-AX - 0.05, -0.85, 0)) | add(box(0.02, 14.5, 0.95) | align_z0(UP + 0.05) | move(AX + 0.05, 0.85, 0))
+  | add(box(2 * HALL, 0.02, 0.95) | align_z0(UP + 0.05) | move(0, -SY + 0.05, 0))
+railing_glass = m_glass(_railing_glass)
+_post = box(0.05, 0.05, 1.05) | align_z0(UP)
+_railing_steel = cyl(0.035, 2 * AX + 0.1, segs=12, axis=x) | move(0, AY + 0.05, UP + 1.07) | add(cyl(0.035, 2 * AX + 0.1, segs=12, axis=x) | move(0, -AY - 0.05, UP + 1.07))
+  | add(cyl(0.035, 14.5, segs=12, axis=y) | move(-AX - 0.05, -0.85, UP + 1.07)) | add(cyl(0.035, 14.5, segs=12, axis=y) | move(AX + 0.05, 0.85, UP + 1.07))
+  | add(cyl(0.035, 2 * HALL, segs=12, axis=x) | move(0, -SY + 0.05, UP + 1.07))
+  | add(_post, at=[(-AX + 1.625 * k, AY + 0.05, 0) for k in range(17)]) | add(_post, at=[(-AX + 1.625 * k, -AY - 0.05, 0) for k in range(17)])
+  | add(_post, at=[(-AX - 0.05, -8.1 + 1.45 * k, 0) for k in range(11)]) | add(_post, at=[(AX + 0.05, -6.4 + 1.45 * k, 0) for k in range(11)])
+  | add(_post, at=[(-HALL + 1.25 * k, -SY + 0.05, 0) for k in range(9)])
+railing_steel = m_frame(_railing_steel)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The Showcase in the middle of the atrium: the fountain's pink kerb, a white cap on it, blue tiles under the water; the
+# dark podium in the water, pink and cyan neon round it; on it the turntable, lamps round its rim (the game turns it, a
+# car on it); sixteen jets arching from the kerb into the water round the podium; three neon rings hanging over it all
+# from the vault on steel cables.
+_kerb = cyl(5.0, 0.44, segs=96) | align_z0(0) | cut(cyl(4.55, 1, segs=96) | align_z0(-0.2))
+kerb = m_kerb(_kerb)
+kerb_cap = m_trim(cyl(5.05, 0.06, segs=96) | align_z0(0.44) | cut(cyl(4.5, 1, segs=96) | align_z0(0)))
+pool = m_pool(cyl(4.55, 0.02, segs=96) | align_z0(0.005))
+water = m_water(cyl(4.54, 0.02, segs=96) | align_z0(0.34) | cut(cyl(2.6, 1, segs=96) | align_z0(0)))
+podium = m_podium(cyl(2.6, 0.9, segs=96) | align_z0(0))
+podium_pink = m_neon_pink(torus(2.62, 0.035) | move(0, 0, 0.86))
+podium_cyan = m_neon_cyan(torus(2.62, 0.035) | move(0, 0, 0.45))
+turntable_disc = m_turntable(cyl(2.45, 0.08, segs=96) | align_z0(0.9)) | group("turntable")
+turntable_lamps = m_lamp(box(0.12, 0.06, 0.03) | move(2.33, 0, 0.995) | radial(16)) | group("turntable")
+jets = m_jet(arc_tube(center=(3.65, 0, 0.35), rx=0.75, rz=1.85, start=0, end=180, r=0.04) | radial(16)) | group("jets")
+halo_pink = m_neon_pink(torus(4.6, 0.055) | move(0, 0, 8.8))
+halo_cyan = m_neon_cyan(torus(3.9, 0.05) | move(0, 0, 8.3))
+halo_yellow = m_neon_yellow(torus(3.2, 0.045) | move(0, 0, 7.8))
+_cable = cyl(0.012, 1, segs=6) | align_z0(0)
+halo_cables = m_frame(_cable | scale(1, 1, 4.3) | move(3.25, 3.25, 8.8) | radial(4)
+  | add(_cable | scale(1, 1, 4.95) | move(2.76, 2.76, 8.3) | rot(0, 0, 15) | radial(4))
+  | add(_cable | scale(1, 1, 5.5) | move(2.26, 2.26, 7.8) | rot(0, 0, 30) | radial(4)))
+
+# ---------------------------------------------------------------------------------------------------------------------
+# What stands about (MALL's props, where mall.ts has them): benches facing the Showcase and along the west concourse,
+# and upstairs on the west and east galleries; bins by the Showcase's benches; palms in big white pots (tall in the
+# atrium, leaning into the entrance hall, small upstairs); the board with the Mall's plan in the hall; the coffee kiosk.
+_bench_wood = box(2.4, 0.45, 0.06) | align_z0(0.42) | move(0, -0.02, 0) | add(box(2.4, 0.06, 0.38) | align_z0(0.47) | move(0, 0.22, 0))
+_bench_legs = box(0.06, 0.5, 0.42) | align_z0(0) | move(-1.0, 0, 0) | add(box(0.06, 0.5, 0.42) | align_z0(0), at=[(1.0, 0, 0)])
+  | add(box(0.06, 0.06, 0.85) | align_z0(0), at=[(-1.0, 0.25, 0), (1.0, 0.25, 0)])
+_bench_at = [(-8.6, 0, 0), (8.6, 0, 0), (-17, 0, 0), (-19.3, 0, UP), (19.3, 0, UP)]
+_bench_rot = [(0, 0, 90), (0, 0, -90), (0, 0, 90), (0, 0, 90), (0, 0, -90)]
+benches_wood = inst(m_wood(_bench_wood), at=_bench_at, rot=_bench_rot, name="bench-wood")
+benches_steel = inst(m_frame(_bench_legs), at=_bench_at, rot=_bench_rot, name="bench-steel")
+bins = m_frame(cyl(0.22, 0.84, segs=16) | align_z0(0) | move(-8.6, -1.85, 0) | add(cyl(0.22, 0.84, segs=16) | align_z0(0), at=[(8.6, 1.85, 0)]))
+bin_lids = m_rubber(cyl(0.24, 0.06, segs=16) | align_z0(0.84) | move(-8.6, -1.85, 0) | add(cyl(0.24, 0.06, segs=16) | align_z0(0.84), at=[(8.6, 1.85, 0)]))
+_planter_at = [(11.2, 6.2, 0), (-11.2, -6.2, 0), (-4.2, -14, 0), (4.2, -14, 0), (-17, 3, 0), (-17, -3, 0), (-19.8, 11.8, UP), (19.8, 11.8, UP), (-19.8, -11.8, UP), (19.8, -11.8, UP)]
+planters = inst(m_planter(box(1.2, 1.2, 0.8) | align_z0(0)), at=_planter_at, name="planter")
+planter_rims = inst(m_trim(box(1.26, 1.26, 0.1) | align_z0(0.8) | cut(box(1.1, 1.1, 1) | align_z0(0.5))), at=_planter_at, name="planter-rim")
+planter_soil = inst(m_soil(box(1.1, 1.1, 0.02) | align_z0(0.84)), at=_planter_at, name="planter-soil")
+def _trunk(h) = cone(0.16, 0.1, h, segs=12) | align_z0(0)
+def _crown(h, l) = extrude2d([(0.08, 0), (l * 0.45, 0.2 * l), (l, 0), (l * 0.45, -0.2 * l)], 0, 0.03) | rot(0, 25, 0) | radial(8)
+  | add(extrude2d([(0.08, 0), (l * 0.3, 0.12 * l), (l * 0.6, 0), (l * 0.3, -0.12 * l)], 0, 0.03) | rot(0, -40, 0) | rot(0, 0, 22.5) | radial(4)) | move(0, 0, h)
+def _palm_at(p, lean, dir, x, y, z) = p | rot(0, lean, 0) | rot(0, 0, dir) | move(x, y, z + 0.86)
+_trunks = _palm_at(_trunk(6.5), 0, 0, 11.2, 6.2, 0) | add(_palm_at(_trunk(6.5), 0, 0, -11.2, -6.2, 0))
+  | add(_palm_at(_trunk(4.6), 12, 0, -4.2, -14, 0)) | add(_palm_at(_trunk(4.6), 12, 180, 4.2, -14, 0))
+  | add(_palm_at(_trunk(2.9), 0, 0, -17, 3, 0)) | add(_palm_at(_trunk(2.9), 0, 0, -17, -3, 0))
+  | add(_palm_at(_trunk(2.6), 12, 225, 19.8, 11.8, UP)) | add(_palm_at(_trunk(2.6), 12, 315, -19.8, 11.8, UP))
+  | add(_palm_at(_trunk(2.6), 12, 135, 19.8, -11.8, UP)) | add(_palm_at(_trunk(2.6), 12, 45, -19.8, -11.8, UP))
+palm_trunks = m_trunk(_trunks)
+_leaves = _palm_at(_crown(6.5, 1.9), 0, 0, 11.2, 6.2, 0) | add(_palm_at(_crown(6.5, 1.9), 0, 0, -11.2, -6.2, 0))
+  | add(_palm_at(_crown(4.6, 1.2), 12, 0, -4.2, -14, 0)) | add(_palm_at(_crown(4.6, 1.2), 12, 180, 4.2, -14, 0))
+  | add(_palm_at(_crown(2.9, 1.4), 0, 0, -17, 3, 0)) | add(_palm_at(_crown(2.9, 1.4), 0, 0, -17, -3, 0))
+  | add(_palm_at(_crown(2.6, 1.0), 12, 225, 19.8, 11.8, UP)) | add(_palm_at(_crown(2.6, 1.0), 12, 315, -19.8, 11.8, UP))
+  | add(_palm_at(_crown(2.6, 1.0), 12, 135, 19.8, -11.8, UP)) | add(_palm_at(_crown(2.6, 1.0), 12, 45, -19.8, -11.8, UP))
+palm_leaves = m_leaf(_leaves)
+directory = m_mint(box(0.8, 0.5, 2.2) | align_z0(0) | move(4.3, -17.85, 0))
+directory_face = m_directory(box(0.02, 0.42, 1.2) | align_z0(0.85) | move(3.89, -17.85, 0))
+directory_cap = m_neon_cyan(box(0.84, 0.54, 0.06) | align_z0(2.2) | move(4.3, -17.85, 0))
+kiosk = m_kiosk(box(2.4, 2.4, 1.05) | align_z0(0) | move(17, 0, 0))
+kiosk_tops = m_trim(box(2.5, 2.5, 0.06) | align_z0(1.05) | move(17, 0, 0))
+kiosk_canopy = m_mint(box(2.6, 2.6, 0.2) | align_z0(2.6) | move(17, 0, 0))
+kiosk_steel = m_frame(cyl(0.04, 1.49, segs=8) | align_z0(1.11) | move(15.9, -1.1, 0) | add(cyl(0.04, 1.49, segs=8) | align_z0(1.11), at=[(18.1, -1.1, 0), (15.9, 1.1, 0), (18.1, 1.1, 0)])
+  | add(box(0.6, 0.5, 0.55) | align_z0(1.11) | move(17.6, 0.5, 0)))
+kiosk_sign = m_neon_pink(text3d("COFFEE", height=0.3, depth=0.03) | rot(90, 0, 0) | rot(0, 0, -90) | move(15.69, 0, 2.7))

@@ -116,26 +116,27 @@ export const PALETTE = {
    * atrium, and its neon (the rooftop sign, roof trim, stripes up the front pylons, lights under the entrance canopy).
    */
   mall: {
-    concrete: '#ddd1d6',
-    band: '#c7b8c2',
-    joint: '#a3929c',
-    tieHole: '#7a6a74',
-    glassTop: '#4f8fae',
-    glassBottom: '#1c2f52',
-    spandrel: '#2a2d48',
-    mullion: '#e6e1ee',
-    paneLight: ['#ffd08a', '#ffb3d9', '#bff6ff'],
-    shopGlow: ['#ffcf9e', '#ffb3d9', '#9ff0ff', '#ffe9a8'],
-    shopShade: '#4a3050',
-    fascia: ['#ff2e88', '#22e5ff', '#ffe14d', '#b55cff'],
-    atriumTop: '#7a3d82',
-    atriumGlow: '#ff9fb8',
-    atriumFloor: '#ffd9a8',
-    sign: '#ff2e88',
-    signOutline: '#22e5ff',
-    trim: '#22e5ff',
-    pylonNeon: '#ff2e88',
-    downlight: '#fff0d8',
+    /** The Mall's lamps' light inside, a warm white; the light in its windows upstairs after dark. */
+    lamps: '#fff0dc',
+    windowLight: '#ffd9a0',
+    /**
+     * The directory's plan: its ground, the title, «you are here» and the words; the Mall's floor and its outline, the
+     * Shops (in turn), the entrance hall, the atrium, the escalators, the fountain's water and the podium in it.
+     */
+    directory: {
+      ground: '#1d1838',
+      title: '#ffe14d',
+      here: '#ff2e88',
+      text: '#d4fbff',
+      floor: '#3b3166',
+      outline: '#f4ead8',
+      shops: ['#ff7ab8', '#22e5ff', '#ffe14d', '#b55cff', '#7dffb0'],
+      hall: '#5b4f8a',
+      atrium: '#f4ead8',
+      escalator: '#9aa0b4',
+      water: '#5fd3ee',
+      podium: '#0d0b1a',
+    },
   },
   parkingLine: '#f4e9c8',
   /**

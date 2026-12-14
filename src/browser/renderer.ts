@@ -37,7 +37,7 @@ import type { FrameView } from './loop';
 import { createOcean } from './scenery/ocean';
 import { seabedHeight } from '../game/water';
 import { createBuildings } from './scenery/buildings';
-import { createMall } from './scenery/mall';
+import { createMalls } from './scenery/mall';
 import { createHomes } from './scenery/home';
 import { createMansions } from './scenery/mansion';
 import { createGarageDoors } from './scenery/garageDoors';
@@ -235,7 +235,7 @@ export function createRenderer(
   const ships = createContainerShips(city, assets.anchor);
   const yard = createHangarYard(city);
   const checkpoints = createCheckpoints(city);
-  const mall = createMall(city);
+  const malls = createMalls(city, assets.mall, assets['race-future']);
   const hospitals = createHospitals(city);
   const homes = createHomes(city);
   const mansions = createMansions(city, assets.mansionProps);
@@ -247,8 +247,7 @@ export function createRenderer(
   scene.add(policeStations.group, townBuildings.group);
   const parkingGarages = createParkingGarages(city);
   const streetDressing = createStreetDressing(city);
-  scene.add(ground, buildings.group, ocean.object, streetDressing.group, createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, rockyShores.group, quaysides.group, boulders.group, seaRocks.group, ships.group, yard.group, checkpoints.group, hospitals.group, homes.group, clubs.group, parkingGarages.group, createParkFurniture(city), createBeachLife(city), createCornfields(city));
-  if (mall) scene.add(mall.group);
+  scene.add(ground, buildings.group, ocean.object, streetDressing.group, createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, rockyShores.group, quaysides.group, boulders.group, seaRocks.group, ships.group, yard.group, checkpoints.group, hospitals.group, homes.group, clubs.group, malls.group, parkingGarages.group, createParkFurniture(city), createBeachLife(city), createCornfields(city));
 
   // The Player: an animated character with its origin at the feet, facing -Z.
   const player = new THREE.Group();
@@ -292,7 +291,7 @@ export function createRenderer(
   const thirdPerson = new ThirdPersonCamera(new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 1000), [
     ...ground.children,
     ...buildings.obstacles,
-    ...(mall?.obstacles ?? []),
+    ...malls.obstacles,
     ...harbour.obstacles,
     ...houses.obstacles,
     ...island.obstacles,
@@ -488,6 +487,7 @@ export function createRenderer(
       ocean.update(sinceStart);
       island.update(sinceStart);
       clubs.update(sinceStart);
+      malls.update(sinceStart);
       ships.update(current.dockWork.map((clock, index) => {
         const before = previous.dockWork[index] ?? clock;
         return before + (clock - before) * alpha;

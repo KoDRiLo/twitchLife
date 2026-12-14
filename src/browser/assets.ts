@@ -38,6 +38,8 @@ const MODELS = {
   fighter: 'models/army/fighter.glb',
   /** Each design of Town Building, named after it: the whole building, its Shop's furnishings with it. */
   ...Object.fromEntries(TOWN_BUILDING_DESIGNS.map((design) => [design, `models/buildings/${design}.glb`])),
+  /** The Mall: the whole building, its Shops' furnishings, the escalators and the Showcase with it. */
+  mall: 'models/buildings/mall.glb',
 } as Record<
   | 'player'
   | 'playerMoves'
@@ -54,6 +56,7 @@ const MODELS = {
   | 'armyGear'
   | 'weapons'
   | 'fighter'
+  | 'mall'
   | VehicleKind
   | TownBuildingDesign,
   string

@@ -5,7 +5,7 @@ import type { CityLayout } from '../../game/district';
 import type { Box } from '../../game/geometry';
 import { SHOP, type ShopKind, type TownBuilding, type TownBuildingDesign } from '../../game/townBuildings';
 import { pick, seededRandom } from '../../game/random';
-import { boxGeometry, canvasTexture, glowMaterial, type SolidScenery } from './helpers';
+import { bakedGeometry, boxGeometry, canvasTexture, glowMaterial, type SolidScenery } from './helpers';
 import { dimIndoors } from './home';
 import { PALETTE } from './palette';
 
@@ -68,7 +68,7 @@ export function createTownBuildings(city: CityLayout, models: Record<TownBuildin
       if (!(node instanceof THREE.Mesh) || Array.isArray(node.material)) return;
       const source = node.material as THREE.MeshStandardMaterial;
       const name = source.name;
-      const geometry = baked(node.geometry, placed.clone().multiply(node.matrixWorld));
+      const geometry = bakedGeometry(node.geometry, placed.clone().multiply(node.matrixWorld));
       if (PAINTED.has(name)) {
         const colour = paint[name as 'wall' | 'accent'];
         into(`${name}:${colour}`, () => painted(source, colour), geometry);
@@ -112,19 +112,6 @@ export function createTownBuildings(city: CityLayout, models: Record<TownBuildin
     obstacles.push(solid);
   }
   return { group, obstacles };
-}
-
-/** A copy of a model's geometry moved by `matrix`: its positions and normals only, indexed, so that all of them merge. */
-function baked(source: THREE.BufferGeometry, matrix: THREE.Matrix4) {
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', source.getAttribute('position').clone());
-  const normal = source.getAttribute('normal');
-  if (normal) geometry.setAttribute('normal', normal.clone());
-  const count = geometry.getAttribute('position').count;
-  geometry.setIndex(source.index ? Array.from(source.index.array) : Array.from({ length: count }, (_, i) => i));
-  geometry.applyMatrix4(matrix);
-  if (!normal) geometry.computeVertexNormals();
-  return geometry;
 }
 
 /** A copy of a model's material in `colour`. */

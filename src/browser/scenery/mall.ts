@@ -1,429 +1,345 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { WorldLayout } from '../../game/district';
-import { pick, seededRandom } from '../../game/random';
-import { canvasTexture, glowMaterial, projectUVs, type SolidScenery } from './helpers';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { CityLayout } from '../../game/district';
+import { VEHICLE_TYPES } from '../../game/game';
+import { MALL, mallParts, type Mall } from '../../game/mall';
+import { childNamed } from '../assets';
+import { createVehicleModel } from '../vehicleModel';
+import { bakedGeometry, boxGeometry, canvasTexture, glowMaterial, type SolidScenery } from './helpers';
+import { dimIndoors } from './home';
 import { PALETTE } from './palette';
 
 const COLOURS = PALETTE.mall;
 
-/** Metres of wall covered by one repeat of the concrete texture (two board-marked panels across, four up). */
-const CONCRETE_METRES = 6;
-/** Metres of curtain wall covered by one repeat of the glass texture: 16 panes across, two storeys up. */
-const GLASS = { width: 24, height: 8 };
-/** Each side is split into bays about this wide (m) between the corner pylons. */
-const BAY = 6;
-const PYLON = { width: 3, depth: 0.6, above: 2 };
-/** The ground floor's shop windows, the concrete band over them, and the top of the glass above it (m). */
-const SHOP = { bottom: 0.3, top: 4.4 };
-const BAND = { bottom: 4.6, top: 5.6, out: 0.35 };
-const GLASS_TOP = 12.6;
-/** How many shop-window looks the shop texture holds, stacked top to bottom. */
-const SHOP_LOOKS = 4;
-const NEON_INTENSITY = 2.6;
+/**
+ * How the model's parts glow (see glowMaterial): its neon, its lamps, the screens in its Shops; its windows upstairs,
+ * lit from inside after dark (as brightly as the plain buildings' windows); the fountain's water and its jets.
+ */
+const GLOW = { neon: 2.6, lamp: 1.2, screen: 1.3, window: 0.9, water: { water: 0.25, jet: 0.4 } };
+/** How brightly the Mall's lamps light it inside, all day long (it is open). */
+const LAMPS = 0.4;
+/** The car on the Showcase's turntable, and how fast the turntable turns it round (rad/s). */
+const SHOWCASE = { car: 'race-future', turn: 0.3 } as const;
+/**
+ * The fountain's jets: how many round it; how high the water stands (m over the floor), the jets rising and falling
+ * from it, every other one out of step with the rest: how fast (rad/s), by how much of their height.
+ */
+const JETS = { count: 16, water: 0.35, pace: 2.2, reach: 0.12 };
+/**
+ * The neon rings hanging over the Showcase (their parts in the model), the light running down from the highest to the
+ * lowest and round again: how fast (rad/s); how dim a ring gets (a share of its brightest).
+ */
+const HALOS = { parts: ['halo_pink', 'halo_cyan', 'halo_yellow'], pace: 2.4, low: 0.35 };
+/** The model's parts drawn on their own: the turntable, the jets, the rings, the directory's face. */
+const APART = new Set(['turntable', 'jets', 'directory_face', ...HALOS.parts]);
 
-type Part = 'concrete' | 'band' | 'curtain' | 'shops' | 'atrium' | 'trim' | 'pylonNeon' | 'downlight' | 'sign';
-
-/** How each side of the Mall is dressed: shop windows on the ground floor, glass above, and the entrance. */
-interface SideLook {
-  /** Which way the side faces (unit, on the ground). */
-  out: { x: number; z: number };
-  shops: boolean;
-  /** A curtain wall of glass all along its upper floors, or else ribbon windows. */
-  curtain: boolean;
-  /** The main entrance: a full-height glass atrium in its middle bays, a canopy, and the rooftop sign above. */
-  entrance: boolean;
-  neonPylons: boolean;
+/** The Malls, and what moves in them: the turntable with its car, the fountain's jets, the light in the rings. */
+export function createMalls(city: CityLayout, model: GLTF, car: GLTF): SolidScenery & { update(seconds: number): void } {
+  const group = new THREE.Group();
+  const obstacles: THREE.Object3D[] = [];
+  const updates: ((seconds: number) => void)[] = [];
+  for (const mall of city.malls) {
+    const built = createMall(mall, model, car);
+    group.add(built.group);
+    obstacles.push(...built.obstacles);
+    updates.push(built.update);
+  }
+  return { group, obstacles, update: (seconds) => updates.forEach((update) => update(seconds)) };
 }
 
 /**
- * The Mall, built over the 'mall' solids (one block): a concrete frame with corner pylons, glass curtain
- * walls and glowing shop windows, the entrance atrium on its south side under a canopy and a neon rooftop sign.
- * Everything stays inside its solid box but the band, the pylons and the canopy, which stand out a little.
+ * The Mall «Coral Bay Mall» (tools/forma/mall.forma) where it stands, merged into one mesh per material: its neon and
+ * lamps glowing (those out on the street only after dark, as the City's lights do; inside, all day), its windows
+ * upstairs lit after dark, the inside lit by its lamps all day long. On the Showcase the turntable turns a car round,
+ * the jets rise and fall, the light runs down the rings over it; the directory by the entrance hall shows its plan. The
+ * camera keeps out of its walls, floors and roof, its Shops, its escalators and the Showcase.
  */
-export function createMall(layout: WorldLayout): SolidScenery | undefined {
-  const boxes = layout.solids.filter(({ kind }) => kind === 'mall').map(({ box }) => box);
-  if (boxes.length === 0) return undefined;
-  const west = Math.min(...boxes.map(({ center, halfExtents }) => center.x - halfExtents.x));
-  const east = Math.max(...boxes.map(({ center, halfExtents }) => center.x + halfExtents.x));
-  const north = Math.min(...boxes.map(({ center, halfExtents }) => center.z - halfExtents.z));
-  const south = Math.max(...boxes.map(({ center, halfExtents }) => center.z + halfExtents.z));
-  const height = Math.max(...boxes.map(({ center, halfExtents }) => center.y + halfExtents.y));
-  const centre = { x: (west + east) / 2, z: (north + south) / 2 };
-  const size = { x: east - west, z: south - north };
-
-  const parts = new Map<Part, THREE.BufferGeometry[]>();
-  const add = (part: Part, geometry: THREE.BufferGeometry) => {
-    const list = parts.get(part);
-    if (list) list.push(geometry);
-    else parts.set(part, [geometry]);
-  };
-
-  add('concrete', new THREE.BoxGeometry(size.x, height, size.z).translate(centre.x, height / 2, centre.z));
-  const random = seededRandom(1986);
-  const looks: SideLook[] = [
-    { out: { x: 0, z: 1 }, shops: true, curtain: true, entrance: true, neonPylons: true },
-    { out: { x: 1, z: 0 }, shops: true, curtain: true, entrance: false, neonPylons: true },
-    { out: { x: 0, z: -1 }, shops: false, curtain: false, entrance: false, neonPylons: false },
-    { out: { x: -1, z: 0 }, shops: true, curtain: false, entrance: false, neonPylons: false },
-  ];
-  for (const look of looks) {
-    const length = look.out.x === 0 ? size.x : size.z;
-    const reach = look.out.x === 0 ? size.z / 2 : size.x / 2;
-    const yaw = Math.atan2(look.out.x, look.out.z);
-    const along = { x: Math.cos(yaw), z: -Math.sin(yaw) };
-    // Local frame of a side: x along it from its left end (seen from outside), y up, z out of the wall.
-    const toWorld = new THREE.Matrix4()
-      .makeTranslation(
-        centre.x + look.out.x * reach - (along.x * length) / 2,
-        0,
-        centre.z + look.out.z * reach - (along.z * length) / 2,
-      )
-      .multiply(new THREE.Matrix4().makeRotationY(yaw));
-    dressSide(length, height, look, random, (part, geometry) => add(part, geometry.applyMatrix4(toWorld)));
-  }
-
-  // Plant on the roof: a few air-conditioning units.
-  for (const [u, v] of [
-    [-0.3, -0.2],
-    [0.25, -0.25],
-    [0.05, 0.2],
-    [-0.15, 0.25],
-  ] as const) {
-    add('band', new THREE.BoxGeometry(3.2, 1.6, 2.2).translate(centre.x + u * size.x, height + 0.8, centre.z + v * size.z));
-  }
-
-  const textures = mallTextures();
-  const concrete = new THREE.MeshStandardMaterial({ map: textures.concrete, roughness: 0.92 });
-  const materials: Record<Part, THREE.Material> = {
-    concrete,
-    band: new THREE.MeshStandardMaterial({ map: textures.concrete, color: COLOURS.band, roughness: 0.9 }),
-    curtain: new THREE.MeshStandardMaterial({
-      map: textures.glass.map,
-      emissive: '#ffffff',
-      emissiveMap: textures.glass.emissiveMap,
-      emissiveIntensity: 0.7,
-      metalness: 0.85,
-      roughness: 0.1,
-      envMapIntensity: 1.5,
-    }),
-    shops: new THREE.MeshStandardMaterial({
-      map: textures.shops,
-      emissive: '#ffffff',
-      emissiveMap: textures.shops,
-      emissiveIntensity: 0.85,
-      metalness: 0.2,
-      roughness: 0.15,
-    }),
-    atrium: new THREE.MeshStandardMaterial({
-      map: textures.atrium,
-      emissive: '#ffffff',
-      emissiveMap: textures.atrium,
-      emissiveIntensity: 0.55,
-      metalness: 0.3,
-      roughness: 0.1,
-    }),
-    trim: glowMaterial(COLOURS.trim, NEON_INTENSITY),
-    pylonNeon: glowMaterial(COLOURS.pylonNeon, NEON_INTENSITY),
-    downlight: glowMaterial(COLOURS.downlight, 2),
-    sign: new THREE.MeshBasicMaterial({
-      map: textures.sign,
-      color: new THREE.Color(1, 1, 1).multiplyScalar(2.4),
-      transparent: true,
-      depthWrite: false,
-      toneMapped: false,
-    }),
-  };
-
+function createMall(mall: Mall, model: GLTF, carModel: GLTF) {
   const group = new THREE.Group();
-  const obstacles: THREE.Object3D[] = [];
-  for (const [part, geometries] of parts) {
-    const geometry = mergeGeometries(geometries);
-    if (part === 'concrete' || part === 'band') projectUVs(geometry, CONCRETE_METRES);
-    const mesh = new THREE.Mesh(geometry, materials[part]);
+  const root = model.scene;
+  root.updateMatrixWorld(true);
+  const placed = new THREE.Matrix4().makeTranslation(mall.centre.x, mall.floor, mall.centre.z);
+  const made = new Map<string, THREE.Material>();
+  const materialOf = (source: THREE.Material) => made.get(source.name) ?? made.set(source.name, materialFor(source as THREE.MeshStandardMaterial)).get(source.name)!;
+  const part = (name: string) => childNamed(root, name, 'mall.glb');
+
+  // Every part but those drawn on their own, merged by its material.
+  const merged = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  root.traverse((node) => {
+    if (!(node instanceof THREE.Mesh) || Array.isArray(node.material) || isWithin(node, APART)) return;
+    const material = materialOf(node.material);
+    const geometries = merged.get(material) ?? merged.set(material, []).get(material)!;
+    geometries.push(bakedGeometry(node.geometry, placed.clone().multiply(node.matrixWorld)));
+  });
+  for (const [material, geometries] of merged) group.add(new THREE.Mesh(mergeGeometries(geometries), material));
+
+  // The turntable on the Showcase's podium, turning round the Mall's middle (the car goes on it below).
+  const turntable = new THREE.Group();
+  turntable.position.set(mall.showcase.centre.x, mall.floor, mall.showcase.centre.z);
+  const table = part('turntable').clone();
+  part('turntable').matrixWorld.decompose(table.position, table.quaternion, table.scale);
+  table.traverse((node) => {
+    if (node instanceof THREE.Mesh && !Array.isArray(node.material)) node.material = materialOf(node.material);
+  });
+  turntable.add(table);
+  group.add(turntable);
+
+  // The jets, from the water up, each half of them on its own so that they rise and fall in turn.
+  const jet = meshIn(part('jets'));
+  const fromWater = new THREE.Matrix4().makeTranslation(0, -JETS.water, 0).multiply(jet.matrixWorld);
+  const jets = everyOtherJet(bakedGeometry(jet.geometry, fromWater)).map((geometry, i) => {
+    const mesh = new THREE.Mesh(geometry, materialOf(jet.material as THREE.Material));
+    mesh.position.set(mall.centre.x, mall.floor + JETS.water, mall.centre.z);
     group.add(mesh);
-    if (part === 'concrete' || part === 'curtain' || part === 'shops' || part === 'atrium') obstacles.push(mesh);
+    return { mesh, phase: i * Math.PI };
+  });
+
+  // The rings, each its own neon, to light up in turn.
+  const halos = HALOS.parts.map((name, i) => {
+    const ring = meshIn(part(name));
+    const material = glowMaterial(`#${(ring.material as THREE.MeshStandardMaterial).color.getHexString()}`, GLOW.neon, { cityLight: false });
+    group.add(new THREE.Mesh(bakedGeometry(ring.geometry, placed.clone().multiply(ring.matrixWorld)), material));
+    return { material, full: material.color.clone(), phase: (i * 2 * Math.PI) / HALOS.parts.length };
+  });
+
+  // The directory: the Mall's plan, lit from behind, on its face (which looks west, out of the model's part).
+  const face = new THREE.Box3().setFromObject(meshIn(part('directory_face'))).applyMatrix4(placed);
+  const directory = new THREE.Mesh(
+    new THREE.PlaneGeometry(face.max.z - face.min.z, face.max.y - face.min.y),
+    new THREE.MeshBasicMaterial({ map: directoryTexture(mall, { x: face.min.x, z: (face.min.z + face.max.z) / 2 }) }),
+  );
+  directory.rotation.y = -Math.PI / 2;
+  directory.position.set(face.min.x - 0.003, (face.min.y + face.max.y) / 2, (face.min.z + face.max.z) / 2);
+  group.add(directory);
+
+  // Indoors, from half way into its walls to just under its roof's top: lit by its lamps all day; the light from
+  // outside comes in only a little (the atrium's too, under the vault).
+  const { building } = mall;
+  const into = MALL.wall / 2;
+  const rooms = [
+    {
+      west: building.center.x - building.halfExtents.x + into,
+      east: building.center.x + building.halfExtents.x - into,
+      north: building.center.z - building.halfExtents.z + into,
+      south: building.center.z + building.halfExtents.z - into,
+      bottom: mall.floor - 1,
+      top: mall.ceiling + MALL.roof - 0.05,
+    },
+  ];
+  const lit = new Set<THREE.MeshStandardMaterial>();
+  group.traverse((node) => {
+    if (node instanceof THREE.Mesh && node.material instanceof THREE.MeshStandardMaterial && !node.material.transparent) lit.add(node.material);
+  });
+  for (const material of lit) {
+    dimIndoors(material, rooms, { lamps: LAMPS, lampColour: COLOURS.lamps, glow: material.emissive.getHex() !== 0, allDay: true });
   }
-  return { group, obstacles };
+
+  // The car on the turntable, its lights on (it is lit indoors as every Vehicle is: its materials are every one's).
+  const car = createVehicleModel(carModel, VEHICLE_TYPES[SHOWCASE.car]);
+  car.setLights(true);
+  const carBox = new THREE.Box3().setFromObject(car.object);
+  const tableTop = new THREE.Box3().setFromObject(part('turntable_disc')).max.y;
+  car.object.position.set(-(carBox.min.x + carBox.max.x) / 2, tableTop - carBox.min.y, -(carBox.min.z + carBox.max.z) / 2);
+  turntable.add(car.object);
+
+  // The camera keeps out of the walls, the floors and the roof, the Shops, the escalators and the Showcase.
+  const parts = mallParts(mall);
+  const solid = new THREE.Mesh(
+    mergeGeometries([...parts.shops, ...parts.front, ...parts.floors, ...parts.roof, ...parts.parapet, ...parts.escalators, ...parts.showcase].map(boxGeometry)),
+    new THREE.MeshBasicMaterial(),
+  );
+  solid.visible = false;
+  group.add(solid);
+
+  return {
+    group,
+    obstacles: [solid],
+    update(seconds: number) {
+      turntable.rotation.y = seconds * SHOWCASE.turn;
+      for (const { mesh, phase } of jets) mesh.scale.y = 1 + JETS.reach * Math.sin(seconds * JETS.pace + phase);
+      for (const { material, full, phase } of halos) {
+        const wave = 0.5 + 0.5 * Math.sin(seconds * HALOS.pace - phase);
+        material.color.copy(full).multiplyScalar(HALOS.low + (1 - HALOS.low) * wave);
+      }
+    },
+  };
 }
 
-/** One side of the Mall, `length` long, in its own frame (see createMall). */
-function dressSide(
-  length: number,
-  height: number,
-  look: SideLook,
-  random: () => number,
-  add: (part: Part, geometry: THREE.BufferGeometry) => void,
-) {
-  const bays = Math.max(1, Math.round((length - 2 * PYLON.width) / BAY));
-  const bay = (length - 2 * PYLON.width) / bays;
-  const bayStart = (index: number) => PYLON.width + index * bay;
-  const middle = Math.floor(bays / 2);
-  const atriumBays = look.entrance ? (bays % 2 === 1 ? [middle - 1, middle, middle + 1] : [middle - 1, middle]) : [];
-  const inAtrium = (index: number) => atriumBays.includes(index);
-
-  // Ground floor: a shop window in each bay, with a pillar standing out between them.
-  if (look.shops) {
-    for (let index = 0; index < bays; index++) {
-      if (inAtrium(index)) continue;
-      const width = bay - 0.7;
-      const shop = pane(width, SHOP.top - SHOP.bottom, 1, 1).translate(bayStart(index) + bay / 2, (SHOP.bottom + SHOP.top) / 2, 0.03);
-      const look = Math.floor(random() * SHOP_LOOKS);
-      const uv = shop.getAttribute('uv');
-      for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (look + 1) / SHOP_LOOKS + uv.getY(i) / SHOP_LOOKS);
-      add('shops', shop);
-      if (index > 0 && !inAtrium(index - 1)) {
-        add('band', new THREE.BoxGeometry(0.7, BAND.bottom, 0.5).translate(bayStart(index), BAND.bottom / 2, 0));
-      }
-    }
+/**
+ * The model's material `source` as the Mall draws it, by its name: neon and lamps glow (those whose names start
+ * «street-» out on the street, going out by day as the City's lights do; the rest inside, all day); the screens glow;
+ * the windows are lit after dark; glass and water are clear (and hide nothing behind them).
+ */
+function materialFor(source: THREE.MeshStandardMaterial): THREE.Material {
+  const { name } = source;
+  const colour = `#${source.color.getHexString()}`;
+  if (name === 'street-lamp') return glowMaterial(colour, GLOW.lamp);
+  if (name.startsWith('street-neon')) return glowMaterial(colour, GLOW.neon);
+  if (name.startsWith('neon')) return glowMaterial(colour, GLOW.neon, { cityLight: false });
+  if (name === 'lamp') return glowMaterial(colour, GLOW.lamp, { cityLight: false });
+  if (name === 'screen') return glowMaterial(colour, GLOW.screen, { cityLight: false });
+  const material = source.clone();
+  if (name === 'window') {
+    material.emissive.set(COLOURS.windowLight);
+    material.emissiveIntensity = GLOW.window;
+    material.userData.cityLight = { emissiveIntensity: GLOW.window };
   }
-
-  // Upper floors: one sweep of curtain wall between the pylons (around the atrium), or a ribbon window in each bay.
-  if (look.curtain) {
-    const runs: [number, number][] = [];
-    for (let index = 0; index < bays; index++) {
-      if (inAtrium(index)) continue;
-      const last = runs.at(-1);
-      if (last && last[1] === index) last[1] = index + 1;
-      else runs.push([index, index + 1]);
-    }
-    for (const [first, end] of runs) {
-      const from = bayStart(first);
-      const width = (end - first) * bay;
-      const glass = pane(width, GLASS_TOP - BAND.top, width / GLASS.width, (GLASS_TOP - BAND.top) / GLASS.height);
-      const uv = glass.getAttribute('uv');
-      for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) + from / GLASS.width);
-      add('curtain', glass.translate(from + width / 2, (BAND.top + GLASS_TOP) / 2, 0.03));
-    }
-  } else {
-    for (let index = 0; index < bays; index++) {
-      const width = bay - 1.2;
-      add('curtain', pane(width, 3.2, width / GLASS.width, 3.2 / GLASS.height).translate(bayStart(index) + bay / 2, 8.8, 0.03));
-    }
+  if (name === 'water' || name === 'jet') {
+    // Nothing clear is lit indoors (see lightEverythingIndoors): the fountain's water shines a little of itself, as
+    // if lit by the lamps round it, so that it does not go dark at night.
+    material.emissive.copy(material.color);
+    material.emissiveIntensity = GLOW.water[name];
   }
-
-  // The concrete band over the ground floor, the corner pylons, and the cap along the roof with its neon trim.
-  add('band', new THREE.BoxGeometry(length + 2 * BAND.out, BAND.top - BAND.bottom, 2 * BAND.out).translate(length / 2, (BAND.bottom + BAND.top) / 2, 0));
-  const pylonHeight = height + PYLON.above;
-  for (const x of [PYLON.width / 2, length - PYLON.width / 2]) {
-    add('concrete', new THREE.BoxGeometry(PYLON.width, pylonHeight, PYLON.depth).translate(x, pylonHeight / 2, 0));
-    if (look.neonPylons) {
-      add('pylonNeon', new THREE.BoxGeometry(0.18, pylonHeight - 2, 0.1).translate(x, pylonHeight / 2 + 0.5, PYLON.depth / 2 + 0.05));
-    }
-  }
-  add('band', new THREE.BoxGeometry(length, 0.4, 0.6).translate(length / 2, height + 0.2, 0));
-  add('trim', new THREE.BoxGeometry(length - 2 * PYLON.width, 0.14, 0.14).translate(length / 2, height + 0.47, 0.2));
-
-  if (look.entrance) {
-    const from = bayStart(atriumBays[0]!);
-    const width = atriumBays.length * bay;
-    const centre = from + width / 2;
-    add('atrium', pane(width, GLASS_TOP - SHOP.bottom, 1, 1).translate(centre, (SHOP.bottom + GLASS_TOP) / 2, 0.03));
-    // The canopy over the doors, lit from underneath.
-    const canopy = { width: width + 2, depth: 4.5, bottom: BAND.bottom - 0.1, thickness: 0.4 };
-    add('band', new THREE.BoxGeometry(canopy.width, canopy.thickness, canopy.depth).translate(centre, canopy.bottom + canopy.thickness / 2, canopy.depth / 2));
-    for (const z of [1.2, canopy.depth - 0.6]) {
-      add('downlight', new THREE.BoxGeometry(canopy.width - 1.5, 0.05, 0.16).translate(centre, canopy.bottom - 0.03, z));
-    }
-    // The rooftop sign, on two posts just behind the front edge.
-    const sign = { width: 20, height: 3.6, back: -1.2 };
-    const signBottom = height + 0.6;
-    add('sign', pane(sign.width, sign.height, 1, 1).translate(centre, signBottom + sign.height / 2, sign.back));
-    for (const x of [centre - sign.width * 0.35, centre + sign.width * 0.35]) {
-      add('band', new THREE.BoxGeometry(0.3, sign.height, 0.3).translate(x, signBottom + sign.height / 2, sign.back - 0.25));
-    }
-  }
+  if (material.transparent) material.depthWrite = false;
+  return material;
 }
 
-/** A plane `width` × `height` facing +z, its texture repeated `across` × `up` times. */
-function pane(width: number, height: number, across: number, up: number) {
-  const geometry = new THREE.PlaneGeometry(width, height);
-  const uv = geometry.getAttribute('uv');
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * across, uv.getY(i) * up);
-  return geometry;
+/** Whether `node` is one of the model's parts called one of `names`, or in one of them. */
+function isWithin(node: THREE.Object3D, names: Set<string>) {
+  for (let at: THREE.Object3D | null = node; at; at = at.parent) if (names.has(at.name)) return true;
+  return false;
 }
 
-/** The Mall's textures, drawn once: concrete, curtain-wall glass (and which panes are lit), shops, atrium, sign. */
-function mallTextures() {
-  const random = seededRandom(1984);
-
-  // Board-marked concrete: two panels across and four up per repeat, with joints, tie holes and a speckled grain.
-  const concrete = canvasTexture(512, 512, (context) => {
-    context.fillStyle = COLOURS.concrete;
-    context.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 9000; i++) {
-      context.fillStyle = random() < 0.5 ? 'rgba(60, 40, 60, 0.07)' : 'rgba(255, 255, 255, 0.08)';
-      context.fillRect(random() * 512, random() * 512, 1 + random() * 2, 1 + random() * 2);
-    }
-    for (let i = 0; i < 14; i++) {
-      context.fillStyle = 'rgba(80, 60, 80, 0.035)';
-      context.fillRect(random() * 512, random() * 512, 6 + random() * 14, 60 + random() * 160);
-    }
-    context.fillStyle = COLOURS.joint;
-    for (let x = 0; x < 512; x += 256) context.fillRect(x, 0, 2, 512);
-    for (let y = 0; y < 512; y += 128) context.fillRect(0, y, 512, 2);
-    context.fillStyle = COLOURS.tieHole;
-    for (let x = 0; x < 512; x += 256) {
-      for (let y = 0; y < 512; y += 128) {
-        for (const [u, v] of [
-          [0.18, 0.3],
-          [0.82, 0.3],
-          [0.18, 0.72],
-          [0.82, 0.72],
-        ] as const) {
-          context.beginPath();
-          context.arc(x + u * 256, y + v * 128, 3, 0, Math.PI * 2);
-          context.fill();
-        }
-      }
-    }
+/** The mesh that `node` is, or the first in it. */
+function meshIn(node: THREE.Object3D): THREE.Mesh {
+  let found: THREE.Mesh | undefined;
+  node.traverse((object) => {
+    if (!found && object instanceof THREE.Mesh) found = object;
   });
+  if (!found) throw new Error(`mall.glb has no mesh in "${node.name}"`);
+  return found;
+}
 
-  // Curtain wall: 1.5 m panes, each storey a tall vision pane over a dark spandrel; some panes lit from inside.
-  const glassWidth = 1024;
-  const glassHeight = 512;
-  const paneWidth = glassWidth / (GLASS.width / 1.5);
-  const storey = glassHeight / 2;
-  const vision = storey * (3.1 / 4);
-  const lit: (string | undefined)[] = [];
-  const glassMap = canvasTexture(glassWidth, glassHeight, (context) => {
-    for (let top = 0; top < glassHeight; top += storey) {
-      for (let x = 0; x < glassWidth; x += paneWidth) {
-        const gradient = context.createLinearGradient(0, top, 0, top + vision);
-        const tint = new THREE.Color(COLOURS.glassTop).lerp(new THREE.Color(COLOURS.glassBottom), random() * 0.35);
-        gradient.addColorStop(0, `#${tint.getHexString()}`);
-        gradient.addColorStop(1, COLOURS.glassBottom);
-        context.fillStyle = gradient;
-        context.fillRect(x, top, paneWidth, vision);
-        // A pale streak of reflected sky across some panes.
-        if (random() < 0.35) {
-          context.fillStyle = 'rgba(255, 220, 240, 0.16)';
-          context.beginPath();
-          context.moveTo(x + paneWidth * 0.2, top);
-          context.lineTo(x + paneWidth * 0.55, top);
-          context.lineTo(x + paneWidth * 0.1, top + vision);
-          context.lineTo(x - paneWidth * 0.25, top + vision);
-          context.fill();
-        }
-        context.fillStyle = COLOURS.spandrel;
-        context.fillRect(x, top + vision, paneWidth, storey - vision);
-        lit.push(random() < 0.22 ? pick(random, COLOURS.paneLight) : undefined);
-      }
+/** The jets' `geometry` (round the y axis, JETS.count of them evenly round it, the first along +x) in two: every other jet. */
+function everyOtherJet(geometry: THREE.BufferGeometry) {
+  const position = geometry.getAttribute('position');
+  const index = geometry.index!.array;
+  const halves: number[][] = [[], []];
+  for (let t = 0; t < index.length; t += 3) {
+    let [x, z] = [0, 0];
+    for (let k = 0; k < 3; k++) {
+      x += position.getX(index[t + k]!);
+      z += position.getZ(index[t + k]!);
     }
-    context.fillStyle = COLOURS.mullion;
-    for (let x = 0; x < glassWidth; x += paneWidth) context.fillRect(x - 2, 0, 4, glassHeight);
-    for (let top = 0; top < glassHeight; top += storey) {
-      context.fillRect(0, top - 2, glassWidth, 5);
-      context.fillRect(0, top + vision - 2, glassWidth, 4);
-    }
+    const jet = Math.round(Math.atan2(z, x) / ((2 * Math.PI) / JETS.count));
+    halves[((jet % 2) + 2) % 2]!.push(index[t]!, index[t + 1]!, index[t + 2]!);
+  }
+  return halves.map((indices) => {
+    const half = geometry.clone();
+    half.setIndex(indices);
+    return half;
   });
-  const glassEmissive = canvasTexture(glassWidth, glassHeight, (context) => {
-    context.fillStyle = '#000000';
-    context.fillRect(0, 0, glassWidth, glassHeight);
-    let index = 0;
-    for (let top = 0; top < glassHeight; top += storey) {
-      for (let x = 0; x < glassWidth; x += paneWidth) {
-        const light = lit[index++];
-        if (!light) continue;
-        const gradient = context.createLinearGradient(0, top, 0, top + vision);
-        gradient.addColorStop(0, 'rgba(0, 0, 0, 0)');
-        gradient.addColorStop(1, light);
-        context.fillStyle = gradient;
-        context.fillRect(x + 2, top + 3, paneWidth - 4, vision - 5);
-      }
-    }
-  });
+}
 
-  // Shop windows, one look per stacked band: a glowing interior with shelves, a lit fascia, a door, a frame.
-  const shopWidth = 512;
-  const shopHeight = 256;
-  const shops = canvasTexture(shopWidth, shopHeight * SHOP_LOOKS, (context) => {
-    for (let look = 0; look < SHOP_LOOKS; look++) {
-      const top = look * shopHeight;
-      const glow = COLOURS.shopGlow[look % COLOURS.shopGlow.length]!;
-      const gradient = context.createLinearGradient(0, top, 0, top + shopHeight);
-      gradient.addColorStop(0, glow);
-      gradient.addColorStop(1, COLOURS.shopShade);
-      context.fillStyle = gradient;
-      context.fillRect(0, top, shopWidth, shopHeight);
-      context.fillStyle = 'rgba(40, 20, 50, 0.55)';
-      for (let shelf = 0; shelf < 3; shelf++) {
-        const y = top + shopHeight * (0.45 + shelf * 0.16);
-        for (let x = 20; x < shopWidth - 140; x += 60 + random() * 40) {
-          context.fillRect(x, y - 18 - random() * 20, 30 + random() * 30, 18 + random() * 20);
-        }
-        context.fillRect(10, y, shopWidth - 150, 5);
-      }
-      context.fillStyle = COLOURS.fascia[look % COLOURS.fascia.length]!;
-      context.fillRect(0, top, shopWidth, shopHeight * 0.13);
-      context.fillStyle = 'rgba(20, 10, 30, 0.6)';
-      context.fillRect(shopWidth - 120, top + shopHeight * 0.25, 90, shopHeight * 0.75);
-      context.fillStyle = COLOURS.mullion;
-      context.fillRect(0, top, shopWidth, 4);
-      context.fillRect(0, top + shopHeight * 0.13, shopWidth, 4);
-      context.fillRect(0, top + shopHeight - 6, shopWidth, 6);
-      for (const x of [0, shopWidth / 3, shopWidth - 124, shopWidth - 30, shopWidth - 4]) context.fillRect(x, top, 4, shopHeight);
-    }
-  });
+/**
+ * The directory's face: the Mall's plan as one sees it facing the directory, east (looking up) at the top and south to
+ * the right: each Shop in a colour, the atrium with the Showcase in it and the escalators, the entrance hall; a pink
+ * dot where the directory stands (`here`, a world point).
+ */
+function directoryTexture(mall: Mall, here: { x: number; z: number }) {
+  const C = COLOURS.directory;
+  const [width, height] = [300, 860];
+  const { width: long, depth: wide, shops, atrium, hall } = MALL;
+  /** Pixels to the metre, and where the plan's top left corner (its north east corner) is on the canvas. */
+  const scale = (width - 36) / wide;
+  const [left, top] = [18, 172];
+  const { x: cx, z: cz } = mall.centre;
+  const at = (x: number, z: number): [number, number] => [left + (z - cz + wide / 2) * scale, top + (cx + long / 2 - x) * scale];
+  /** The canvas's rectangle over the Mall's own (west, east, north, south; in its own frame), as fillRect takes it. */
+  const area = (w: number, e: number, n: number, s: number): [number, number, number, number] => {
+    const [x, y] = at(cx + e, cz + n);
+    return [x, y, (s - n) * scale, (e - w) * scale];
+  };
+  const texture = canvasTexture(width, height, (c) => {
+    c.fillStyle = C.ground;
+    c.fillRect(0, 0, width, height);
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = C.title;
+    c.font = '800 38px system-ui, sans-serif';
+    c.fillText('CORAL BAY', width / 2, 48);
+    c.fillStyle = C.here;
+    c.font = '800 46px system-ui, sans-serif';
+    c.fillText('MALL', width / 2, 96);
+    c.fillStyle = C.text;
+    c.font = '600 20px system-ui, sans-serif';
+    c.fillText('D I R E C T O R Y', width / 2, 140);
 
-  // The atrium: three floors of warm light behind a grid of glass, the floor slabs, and the entrance doors.
-  const atrium = canvasTexture(512, 512, (context) => {
-    const gradient = context.createLinearGradient(0, 0, 0, 512);
-    gradient.addColorStop(0, COLOURS.atriumTop);
-    gradient.addColorStop(0.55, COLOURS.atriumGlow);
-    gradient.addColorStop(1, COLOURS.atriumFloor);
-    context.fillStyle = gradient;
-    context.fillRect(0, 0, 512, 512);
-    const floorAt = (metres: number) => 512 - (metres / (GLASS_TOP - SHOP.bottom)) * 512;
-    // Banners hanging down the atrium's void.
-    for (const [x, colour] of [
-      [70, COLOURS.fascia[0]!],
-      [200, COLOURS.fascia[1]!],
-      [330, COLOURS.fascia[3]!],
-      [440, COLOURS.fascia[2]!],
-    ] as const) {
-      context.fillStyle = colour;
-      context.globalAlpha = 0.75;
-      context.fillRect(x, floorAt(GLASS_TOP - SHOP.bottom - 0.4), 34, floorAt(BAND.bottom + 4.6) - floorAt(GLASS_TOP - 0.7));
-      context.globalAlpha = 1;
-    }
-    // The upper floors' balconies: a dark slab with a bright rail along it.
-    for (const metres of [BAND.bottom, BAND.bottom + 4]) {
-      context.fillStyle = 'rgba(50, 20, 55, 0.8)';
-      context.fillRect(0, floorAt(metres), 512, 16);
-      context.fillStyle = COLOURS.downlight;
-      context.fillRect(0, floorAt(metres) - 14, 512, 3);
-    }
-    // Doors: three pairs, dark glass in bright frames.
-    for (const x of [100, 222, 344]) {
-      context.fillStyle = 'rgba(30, 15, 40, 0.7)';
-      context.fillRect(x, floorAt(2.6), 68, floorAt(0) - floorAt(2.6));
-      context.fillStyle = COLOURS.mullion;
-      context.fillRect(x - 3, floorAt(2.6) - 3, 74, 5);
-      context.fillRect(x + 32, floorAt(2.6), 4, floorAt(0) - floorAt(2.6));
-    }
-    context.fillStyle = COLOURS.mullion;
-    for (let x = 0; x <= 512; x += 512 / 12) context.fillRect(x - 2, 0, 4, 512);
-    for (const metres of [2.8, 6.8, 10.8]) context.fillRect(0, floorAt(metres), 512, 3);
-  });
+    // The building, its floor, the Shops round it in their rows (each 6 deep), the entrance hall.
+    c.fillStyle = C.floor;
+    c.fillRect(...area(-long / 2, long / 2, -wide / 2, wide / 2));
+    const deep = 6;
+    const row = (count: number, from: number, to: number, place: (a: number, b: number) => [number, number, number, number]) =>
+      Array.from({ length: count }, (_, i) => place(from + ((to - from) * i) / count, from + ((to - from) * (i + 1)) / count));
+    const cells = [
+      ...row(5, shops.west, shops.east, (a, b) => [a, b, shops.north - deep, shops.north]),
+      ...row(2, shops.west, -hall / 2, (a, b) => [a, b, shops.south, shops.south + deep]),
+      ...row(2, hall / 2, shops.east, (a, b) => [a, b, shops.south, shops.south + deep]),
+      ...row(3, shops.north, shops.south, (a, b) => [shops.west - deep, shops.west, a, b]),
+      ...row(3, shops.north, shops.south, (a, b) => [shops.east, shops.east + deep, a, b]),
+    ];
+    cells.forEach(([w, e, n, s], i) => {
+      c.fillStyle = C.shops[i % C.shops.length]!;
+      const [x, y, dx, dy] = area(w, e, n, s);
+      c.fillRect(x + 2, y + 2, dx - 4, dy - 4);
+    });
+    c.fillStyle = C.hall;
+    c.fillRect(...area(-hall / 2, hall / 2, shops.south, wide / 2));
+    c.strokeStyle = C.outline;
+    c.lineWidth = 3;
+    c.strokeRect(...area(-long / 2, long / 2, -wide / 2, wide / 2));
 
-  // The rooftop sign: the Mall's name in pink neon outlined in cyan.
-  const sign = canvasTexture(1024, 184, (context) => {
-    context.clearRect(0, 0, 1024, 184);
-    context.font = 'italic 900 118px "Trebuchet MS", "Arial Black", sans-serif';
-    context.textAlign = 'center';
-    context.textBaseline = 'middle';
-    context.lineJoin = 'round';
-    context.shadowColor = COLOURS.signOutline;
-    context.shadowBlur = 18;
-    context.strokeStyle = COLOURS.signOutline;
-    context.lineWidth = 12;
-    context.strokeText('CORAL BAY MALL', 512, 96);
-    context.shadowColor = COLOURS.sign;
-    context.fillStyle = COLOURS.sign;
-    context.fillText('CORAL BAY MALL', 512, 96);
-  });
-  sign.wrapS = sign.wrapT = THREE.ClampToEdgeWrapping;
+    // The atrium, the escalators along its edges, the fountain with the podium in its middle.
+    c.fillStyle = C.atrium;
+    c.fillRect(...area(atrium.west, atrium.east, atrium.north, atrium.south));
+    c.fillStyle = C.escalator;
+    for (const { steps } of mall.escalators) {
+      const xs = steps.flatMap(({ center, halfExtents }) => [center.x - halfExtents.x, center.x + halfExtents.x]);
+      const zs = steps.flatMap(({ center, halfExtents }) => [center.z - halfExtents.z, center.z + halfExtents.z]);
+      c.fillRect(...area(Math.min(...xs) - cx, Math.max(...xs) - cx, Math.min(...zs) - cz, Math.max(...zs) - cz));
+    }
+    const [fx, fy] = at(mall.showcase.centre.x, mall.showcase.centre.z);
+    c.fillStyle = C.water;
+    c.beginPath();
+    c.arc(fx, fy, mall.showcase.radius * scale, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = C.podium;
+    c.beginPath();
+    c.arc(fx, fy, mall.showcase.podium * scale, 0, Math.PI * 2);
+    c.fill();
 
-  return { concrete, glass: { map: glassMap, emissiveMap: glassEmissive }, shops, atrium, sign };
+    // Here.
+    const [hx, hy] = at(here.x, here.z);
+    c.fillStyle = C.here;
+    c.strokeStyle = '#ffffff';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.arc(hx, hy, 9, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+
+    // What is what.
+    const legend = top + long * scale + 46;
+    c.textAlign = 'left';
+    c.font = '700 21px system-ui, sans-serif';
+    const key = (y: number, colour: string, label: string, round: boolean) => {
+      c.fillStyle = colour;
+      c.beginPath();
+      if (round) c.arc(34, y, 10, 0, Math.PI * 2);
+      else c.rect(24, y - 8, 20, 16);
+      c.fill();
+      c.fillStyle = C.text;
+      c.fillText(label, 60, y + 1);
+    };
+    key(legend, C.here, 'YOU ARE HERE', true);
+    key(legend + 40, C.escalator, 'ESCALATORS', false);
+    key(legend + 80, C.water, 'SHOWCASE', true);
+    c.textAlign = 'center';
+    c.fillStyle = C.title;
+    c.font = '700 19px system-ui, sans-serif';
+    c.fillText('OPEN EVERY DAY', width / 2, height - 30);
+  });
+  texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
+  return texture;
 }

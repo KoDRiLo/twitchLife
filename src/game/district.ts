@@ -14,6 +14,7 @@ import {
 import { PALM_KINDS, placeFixtures, type Fixture } from './fixtures';
 import { homeSolids, placeHome, type Home, type HomeDefinition } from './home';
 import { clubSolids, placeClub, type Club, type ClubDefinition } from './club';
+import { MALL, mallParts, mallSolids, placeMall, type Mall, type MallDefinition } from './mall';
 import { MANSION, mansionParts, mansionSolids, placeMansion, type Mansion, type MansionDefinition } from './mansion';
 import { placePoliceStation, policeStationParts, type PoliceStation, type PoliceStationDefinition } from './policeStation';
 import { placeTownBuilding, townBuildingFootprint, townBuildingSolids, type TownBuilding, type TownBuildingDefinition } from './townBuildings';
@@ -27,7 +28,7 @@ import type { PickupKind } from './model';
 /**
  * Tile codes of a District's tile grid, one character per tile.
  * Digits are buildings: the digit times BUILDING_STOREY_HEIGHT is the building's height; letters A to K are towers of
- * 10 to 20 storeys. M is part of the Mall, * part of a fountain; the Bridge's codes are in BRIDGE_BY_CODE. In the
+ * 10 to 20 storeys; * is part of a fountain; the Bridge's codes are in BRIDGE_BY_CODE. In the
  * harbour: w a warehouse, c and k stacks of containers two and three high, y a crane; h and n are houses of one and two
  * storeys.
  */
@@ -66,7 +67,7 @@ export type SurfaceKind = (typeof SURFACE_BY_CODE)[keyof typeof SURFACE_BY_CODE]
 /** What the Bridge is made of: its roadway and sidewalks, the embankment under its ramps, and its railings. */
 export type BridgeKind = 'bridge-road' | 'bridge-sidewalk' | 'embankment' | 'railing';
 /** What stands solid on a tile, filling it: a building of some kind, or a stack of containers. */
-export type BlockKind = 'building' | 'mall' | 'warehouse' | 'containers' | 'house' | 'hangar' | 'hospital';
+export type BlockKind = 'building' | 'warehouse' | 'containers' | 'house' | 'hangar' | 'hospital';
 export type SolidKind =
   | SurfaceKind
   | BridgeKind
@@ -90,6 +91,7 @@ export type SolidKind =
   | 'hospital-canopy'
   | 'home'
   | 'club'
+  | 'mall'
   | 'mansion'
   | 'hedge'
   | 'police-station'
@@ -104,7 +106,7 @@ export type SolidKind =
   | 'ship-bridge'
   | 'ship-cargo'
   | 'edge';
-/** What a single tile of the grid is: the Mall's, warehouses', containers' and houses' tiles are 'building' too. */
+/** What a single tile of the grid is: warehouses', containers' and houses' tiles are 'building' too. */
 export type TileKind = SurfaceKind | 'building' | 'crane' | 'fountain' | 'gate' | 'bridge-road' | 'bridge-sidewalk';
 
 export type LandmarkKind =
@@ -150,6 +152,8 @@ export interface DistrictDefinition {
   home?: HomeDefinition;
   /** A Club, on open ground (see CLUB). */
   club?: ClubDefinition;
+  /** The Mall, on open ground (see MALL). */
+  mall?: MallDefinition;
   /** A Mansion in its grounds: its house and garage on paving, its pool on pool tiles (see MANSION). */
   mansion?: MansionDefinition;
   /** A Police Station on a whole block of open ground (see POLICE_STATION). */
@@ -363,6 +367,8 @@ export interface WorldLayout {
   homes: Home[];
   /** The Club, if there is one here (see clubSolids). */
   clubs: Club[];
+  /** The Mall, if there is one here (see mallParts). */
+  malls: Mall[];
   /** The Mansion, if there is one here (see mansionParts). */
   mansions: Mansion[];
   /** The Police Station, if there is one here (see policeStationParts). */
@@ -447,8 +453,6 @@ export class CityError extends Error {
 const BUILDING_STOREY_HEIGHT = 4;
 /** The towers: code A has 10 storeys, and each letter after it one more, up to K with 20. */
 const TOWERS = { firstCode: 'A', firstStoreys: 10 } as const;
-/** How tall the Mall is (m), all over. */
-export const MALL_HEIGHT = 14;
 const WATER_LEVEL = -0.1;
 const GROUND_BOTTOM = -4;
 const EDGE_WALL_HEIGHT = 40;
@@ -590,7 +594,6 @@ type Tile =
 
 /** The tiles of solid blocks other than the numbered and lettered buildings, and how tall they are. */
 const BLOCKS_BY_CODE: Record<string, { building: number; block: BlockKind }> = {
-  M: { building: MALL_HEIGHT, block: 'mall' },
   w: { building: WAREHOUSE_HEIGHT, block: 'warehouse' },
   c: { building: 2 * CONTAINER_HEIGHT, block: 'containers' },
   k: { building: 3 * CONTAINER_HEIGHT, block: 'containers' },
@@ -739,6 +742,7 @@ export function buildCity(definition: CityDefinition): CityLayout {
     grounds: districts.flatMap(({ grounds }) => grounds),
     homes: districts.flatMap(({ homes }) => homes),
     clubs: districts.flatMap(({ clubs }) => clubs),
+    malls: districts.flatMap(({ malls }) => malls),
     mansions: districts.flatMap(({ mansions }) => mansions),
     policeStations: districts.flatMap(({ policeStations }) => policeStations),
     townBuildings: districts.flatMap(({ townBuildings }) => townBuildings),
@@ -939,6 +943,8 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
   solids.push(...homes.flatMap(homeSolids).map((box): Solid => ({ kind: 'home', box })));
   const clubs = definition.club ? [placeDistrictClub(definition.club, tiles, { toX, toZ }, fail)] : [];
   solids.push(...clubs.flatMap(clubSolids).map((box): Solid => ({ kind: 'club', box })));
+  const malls = definition.mall ? [placeDistrictMall(definition.mall, tiles, { toX, toZ }, fail)] : [];
+  solids.push(...malls.flatMap(mallSolids).map((box): Solid => ({ kind: 'mall', box })));
   const mansions = definition.mansion ? [placeDistrictMansion(definition.mansion, tiles, { toX, toZ }, fail)] : [];
   for (const mansion of mansions) {
     solids.push(...mansionSolids(mansion).map((box): Solid => ({ kind: 'mansion', box })));
@@ -1054,6 +1060,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     grounds: fenced.map(({ area }) => area),
     homes,
     clubs,
+    malls,
     mansions,
     policeStations,
     townBuildings,
@@ -1075,6 +1082,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     ...solids.filter(({ kind }) => kind === 'terrace-steps' || kind === 'hospital-canopy').map(({ box }) => box),
     ...homes.flatMap(({ house, garage }) => [house, garage]),
     ...clubs.map(({ building }) => building),
+    ...malls.flatMap((mall) => [mall.building, ...mallParts(mall).bollards]),
     ...townBuildings.map(({ building }) => building),
     // Nothing of the street's stands in a Police Station's grounds.
     ...policeStations.map(({ grounds: { west, east, north, south } }) => ({
@@ -1296,6 +1304,13 @@ function openGround(
   }
   if (tops.size > 1) fail(`the ${what} must stand on ground all at one height`);
   return { west: toX(c0), east: toX(c1), north: toZ(r0), south: toZ(r1), floor: [...tops][0]! };
+}
+
+/** The Mall on its tiles (see openGround), as big as MALL has it. */
+function placeDistrictMall(definition: MallDefinition, tiles: Tile[][], at: { toX: (col: number) => number; toZ: (row: number) => number }, fail: (problem: string) => never): Mall {
+  const { west, east, north, south, floor } = openGround('Mall', definition, tiles, at, fail);
+  if (Math.abs(east - west - MALL.width) > 1e-6 || Math.abs(south - north - MALL.depth) > 1e-6) fail(`the Mall must stand on ${MALL.width} × ${MALL.depth} m`);
+  return placeMall(west, east, north, south, floor);
 }
 
 /** The Home on its tiles (see openGround). */
