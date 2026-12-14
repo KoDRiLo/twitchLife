@@ -25,11 +25,6 @@ const RING: Record<PickupKind, string> = {
 const GLOW = 2.2;
 /** How much a Pickup's model lights itself, in its own colours. */
 const OWN_GLOW = 0.3;
-/**
- * A Firearm's model, dark as guns are, lights itself in its colours turned `tint` of the way to its ring's gold, this
- * much, so that it reads against a dark floor or a shop's black case.
- */
-const WEAPON_GLOW = { tint: 0.6, intensity: 0.55 };
 /** A Dropped Weapon blinks in its last `from` seconds, `rate` times a second, before it is gone. */
 const BLINK = { from: 8, rate: 4 };
 
@@ -65,18 +60,14 @@ export function createPickupModels(models: GLTF, weapons: { weapons: GLTF; armyG
     const materials: THREE.Material[] = [discMaterial];
     // The Pistol's model is built for it alone: its geometry goes with it.
     const geometries: THREE.BufferGeometry[] = [];
-    // A touch of light of its own, in its own colours, so it reads against any floor, indoors too; a Firearm's golden.
-    const gold = new THREE.Color(RING[kind]);
+    // A touch of light of its own, in its own colours (never the ring's), so it reads against any floor, indoors too.
     shape.traverse((part) => {
       if (!(part instanceof THREE.Mesh)) return;
       if (kind === 'pistol') geometries.push(part.geometry);
       if (!(part.material instanceof THREE.MeshStandardMaterial)) return;
       part.material = part.material.clone();
       materials.push(part.material);
-      if (isFirearmKind(kind)) {
-        part.material.emissive.copy(part.material.color).lerp(gold, WEAPON_GLOW.tint);
-        part.material.emissiveIntensity = WEAPON_GLOW.intensity;
-      } else if (part.material.emissive.getHex() === 0) {
+      if (part.material.emissive.getHex() === 0) {
         part.material.emissive.copy(part.material.color);
         part.material.emissiveIntensity = OWN_GLOW;
       }

@@ -296,7 +296,7 @@ A spot on a Landmark where the Player, on foot, takes something by walking into 
 _Avoid_: Item, loot, drop, power-up
 
 **Dropped Weapon**:
-The Firearm a Police Officer, one of the SWAT or a Soldier had in hand, fallen to the ground where they were knocked down (whatever knocked them down): their Pistol, a Soldier's Rifle, with a magazine of Ammo in it. A Pickup, golden over its ring as every Firearm's is, that lies there a minute, blinking at the last, and is gone for good; no more than a dozen lie about at once, the oldest going first.
+The Firearm a Police Officer, one of the SWAT or a Soldier had in hand, fallen to the ground where they were knocked down (whatever knocked them down): their Pistol, a Soldier's Rifle, with a magazine of Ammo in it. A Pickup that lies there a minute, blinking at the last, and is gone for good; no more than a dozen lie about at once, the oldest going first.
 _Avoid_: Loot, drop
 
 **Health Pack**:
