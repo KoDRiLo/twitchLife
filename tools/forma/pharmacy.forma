@@ -29,7 +29,9 @@ upper = box(12, 12, TOP - C) | align_z0(C)
 # The Pharmacy's walls: the ground storey with the room taken out of it (its floor and its ceiling open: the slab over
 # it is the flats'), the doorway and the shop windows cut through its front; the back rooms behind it solid.
 _room = box(11.4, 8.1, 4.0) | align_z0(-0.2) | move(0, -1.65, 0)
-_doorway = box(1.8, 1.0, 2.7) | align_z0(-0.1) | move(0, -5.85, 0)
+# The doorway is cut a little wider and higher than its frame's opening (1.8 by 2.6), so that the frame lines it: the
+# wall's own faces in it stay hidden inside the frame, never flickering through the frame's.
+_doorway = box(1.9, 1.0, 2.75) | align_z0(-0.1) | move(0, -5.85, 0)
 _windows = box(3.9, 1.0, 2.4) | align_z0(0.5) | array(2, (6.6, 0, 0)) | move(-3.3, -5.85, 0)
 shell = box(12, 12, C) | align_z0(0) | cut(_room) | cut(_doorway) | cut(_windows) | mat("wall", color=(0.86, 0.94, 0.9), roughness=0.85)
 

@@ -7,10 +7,10 @@ import { createFirearmModel } from './weaponModels';
 
 /**
  * How a Pickup is drawn (m, rad/s, s): its model this much bigger than life, hanging this high over the ground and
- * bobbing this much up and down this often, turning this fast; the neon ring under it, its colour by what it gives
- * (every Firearm's alike).
+ * bobbing this much up and down this often, turning this fast; the neon ring under it, lifted clear of a floor laid on
+ * the ground (a Shop's, which it would flicker through), its colour by what it gives (every Firearm's alike).
  */
-const LOOK = { hover: 0.75, bob: 0.1, bobSeconds: 1.6, spin: 1.6, ring: { radius: 0.55, width: 0.07 } };
+const LOOK = { hover: 0.75, bob: 0.1, bobSeconds: 1.6, spin: 1.6, ring: { radius: 0.55, width: 0.07, lift: 0.06 } };
 const SIZE: Record<PickupKind, number> = { pistol: 3.2, shotgun: 1, smg: 1.5, rifle: 1.1, 'health-pack': 1.3, armor: 1.2, star: 1.5 };
 const WEAPON_RING = '#ffd23d';
 const RING: Record<PickupKind, string> = {
@@ -50,10 +50,10 @@ export function createPickupModels(models: GLTF, weapons: { weapons: GLTF; armyG
     pickup.position.set(position.x, position.y, position.z);
     const material = rings.get(kind) ?? rings.set(kind, glowMaterial(RING[kind], GLOW, { cityLight: false })).get(kind)!;
     const ring = new THREE.Mesh(ringGeometry, material);
-    ring.position.y = 0.03;
+    ring.position.y = LOOK.ring.lift;
     const discMaterial = new THREE.MeshBasicMaterial({ color: RING[kind], transparent: true, opacity: 0.18, depthWrite: false, toneMapped: false });
     const disc = new THREE.Mesh(discGeometry, discMaterial);
-    disc.position.y = 0.025;
+    disc.position.y = LOOK.ring.lift - 0.005;
     const spinning = new THREE.Group();
     const shape = model(kind);
     shape.scale.multiplyScalar(SIZE[kind]);
