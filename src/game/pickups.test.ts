@@ -54,18 +54,23 @@ describe('Ammo', () => {
     expect(game.drainEvents().map(({ type }) => type)).not.toContain('reload-started');
   });
 
-  it('after 24 shots it is empty: the trigger only clicks, with no shot and no Reload', async () => {
-    const game = await ground([]);
+  it('after 24 shots it is spent and gone, the Fists left in hand; a Pistol Pickup gives it back with 12 / 12', async () => {
+    const game = await ground([{ at: { x: 0, y: 0, z: -6 }, pickup: 'pistol' }]);
     emptyThePistol(game);
+    expect(game.snapshot().player).toMatchObject({ weapon: 'fists', weapons: ['fists'] });
     expect(game.snapshot().player.firearms.pistol).toMatchObject({ magazine: 0, reserve: 0, reloading: null });
+    // Key 2 picks nothing now, and the trigger punches: no shot, no Reload.
+    step(game, { selectWeapon: 'pistol' });
+    expect(game.snapshot().player.weapon).toBe('fists');
     game.drainEvents();
     step(game, { attack: true });
-    hold(game, NO_INPUT, 0.3);
+    hold(game, NO_INPUT, 0.5);
     const types = game.drainEvents().map(({ type }) => type);
-    expect(types).toContain('dry-fire');
+    expect(types).toContain('punch');
     expect(types).not.toContain('shot');
     expect(types).not.toContain('reload-started');
-    expect(game.snapshot().player.weapon).toBe('pistol');
+    travel(game, NORTH, walking, ({ z }) => z < -9, 3);
+    expect(game.snapshot().player).toMatchObject({ weapon: 'pistol', weapons: ['fists', 'pistol'], firearms: { pistol: { magazine: 12, reserve: 12 } } });
   });
 });
 

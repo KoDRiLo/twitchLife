@@ -44,7 +44,7 @@ export function createCombat(world: RAPIER.World, player: PlayerBody, hittables:
   };
   firearms.pistol.load(AMMO.start.magazine + AMMO.start.reserve);
   let weapon: Weapon = 'fists';
-  /** The Weapons the Player has, in the mouse wheel's order: Death takes all but the Fists. */
+  /** The Weapons the Player has, in the mouse wheel's order: a Firearm is gone once its Ammo is spent, and Death takes all but the Fists. */
   let weapons: Weapon[] = [...START];
   let attackHeld = false;
   let reloadHeld = false;
@@ -86,7 +86,13 @@ export function createCombat(world: RAPIER.World, player: PlayerBody, hittables:
         const firearm = firearms[weapon];
         if (reloadPressed) firearm.reload(tick, emit);
         // An automatic fires for as long as the trigger is held; the others once a pull.
-        if (attackPressed || (firearm.automatic && input.attack)) firearm.fire(aimFrom(look), lookDirection(look), aiming, attackPressed, tick, emit);
+        if (attackPressed || (firearm.automatic && input.attack)) firearm.fire(aimFrom(look), lookDirection(look), aiming, tick, emit);
+        // Its last round fired, none left in reserve: the Firearm is gone, and the Player is left with their Fists.
+        if (firearm.spent()) {
+          switchTo('fists');
+          weapons = weapons.filter((each) => each !== firearm.kind);
+          aiming = false;
+        }
       }
       fists.step(tick, look.yaw, emit);
       for (const firearm of Object.values(firearms)) firearm.step(tick, emit);

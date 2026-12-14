@@ -17,7 +17,6 @@ const ROWS: Row[] = [
   { label: 'Постріл з пістолета-кулемета', search: 'submachine gun shot', effects: [{ label: '▶', effect: 'smg' }] },
   { label: 'Зброя падає на землю', search: 'gun drop metal clatter', effects: [{ label: '▶', effect: 'clatter' }] },
   { label: 'Рикошет', search: 'bullet ricochet', effects: [{ label: '▶', effect: 'ricochet' }] },
-  { label: 'Клацання (порожній магазин)', search: 'gun dry fire click', effects: [{ label: '▶', effect: 'click' }] },
   { label: 'Перезарядка: початок', search: 'pistol magazine reload', effects: [{ label: '▶', effect: 'reloadStarted' }] },
   { label: 'Перезарядка: кінець (затвор)', search: 'pistol slide rack', effects: [{ label: '▶', effect: 'reloadFinished' }] },
   { label: 'Замах кулаком (повз)', search: 'punch whoosh swing', effects: [{ label: '▶', effect: 'whoosh' }] },

@@ -664,9 +664,6 @@ export function createAudio(layout: WorldLayout): GameAudio {
           case 'reload-finished':
             play(player, (out, at) => EFFECTS.reloadFinished(voice, out, at));
             break;
-          case 'dry-fire':
-            play(player, (out, at) => EFFECTS.click(voice, out, at));
-            break;
           case 'pickup-taken':
             play(player, (out, at) => EFFECTS.pickup(voice, out, at));
             break;

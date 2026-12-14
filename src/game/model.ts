@@ -172,7 +172,7 @@ export interface PlayerSnapshot {
   /** The Crime points it comes from. */
   crimePoints: number;
   weapon: Weapon;
-  /** The Weapons the Player has, in the mouse wheel's order: Death takes all but the Fists. */
+  /** The Weapons the Player has, in the mouse wheel's order: a Firearm is gone once its Ammo is spent, and Death takes all but the Fists. */
   weapons: Weapon[];
   combat: CombatSnapshot;
   /** Aiming a Firearm over the shoulder. */
@@ -343,8 +343,6 @@ export type GameEvent =
       officer?: number;
     }
   | { type: 'reload-started'; tick: number; weapon: Firearm }
-  /** The trigger pulled with no Ammo left at all: the Firearm only clicks. */
-  | { type: 'dry-fire'; tick: number; weapon: Firearm }
   /** The Player took the Pickup `pickup`. */
   | { type: 'pickup-taken'; tick: number; pickup: LandmarkName; kind: PickupKind }
   | { type: 'reload-finished'; tick: number; weapon: Firearm }

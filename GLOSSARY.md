@@ -268,7 +268,7 @@ _Avoid_: Melee weapon, hands
 A chain of up to three consecutive Fists punches, kept going by pressing again during a punch or shortly after it; the last punch knocks back. A longer pause starts a new Combo.
 
 **Firearm**:
-A Weapon that shoots, aimed or from the hip, with Reloads from its Ammo: the Pistol, the Shotgun, the SMG and the Rifle. The Player starts with the Pistol only; a Pickup of a Firearm (a Dropped Weapon too) gives one they do not have, loaded and in hand, or adds its Ammo to one they have. Death and Busted take them all.
+A Weapon that shoots, aimed or from the hip, with Reloads from its Ammo: the Pistol, the Shotgun, the SMG and the Rifle. The Player starts with the Pistol only; a Pickup of a Firearm (a Dropped Weapon too) gives one they do not have, loaded and in hand, or adds its Ammo to one they have. One whose Ammo is all spent is gone, the Player left with their Fists in hand; Death and Busted take them all.
 _Avoid_: Gun
 
 **Pistol**:
@@ -288,7 +288,7 @@ The Soldiers' assault rifle, and the Player's once taken: it fires on for as lon
 _Avoid_: Assault rifle, machine gun
 
 **Ammo**:
-A Firearm's rounds: those in its magazine and those in reserve, both shown in the HUD. Shots use up the magazine, Reloads fill it from the reserve; with both empty the Firearm only clicks. Its Pickups and Dropped Weapons add to it.
+A Firearm's rounds: those in its magazine and those in reserve, both shown in the HUD. Shots use up the magazine, Reloads fill it from the reserve; once both are empty the Firearm is gone from the Player's Weapons. Its Pickups and Dropped Weapons add to it.
 _Avoid_: Bullets, rounds, munitions
 
 **Pickup**:

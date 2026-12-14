@@ -272,14 +272,18 @@ describe('Shotgun, SMG and Rifle', () => {
     expect(ofType(events, 'shot').length).toBeGreaterThan(0);
   });
 
-  it('with no Ammo left, holding the trigger of the SMG clicks once, not on and on', async () => {
+  it('held to its last round, the SMG is gone and the Fists are in hand: the trigger still held throws no punch, the next pull does', async () => {
     const game = await range({ given: 'smg' });
-    hold(game, { ...NO_INPUT, attack: true }, 2.5 + FIREARMS.smg.reload + 2.5);
-    expect(game.snapshot().player.firearms.smg).toMatchObject({ magazine: 0, reserve: 0 });
-    game.drainEvents();
-    step(game);
-    hold(game, { ...NO_INPUT, attack: true }, 1);
-    expect(ofType(game.drainEvents(), 'dry-fire')).toEqual([{ type: 'dry-fire', tick: expect.any(Number), weapon: 'smg' }]);
+    hold(game, { ...NO_INPUT, attack: true, aim: true }, 2.5 + FIREARMS.smg.reload + 2.5);
+    const events = game.drainEvents();
+    expect(ofType(events, 'shot')).toHaveLength(60);
+    expect(ofType(events, 'punch')).toEqual([]);
+    expect(game.snapshot().player).toMatchObject({ weapon: 'fists', weapons: ['fists', 'pistol'], aiming: false, combat: { state: 'none' } });
+    // Key 4 picks nothing now.
+    step(game, { selectWeapon: 'smg' });
+    expect(game.snapshot().player.weapon).toBe('fists');
+    step(game, { attack: true });
+    expect(game.snapshot().player.combat.state).toBe('punching');
   });
 
   it('a Shotgun blast is 8 pellets; those that hit a Dummy 4 m ahead are one blow, of all of them; two such blasts knock it down', async () => {

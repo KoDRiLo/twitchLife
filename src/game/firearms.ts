@@ -47,7 +47,7 @@ function across(forward: Vec3): [Vec3, Vec3] {
 
 /**
  * A Firearm of `kind`: its magazine, Reloaded from the Ammo in reserve, on R or by itself when empty; with no Ammo left
- * at all it only clicks. Each bullet is a ray that stops at the first thing in its way, straying as FIREARMS has it
+ * at all it is spent, and the Player no longer has it. Each bullet is a ray that stops at the first thing in its way, straying as FIREARMS has it
  * (`random` decides how). It starts empty, as one the Player does not have.
  */
 export function createFirearm(kind: Firearm, world: RAPIER.World, hittables: Hittables, random: () => number) {
@@ -82,16 +82,13 @@ export function createFirearm(kind: Firearm, world: RAPIER.World, hittables: Hit
     automatic: spec.automatic,
 
     /**
-     * The trigger, `pulled` this step (or held, for an automatic): fires from `from` along `forward` (unit), unless
+     * The trigger, pulled this step (or held, for an automatic): fires from `from` along `forward` (unit), unless
      * reloading or too soon after a shot; on an empty magazine (its Reload cancelled by a Weapon switch) it starts the
-     * Reload instead, and with none in reserve either it clicks, once a pull. Each of a Shotgun's pellets is a shot of
-     * its own, but what several of them strike takes one blow, of them all.
+     * Reload instead, and spent it does nothing. Each of a Shotgun's pellets is a shot of its own, but what several of
+     * them strike takes one blow, of them all.
      */
-    fire(from: Vec3, forward: Vec3, aimed: boolean, pulled: boolean, tick: number, emit: (event: GameEvent) => void) {
-      if (magazine === 0 && reserve === 0) {
-        if (pulled) emit({ type: 'dry-fire', tick, weapon: kind });
-        return;
-      }
+    fire(from: Vec3, forward: Vec3, aimed: boolean, tick: number, emit: (event: GameEvent) => void) {
+      if (magazine === 0 && reserve === 0) return;
       if (magazine === 0) return startReload(tick, emit);
       if (reloadLeft !== null || cooldown > 0) return;
 
@@ -149,6 +146,9 @@ export function createFirearm(kind: Firearm, world: RAPIER.World, hittables: Hit
     addAmmo(rounds: number) {
       reserve += rounds;
     },
+
+    /** No Ammo left in it at all, in the magazine or in reserve: the Player no longer has it. */
+    spent: () => magazine === 0 && reserve === 0,
 
     /** Lost at Death: no Ammo left in it. */
     empty() {
