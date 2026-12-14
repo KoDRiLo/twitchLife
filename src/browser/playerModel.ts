@@ -1,17 +1,17 @@
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { canFight, RUN_SPEED, WALK_SPEED, type GameEvent, type PlayerSnapshot } from '../game/game';
+import { canFight, FIREARM_KINDS, isFirearm, RUN_SPEED, WALK_SPEED, type Firearm, type GameEvent, type PlayerSnapshot } from '../game/game';
 import { childNamed } from './assets';
 import { PALETTE } from './scenery/palette';
 import { dress } from './outfit';
 import { putOnShoes } from './shoes';
 import { putOnSunglasses } from './sunglasses';
-import { createPistolModel } from './pistolModel';
+import { createFirearmModel, type FirearmModel } from './weaponModels';
 
 /** The material the hair, beard and eyebrows share. */
 const HAIR_MATERIAL = 'MI_Hair_1';
-/** The hand that holds the Pistol, and the bones of the finger that closes round its grip (knuckle, last joint, tip). */
+/** The hand that holds a Firearm, and the bones of the finger that closes round its grip (knuckle, last joint, tip). */
 export const PISTOL_HAND = { hand: 'hand_r', fingers: ['middle_01_r', 'middle_03_r', 'middle_04_leaf_r'] } as const;
 /** Parts of the character model, by name. */
 const PARTS = { body: 'SuperHero_Male', eyes: 'Eyes', head: 'Head', chest: 'spine_03', rightHand: PISTOL_HAND.hand, fingers: PISTOL_HAND.fingers } as const;
@@ -42,7 +42,7 @@ const AIM_LEAN = 0.8;
 const FLAIL = { pace: 7, upperSway: 0.15, lowerSway: 0.35 };
 
 /**
- * Bones of the upper body (from the waist up), animated by a layer of their own: punches and the Pistol play there
+ * Bones of the upper body (from the waist up), animated by a layer of their own: punches and a Firearm play there
  * while the legs keep walking.
  */
 const UPPER_BODY = /^(spine_0[23]|neck|Head|clavicle|upperarm|lowerarm|hand|index|middle|pinky|ring|thumb)/;
@@ -60,7 +60,7 @@ const MOVES = {
   standingUp: 'Sitting_Exit',
 } as const;
 
-/** Upper-body animations: one per punch of the Combo, and the Pistol's. */
+/** Upper-body animations: one per punch of the Combo, and the Pistol's (every Firearm is held as the Pistol is). */
 const PUNCHES = ['Punch_Jab', 'Punch_Cross', 'Push_Loop'] as const;
 const PISTOL = { hold: 'Pistol_Idle_Loop', aim: 'Pistol_Aim_Neutral', shoot: 'Pistol_Shoot', reload: 'Pistol_Reload' } as const;
 
@@ -193,10 +193,10 @@ export function holdInAimingPose(
 }
 
 /**
- * The Player's character: a rigged figure whose animations follow the Player's state in the snapshot. Its origin is
- * at the feet, facing -Z like the Player.
+ * The Player's character: a rigged figure whose animations follow the Player's state in the snapshot, the Firearm in
+ * hand out of `weapons` (see weaponModels.ts). Its origin is at the feet, facing -Z like the Player.
  */
-export function createPlayerModel(character: GLTF, moves: GLTF) {
+export function createPlayerModel(character: GLTF, moves: GLTF, weapons: { weapons: GLTF; armyGear: GLTF }) {
   const object = new THREE.Group();
   const figure = clone(character.scene);
   figure.rotation.y = Math.PI; // the model faces +Z
@@ -260,18 +260,24 @@ export function createPlayerModel(character: GLTF, moves: GLTF) {
 
   const { clips, stride } = fittedClips(moves, figure);
 
-  // The Pistol in the right hand, held so that in the aiming pose it points where the character faces.
-  const pistol = createPistolModel();
-  pistol.object.visible = false;
-  holdInAimingPose(figure, rightHand, PARTS.fingers.map(part), pistol.grip, clips.get(PISTOL.aim)!).decompose(
-    pistol.object.position,
-    pistol.object.quaternion,
-    pistol.object.scale,
-  );
-  rightHand.add(pistol.object);
+  // Each Firearm in the right hand, held so that in the aiming pose it points where the character faces; shown while
+  // it is the Weapon.
+  const firearms = Object.fromEntries(
+    FIREARM_KINDS.map((kind) => {
+      const firearm = createFirearmModel(kind, weapons);
+      firearm.object.visible = false;
+      holdInAimingPose(figure, rightHand, PARTS.fingers.map(part), firearm.grip, clips.get(PISTOL.aim)!).decompose(
+        firearm.object.position,
+        firearm.object.quaternion,
+        firearm.object.scale,
+      );
+      rightHand.add(firearm.object);
+      return [kind, firearm];
+    }),
+  ) as Record<Firearm, FirearmModel>;
 
   /**
-   * Every material (clothes, sunglasses and the Pistol included) with how see-through it is of its own (the lenses
+   * Every material (clothes, sunglasses and the Firearms included) with how see-through it is of its own (the lenses
    * are), for fading the whole character.
    */
   const materials = new Map<THREE.Material, { opacity: number; transparent: boolean; side: THREE.Side }>();
@@ -287,16 +293,20 @@ export function createPlayerModel(character: GLTF, moves: GLTF) {
 
   /** A short one-off move in progress (landing, standing up from the seat) and how long it still plays. */
   let flourish: { name: string; secondsLeft: number } | undefined;
-  /** The Pistol's recoil is playing (s left), and a new shot has just been fired. */
+  /** A shot's recoil is playing (s left), and a new shot has just been fired. */
   let shooting = 0;
   let newShot = false;
   let wasSeated = false;
 
-  /** What the upper body does on its own (punching, the Pistol), following the game's progress where it reports one. */
-  const upperBodyMove = ({ combat, weapon, pistol, aiming }: PlayerSnapshot) => {
+  /**
+   * What the upper body does on its own (punching, a Firearm: each held as the Pistol is), following the game's
+   * progress where it reports one.
+   */
+  const upperBodyMove = ({ combat, weapon, firearms: ammo, aiming }: PlayerSnapshot) => {
     if (combat.state === 'punching') return { name: PUNCHES[combat.comboStep - 1] ?? PUNCHES[0], progress: combat.progress };
-    if (weapon !== 'pistol') return undefined;
-    if (pistol.reloading !== null) return { name: PISTOL.reload, progress: pistol.reloading };
+    if (!isFirearm(weapon)) return undefined;
+    const { reloading } = ammo[weapon];
+    if (reloading !== null) return { name: PISTOL.reload, progress: reloading };
     if (shooting > 0) return { name: PISTOL.shoot, once: true };
     return { name: aiming ? PISTOL.aim : PISTOL.hold };
   };
@@ -346,8 +356,12 @@ export function createPlayerModel(character: GLTF, moves: GLTF) {
 
   return {
     object,
-    /** The Pistol in the right hand (shown while it is the Weapon), and the point shots leave it from. */
-    pistol,
+    /** Each Firearm in the right hand (shown while it is the Weapon), and the point shots leave it from. */
+    firearms,
+    /** Shows the Firearm that is the Weapon in hand (none for the Fists). */
+    hold(weapon: PlayerSnapshot['weapon']) {
+      for (const kind of FIREARM_KINDS) firearms[kind].object.visible = kind === weapon;
+    },
     /** Fades the character, e.g. when the camera comes so close it would fill the screen. */
     setOpacity(opacity: number) {
       for (const [material, own] of materials) {

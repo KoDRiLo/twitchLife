@@ -11,13 +11,14 @@ const TRACER_SECONDS = 0.08;
 const TRACER_REACH = 60;
 const MAX_BULLET_HOLES = 40;
 const BULLET_HOLE_SECONDS = 12;
-const MAX_TRACERS = 8;
+/** As many tracers as may show at once: a Shotgun's blast is 8 of them. */
+const MAX_TRACERS = 16;
 /** As many muzzle flashes as may show at once (the Player's and the Police Officers'): the light goes with the last. */
 const MAX_FLASHES = 6;
 
 /**
- * Pistol feedback, the Player's and the Police Officers': a muzzle flash, a short-lived tracer and bullet holes where
- * shots strike walls and the ground.
+ * Shots' feedback, the Player's and the Police Officers': a muzzle flash, a short-lived tracer and bullet holes where
+ * shots strike walls and the ground; a Shotgun's blast one flash, a tracer and a hole for each pellet.
  */
 export function createShotEffects() {
   const object = new THREE.Group();
@@ -50,16 +51,19 @@ export function createShotEffects() {
   const forward = new THREE.Vector3(0, 0, 1);
 
   /**
-   * A shot leaving `muzzle` (drawn there; the game fired it from `from` along `direction`): its flash, its tracer to
-   * where it struck (or far along its way) and, if it is to leave one, a hole there.
+   * A shot leaving `muzzle` (drawn there; the game fired it from `from` along `direction`): its flash (unless it is a
+   * pellet after a blast's first), its tracer to where it struck (or far along its way) and, if it is to leave one, a
+   * hole there.
    */
-  const fire = (muzzle: THREE.Vector3, from: Vec3, direction: Vec3, impact: { point: Vec3; normal: Vec3 } | undefined, hole: boolean) => {
-    const flash = flashes[nextFlash]!;
-    nextFlash = (nextFlash + 1) % flashes.length;
-    flash.mesh.position.copy(muzzle);
-    flash.left = FLASH_SECONDS;
-    flashLight.position.copy(muzzle);
-    lightLeft = FLASH_SECONDS;
+  const fire = (muzzle: THREE.Vector3, from: Vec3, direction: Vec3, impact: { point: Vec3; normal: Vec3 } | undefined, hole: boolean, flashing = true) => {
+    if (flashing) {
+      const flash = flashes[nextFlash]!;
+      nextFlash = (nextFlash + 1) % flashes.length;
+      flash.mesh.position.copy(muzzle);
+      flash.left = FLASH_SECONDS;
+      flashLight.position.copy(muzzle);
+      lightLeft = FLASH_SECONDS;
+    }
 
     const end = toVector(impact?.point ?? along(from, direction, TRACER_REACH));
     if (tracers.length >= MAX_TRACERS) object.remove(tracers.shift()!.line);
@@ -82,15 +86,15 @@ export function createShotEffects() {
     object,
 
     /**
-     * Reacts to shots; `muzzle` is where the Player's Pistol's muzzle is now (a Police Officer's shot leaves from where
-     * the game has their muzzle).
+     * Reacts to shots; `muzzle` is where the muzzle of the Player's Firearm is now (a Police Officer's shot leaves from
+     * where the game has their muzzle).
      */
     handle(events: GameEvent[], muzzle: THREE.Vector3) {
       for (const event of events) {
         if (event.type === 'shot') {
           // Targets, Pedestrians and Police Officers take their hits as sparks (see the general effects); walls and ground keep a hole.
           const struck = event.target !== undefined || event.pedestrian !== undefined || event.officer !== undefined;
-          fire(muzzle, event.from, event.direction, event.impact, !struck);
+          fire(muzzle, event.from, event.direction, event.impact, !struck, !event.pellet);
         }
         // A Police Officer's shot that strikes the Player leaves no hole; one that misses may.
         if (event.type === 'officer-shot') fire(toVector(event.from), event.from, event.direction, event.impact, !event.hit);

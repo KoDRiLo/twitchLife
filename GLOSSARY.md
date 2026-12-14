@@ -141,7 +141,7 @@ The shop on the ground floor of a Town Building across the road from the Home, �
 _Avoid_: Drugstore, chemist
 
 **Gun Shop**:
-The shop on the ground floor of a Town Building west of the Home, «ЗБРОЯ» on the black board over its barred windows and a red neon sight out from its corner. The Player walks in at its open doorway: a glass case of pistols across the room before a rack of long guns on its back wall, another case along one wall, a pegboard of holsters, knives and boxes of rounds along the other, a dummy in a vest by the window, all lit by its lamps all day. An Armor Pickup lies on its floor before the case.
+The shop on the ground floor of a Town Building west of the Home, «ЗБРОЯ» on the black board over its barred windows and a red neon sight out from its corner. The Player walks in at its open doorway: a glass case of pistols across the room before a rack of long guns on its back wall, another case along one wall, a pegboard of holsters, knives and boxes of rounds along the other, a dummy in a vest by the window, all lit by its lamps all day. An Armor Pickup lies in the middle of its floor, and a Shotgun, a Rifle and an SMG in a row behind it, before the case.
 _Avoid_: Armoury, ammo shop
 
 **Landmark**:
@@ -157,7 +157,7 @@ A bed of flowers on a plaza, in a low kerb of light granite, with a way between 
 _Avoid_: Planter, flowerbox
 
 **Fixture**:
-A palm, Shade Tree, street lamp or boulder standing in a District: solid, so the Player and the Vehicle cannot pass through it, and nothing breaks, moves or knocks it down, but for a street lamp: a Vehicle driven into it at speed knocks it down (Fists and the Pistol do nothing to it), and it stands again on its spot a while later. Not a Breakable Prop (a lamp post on a Landmark is one).
+A palm, Shade Tree, street lamp or boulder standing in a District: solid, so the Player and the Vehicle cannot pass through it, and nothing breaks, moves or knocks it down, but for a street lamp: a Vehicle driven into it at speed knocks it down (Fists and Firearms do nothing to it), and it stands again on its spot a while later. Not a Breakable Prop (a lamp post on a Landmark is one).
 _Avoid_: Obstacle, decoration, scenery (for the solid ones)
 
 **Time of Day**:
@@ -257,7 +257,7 @@ _Avoid_: Board, mount, get in, carjack (reserved for taking an occupied Vehicle,
 ## Combat
 
 **Weapon**:
-What the Player currently fights with; the demo has Fists and Pistol.
+What the Player currently fights with: their Fists or a Firearm (the Pistol, the Shotgun, the SMG or the Rifle), picked by keys 1 to 5 or stepped through with the mouse wheel, among those they have. Shown in the HUD as its icon alone.
 _Avoid_: Gun (for the general concept), item
 
 **Fists**:
@@ -267,24 +267,44 @@ _Avoid_: Melee weapon, hands
 **Combo**:
 A chain of up to three consecutive Fists punches, kept going by pressing again during a punch or shortly after it; the last punch knocks back. A longer pause starts a new Combo.
 
+**Firearm**:
+A Weapon that shoots, aimed or from the hip, with Reloads from its Ammo: the Pistol, the Shotgun, the SMG and the Rifle. The Player starts with the Pistol only; a Pickup of a Firearm (a Dropped Weapon too) gives one they do not have, loaded and in hand, or adds its Ammo to one they have. Death and Busted take them all.
+_Avoid_: Gun
+
 **Pistol**:
-The only firearm in the demo; aimed, with Reloads from its Ammo. The Player starts with it and loses it at Death; a Pistol Pickup gives it back.
+The Firearm the Player starts with: a shot a pull, 12 rounds to its magazine, dead on aimed. Pistol Pickups lie about the City; Police Officers and the SWAT have one each.
 _Avoid_: Gun, handgun
 
+**Shotgun**:
+A pump-action Firearm: 6 shells, a blast a pull, slow; each blast is 8 pellets straying wide, reaching 40 m, and what the pellets of one blast hit takes them as one blow, enough near at hand to knock a Pedestrian down. In the Gun Shop.
+_Avoid_: Scattergun
+
+**SMG**:
+A submachine gun: a Firearm that fires on for as long as the trigger is held, 30 rounds, fast, light and loose. In the Gun Shop.
+_Avoid_: Machine pistol, uzi
+
+**Rifle**:
+The Soldiers' assault rifle, and the Player's once taken: it fires on for as long as the trigger is held, 30 rounds, harder than the Pistol, further and nearly as straight. In the Gun Shop, and from Soldiers knocked down.
+_Avoid_: Assault rifle, machine gun
+
 **Ammo**:
-The Pistol's rounds: those in its magazine and those in reserve, both shown in the HUD. Shots use up the magazine, Reloads fill it from the reserve; with both empty the Pistol only clicks. Pistol Pickups add to it.
+A Firearm's rounds: those in its magazine and those in reserve, both shown in the HUD. Shots use up the magazine, Reloads fill it from the reserve; with both empty the Firearm only clicks. Its Pickups and Dropped Weapons add to it.
 _Avoid_: Bullets, rounds, munitions
 
 **Pickup**:
-A spot on a Landmark where the Player, on foot, takes something by walking into it: a Pistol (with Ammo), a Health Pack, Armor or a Star. Taken, it is gone a while and then Respawns; one that would give nothing stays where it is.
+A spot on a Landmark where the Player, on foot, takes something by walking into it: a Firearm (with Ammo), a Health Pack, Armor or a Star. Taken, it is gone a while and then Respawns; one that would give nothing stays where it is. A Dropped Weapon is a Pickup too, lying where it fell, never to Respawn.
 _Avoid_: Item, loot, drop, power-up
+
+**Dropped Weapon**:
+The Firearm a Police Officer, one of the SWAT or a Soldier had in hand, fallen to the ground where they were knocked down (whatever knocked them down): their Pistol, a Soldier's Rifle, with a magazine of Ammo in it. A Pickup, golden over its ring as every Firearm's is, that lies there a minute, blinking at the last, and is gone for good; no more than a dozen lie about at once, the oldest going first.
+_Avoid_: Loot, drop
 
 **Health Pack**:
 The Pickup that gives the Player back some Health: by the Hospital's main entrance, and on the Pharmacy's floor.
 _Avoid_: Medkit, first aid
 
 **Target Dummy**:
-A stationary training figure that reacts to and is knocked down by Fists and Pistol hits. Knocked down, it lies there until its Respawn, which waits while its spot is taken. Not a Pedestrian.
+A stationary training figure that reacts to and is knocked down by Fists and Firearm hits. Knocked down, it lies there until its Respawn, which waits while its spot is taken. Not a Pedestrian.
 _Avoid_: NPC, enemy
 
 **Terrace**:
@@ -292,7 +312,7 @@ A block of tiles raised a few steps over the ground round it, with steps all rou
 _Avoid_: Platform, podium
 
 **Target**:
-Anything on a Landmark that Fists and Pistol hits wear down and break: a Target Dummy or a Breakable Prop. Not a Pedestrian.
+Anything on a Landmark that Fists and Firearm hits wear down and break: a Target Dummy or a Breakable Prop. Not a Pedestrian.
 _Avoid_: Enemy, hittable
 
 **Ramming**:
@@ -300,13 +320,13 @@ Driving the Vehicle into a Target or a Pedestrian at speed: it breaks the Target
 _Avoid_: Crash, collision
 
 **Breakable Prop**:
-A street object (crate, lamp post, hydrant) that can be destroyed by Fists and Pistol hits (not a lamp post: only a Vehicle breaks that), or by a Vehicle driven into it at speed (which knocks Target Dummies down too). Destroyed, it breaks into pieces and is gone until its Respawn, which waits while its spot is taken.
+A street object (crate, lamp post, hydrant) that can be destroyed by Fists and Firearm hits (not a lamp post: only a Vehicle breaks that), or by a Vehicle driven into it at speed (which knocks Target Dummies down too). Destroyed, it breaks into pieces and is gone until its Respawn, which waits while its spot is taken.
 _Avoid_: Destructible, object
 
 ## Police
 
 **Wanted Level**:
-How hard the police are after the Player, from none up to six stars shown in the HUD («РОЗШУК»): each star brings more and harder police, then the army, up to the sixth, the last, at which a Fighter's missile kills the Player and nothing can save them. Crimes raise it; below six it falls a star at a time while no police see the Player, and a Star Pickup takes a star off; Death or Busted clears it.
+How hard the police are after the Player, from none up to six stars shown in the HUD: each star brings more and harder police, then the army, up to the sixth, the last, at which a Fighter's missile kills the Player and nothing can save them. Crimes raise it; below six it falls a star at a time while no police see the Player, and a Star Pickup takes a star off; Death or Busted clears it.
 _Avoid_: Heat, stars, notoriety, wanted (on its own)
 
 **Crime**:
@@ -326,15 +346,15 @@ The Pickup that takes one star off the Player's Wanted Level: one in each Distri
 _Avoid_: Bribe, badge
 
 **Police Officer**:
-One of the police on foot, with a Pistol: two get out of each police car that stops near the Player, to catch them, and from two stars shoot at them wherever they see them, at half the Damage of the Player's Pistol and less often the further off or the faster the Player is. Has Health like a Pedestrian, and the Player can knock them down; once the Player is far off, or no longer wanted, they get back in their car.
+One of the police on foot, with a Pistol: two get out of each police car that stops near the Player, to catch them, and from two stars shoot at them wherever they see them, at half the Damage of the Player's Pistol and less often the further off or the faster the Player is. Has Health like a Pedestrian, and the Player can knock them down, their Pistol falling from their hand there (a Dropped Weapon); once the Player is far off, or no longer wanted, they get back in their car.
 _Avoid_: Cop, policeman, enemy
 
 **SWAT**:
-Police Officers in armour, a black helmet and vest, from four stars: a SWAT van hunts the Player along with the Pursuit's police cars, though it never rams, and stops a little short of them to let out its four by its back doors, each but once. Wherever they see the Player within 40 m they shoot, once a second and straighter than other Police Officers, a hit taking as much; their armour takes half the Damage of the Player's blows and bullets, but Ramming knocks one down all the same. Once all four are down the van drives off for good, and the next comes no sooner than half a minute after; so too after one was left far behind. Nothing the Player does breaks the van.
+Police Officers in armour, a black helmet and vest, from four stars: a SWAT van hunts the Player along with the Pursuit's police cars, though it never rams, and stops a little short of them to let out its four by its back doors, each but once. Wherever they see the Player within 40 m they shoot, once a second and straighter than other Police Officers, a hit taking as much; their armour takes half the Damage of the Player's blows and bullets, but Ramming knocks one down all the same, and their Pistol falls where they go down (a Dropped Weapon). Once all four are down the van drives off for good, and the next comes no sooner than half a minute after; so too after one was left far behind. Nothing the Player does breaks the van.
 _Avoid_: Special forces, riot police
 
 **Soldier**:
-The army's people on foot, in camouflage, a helmet and an olive vest, with a rifle, from five stars: the army's truck hunts the Player along with the Pursuit, though it never rams, and stops a little short of them to let out its four by its back, each but once. Wherever they see the Player within 50 m they fire bursts of three, every second and a half, as straight as SWAT, each round taking as much as a Police Officer's bullet; their vests take half the Damage of the Player's blows and bullets, but Ramming knocks one down all the same. Once all four are down the truck drives off for good, and the next comes no sooner than half a minute after; so too after one was left far behind. Nothing the Player does breaks the truck.
+The army's people on foot, in camouflage, a helmet and an olive vest, with a Rifle, from five stars: the army's truck hunts the Player along with the Pursuit, though it never rams, and stops a little short of them to let out its four by its back, each but once. Wherever they see the Player within 50 m they fire bursts of three, every second and a half, as straight as SWAT, each round taking as much as a Police Officer's bullet; their vests take half the Damage of the Player's blows and bullets, but Ramming knocks one down all the same, and their Rifle falls where they go down (a Dropped Weapon). Once all four are down the truck drives off for good, and the next comes no sooner than half a minute after; so too after one was left far behind. Nothing the Player does breaks the truck.
 _Avoid_: Army man, trooper
 
 **Tank**:

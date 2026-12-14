@@ -3,7 +3,7 @@ import { angleBetween } from './angles';
 import { PAST_LIMBS, PAST_PEOPLE, WALKER_GROUPS } from './collisionGroups';
 import { along, cross, distance, groundDistance, unit, type Vec3 } from './geometry';
 import type { HittablePeople } from './hits';
-import { GRAVITY, STEP_SECONDS, type GameEvent } from './model';
+import { GRAVITY, STEP_SECONDS, type Firearm, type GameEvent } from './model';
 import { clamp } from './numbers';
 import {
   EYE_HEIGHT,
@@ -20,7 +20,7 @@ import {
   WALKING,
   type Onlooker,
 } from './pedestrians';
-import { PISTOL_DAMAGE } from './pistol';
+import { PISTOL_DAMAGE } from './firearms';
 import type { Quarry } from './police';
 import type { Ragdoll, RagdollPose } from './ragdoll';
 import { seededRandom } from './random';
@@ -84,6 +84,19 @@ export type Force = 'police' | 'swat' | 'army';
 
 /** What each shoots with. */
 const WEAPONS: Record<Force, typeof OFFICER_PISTOL> = { police: OFFICER_PISTOL, swat: SWAT_PISTOL, army: SOLDIER_RIFLE };
+
+/**
+ * The Firearm each has in hand, which falls where they are knocked down (a Dropped Weapon), with `rounds` of Ammo in
+ * it: a Police Officer's Pistol and the SWAT's, a Soldier's Rifle.
+ */
+export const ARMED: Record<Force, { weapon: Firearm; rounds: number }> = {
+  police: { weapon: 'pistol', rounds: 12 },
+  swat: { weapon: 'pistol', rounds: 12 },
+  army: { weapon: 'rifle', rounds: 30 },
+};
+
+/** Where a knocked-down officer's Firearm falls (`at`, on the ground under them), and how it comes to lie there. */
+export type Disarmed = (weapon: Firearm, at: Vec3, rounds: number, tick: number, emit: (event: GameEvent) => void) => void;
 
 /** The part of the Damage of the Player's blows and bullets each takes (Ramming knocks any of them down all the same). */
 const ARMOUR: Record<Force, number> = { police: 1, swat: SWAT.armour, army: SOLDIERS.armour };
@@ -178,6 +191,8 @@ const HELD_UP = { seconds: 1, angle: 1.1, detour: 0.8 };
  */
 const ARRIVING = { there: 0.05, slowest: 1.5 };
 const SEED = 1971;
+/** A knocked-down officer's Firearm falls to the ground found from `above` (m) over their feet down to `below` under them. */
+const DROP = { above: 0.5, below: 2 };
 const CONTROLLER_SKIN = 0.01;
 
 interface Officer {
@@ -226,11 +241,15 @@ function across(forward: Vec3): [Vec3, Vec3] {
 
 /**
  * The Police Officers: out of the police cars of the Pursuit that stop near the Player, they run at the Player to catch
- * them and, from two stars, shoot at them; the Player's Fists, Pistol and Ramming knock them down as they do
- * Pedestrians. The SWAT, out of a SWAT van, are as they are, but armoured and better shots; the Soldiers, out of an
- * army truck, as the SWAT, but with rifles that fire bursts. `random` decides their shots.
+ * them and, from two stars, shoot at them; the Player's Fists, Firearms and Ramming knock them down as they do
+ * Pedestrians, and their Firearm falls from their hand there (`disarmed`). The SWAT, out of a SWAT van, are as they
+ * are, but armoured and better shots; the Soldiers, out of an army truck, as the SWAT, but with rifles that fire
+ * bursts. `random` decides their shots.
  */
-export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED) }: { random?: () => number } = {}) {
+export function createOfficers(
+  world: RAPIER.World,
+  { random = seededRandom(SEED), disarmed = () => {} }: { random?: () => number; disarmed?: Disarmed } = {},
+) {
   const controller = world.createCharacterController(CONTROLLER_SKIN);
   controller.enableSnapToGround(0.3);
   controller.enableAutostep(0.35, 0.2, false);
@@ -492,10 +511,14 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
     emit({ type: 'officer-shot', tick, officer: officer.id, from, direction, hit: false, ...(impact && { impact }) });
   };
 
-  /** Knocks `officer` down by `blow`: a Vehicle's throws them, limp; any other fells them where they stand. */
+  /**
+   * Knocks `officer` down by `blow`: a Vehicle's throws them, limp; any other fells them where they stand. Their Firearm
+   * falls to the ground where they stood.
+   */
   const knockDown = (officer: Officer, blow: Blow, tick: number, emit: (event: GameEvent) => void) => {
     const { push } = blow;
     const feet = feetOf(officer);
+    const fallsTo = groundUnder({ ...feet, y: feet.y + DROP.above }, DROP.above + DROP.below) ?? feet.y;
     officer.health = 0;
     officer.down = 0;
     officer.reeling = 0;
@@ -509,6 +532,8 @@ export function createOfficers(world: RAPIER.World, { random = seededRandom(SEED
     if (blow.byVehicle) officer.ragdoll = throwLimp(world, feet, officer.facing, blow);
     else if (Math.hypot(push.x, push.z) > 0) officer.facing = Math.atan2(push.x, push.z);
     emit({ type: 'officer-knocked-down', tick, officer: officer.id, push: { ...push } });
+    const { weapon, rounds } = ARMED[officer.force];
+    disarmed(weapon, { x: feet.x, y: fallsTo, z: feet.z }, rounds, tick, emit);
   };
 
   const byCollider = (collider: RAPIER.Collider) => officers.find((officer) => officer.collider.handle === collider.handle && up(officer));

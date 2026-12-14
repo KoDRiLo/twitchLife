@@ -53,7 +53,7 @@ type TargetType = 'target-dummy' | PropKind | 'street-lamp';
 
 /**
  * Each type of target: its body on its spot (centred halfway up, grown by `grow` metres all round), its height, how
- * much damage it takes before it breaks, and whether only a Vehicle driven into it breaks it (Fists and the Pistol do
+ * much damage it takes before it breaks, and whether only a Vehicle driven into it breaks it (Fists and the Firearms do
  * nothing to it).
  */
 const TARGET_TYPES: Record<

@@ -163,6 +163,33 @@ describe('The Gun Shop', () => {
     expect(where(game).x).toBeGreaterThan(across.center.x + across.halfExtents.x);
   });
 
+  it('a Shotgun, a Rifle and an SMG lie in a row behind the Armor, before the glass case, clear of the furniture and of one another', () => {
+    const guns = (['gun-shop-shotgun', 'gun-shop-rifle', 'gun-shop-smg'] as const).map(landmark);
+    expect(guns.map(({ pickup }) => pickup)).toEqual(['shotgun', 'rifle', 'smg']);
+    const across = shop!.props.find(({ kind, box }) => kind === 'display-case' && box.halfExtents.z > box.halfExtents.x)!.box;
+    for (const gun of guns) {
+      expect(within(shop!.room, gun.position, -1), gun.name).toBe(true);
+      // Between the case and the Armor, a ring's width clear of everything in the room.
+      expect(gun.position.x).toBeGreaterThan(across.center.x + across.halfExtents.x + 0.6);
+      expect(gun.position.x).toBeLessThan(vest.position.x);
+      for (const { kind, box } of shop!.props) expect(within(box, gun.position, 0.6), `${gun.name} by ${kind}`).toBe(false);
+      for (const other of [...guns, vest]) {
+        if (other !== gun) expect(Math.hypot(other.position.x - gun.position.x, other.position.z - gun.position.z)).toBeGreaterThan(1.5);
+      }
+    }
+  });
+
+  it('walking on past the Armor to the case, the Player takes the Rifle there: loaded, in hand', async () => {
+    const game = await startingAt(doorstep);
+    hold(game, NO_INPUT, 0.3);
+    game.drainEvents();
+    travel(game, WEST, walking, () => false, 4);
+    expect(taken(game.drainEvents()).map(({ pickup }) => pickup)).toEqual(['gun-shop-armor', 'gun-shop-rifle']);
+    const { player } = game.snapshot();
+    expect(player.weapon).toBe('rifle');
+    expect(player.firearms.rifle).toMatchObject({ magazine: 30, reserve: 30 });
+  });
+
   it('is a storey of SHOP over the ground, the building over its ceiling', () => {
     const { room } = shop!;
     expect(room.center.y + room.halfExtents.y).toBeCloseTo(gunShop.centre.y + SHOP.storey - SHOP.slab);

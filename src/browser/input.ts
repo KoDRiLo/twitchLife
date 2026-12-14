@@ -22,6 +22,9 @@ const BINDINGS = {
   reload: ['KeyR'],
   fists: ['Digit1'],
   pistol: ['Digit2'],
+  shotgun: ['Digit3'],
+  smg: ['Digit4'],
+  rifle: ['Digit5'],
   /** Opens and closes the Map Screen, which listens for it itself: it must work while the game is paused. */
   map: ['KeyM'],
 } as const satisfies Record<string, readonly string[]>;
@@ -32,7 +35,7 @@ export const MAP_KEYS: readonly string[] = BINDINGS.map;
 type Action = keyof typeof BINDINGS;
 
 /** The keys that pick a Weapon directly, by Weapon. */
-const WEAPON_KEYS = ['fists', 'pistol'] as const satisfies readonly (Action & Weapon)[];
+const WEAPON_KEYS = ['fists', 'pistol', 'shotgun', 'smg', 'rifle'] as const satisfies readonly (Action & Weapon)[];
 
 const ACTION_BY_CODE = new Map<string, Action>(
   Object.entries(BINDINGS).flatMap(([action, codes]) =>

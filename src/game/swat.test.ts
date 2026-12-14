@@ -7,7 +7,7 @@ import type { Vec3 } from './geometry';
 import { STEP_SECONDS, type Look } from './model';
 import { createOfficers, OFFICER_PISTOL, SWAT, SWAT_PISTOL, swatAccuracy } from './officers';
 import type { Onlooker } from './pedestrians';
-import { PISTOL_DAMAGE } from './pistol';
+import { PISTOL_DAMAGE } from './firearms';
 import { createPolice, POLICE, SWAT_VAN, type Quarry } from './police';
 import { nearestLane, pointAlong, type RoadGraph } from './roads';
 

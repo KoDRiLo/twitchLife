@@ -1,0 +1,54 @@
+# The Player's long guns beyond the Pistol (src/browser/weaponModels.ts), held as the Pistol is and lying as Pickups, in
+# the look of a PS1/PS2 game: few polygons, flat shading, flat blocks of colour. Metres, Z-up (the GLB comes out Y-up).
+# The Rifle is the Soldiers' (tools/forma/army-gear.forma).
+#
+# Each has its origin where the hand closes round its pistol grip, its barrel towards -y (in the GLB +Z), its sights
+# up, as the Soldiers' rifle; the game knows where its muzzle is (the middle of the barrel's end).
+#
+# The Shotgun, "shotgun": a pump-action of no real make, 1.03 long: a black receiver and a long barrel with a bead at
+# its end, the magazine tube under it, a wooden pump on the tube, a pistol grip and a full wooden stock with a black
+# butt pad. Its muzzle at (0, -0.715, 0.098).
+#
+# The SMG, "smg": a compact submachine gun of no real make, 0.6 long stock out: a boxy black receiver with a short
+# barrel, a straight magazine down in front of the grip, a folding stock of two bars and a butt plate. Its muzzle at
+# (0, -0.30, 0.092).
+
+BLACK = (0.045, 0.045, 0.05)
+GUNMETAL = (0.11, 0.115, 0.12)
+POLYMER = (0.07, 0.07, 0.075)
+WOOD = (0.42, 0.24, 0.11)
+WOOD_DARK = (0.30, 0.16, 0.07)
+
+# The Shotgun. The grip raked back under the receiver, the trigger guard in front of it; the barrel ahead over the
+# magazine tube and the pump; the stock behind, its comb level with the receiver's top, dropping to the butt.
+_sg_grip = box(0.032, 0.045, 0.105) | rot(15, 0, 0) | move(0, 0.006, -0.005)
+_sg_receiver = box(0.046, 0.22, 0.075, at=(0, -0.085, 0.090))
+_sg_barrel = cyl(0.0125, 0.52, axis=y, segs=8, at=(0, -0.455, 0.098))
+_sg_tube = cyl(0.011, 0.40, axis=y, segs=8, at=(0, -0.395, 0.068))
+_sg_band = box(0.03, 0.012, 0.05, at=(0, -0.66, 0.083))
+_sg_bead = box(0.007, 0.007, 0.009, at=(0, -0.708, 0.114))
+_sg_guard = box(0.008, 0.07, 0.008, at=(0, -0.055, 0.020)) | add(box(0.008, 0.008, 0.032, at=(0, -0.09, 0.036)))
+_sg_metal = _sg_receiver | add(_sg_barrel) | add(_sg_tube) | add(_sg_band) | add(_sg_bead) | add(_sg_guard) | mat("shotgun-metal", color=BLACK, metallic=0.55, roughness=0.4)
+_sg_pump = box(0.054, 0.17, 0.05, at=(0, -0.40, 0.066)) | bevel(sharp, 0.008)
+_sg_stock = extrude2d([(0, 0.12), (0.275, 0.12), (0.275, 0), (0, 0.06)], -0.023, 0.023) | rot(90, 0, 0) | rot(0, 0, 90) | align(x, center, 0) | align(y, min, 0.025) | align(z, min, 0.005)
+_sg_wood = _sg_pump | add(_sg_stock) | mat("shotgun-wood", color=WOOD, roughness=0.7)
+_sg_grip_wood = _sg_grip | mat("shotgun-grip", color=WOOD_DARK, roughness=0.75)
+_sg_pad = box(0.05, 0.02, 0.125, at=(0, 0.31, 0.065)) | mat("shotgun-pad", color=BLACK, roughness=0.9)
+shotgun = _sg_metal | add(_sg_wood) | add(_sg_grip_wood) | add(_sg_pad) | flat()
+
+# The SMG. The grip raked back under the receiver, the trigger guard in front of it, the magazine down in front of
+# that; the short barrel ahead with the front sight over its end; the folding stock's bars back from the receiver's
+# rear to the butt plate.
+_smg_grip = box(0.03, 0.042, 0.10) | rot(12, 0, 0) | move(0, 0.004, -0.004)
+_smg_receiver = box(0.046, 0.28, 0.072, at=(0, -0.06, 0.086))
+_smg_barrel = cyl(0.010, 0.10, axis=y, segs=8, at=(0, -0.25, 0.092))
+_smg_front_sight = box(0.008, 0.014, 0.024, at=(0, -0.185, 0.132))
+_smg_rear_sight = box(0.022, 0.014, 0.02, at=(0, 0.06, 0.131))
+_smg_guard = box(0.008, 0.06, 0.008, at=(0, -0.045, 0.022)) | add(box(0.008, 0.008, 0.03, at=(0, -0.073, 0.037)))
+_smg_bars = box(0.008, 0.22, 0.012, at=(0.016, 0.19, 0.094)) | add(box(0.008, 0.22, 0.012, at=(-0.016, 0.19, 0.094)))
+_smg_butt = box(0.044, 0.014, 0.075, at=(0, 0.302, 0.075))
+_smg_metal = _smg_receiver | add(_smg_barrel) | add(_smg_front_sight) | add(_smg_rear_sight) | add(_smg_guard) | add(_smg_bars) | add(_smg_butt) | mat("smg-metal", color=BLACK, metallic=0.55, roughness=0.4)
+_smg_magazine = box(0.026, 0.036, 0.17, at=(0, -0.125, -0.025))
+_smg_polymer = _smg_grip | add(_smg_magazine) | mat("smg-polymer", color=POLYMER, roughness=0.8)
+_smg_cocking = box(0.012, 0.02, 0.012, at=(-0.028, -0.12, 0.11)) | mat("smg-cocking", color=GUNMETAL, metallic=0.7, roughness=0.35)
+smg = _smg_metal | add(_smg_polymer) | add(_smg_cocking) | flat()

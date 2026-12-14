@@ -9,7 +9,7 @@ import type { Blow, Targets } from './targets';
  */
 export type Struck = { target: LandmarkName } | { pedestrian: number } | { officer: number };
 
-/** Anything Fists, the Pistol and Ramming can hit, by its body. */
+/** Anything Fists, the Firearms and Ramming can hit, by its body. */
 export interface Hittables {
   /** What standing thing the collider belongs to, if any. */
   at(collider: RAPIER.Collider): Struck | undefined;

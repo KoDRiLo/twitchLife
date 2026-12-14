@@ -110,7 +110,19 @@ const EFFECTS = {
     voice.noise(out, at, { filter: 'lowpass', frequency: 4000, sweepTo: 600, peak: 0.9, decay: 0.2 });
     voice.tone(out, at, { wave: 'sine', from: 170, to: 55, peak: 0.7, decay: 0.14 });
   },
-  /** A Soldier's rifle: a sharper, harder crack than a Pistol's. */
+  /** The Shotgun: a deep, heavy boom, then the pump racked back and forth. */
+  shotgun(voice: Synth, out: AudioNode, at: number) {
+    voice.noise(out, at, { filter: 'lowpass', frequency: 3200, sweepTo: 280, peak: 1, decay: 0.32 });
+    voice.tone(out, at, { wave: 'sine', from: 125, to: 38, peak: 0.95, decay: 0.24 });
+    voice.noise(out, at + 0.38, { filter: 'bandpass', frequency: 1300, sweepTo: 1900, q: 2, peak: 0.3, decay: 0.07 });
+    EFFECTS.click(voice, out, at + 0.5);
+  },
+  /** The SMG: a quick, light pop, many to the second. */
+  smg(voice: Synth, out: AudioNode, at: number) {
+    voice.noise(out, at, { filter: 'lowpass', frequency: 5200, sweepTo: 1100, peak: 0.6, decay: 0.07 });
+    voice.tone(out, at, { wave: 'sine', from: 260, to: 105, peak: 0.38, decay: 0.06 });
+  },
+  /** A Soldier's rifle (the Player's Rifle too): a sharper, harder crack than a Pistol's. */
   rifle(voice: Synth, out: AudioNode, at: number) {
     voice.noise(out, at, { filter: 'lowpass', frequency: 7000, sweepTo: 900, peak: 0.85, decay: 0.12 });
     voice.noise(out, at, { filter: 'highpass', frequency: 2500, peak: 0.35, decay: 0.03 });
@@ -137,6 +149,13 @@ const EFFECTS = {
     voice.tone(out, at, { wave: 'triangle', from: 140, to: 40, peak: 0.45, decay: 0.5 });
     for (let i = 0; i < 7; i++) {
       voice.noise(out, at + 0.35 + Math.random() * 0.9, { filter: 'bandpass', frequency: 700 + Math.random() * 1800, q: 3, peak: 0.12 + Math.random() * 0.1, decay: 0.05 });
+    }
+  },
+  /** A Firearm falling to the ground: metal knocking on it, a bounce or two. */
+  clatter(voice: Synth, out: AudioNode, at: number) {
+    for (const [offset, peak] of [[0.05, 0.3], [0.17, 0.18], [0.24, 0.1]] as const) {
+      voice.noise(out, at + offset, { filter: 'bandpass', frequency: 2600 + Math.random() * 1200, q: 5, peak, decay: 0.05 });
+      voice.tone(out, at + offset, { wave: 'triangle', from: 1450 + Math.random() * 300, to: 1300, peak: peak * 0.25, decay: 0.06 });
     }
   },
   ricochet(voice: Synth, out: AudioNode, at: number) {
@@ -604,7 +623,10 @@ export function createAudio(layout: WorldLayout): GameAudio {
       for (const event of events) {
         switch (event.type) {
           case 'shot': {
-            play(event.from, (out, at) => EFFECTS.shot(voice, out, at));
+            // A Shotgun's pellets are one blast: heard once, its first ricocheting.
+            if (event.pellet) break;
+            const sound = { pistol: EFFECTS.shot, shotgun: EFFECTS.shotgun, smg: EFFECTS.smg, rifle: EFFECTS.rifle }[event.weapon];
+            play(event.from, (out, at) => sound(voice, out, at));
             const { impact } = event;
             // Off a wall or the ground (a Target answers with its own hit), heard once the sound gets back.
             if (impact && !event.target && event.pedestrian === undefined && event.officer === undefined) {
@@ -647,6 +669,9 @@ export function createAudio(layout: WorldLayout): GameAudio {
             break;
           case 'pickup-taken':
             play(player, (out, at) => EFFECTS.pickup(voice, out, at));
+            break;
+          case 'weapon-dropped':
+            play(event.at, (out, at) => EFFECTS.clatter(voice, out, at));
             break;
           case 'punch':
             if (!event.hit) play(event.point, (out, at) => EFFECTS.whoosh(voice, out, at));

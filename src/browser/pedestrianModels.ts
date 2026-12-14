@@ -426,11 +426,15 @@ function putOnVest(vest: THREE.Object3D, body: THREE.SkinnedMesh) {
   }
 }
 
+/** What a Police Officer holds is named so: knocked down, it falls from their hand (it lies as a Dropped Weapon). */
+const HELD_WEAPON = 'held-weapon';
+
 /** Puts a Pistol in the right hand of `figure` (`name` names it in errors), held so that aiming (`clips`) it points ahead. */
 function holdPistol(figure: THREE.Object3D, clips: Map<string, THREE.AnimationClip>, name: string) {
   const part = (bone: string) => childNamed(figure, bone, name);
   const hand = part(PISTOL_HAND.hand);
   const pistol = createPistolModel();
+  pistol.object.name = HELD_WEAPON;
   holdInAimingPose(figure, hand, PISTOL_HAND.fingers.map(part), pistol.grip, clips.get(MOVES.aim)!).decompose(
     pistol.object.position,
     pistol.object.quaternion,
@@ -447,6 +451,7 @@ function holdRifle(figure: THREE.Object3D, clips: Map<string, THREE.AnimationCli
   const part = (bone: string) => childNamed(figure, bone, name);
   const hand = part(PISTOL_HAND.hand);
   holdInAimingPose(figure, hand, PISTOL_HAND.fingers.map(part), new THREE.Vector3(), clips.get(MOVES.aim)!).decompose(rifle.position, rifle.quaternion, rifle.scale);
+  rifle.name = HELD_WEAPON;
   hand.add(rifle);
 }
 
@@ -606,9 +611,16 @@ function createCrowd<S extends PersonSnapshot>(models: Record<Sex, GLTF>, moves:
     return style.strength * ease(now / style.rise) * (1 - ease(out / style.fall));
   };
 
+  /** Knocked down, they let go of what they held (the game has it lie on the ground). */
+  const disarm = (view: PersonView) => {
+    const held = view.object.getObjectByName(HELD_WEAPON);
+    if (held) held.visible = false;
+  };
+
   /** Plays the fall, everything else fading out: it lies at the end of it. */
   const fall = (view: PersonView) => {
     if (view.down) return;
+    disarm(view);
     view.down = true;
     view.flinch = undefined;
     view.recoil = undefined;
@@ -627,6 +639,7 @@ function createCrowd<S extends PersonSnapshot>(models: Record<Sex, GLTF>, moves:
     view.mixer.stopAllAction();
     for (const [node, quaternion] of posed) node.quaternion.copy(quaternion);
     pelvis.position.copy(pelvisFrom);
+    disarm(view);
     view.down = true;
     view.flinch = undefined;
     view.recoil = undefined;

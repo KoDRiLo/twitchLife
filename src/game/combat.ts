@@ -1,8 +1,8 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { createFists } from './fists';
 import { along, type Vec3 } from './geometry';
-import { WEAPONS, type GameEvent, type InputFrame, type Look, type PlayerSnapshot, type Weapon } from './model';
-import { createPistol } from './pistol';
+import { FIREARM_KINDS, isFirearm, WEAPONS, type Firearm, type GameEvent, type InputFrame, type Look, type PlayerSnapshot, type Weapon } from './model';
+import { AMMO, createFirearm } from './firearms';
 import type { PlayerBody } from './player';
 import { seededRandom } from './random';
 import type { Hittables } from './hits';
@@ -19,7 +19,7 @@ const WALL_MARGIN = 0.05;
 const PUNCHING_PACE = 0.4;
 /** While aiming the Player walks (never runs), at this fraction of walking speed. */
 const AIMING_PACE = 0.7;
-/** Fixed seed for hip-fire spread, so a game replays the same from the same inputs. */
+/** Fixed seed for the spread of shots, so a game replays the same from the same inputs. */
 const SPREAD_SEED = 1984;
 
 /** The direction the Player looks in, as a unit vector. */
@@ -29,16 +29,23 @@ const lookDirection = ({ yaw, pitch }: Look): Vec3 => ({
   z: -Math.cos(yaw) * Math.cos(pitch),
 });
 
+/** What the Player starts with: their Fists, and the Pistol (loaded as AMMO has it). */
+const START: readonly Weapon[] = ['fists', 'pistol'];
+
 /**
- * The combat layer, alongside movement: the current Weapon (Fists or Pistol), switching between them, punching,
+ * The combat layer, alongside movement: the current Weapon (Fists or a Firearm), switching between them, punching,
  * aiming, shooting and Reloads.
  */
 export function createCombat(world: RAPIER.World, player: PlayerBody, hittables: Hittables) {
   const fists = createFists(world, player, hittables);
-  const pistol = createPistol(world, hittables, seededRandom(SPREAD_SEED));
+  const random = seededRandom(SPREAD_SEED);
+  const firearms = Object.fromEntries(FIREARM_KINDS.map((kind) => [kind, createFirearm(kind, world, hittables, random)])) as {
+    [kind in Firearm]: ReturnType<typeof createFirearm>;
+  };
+  firearms.pistol.load(AMMO.start.magazine + AMMO.start.reserve);
   let weapon: Weapon = 'fists';
-  /** The Weapons the Player has, in the mouse wheel's order: all of them, until Death takes the Pistol. */
-  let weapons: Weapon[] = [...WEAPONS];
+  /** The Weapons the Player has, in the mouse wheel's order: Death takes all but the Fists. */
+  let weapons: Weapon[] = [...START];
   let attackHeld = false;
   let reloadHeld = false;
   let aiming = false;
@@ -54,7 +61,7 @@ export function createCombat(world: RAPIER.World, player: PlayerBody, hittables:
     if (next === weapon || !weapons.includes(next)) return;
     weapon = next;
     fists.stop();
-    pistol.cancelReload();
+    for (const firearm of Object.values(firearms)) firearm.cancelReload();
   };
 
   return {
@@ -71,33 +78,36 @@ export function createCombat(world: RAPIER.World, player: PlayerBody, hittables:
       const reloadPressed = input.reload && !reloadHeld;
       reloadHeld = input.reload;
 
-      aiming = canFight && weapon === 'pistol' && input.aim;
+      aiming = canFight && isFirearm(weapon) && input.aim;
       if (aiming) player.face(look.yaw);
       if (!canFight) fists.stop();
       else if (weapon === 'fists' && attackPressed) fists.press(look.yaw);
-      else if (weapon === 'pistol') {
-        if (reloadPressed) pistol.reload(tick, emit);
-        if (attackPressed) pistol.fire(aimFrom(look), lookDirection(look), aiming, tick, emit);
+      else if (isFirearm(weapon)) {
+        const firearm = firearms[weapon];
+        if (reloadPressed) firearm.reload(tick, emit);
+        // An automatic fires for as long as the trigger is held; the others once a pull.
+        if (attackPressed || (firearm.automatic && input.attack)) firearm.fire(aimFrom(look), lookDirection(look), aiming, attackPressed, tick, emit);
       }
       fists.step(tick, look.yaw, emit);
-      pistol.step(tick, emit);
+      for (const firearm of Object.values(firearms)) firearm.step(tick, emit);
     },
 
-    /** Death takes every Weapon but the Fists, and the Player is left holding those; the Pistol's Ammo goes with it. */
+    /** Death takes every Weapon but the Fists, and the Player is left holding those; each Firearm's Ammo goes with it. */
     loseWeapons() {
       switchTo('fists');
       weapons = ['fists'];
-      pistol.empty();
+      for (const firearm of Object.values(firearms)) firearm.empty();
     },
 
     /**
-     * A Pistol Pickup's `rounds` of Ammo: with the Pistol, into its reserve; without it, the Pistol comes back loaded
-     * with them (as many as its magazine takes, the rest in reserve).
+     * `rounds` of Ammo for `kind` (from a Pickup): with that Firearm, into its reserve; without it, it comes (back)
+     * loaded with them (as many as its magazine takes, the rest in reserve), and the Player takes it in hand.
      */
-    takePistol(rounds: number) {
-      if (weapons.includes('pistol')) return pistol.addAmmo(rounds);
-      weapons = WEAPONS.filter((each) => each === 'pistol' || weapons.includes(each));
-      pistol.load(rounds);
+    takeFirearm(kind: Firearm, rounds: number) {
+      if (weapons.includes(kind)) return firearms[kind].addAmmo(rounds);
+      weapons = WEAPONS.filter((each) => each === kind || weapons.includes(each));
+      firearms[kind].load(rounds);
+      switchTo(kind);
     },
 
     /** How fighting limits movement this step: slower, no running, and the body keeps facing the fight. */
@@ -107,13 +117,18 @@ export function createCombat(world: RAPIER.World, player: PlayerBody, hittables:
       return { input: { ...input, run: false, move: { x: input.move.x * pace, z: input.move.z * pace } }, turn: false };
     },
 
-    snapshot: (look: Look): Pick<PlayerSnapshot, 'weapon' | 'weapons' | 'combat' | 'aiming' | 'aimFrom' | 'pistol'> => ({
+    snapshot: (look: Look): Pick<PlayerSnapshot, 'weapon' | 'weapons' | 'combat' | 'aiming' | 'aimFrom' | 'firearms'> => ({
       weapon,
       weapons: [...weapons],
       combat: fists.snapshot(),
       aiming,
       aimFrom: aimFrom(look),
-      pistol: pistol.snapshot(),
+      firearms: {
+        pistol: firearms.pistol.snapshot(),
+        shotgun: firearms.shotgun.snapshot(),
+        smg: firearms.smg.snapshot(),
+        rifle: firearms.rifle.snapshot(),
+      },
     }),
   };
 }

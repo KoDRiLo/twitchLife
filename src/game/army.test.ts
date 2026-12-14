@@ -5,10 +5,10 @@ import { coralBay } from './coralBay';
 import { buildCity, type GroundPoint } from './district';
 import { buildWorld, createGame, NO_INPUT, type GameEvent } from './game';
 import type { Vec3 } from './geometry';
-import { STEP_SECONDS, type Look } from './model';
+import { STEP_SECONDS, type Firearm, type Look } from './model';
 import { createOfficers, SOLDIER_RIFLE, SOLDIERS, soldierAccuracy, SWAT_PISTOL } from './officers';
 import type { Onlooker } from './pedestrians';
-import { PISTOL_DAMAGE } from './pistol';
+import { PISTOL_DAMAGE } from './firearms';
 import { ARMY_TRUCK, createPolice, TANK, type Quarry } from './police';
 import { nearestLane, pointAlong, type RoadGraph } from './roads';
 import { createTankGuns, TANK_GUN } from './tankGun';
@@ -42,7 +42,9 @@ const ofType = <T extends GameEvent['type']>(events: GameEvent[], type: T) =>
 function setUp(random?: () => number) {
   const world = buildWorld(city);
   const police = createPolice(world, city);
-  const officers = createOfficers(world, random ? { random } : {});
+  /** The Firearms that fell from those knocked down. */
+  const dropped: { weapon: Firearm; at: Vec3; rounds: number }[] = [];
+  const officers = createOfficers(world, { ...(random && { random }), disarmed: (weapon, at, rounds) => dropped.push({ weapon, at, rounds }) });
   const guns = createTankGuns(world);
   const events: GameEvent[] = [];
   const hurts: { tick: number; damage: number }[] = [];
@@ -64,7 +66,7 @@ function setUp(random?: () => number) {
   const trucks = () => police.snapshot().filter(({ kind }) => kind === 'army-truck');
   const tanks = () => police.snapshot().filter(({ kind }) => kind === 'tank');
   const soldiers = () => officers.snapshot().filter(({ force }) => force === 'army');
-  return { world, police, officers, run, events, hurts, bursts, trucks, tanks, soldiers, now: () => tick };
+  return { world, police, officers, run, events, hurts, bursts, trucks, tanks, soldiers, dropped, now: () => tick };
 }
 
 const onlookerAt = (feet: GroundPoint, look: Look = { yaw: 0, pitch: 0 }): Onlooker => ({ feet: { x: feet.x, y: 0.2, z: feet.z }, look });
@@ -183,6 +185,16 @@ describe('The army', () => {
     const position = up.vehicle.position();
     up.officers.damage(second!.id, { damage: Infinity, push: { x: 6, y: 0, z: 0 }, byVehicle: true, from: position }, up.now(), (event) => up.events.push(event));
     expect(down(second!.id)).toBe(true);
+  });
+
+  it('a Soldier knocked down lets their Rifle fall where they stood, with 30 rounds in it', () => {
+    const up = onTheRoad('army-truck');
+    up.stand(5, up.along(-17), 0.2);
+    const [soldier] = up.soldiers();
+    up.officers.damage(soldier!.id, { damage: Infinity, push: { x: 0, y: 0, z: 0 } }, up.now(), () => {});
+    expect(up.dropped).toHaveLength(1);
+    expect(up.dropped[0]).toMatchObject({ weapon: 'rifle', rounds: 30 });
+    expect(ground(up.dropped[0]!.at, soldier!.position)).toBeLessThan(0.01);
   });
 
   it('once all four Soldiers are knocked down their truck drives off for good, and the next comes 30 s after, none sooner', () => {

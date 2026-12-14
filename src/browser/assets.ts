@@ -20,7 +20,7 @@ const MODELS = {
   anchor: 'models/ship/anchor.glb',
   /** The Club's furnishings, each its own part, named after its kind; and its disco ball. */
   clubProps: 'models/club/club-props.glb',
-  /** The Pickups' models (but the Pistol's, which is drawn in code), each named after its kind. */
+  /** The Pickups' models (but the Firearms', which are the ones the Player holds), each named after its kind. */
   pickups: 'models/pickups/pickups.glb',
   /** The Mansion's furnishings and its terraces' tables, chairs and loungers, each named after its kind. */
   mansionProps: 'models/mansion/mansion-props.glb',
@@ -30,8 +30,10 @@ const MODELS = {
   policeCap: 'models/police/police-cap.glb',
   /** The SWAT's helmet and vest. */
   swatGear: 'models/police/swat-gear.glb',
-  /** The Soldiers' helmet and rifle, and the Tank's shell. */
+  /** The Soldiers' helmet and rifle (the Player's Rifle too), and the Tank's shell. */
   armyGear: 'models/army/army-gear.glb',
+  /** The Player's Shotgun and SMG. */
+  weapons: 'models/weapons/weapons.glb',
   /** The Fighter that comes at six stars, and its missile. */
   fighter: 'models/army/fighter.glb',
   /** Each design of Town Building, named after it: the whole building, its Shop's furnishings with it. */
@@ -50,6 +52,7 @@ const MODELS = {
   | 'policeCap'
   | 'swatGear'
   | 'armyGear'
+  | 'weapons'
   | 'fighter'
   | VehicleKind
   | TownBuildingDesign,

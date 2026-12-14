@@ -38,11 +38,11 @@ export interface InputFrame {
   beacons: boolean;
   /** Held attack; an attack starts only on the step it goes from released to held. */
   attack: boolean;
-  /** Held aim (Pistol). */
+  /** Held aim (a Firearm). */
   aim: boolean;
   /** Held reload; acts only on the step it goes from released to held. */
   reload: boolean;
-  /** A Weapon picked directly this step (keys 1/2), if any. */
+  /** A Weapon picked directly this step (keys 1–5), if any. */
   selectWeapon: Weapon | null;
   /** Steps through the Weapons this step (mouse wheel): +1 next, -1 previous, 0 none. */
   cycleWeapon: -1 | 0 | 1;
@@ -78,12 +78,18 @@ export const isSeated = (mode: PlayerMode) => mode === 'in-vehicle' || mode === 
 /** The Player may fight: on foot, and not Drowning (so not while Entering, In vehicle or Exiting). */
 export const canFight = (mode: PlayerMode, movement: Movement) => mode === 'on-foot' && movement !== 'drowning';
 
-/** What the Player fights with, in the order the mouse wheel steps through them. */
-export const WEAPONS = ['fists', 'pistol'] as const;
+/** What the Player fights with, in the order the mouse wheel steps through them (and keys 1–5 pick them). */
+export const WEAPONS = ['fists', 'pistol', 'shotgun', 'smg', 'rifle'] as const;
 export type Weapon = (typeof WEAPONS)[number];
 
-export interface PistolSnapshot {
-  /** Ammo in the magazine, and in reserve (see AMMO). */
+/** The Weapons that shoot: every one but the Fists. */
+export type Firearm = Exclude<Weapon, 'fists'>;
+export const FIREARM_KINDS = WEAPONS.filter((weapon): weapon is Firearm => weapon !== 'fists');
+export const isFirearm = (weapon: Weapon): weapon is Firearm => weapon !== 'fists';
+
+/** A Firearm's Ammo as the Player has it. */
+export interface FirearmSnapshot {
+  /** Ammo in the magazine, and in reserve (see FIREARMS). */
   magazine: number;
   reserve: number;
   capacity: number;
@@ -125,11 +131,11 @@ export interface PropSnapshot {
   respawnIn: number;
 }
 
-/** What a Pickup gives: the Pistol with Ammo, Health, Armor, or a star off the Wanted Level. */
-export type PickupKind = 'pistol' | 'health-pack' | 'armor' | 'star';
+/** What a Pickup gives: a Firearm with Ammo, Health, Armor, or a star off the Wanted Level. */
+export type PickupKind = Firearm | 'health-pack' | 'armor' | 'star';
 
 export interface PickupSnapshot {
-  /** The name of the Landmark it lies on. */
+  /** The name of the Landmark it lies on; a Dropped Weapon's own name (dropped-1, dropped-2…). */
   id: LandmarkName;
   kind: PickupKind;
   /** Its spot on the ground. */
@@ -138,6 +144,8 @@ export interface PickupSnapshot {
   available: boolean;
   /** Seconds until its Respawn, once taken; 0 while it lies there. */
   respawnIn: number;
+  /** A Dropped Weapon: the Ammo it gives, and how long (s) it lies there yet before it is gone for good. */
+  dropped?: { rounds: number; secondsLeft: number };
 }
 
 export interface PlayerSnapshot {
@@ -164,14 +172,15 @@ export interface PlayerSnapshot {
   /** The Crime points it comes from. */
   crimePoints: number;
   weapon: Weapon;
-  /** The Weapons the Player has: Death takes the Pistol. */
+  /** The Weapons the Player has, in the mouse wheel's order: Death takes all but the Fists. */
   weapons: Weapon[];
   combat: CombatSnapshot;
-  /** Aiming the Pistol over the shoulder. */
+  /** Aiming a Firearm over the shoulder. */
   aiming: boolean;
   /** Where shots start: over the right shoulder (pulled in when a wall is there); the aiming camera looks from behind it. */
   aimFrom: Vec3;
-  pistol: PistolSnapshot;
+  /** Each Firearm's Ammo (none in one the Player does not have). */
+  firearms: Record<Firearm, FirearmSnapshot>;
 }
 
 export interface VehicleSnapshot {
@@ -292,6 +301,8 @@ export type GameEvent =
     }
   /** A Police Officer was knocked down (their Health gone, or by Ramming), pushed along `push` (m/s). */
   | { type: 'officer-knocked-down'; tick: number; officer: number; push: Vec3 }
+  /** A Police Officer knocked down let their `weapon` fall at `at`: the Dropped Weapon `pickup`, which gives `rounds` of Ammo. */
+  | { type: 'weapon-dropped'; tick: number; pickup: string; weapon: Firearm; at: Vec3; rounds: number }
   /**
    * The Police Officer `officer` fired their Pistol at the Player from `from` (its muzzle) along `direction`: `hit`
    * whether the bullet hit the Player (at `impact`), or else where it stopped behind them (`impact`; nothing within
@@ -315,13 +326,15 @@ export type GameEvent =
   /** A Vehicle at speed knocked the street lamp `lamp` down (see fixtures.ts streetLamps), standing at `position`. */
   | { type: 'street-lamp-knocked-down'; tick: number; lamp: string; position: Vec3; push: Vec3 }
   /**
-   * The Pistol fired from `from` along `direction`; `impact` is where the bullet stopped (nothing within range: none),
-   * `target` the Target Dummy or Breakable Prop it hit, if any, `pedestrian` the Pedestrian or `officer` the Police
-   * Officer.
+   * The Player's `weapon` fired from `from` along `direction`; `impact` is where the bullet stopped (nothing within
+   * range: none), `target` the Target Dummy or Breakable Prop it hit, if any, `pedestrian` the Pedestrian or `officer`
+   * the Police Officer. A Shotgun fires several pellets at once, a shot each, numbered by `pellet` from 0.
    */
   | {
       type: 'shot';
       tick: number;
+      weapon: Firearm;
+      pellet?: number;
       from: Vec3;
       direction: Vec3;
       impact?: { point: Vec3; normal: Vec3 };
@@ -329,12 +342,12 @@ export type GameEvent =
       pedestrian?: number;
       officer?: number;
     }
-  | { type: 'reload-started'; tick: number }
-  /** The trigger pulled with no Ammo left at all: the Pistol only clicks. */
-  | { type: 'dry-fire'; tick: number }
+  | { type: 'reload-started'; tick: number; weapon: Firearm }
+  /** The trigger pulled with no Ammo left at all: the Firearm only clicks. */
+  | { type: 'dry-fire'; tick: number; weapon: Firearm }
   /** The Player took the Pickup `pickup`. */
   | { type: 'pickup-taken'; tick: number; pickup: LandmarkName; kind: PickupKind }
-  | { type: 'reload-finished'; tick: number }
+  | { type: 'reload-finished'; tick: number; weapon: Firearm }
   /** The Driver of the Vehicle in Traffic `traffic` has been kept waiting long enough to sound the Horn. */
   | { type: 'traffic-kept-waiting'; tick: number; traffic: number }
   /** The Player's Wanted Level went from `from` stars to `to`, for `cause`. */

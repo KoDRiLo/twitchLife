@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { angleBetween, lerpAngle } from './angles';
 import { namedPlaces, playerRespawn, playerStart, vehicleParkings, type WorldLayout } from './district';
 import { groundDistance, scaled, type Vec3 } from './geometry';
-import { canFight, DEATH, GRAVITY, NO_INPUT, STEP_SECONDS, type DamageCause, type GameEvent, type GameSnapshot, type InputFrame, type LandmarkName, type Look, type PickupKind } from './model';
+import { canFight, DEATH, FIREARM_KINDS, GRAVITY, NO_INPUT, STEP_SECONDS, type DamageCause, type Firearm, type GameEvent, type GameSnapshot, type InputFrame, type LandmarkName, type Look, type PickupKind } from './model';
 import { clamp } from './numbers';
 import { createPlayerBody } from './player';
 import { createVehicleBody, type DriverControls, type VehicleBody } from './vehicle';
@@ -21,7 +21,7 @@ import { DESTINATION_REACHED } from './destination';
 import { createPedestrians } from './pedestrians';
 import { createTraffic } from './traffic';
 import { hittables, type Hittables } from './hits';
-import { createPickups, PICKUP } from './pickups';
+import { createPickups, PICKUP, type Give } from './pickups';
 import { createGarageDoors, garageDoorways } from './garageDoor';
 import { createDockWork } from './dockWork';
 import { createWanted } from './wanted';
@@ -40,10 +40,10 @@ export { DUMMY_SHAPE, PROP_SHAPES, type PropShape } from './targets';
 export type { PropKind } from './district';
 export { FIXTURE_SHAPES, fixtureRotation, type Fixture, type FixtureKind } from './fixtures';
 export type { Vec3 } from './geometry';
-export { PICKUP } from './pickups';
+export { DROPPED, PICKUP } from './pickups';
 export { GARAGE_DOOR } from './garageDoor';
 export { craneWork, DOCK_WORK, stackCell, workingCranes, type CraneWorkPose, type WorkingCrane } from './dockWork';
-export { AMMO } from './pistol';
+export { AMMO, FIREARMS, PISTOL_DAMAGE, type FirearmSpec } from './firearms';
 export { TRAFFIC, DRIVING, HONKING, TRAFFIC_KINDS, type TrafficSnapshot } from './traffic';
 export type { HornTone, SirenTone } from './vehicleTypes';
 export { FLEEING as PEDESTRIAN_FLEEING, PEDESTRIAN_SHAPE, WALKING as PEDESTRIAN_WALKING, type PedestrianSnapshot, type PedestrianState } from './pedestrians';
@@ -52,6 +52,7 @@ export { CRIME_POINTS, TOP_WANTED_LEVEL, WANTED, wantedLevelOf, type WantedLevel
 export { ARMY_TRUCK, POLICE, RAMMING_FROM, SWAT_VAN, TANK, type PoliceCarSnapshot } from './police';
 export { BUSTED } from './busted';
 export {
+  ARMED,
   OFFICER_PISTOL,
   OFFICERS,
   officerAccuracy,
@@ -299,9 +300,11 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   const carId = () => ++lastCarId;
   const police = createPolice(world, layout, { graph: traffic.graph, ids: carId });
   const roadblock = createRoadblock(world, traffic.graph, carId);
-  /** The Police Officers out of the police cars. */
-  const officers = createOfficers(world);
-  /** What Fists, the Pistol and Ramming hit: the Targets, the Pedestrians and the Police Officers. */
+  /** The Pickups, and the Dropped Weapons. */
+  const pickups = createPickups(layout);
+  /** The Police Officers out of the police cars: knocked down, their Firearm falls where they were. */
+  const officers = createOfficers(world, { disarmed: (weapon, at, rounds, now, emit) => pickups.drop(weapon, at, rounds, now, emit) });
+  /** What Fists, the Firearms and Ramming hit: the Targets, the Pedestrians and the Police Officers. */
   const struck = hittables(targets, pedestrians, officers);
   /** The Blasts where the Tanks' shells burst: what they do is no one's Crime. */
   const blasts = createBlasts(world, struck);
@@ -325,14 +328,13 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     },
   };
   const combat = createCombat(world, player, struckByPlayer);
-  const pickups = createPickups(layout);
   const garageDoors = createGarageDoors(world, garageDoorways(layout));
   const dockWork = createDockWork(world, layout);
   /** What a Pickup gives the Player, if it gives them anything: a Health Pack nothing at full Health. */
-  const give = (kind: PickupKind) => {
+  const give: Give = (kind: PickupKind, rounds: number) => {
     if (kind === 'star') return wanted.starOff(tick + 1, emit);
-    if (kind === 'pistol') {
-      combat.takePistol(PICKUP.pistolRounds);
+    if ((FIREARM_KINDS as readonly PickupKind[]).includes(kind)) {
+      combat.takeFirearm(kind as Firearm, rounds);
       return true;
     }
     if (kind === 'armor') {

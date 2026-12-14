@@ -7,13 +7,14 @@ import { buildCity, playerRespawn, type GroundPoint } from './district';
 import { oceanStrip } from './districts/oceanStrip';
 import { buildWorld, createGame, NO_INPUT, type Game, type GameEvent, type InputFrame } from './game';
 import { distance, unit, type Vec3 } from './geometry';
-import { STEP_SECONDS, type Look } from './model';
+import { STEP_SECONDS, type Firearm, type Look } from './model';
 import { createOfficers, OFFICER_PISTOL, officerAccuracy, OFFICERS } from './officers';
 import { PEDESTRIAN_HEALTH } from './pedestrians';
-import { PISTOL_DAMAGE } from './pistol';
+import { PISTOL_DAMAGE } from './firearms';
 import { createPolice } from './police';
 import { pointAlong, type RoadGraph } from './roads';
-import { hold, startingIn } from './testing';
+import { createPickups, DROPPED } from './pickups';
+import { flatLayout, hold, startingIn } from './testing';
 
 const city = buildCity(coralBay);
 const ground = (a: GroundPoint, b: GroundPoint) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -39,7 +40,9 @@ const ofType = <T extends GameEvent['type']>(events: GameEvent[], type: T) =>
 function setUp(random?: () => number, at?: { lane: number; along: number }) {
   const world = buildWorld(city);
   const police = createPolice(world, city);
-  const officers = createOfficers(world, random ? { random } : {});
+  /** The Firearms that fell from those knocked down. */
+  const dropped: { weapon: Firearm; at: Vec3; rounds: number }[] = [];
+  const officers = createOfficers(world, { ...(random && { random }), disarmed: (weapon, at, rounds) => dropped.push({ weapon, at, rounds }) });
   const lane = at ? police.graph.lanes[at.lane]! : longest(police.graph);
   const start = at?.along ?? 20;
   police.place(lane.id, start);
@@ -75,7 +78,7 @@ function setUp(random?: () => number, at?: { lane: number; along: number }) {
       if (each?.()) return;
     }
   };
-  return { world, police, officers, car: car!, along, run, events, hurts, now: () => tick };
+  return { world, police, officers, car: car!, along, run, events, hurts, dropped, now: () => tick };
 }
 
 describe('Police Officers', () => {
@@ -313,6 +316,25 @@ describe('Police Officers', () => {
     expect(officers.snapshot().filter(({ state }) => state === 'down').map(({ id }) => id)).toEqual([first!.id, second!.id]);
     expect(ofType(events, 'officer-shot').filter(({ officer }) => officer === first!.id || officer === second!.id)).toHaveLength(0);
   });
+
+  it('knocked down, a Police Officer lets their Pistol fall to the ground where they stood, with 12 rounds in it; thrown by Ramming, where they were struck', () => {
+    const { run, along, officers, dropped } = setUp(() => 0.99);
+    run(1, along(12), 1 / 60);
+    const [first, second] = officers.snapshot();
+    expect(dropped).toEqual([]);
+    officers.damage(first!.id, { damage: PEDESTRIAN_HEALTH, push: { x: 0, y: 0, z: 3 } }, 1, () => {});
+    expect(dropped).toHaveLength(1);
+    expect(dropped[0]).toMatchObject({ weapon: 'pistol', rounds: 12 });
+    expect(ground(dropped[0]!.at, first!.position)).toBeLessThan(0.01);
+    // On the road, its top at 0.
+    expect(dropped[0]!.at.y).toBeCloseTo(0, 1);
+    officers.damage(second!.id, { damage: Infinity, push: { x: 8, y: 0, z: 0 }, byVehicle: true }, 2, () => {});
+    expect(dropped).toHaveLength(2);
+    expect(ground(dropped[1]!.at, second!.position)).toBeLessThan(0.01);
+    // Down already, nothing more falls from them.
+    officers.damage(first!.id, { damage: PEDESTRIAN_HEALTH, push: { x: 0, y: 0, z: 3 } }, 3, () => {});
+    expect(dropped).toHaveLength(2);
+  });
 });
 
 /** The game in the City, the Player starting on Ocean Strip's road (with Armor at their feet, `armored`). */
@@ -398,5 +420,62 @@ describe('Police Officers in the game', () => {
     expect(ofType(seen, 'officer-knocked-down').map(({ officer }) => officer)).toEqual([target.id]);
     expect(game.snapshot().officers.find(({ id }) => id === target.id)?.state).toBe('down');
     expect(points.slice(1).map((now, i) => now - points[i]!)).toEqual([5, 5, 10]);
+  });
+
+  it('one knocked down by the Player lets their Pistol fall there: the Player walking into it takes its 12 rounds; unseen to, it lies a minute and is gone', async () => {
+    const { game } = await onTheRoad();
+    game.setWantedLevel(2);
+    until(game, 40, () => game.snapshot().officers.some(({ state }) => state === 'aiming' || state === 'standing'));
+    const [target] = game.snapshot().officers.filter(({ state }) => state !== 'down');
+    const tick = game.snapshot().tick;
+    // Struck down by a Blast at their feet (no Crime of the Player's: it is the same for any blow).
+    game.blastAt(target!.position);
+    const seen = until(game, 0.1, () => false);
+    const [fell] = ofType(seen, 'weapon-dropped');
+    expect(fell).toMatchObject({ weapon: 'pistol', rounds: 12 });
+    expect(ground(fell!.at, target!.position)).toBeLessThan(0.5);
+    const lying = game.snapshot().pickups.find(({ id }) => id === fell!.pickup);
+    expect(lying).toMatchObject({ kind: 'pistol', available: true, dropped: { rounds: 12 } });
+    expect(lying!.dropped!.secondsLeft).toBeLessThanOrEqual(DROPPED.seconds);
+    expect(tick).toBeLessThan(game.snapshot().tick);
+
+    const reserve = game.snapshot().player.firearms.pistol.reserve;
+    game.setWantedLevel(0);
+    game.placePlayer({ ...fell!.at, y: fell!.at.y + 0.1 });
+    const taken = until(game, 0.5, (events) => events.some(({ type }) => type === 'pickup-taken'));
+    expect(ofType(taken, 'pickup-taken')).toMatchObject([{ pickup: fell!.pickup, kind: 'pistol' }]);
+    expect(game.snapshot().player.firearms.pistol.reserve).toBe(reserve + 12);
+    expect(game.snapshot().pickups.some(({ id }) => id === fell!.pickup)).toBe(false);
+  });
+});
+
+describe('Dropped Weapons', () => {
+  it('one lies a minute where it fell and is gone for good; no more than 12 lie at once, the oldest going first', async () => {
+    const layout = flatLayout({ size: 60 });
+    const pickups = createPickups(layout);
+    const events: GameEvent[] = [];
+    const give = () => true;
+    pickups.drop('rifle', { x: 5, y: 0, z: 5 }, 30, 1, (event) => events.push(event));
+    expect(events).toEqual([{ type: 'weapon-dropped', tick: 1, pickup: 'dropped-1', weapon: 'rifle', at: { x: 5, y: 0, z: 5 }, rounds: 30 }]);
+    for (let t = 0; t < DROPPED.seconds - 1; t += STEP_SECONDS) pickups.step(2, undefined, give, () => {});
+    expect(pickups.snapshot().map(({ id }) => id)).toEqual(['dropped-1']);
+    for (let t = 0; t < 1.1; t += STEP_SECONDS) pickups.step(3, undefined, give, () => {});
+    expect(pickups.snapshot()).toEqual([]);
+    for (let i = 0; i < DROPPED.most + 2; i++) pickups.drop('pistol', { x: i, y: 0, z: 0 }, 12, 4, () => {});
+    expect(pickups.snapshot().map(({ id }) => id)).toEqual(Array.from({ length: DROPPED.most }, (_, i) => `dropped-${i + 4}`));
+  });
+
+  it('the Player walking into one takes what it has; one that would give them nothing stays where it is', async () => {
+    const pickups = createPickups(flatLayout({ size: 60 }));
+    const given: [string, number][] = [];
+    const taken: GameEvent[] = [];
+    pickups.drop('rifle', { x: 5, y: 0, z: 5 }, 30, 1, () => {});
+    pickups.step(2, { x: 5.3, y: 0, z: 5 }, () => false, (event) => taken.push(event));
+    expect(taken).toEqual([]);
+    expect(pickups.snapshot()).toHaveLength(1);
+    pickups.step(3, { x: 5.3, y: 0, z: 5 }, (kind, rounds) => given.push([kind, rounds]) > 0, (event) => taken.push(event));
+    expect(given).toEqual([['rifle', 30]]);
+    expect(taken).toEqual([{ type: 'pickup-taken', tick: 3, pickup: 'dropped-1', kind: 'rifle' }]);
+    expect(pickups.snapshot()).toEqual([]);
   });
 });

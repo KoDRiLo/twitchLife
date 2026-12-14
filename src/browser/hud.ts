@@ -1,4 +1,4 @@
-import type { GameSnapshot, Weapon } from '../game/game';
+import { isFirearm, type GameSnapshot, type Weapon } from '../game/game';
 import { clockText } from '../game/timeOfDay';
 
 /** Below this much Health the heart turns red and beats. */
@@ -15,10 +15,10 @@ function interactHint({ player }: GameSnapshot): string {
   return '';
 }
 
-/** "magazine / reserve" for the Pistol's Ammo, with the Reload's progress while reloading; nothing for Fists. */
+/** "magazine / reserve" for the Firearm in hand's Ammo, with the Reload's progress while reloading; nothing for Fists. */
 function ammoText({ player }: GameSnapshot): string {
-  if (player.weapon !== 'pistol') return '';
-  const { magazine, reserve, reloading } = player.pistol;
+  if (!isFirearm(player.weapon)) return '';
+  const { magazine, reserve, reloading } = player.firearms[player.weapon];
   const ammo = `${magazine} / ${reserve}`;
   return reloading === null ? ammo : `${ammo}  ⟳ ${Math.round(reloading * 100)}%`;
 }

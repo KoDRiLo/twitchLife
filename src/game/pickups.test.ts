@@ -24,16 +24,16 @@ async function ground(pickups: { at: Vec3; pickup: PickupKind }[], options: { st
 
 /** Fires until the Pistol is out of Ammo, Reloading as it goes. */
 function emptyThePistol(game: Game) {
-  for (let i = 0; i < 40 && (game.snapshot().player.pistol.magazine > 0 || game.snapshot().player.pistol.reserve > 0); i++) {
+  for (let i = 0; i < 40 && (game.snapshot().player.firearms.pistol.magazine > 0 || game.snapshot().player.firearms.pistol.reserve > 0); i++) {
     shoot(game);
-    hold(game, NO_INPUT, game.snapshot().player.pistol.reloading === null ? 0 : 1.6);
+    hold(game, NO_INPUT, game.snapshot().player.firearms.pistol.reloading === null ? 0 : 1.6);
   }
 }
 
 describe('Ammo', () => {
   it('the Pistol starts with 12 in its magazine and 12 in reserve', async () => {
     const game = await ground([]);
-    expect(game.snapshot().player.pistol).toMatchObject({ magazine: 12, reserve: 12, capacity: 12 });
+    expect(game.snapshot().player.firearms.pistol).toMatchObject({ magazine: 12, reserve: 12, capacity: 12 });
     expect(AMMO.start).toEqual({ magazine: 12, reserve: 12 });
   });
 
@@ -42,22 +42,22 @@ describe('Ammo', () => {
     for (let i = 0; i < 5; i++) shoot(game);
     step(game, { reload: true });
     hold(game, NO_INPUT, 1.6);
-    expect(game.snapshot().player.pistol).toMatchObject({ magazine: 12, reserve: 7 });
+    expect(game.snapshot().player.firearms.pistol).toMatchObject({ magazine: 12, reserve: 7 });
     for (let i = 0; i < 12; i++) shoot(game);
     hold(game, NO_INPUT, 1.6);
     // The automatic Reload could only move what was left.
-    expect(game.snapshot().player.pistol).toMatchObject({ magazine: 7, reserve: 0 });
+    expect(game.snapshot().player.firearms.pistol).toMatchObject({ magazine: 7, reserve: 0 });
     shoot(game);
     game.drainEvents();
     step(game, { reload: true });
-    expect(game.snapshot().player.pistol.reloading).toBeNull();
+    expect(game.snapshot().player.firearms.pistol.reloading).toBeNull();
     expect(game.drainEvents().map(({ type }) => type)).not.toContain('reload-started');
   });
 
   it('after 24 shots it is empty: the trigger only clicks, with no shot and no Reload', async () => {
     const game = await ground([]);
     emptyThePistol(game);
-    expect(game.snapshot().player.pistol).toMatchObject({ magazine: 0, reserve: 0, reloading: null });
+    expect(game.snapshot().player.firearms.pistol).toMatchObject({ magazine: 0, reserve: 0, reloading: null });
     game.drainEvents();
     step(game, { attack: true });
     hold(game, NO_INPUT, 0.3);
@@ -73,7 +73,7 @@ describe('Pickups', () => {
   it('walking into a Pistol Pickup adds 24 to the reserve; it is gone until its Respawn', async () => {
     const game = await ground([{ at: { x: 0, y: 0, z: -6 }, pickup: 'pistol' }]);
     travel(game, NORTH, walking, ({ z }) => z < -9, 3);
-    expect(game.snapshot().player.pistol).toMatchObject({ magazine: 12, reserve: 12 + PICKUP.pistolRounds });
+    expect(game.snapshot().player.firearms.pistol).toMatchObject({ magazine: 12, reserve: 12 + PICKUP.rounds.pistol });
     expect(taken(game.drainEvents())).toMatchObject([{ pickup: 'pickup-1', kind: 'pistol' }]);
     const [pickup] = game.snapshot().pickups;
     expect(pickup).toMatchObject({ available: false });
@@ -111,7 +111,7 @@ describe('Pickups', () => {
     hold(game, NO_INPUT, 0.3);
     travel(game, NORTH, walking, ({ z }) => z < -9, 3);
     expect(game.snapshot().player.weapons).toEqual(['fists', 'pistol']);
-    expect(game.snapshot().player.pistol).toMatchObject({ magazine: 12, reserve: 12 });
+    expect(game.snapshot().player.firearms.pistol).toMatchObject({ magazine: 12, reserve: 12 });
   });
 
   it('in a Vehicle the Player takes no Pickup, even driving through it', async () => {

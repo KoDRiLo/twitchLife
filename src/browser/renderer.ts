@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
+  isFirearm,
   isSeated,
   VEHICLE_TYPES,
   type GameEvent,
@@ -13,6 +14,7 @@ import {
   type OfficerSnapshot,
   type PoliceCarSnapshot,
   type TrafficSnapshot,
+  type Weapon,
 } from '../game/game';
 import { type CityLayout, type SolidKind, type WorldLayout } from '../game/district';
 import { lerpAngle } from '../game/angles';
@@ -247,7 +249,7 @@ export function createRenderer(
 
   // The Player: an animated character with its origin at the feet, facing -Z.
   const player = new THREE.Group();
-  const character = createPlayerModel(assets.player, assets.playerMoves);
+  const character = createPlayerModel(assets.player, assets.playerMoves, { weapons: assets.weapons, armyGear: assets.armyGear });
   player.add(character.object);
   scene.add(player);
 
@@ -261,7 +263,9 @@ export function createRenderer(
 
   const dummies = createDummyModels(initial.dummies);
   const props = createPropModels(initial.props);
-  const pickups = createPickupModels(initial.pickups, assets.pickups);
+  const pickups = createPickupModels(assets.pickups, { weapons: assets.weapons, armyGear: assets.armyGear });
+  /** The Weapon in the Player's hand when last drawn: their shots leave its muzzle. */
+  let latestWeapon: Weapon | undefined;
   scene.add(pickups.object);
   const effects = createEffects();
   const shots = createShotEffects();
@@ -354,7 +358,9 @@ export function createRenderer(
         if (event.type === 'respawn' && event.subject === 'street-lamp') streetDressing.standUp(event.landmark);
       }
       effects.handle(events);
-      shots.handle(events, character.pistol.muzzle.getWorldPosition(muzzle));
+      // A shot leaves the muzzle of the Firearm in hand (the Pistol's, with none).
+      const held = latestWeapon && isFirearm(latestWeapon) ? latestWeapon : 'pistol';
+      shots.handle(events, character.firearms[held].muzzle.getWorldPosition(muzzle));
     },
 
     render({ previous, current, alpha }) {
@@ -385,7 +391,8 @@ export function createRenderer(
       airStrike.update(previous.strike, current.strike, alpha);
 
       const aiming = current.player.aiming;
-      character.pistol.object.visible = current.player.weapon === 'pistol';
+      character.hold(current.player.weapon);
+      latestWeapon = current.player.weapon;
       aimBlend += ((aiming ? 1 : 0) - aimBlend) * Math.min(1, AIM_BLEND_RATE * seconds);
 
       look.yaw = lerpAngle(previous.look.yaw, current.look.yaw, alpha);

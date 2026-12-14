@@ -82,11 +82,15 @@ export const oceanStrip: DistrictDefinition = {
     { name: 'garage-roof-pistol', kind: 'pickup', pickup: 'pistol', level: 2, at: { col: 11, row: 19 } },
     { name: 'club', kind: 'place', label: 'Клуб «Фламінго»', at: { col: 36, row: 5.4 } },
     // The Pharmacy, across the road from the Home, its Health Pack in the middle of the room; the Gun Shop west of the
-    // Home, the Armor in the middle of its room. Their places at their doors.
+    // Home, the Armor in the middle of its room and a Shotgun, a Rifle and an SMG in a row behind it, before the glass
+    // case. Their places at their doors.
     { name: 'pharmacy', kind: 'place', label: 'Аптека', at: { col: 30, row: 8.75 } },
     { name: 'pharmacy-health-pack', kind: 'pickup', pickup: 'health-pack', at: { col: 30, row: 9.667 } },
     { name: 'gun-shop', kind: 'place', label: 'Магазин зброї', at: { col: 25.25, row: 4 } },
     { name: 'gun-shop-armor', kind: 'pickup', pickup: 'armor', at: { col: 24.333, row: 4 } },
+    { name: 'gun-shop-shotgun', kind: 'pickup', pickup: 'shotgun', at: { col: 24.067, row: 4.417 } },
+    { name: 'gun-shop-rifle', kind: 'pickup', pickup: 'rifle', at: { col: 24.067, row: 4 } },
+    { name: 'gun-shop-smg', kind: 'pickup', pickup: 'smg', at: { col: 24.067, row: 3.583 } },
     { name: 'home-car', kind: 'vehicle-parking', vehicle: 'sedan-classic', facing: 'south', at: { col: 32.42, row: 3.9 } },
     { name: 'pier', kind: 'place', label: 'Пірс', at: { col: 46.5, row: 13.5 } },
     // A Star Pickup out at the far end of the pier.

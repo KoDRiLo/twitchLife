@@ -13,6 +13,9 @@ type Row = { label: string; search: string } & (
 
 const ROWS: Row[] = [
   { label: 'Постріл з пістолета', search: 'pistol shot', effects: [{ label: '▶', effect: 'shot' }] },
+  { label: 'Постріл з дробовика (і помпа)', search: 'pump shotgun shot', effects: [{ label: '▶', effect: 'shotgun' }] },
+  { label: 'Постріл з пістолета-кулемета', search: 'submachine gun shot', effects: [{ label: '▶', effect: 'smg' }] },
+  { label: 'Зброя падає на землю', search: 'gun drop metal clatter', effects: [{ label: '▶', effect: 'clatter' }] },
   { label: 'Рикошет', search: 'bullet ricochet', effects: [{ label: '▶', effect: 'ricochet' }] },
   { label: 'Клацання (порожній магазин)', search: 'gun dry fire click', effects: [{ label: '▶', effect: 'click' }] },
   { label: 'Перезарядка: початок', search: 'pistol magazine reload', effects: [{ label: '▶', effect: 'reloadStarted' }] },
@@ -49,7 +52,7 @@ const ROWS: Row[] = [
       { label: '▶ спадає', effect: 'wantedDown' },
     ],
   },
-  { label: 'Гвинтівка солдата', search: 'assault rifle shot', effects: [{ label: '▶', effect: 'rifle' }] },
+  { label: 'Автомат (солдата й гравця)', search: 'assault rifle shot', effects: [{ label: '▶', effect: 'rifle' }] },
   { label: 'Гармата танка', search: 'tank cannon fire', effects: [{ label: '▶', effect: 'cannon' }] },
   { label: 'Вибух', search: 'explosion', effects: [{ label: '▶', effect: 'blast' }] },
   {
