@@ -177,7 +177,7 @@ The whole City's plan shown over the game, its named places on it by their icons
 _Avoid_: Map, world map, city map
 
 **Respawn**:
-Putting the Player, a Vehicle, a Target Dummy or a Breakable Prop back at its home Landmark or spot after it is lost (sunk, knocked down, destroyed, flipped); the Player's, after Death, at the main entrance of the nearest Hospital, with full Health, and after Busted, before the main entrance of the nearest Police Station.
+Putting the Player, a Vehicle, a Target Dummy or a Breakable Prop back at its home Landmark or spot after it is lost (sunk, knocked down, destroyed, blown up); the Player's, after Death, at the main entrance of the nearest Hospital, with full Health, and after Busted, before the main entrance of the nearest Police Station.
 _Avoid_: Reset, reload
 
 ## Player
@@ -195,7 +195,7 @@ The Player being out of their depth in water: controls stop, they struggle under
 _Avoid_: Going under, in deep water, swimming
 
 **Health**:
-The Player's remaining hit points shown in the HUD, worn down by Damage; a Health Pack gives some back, and it comes back to full at the Player's Respawn. A Pedestrian has Health too, unseen, worn down by the Player's hits.
+The Player's remaining hit points shown in the HUD, worn down by Damage; a Health Pack gives some back, and it comes back to full at the Player's Respawn. A Pedestrian has Health too, unseen, worn down by the Player's hits; so has every Vehicle but the Tank, worn down by crashes, bullets and Blasts, which shows only as it is Smoking or Burning.
 _Avoid_: HP, life
 
 **Damage**:
@@ -217,7 +217,7 @@ A person the game moves about the City on foot: they wander the sidewalks of its
 _Avoid_: NPC, ped, civilian, passer-by, bystander
 
 **Fleeing**:
-A Pedestrian running away from the Player, until well clear, after a shot nearby, the Player hitting them or someone near them, or a Vehicle driven onto the sidewalk near them at speed.
+A Pedestrian running away until well clear: from the Player, after a shot nearby, the Player hitting them or someone near them, or a Vehicle driven onto the sidewalk near them at speed; or from a Burning Vehicle near them.
 _Avoid_: Panic, scared
 
 **Entering / Exiting**:
@@ -225,11 +225,23 @@ The short moments between On foot and In vehicle while the Player gets into or o
 _Avoid_: Getting in, getting out
 
 **Vehicle**:
-A drivable car, van, truck, tractor or kart in the City: parked, where the Player can enter, drive and exit it, or in Traffic with a Driver at the wheel; each is of one kind, with its own size and handling. A parked one Respawns on its own parking Landmark. The Player's own sedan has headlights and tail lights: after dark they are on while someone is at its wheel.
+A drivable car, van, truck, tractor or kart in the City: parked, where the Player can enter, drive and exit it, or in Traffic with a Driver at the wheel; each is of one kind, with its own size and handling. A parked one Respawns on its own parking Landmark. The Player's own sedan has headlights and tail lights: after dark they are on while someone is at its wheel. Every Vehicle but the Tank has Health, unseen, worn down by crashes, bullets (the Player's, the police's and the army's) and Blasts, never by Fists: worn, it is Smoking, then Burning, and blows up in a Blast, leaving a Wreck. Nothing mends it but its Respawn.
 _Avoid_: Car (when meaning the gameplay concept), transport
 
+**Smoking**:
+A Vehicle worn down to half its Health or less: it trails white smoke, black once down to a quarter, and drives as before.
+_Avoid_: Damaged, broken
+
+**Burning**:
+A Vehicle whose Health has run out, or one left five seconds on its side or roof whatever its Health: on fire, it blows up in a Blast a few seconds later, unless it goes into deep water first, where the fire goes out and it sinks. It can still be driven; whoever else is in it jumps out (a Driver, a Pedestrian from then on, runs off Fleeing; Police Officers, SWAT and Soldiers hunt on, on foot), and if the Player is still in it when it blows up, that is their Death, whatever their Health and Armor. The fire itself harms no one. Whoever harmed it last (rammed or shot it, or set Burning the Vehicle whose Blast reached it) set it Burning; one that burns of itself, after a Tank's shell or the Fighter's missile, is no one's doing.
+_Avoid_: On fire, flaming
+
+**Wreck**:
+What is left where a Vehicle blew up: a black, burnt-out shell, solid, that nobody can drive or get into. A parked Vehicle's is gone at the Vehicle's Respawn, which brings it back whole on its parking Landmark once the Player is far off; any other's (Traffic's, the Pursuit's, a Roadblock's, the SWAT's van, the army's truck) is gone once the Player is not looking.
+_Avoid_: Wreckage, burnt car, debris
+
 **Traffic**:
-The ordinary town Vehicles (sedans, hatchbacks, SUVs, taxis, vans, trucks) that Drivers drive about the City's roads, keeping to the right, slowing at junctions, giving way there to Traffic already crossing, and turning any way; they cross Bridges and Fields and go through the Checkpoints into Pelican Docks, but never turn off into a car park, the Parking Garage or the Hospital's drive. A few about the Player at a time (half as many at night), coming and going out of the Player's sight. They brake and wait for anything in their lane ahead, sounding the horn if kept waiting, and never drive round it; one stuck a long while, knocked off the road or flipped is gone once the Player is not looking.
+The ordinary town Vehicles (sedans, hatchbacks, SUVs, taxis, vans, trucks) that Drivers drive about the City's roads, keeping to the right, slowing at junctions, giving way there to Traffic already crossing, and turning any way; they cross Bridges and Fields and go through the Checkpoints into Pelican Docks, but never turn off into a car park, the Parking Garage or the Hospital's drive. A few about the Player at a time (half as many at night), coming and going out of the Player's sight. They brake and wait for anything in their lane ahead, sounding the horn if kept waiting, and never drive round it; one stuck a long while or knocked off the road is gone once the Player is not looking, and one flipped is Burning, as any Vehicle is.
 _Avoid_: Cars, AI cars, NPC cars
 
 **Horn**:
@@ -247,7 +259,7 @@ car's yelps (quickly).
 _Avoid_: Alarm
 
 **Driver**:
-The person the game puts at the wheel of a Vehicle in Traffic. The Player cannot Enter a Vehicle with a Driver in it (that is carjacking, which the demo does not have), and for now does nothing to a Driver.
+The person the game puts at the wheel of a Vehicle in Traffic. The Player cannot Enter a Vehicle with a Driver in it (that is carjacking, which the demo does not have), and for now does nothing to a Driver; a Driver whose Vehicle is Burning jumps out and is a Pedestrian from then on, Fleeing.
 _Avoid_: NPC, AI
 
 **Enter / Exit**:
@@ -330,11 +342,11 @@ How hard the police are after the Player, from none up to six stars shown in the
 _Avoid_: Heat, stars, notoriety, wanted (on its own)
 
 **Crime**:
-Harm the Player does to a Pedestrian, a Police Officer, SWAT or a Soldier: a hit, a shot, Ramming, knocking one down; each adds to the Wanted Level, the more the worse the harm and the more for harming those who hunt the Player. The police always know of it, seen or not. Taking a parked Vehicle, shooting into the air or at a Target is no Crime.
+Harm the Player does to a Pedestrian, a Police Officer, SWAT or a Soldier: a hit, a shot, Ramming, knocking one down; each adds to the Wanted Level, the more the worse the harm and the more for harming those who hunt the Player. The police always know of it, seen or not. Blowing up a police car, the SWAT's van or the army's truck is a Crime too, and so is whatever the Blast of a Vehicle the Player set Burning knocks down. Taking a parked Vehicle, wearing down or blowing up any other Vehicle, shooting into the air or at a Target is no Crime.
 _Avoid_: Offence, violation
 
 **Pursuit**:
-The police cars that hunt the Player while they are wanted, Beacons on and Sirens sounding: one at one star, two at two, three at three, four from four; from four the SWAT's van comes with them, and from five the army's truck and a Tank, which have no Beacons. They come from out of the Player's sight, drive the roads the shortest way to them and, near them or at the road nearest them, straight at them over sidewalk, grass or square, if nothing is in the way; otherwise they wait on the road. At one star they stop beside the Player; from two they ram the Vehicle the Player drives; the Player on foot they never run over. While any of them sees the Player, their Wanted Level does not fall away; once it is cleared, they switch their Beacons off and drive away. Nothing the Player does harms them, and the Player cannot take one.
+The police cars that hunt the Player while they are wanted, Beacons on and Sirens sounding: one at one star, two at two, three at three, four from four; from four the SWAT's van comes with them, and from five the army's truck and a Tank, which have no Beacons. They come from out of the Player's sight, drive the roads the shortest way to them and, near them or at the road nearest them, straight at them over sidewalk, grass or square, if nothing is in the way; otherwise they wait on the road. At one star they stop beside the Player; from two they ram the Vehicle the Player drives; the Player on foot they never run over. While any of them sees the Player, their Wanted Level does not fall away; once it is cleared, they switch their Beacons off and drive away. They wear down and blow up as any Vehicle does, but the Player cannot take one; one blown up is made up for by another coming from out of the Player's sight.
 _Avoid_: Chase, cops, police AI
 
 **Busted**:
@@ -350,23 +362,23 @@ One of the police on foot, with a Pistol: two get out of each police car that st
 _Avoid_: Cop, policeman, enemy
 
 **SWAT**:
-Police Officers in armour, a black helmet and vest, from four stars: a SWAT van hunts the Player along with the Pursuit's police cars, though it never rams, and stops a little short of them to let out its four by its back doors, each but once. Wherever they see the Player within 40 m they shoot, once a second and straighter than other Police Officers, a hit taking as much; their armour takes half the Damage of the Player's blows and bullets, but Ramming knocks one down all the same, and their Pistol falls where they go down (a Dropped Weapon). Once all four are down the van drives off for good, and the next comes no sooner than half a minute after; so too after one was left far behind. Nothing the Player does breaks the van.
+Police Officers in armour, a black helmet and vest, from four stars: a SWAT van hunts the Player along with the Pursuit's police cars, though it never rams, and stops a little short of them to let out its four by its back doors, each but once. Wherever they see the Player within 40 m they shoot, once a second and straighter than other Police Officers, a hit taking as much; their armour takes half the Damage of the Player's blows and bullets, but Ramming knocks one down all the same, and their Pistol falls where they go down (a Dropped Weapon). Once all four are down the van drives off for good, and the next comes no sooner than half a minute after; so too after one was left far behind or blown up. The van wears down and blows up as any Vehicle does.
 _Avoid_: Special forces, riot police
 
 **Soldier**:
-The army's people on foot, in camouflage, a helmet and an olive vest, with a Rifle, from five stars: the army's truck hunts the Player along with the Pursuit, though it never rams, and stops a little short of them to let out its four by its back, each but once. Wherever they see the Player within 50 m they fire bursts of three, every second and a half, as straight as SWAT, each round taking as much as a Police Officer's bullet; their vests take half the Damage of the Player's blows and bullets, but Ramming knocks one down all the same, and their Rifle falls where they go down (a Dropped Weapon). Once all four are down the truck drives off for good, and the next comes no sooner than half a minute after; so too after one was left far behind. Nothing the Player does breaks the truck.
+The army's people on foot, in camouflage, a helmet and an olive vest, with a Rifle, from five stars: the army's truck hunts the Player along with the Pursuit, though it never rams, and stops a little short of them to let out its four by its back, each but once. Wherever they see the Player within 50 m they fire bursts of three, every second and a half, as straight as SWAT, each round taking as much as a Police Officer's bullet; their vests take half the Damage of the Player's blows and bullets, but Ramming knocks one down all the same, and their Rifle falls where they go down (a Dropped Weapon). Once all four are down the truck drives off for good, and the next comes no sooner than half a minute after; so too after one was left far behind or blown up. The truck wears down and blows up as any Vehicle does.
 _Avoid_: Army man, trooper
 
 **Tank**:
-The army's tank, from five stars: one hunts the Player along with the Pursuit, coming from out of their sight a good way off and slower than the rest; it rams the Vehicle the Player drives, stops a little short of them on foot and, heavy, shoves other Vehicles aside. Wherever it sees the Player within 120 m its turret turns to them, and once it has seen them a second with its gun on them it fires, every 6 s at most: the shell flies along the line it saw them by and bursts, a Blast, where they were or on the first thing it touches on its way. Nothing the Player does harms it or moves it. Gone, left far behind, the next comes no sooner than half a minute after.
+The army's tank, from five stars: one hunts the Player along with the Pursuit, coming from out of their sight a good way off and slower than the rest; it rams the Vehicle the Player drives, stops a little short of them on foot and, heavy, shoves other Vehicles aside. Wherever it sees the Player within 120 m its turret turns to them, and once it has seen them a second with its gun on them it fires, every 6 s at most: the shell flies along the line it saw them by and bursts, a Blast, where they were or on the first thing it touches on its way. Nothing the Player does harms it or moves it, and no Blast wears it down. Gone, left far behind, the next comes no sooner than half a minute after.
 _Avoid_: Armoured vehicle
 
 **Blast**:
-A Tank's shell or the Fighter's missile bursting: within 7 m of it the Player takes Damage, up to 80 the nearer they are, from their Armor first; a Pedestrian, a Police Officer, SWAT or a Soldier is knocked down and thrown away from it; a Target breaks; Vehicles are shoved away. It is seen as a flash, a fireball, smoke and flying debris, heard the later the further off it is, and shakes the camera when near. It is no Crime of the Player's.
+A Tank's shell or the Fighter's missile bursting, or a Vehicle blowing up: within 7 m of it the Player takes Damage, up to 80 the nearer they are, from their Armor first; a Pedestrian, a Police Officer, SWAT or a Soldier is knocked down and thrown away from it; a Target breaks; Vehicles are shoved away and worn down, those near it set Burning at once. It is seen as a flash, a fireball, smoke and flying debris, heard the later the further off it is, and shakes the camera when near. A Tank's or the Fighter's is no Crime of the Player's; a Vehicle's is, if the Player set it Burning (see Crime).
 _Avoid_: Explosion, shell hit
 
 **Roadblock**:
-Two police cars stopped nose to nose across the whole road ahead of the Player, Beacons on, from three stars: they appear while the Player drives fast along a road, on the way they will most likely take, a good way ahead and out of their sight, with a Police Officer at either end who holds that post and shoots at the Player coming near. One at a time, and not counted among the Pursuit's cars: it goes once the Player has left it behind or is far off and cannot see it, and below three stars it is lifted; the next comes no sooner than half a minute after. The Player can ram its cars aside, crashing as into any Vehicle.
+Two police cars stopped nose to nose across the whole road ahead of the Player, Beacons on, from three stars: they appear while the Player drives fast along a road, on the way they will most likely take, a good way ahead and out of their sight, with a Police Officer at either end who holds that post and shoots at the Player coming near. One at a time, and not counted among the Pursuit's cars: it goes once the Player has left it behind or is far off and cannot see it, and below three stars it is lifted; the next comes no sooner than half a minute after. The Player can ram its cars aside, crashing as into any Vehicle; with one of its cars blown up, it stands with the other until it goes.
 _Avoid_: Blockade, barrier
 
 **Fighter**:
