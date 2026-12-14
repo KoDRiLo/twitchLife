@@ -71,8 +71,15 @@
         box-shadow: 0 0 6px #22e5ff; }
       #crosshair::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px;
         margin: -2px 0 0 -2px; background: #ff2e88; border-radius: 50%; }
-      #hud-weapon { margin-top: 6px; font-size: 18px; font-weight: 800; color: #fff; text-align: right;
-        text-shadow: 0 0 8px #25d9e6; }
+      /* The Weapon held, as an icon only: ✊ for Fists, a neon pistol for the Pistol. */
+      #hud-weapon { margin-top: 6px; height: 30px; font-size: 24px; line-height: 30px; text-align: right;
+        filter: drop-shadow(0 0 6px #25d9e6); }
+      #hud-weapon > * { display: none; }
+      #hud-weapon[data-weapon="fists"] #hud-fists { display: inline; }
+      #hud-weapon[data-weapon="pistol"] #hud-pistol { display: inline-block; }
+      #hud-pistol { width: 52px; height: 30px; vertical-align: top; }
+      #hud-pistol .body { fill: #1a0f2e; stroke: #9ff4ff; stroke-width: 1.6; stroke-linejoin: round; }
+      #hud-pistol .detail { fill: none; stroke: #ff2e88; stroke-width: 1.3; stroke-linecap: round; }
       /* The Minimap draws its own neon frame, with N on it. */
       #minimap { position: fixed; top: 10px; left: 10px; width: 196px; height: 196px; pointer-events: none; }
       #minimap-destination { position: fixed; top: 208px; left: 10px; width: 196px; text-align: center; font-size: 15px;
@@ -108,11 +115,10 @@
       #hud-health.low { color: #ff2a3d; text-shadow: 0 0 10px #ff0022; }
       #hud-health.low #hud-heart { animation: heart-low 1.1s ease-in-out infinite; }
       @keyframes heart-low { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.35); } 30% { transform: scale(1); } }
-      /* The Wanted Level: «РОЗШУК» and six stars, lit up to it; a star lit flares, a star lost fades. */
+      /* The Wanted Level: six stars, lit up to it; a star lit flares, a star lost fades. */
       #hud-wanted { margin-top: 4px; font-size: 13px; font-weight: 800; letter-spacing: 0.12em; color: #ffd27a;
         text-shadow: 0 0 6px #ff8a1f; text-align: right; white-space: nowrap; }
       #hud-wanted[hidden] { display: none; }
-      #hud-wanted-label { margin-right: 6px; vertical-align: 3px; }
       .hud-star { display: inline-block; width: 1.05em; font-size: 22px; letter-spacing: 0; text-align: center;
         color: transparent; -webkit-text-stroke: 1.5px rgb(255 210 122 / 0.45); text-shadow: none; }
       .hud-star.lit { color: #ffc93d; -webkit-text-stroke: 0; text-shadow: 0 0 6px #ff8a1f, 0 0 14px #ff8a1f; }
@@ -120,7 +126,7 @@
       .hud-star.lost { animation: star-lost 0.8s ease-out; }
       @keyframes star-flare { 0% { transform: scale(2); color: #fff; } 100% { transform: scale(1); } }
       @keyframes star-lost { 0% { transform: scale(1.4); color: #ffc93d; -webkit-text-stroke: 0; } 100% { transform: scale(1); } }
-      /* Six stars, the Fighter coming: «РОЗШУК» turns red and the stars blink red. */
+      /* Six stars, the Fighter coming: the stars blink red. */
       #hud-wanted.alarm { color: #ff6b6b; text-shadow: 0 0 6px #ff0022; }
       #hud-wanted.alarm .hud-star.lit { animation: star-alarm 0.5s steps(1, end) infinite; }
       @keyframes star-alarm { 0% { color: #ff2a3d; text-shadow: 0 0 8px #ff0022, 0 0 18px #ff0022; } 50% { color: #ffc93d; text-shadow: 0 0 6px #ff8a1f, 0 0 14px #ff8a1f; } }
@@ -133,7 +139,7 @@
     <div id="death">ВІДКИНУВСЯ</div>
     <canvas id="minimap" hidden></canvas>
     <div id="minimap-destination" hidden></div>
-    <div id="hud"><div id="hud-clock"></div><div id="hud-health"><span id="hud-armor" hidden><svg id="hud-shield" viewBox="0 0 20 22" aria-hidden="true"><path d="M10 1 L18.5 4 Q18.5 15 10 21 Q1.5 15 1.5 4 Z" /></svg> <span id="hud-armor-value"></span></span><span id="hud-heart">♥</span> <span id="hud-health-value"></span></div><div id="hud-wanted" hidden><span id="hud-wanted-label">РОЗШУК</span><span class="hud-star">★</span><span class="hud-star">★</span><span class="hud-star">★</span><span class="hud-star">★</span><span class="hud-star">★</span><span class="hud-star">★</span></div><div id="hud-weapon"></div><div id="hud-ammo"></div></div>
+    <div id="hud"><div id="hud-clock"></div><div id="hud-health"><span id="hud-armor" hidden><svg id="hud-shield" viewBox="0 0 20 22" aria-hidden="true"><path d="M10 1 L18.5 4 Q18.5 15 10 21 Q1.5 15 1.5 4 Z" /></svg> <span id="hud-armor-value"></span></span><span id="hud-heart">♥</span> <span id="hud-health-value"></span></div><div id="hud-wanted" hidden><span class="hud-star">★</span><span class="hud-star">★</span><span class="hud-star">★</span><span class="hud-star">★</span><span class="hud-star">★</span><span class="hud-star">★</span></div><div id="hud-weapon"><span id="hud-fists">✊</span><svg id="hud-pistol" viewBox="0 0 52 30" aria-hidden="true"><path class="body" fill-rule="evenodd" d="M5 4 H48 Q49.5 4 49.5 5.5 V12 H27 V14.5 Q27 20 21.5 20 H20.5 L18.5 28 Q18.2 29 17.2 29 H8.2 Q7 29 7.3 27.8 L10.5 14 L5 13 Q3.5 12.6 3.5 11 V5.5 Q3.5 4 5 4 Z M19 12.5 H24.5 V14.5 Q24.5 17.5 21.5 17.5 H19.8 Z" /><path class="detail" d="M7.5 6.5 V10 M10 6.5 V10 M12.5 6.5 V10 M30 7.5 H41 M21.5 12.5 Q21 14.5 20.6 16" /></svg></div><div id="hud-ammo"></div></div>
     <div id="crosshair" hidden></div>
     <div id="hud-hint" hidden></div>
     <div id="map-screen" hidden>

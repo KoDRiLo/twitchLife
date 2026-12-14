@@ -1,7 +1,6 @@
 import type { GameSnapshot, Weapon } from '../game/game';
 import { clockText } from '../game/timeOfDay';
 
-const WEAPON_LABELS: Record<Weapon, string> = { fists: '✊ Кулаки', pistol: '🔫 Пістолет' };
 /** Below this much Health the heart turns red and beats. */
 const LOW_HEALTH = 20;
 
@@ -34,6 +33,7 @@ export function createHud(elements: {
   armor: HTMLElement;
   armorValue: HTMLElement;
   hint: HTMLElement;
+  /** Holds an icon for each Weapon; shows the one named by its `data-weapon`. */
   weapon: HTMLElement;
   ammo: HTMLElement;
   crosshair: HTMLElement;
@@ -84,7 +84,7 @@ export function createHud(elements: {
       }
       if (snapshot.player.weapon !== shownWeapon) {
         shownWeapon = snapshot.player.weapon;
-        elements.weapon.textContent = WEAPON_LABELS[shownWeapon];
+        elements.weapon.dataset.weapon = shownWeapon;
       }
       const ammo = ammoText(snapshot);
       if (ammo !== shownAmmo) {
