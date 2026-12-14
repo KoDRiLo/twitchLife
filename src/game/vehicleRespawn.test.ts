@@ -23,31 +23,36 @@ async function tippedOver(start: Vec3) {
 }
 
 describe('Vehicle Respawn', () => {
-  it('a Vehicle on its side, far from the Player, Respawns upright on its parking Landmark', async () => {
+  it('a Vehicle on its side catches fire and blows up; far from the Player, its Wreck Respawns whole and upright on its parking Landmark', async () => {
     const game = await tippedOver({ x: 0, y: 0, z: 0 });
     expect(game.snapshot().vehicles[0]!.flipped).toBe(true);
 
     // At the moment of its Respawn (on this test's knife-edge parking spot it would soon tip over again).
     let events: GameEvent[] = [];
-    for (let step = 0; step < 6 * 60 && respawns(events).length === 0; step++) {
+    for (let step = 0; step < 16 * 60 && respawns(events).length === 0; step++) {
       game.step(NO_INPUT);
       events = [...events, ...game.drainEvents()];
     }
 
     const vehicle = game.snapshot().vehicles[0]!;
+    expect(events.filter(({ type }) => type.startsWith('vehicle-')).map(({ type }) => type)).toEqual(['vehicle-caught-fire', 'vehicle-blown-up']);
     expect(respawns(events)).toEqual(['vehicle@parking']);
     expect(vehicle.flipped).toBe(false);
+    expect(vehicle.condition).toBe('whole');
     expect(upright(game)).toBe(true);
     expect(vehicle.position.x).toBeCloseTo(ON_THE_WALL.x, 0);
     expect(vehicle.position.y).toBeGreaterThan(2);
   });
 
-  it('a Vehicle on its side near the Player stays where it is', async () => {
-    const game = await tippedOver({ x: 44, y: 0, z: 0 });
+  it('a Vehicle on its side near the Player burns and blows up where it is, and its Wreck stays there', async () => {
+    const game = await tippedOver({ x: 40, y: 0, z: 0 });
+    const lying = game.snapshot().vehicles[0]!.position;
 
-    hold(game, NO_INPUT, 6);
+    hold(game, NO_INPUT, 14);
 
-    expect(game.snapshot().vehicles[0]!.flipped).toBe(true);
+    const vehicle = game.snapshot().vehicles[0]!;
+    expect(vehicle.condition).toBe('wreck');
+    expect(Math.hypot(vehicle.position.x - lying.x, vehicle.position.z - lying.z)).toBeLessThan(2);
     expect(respawns(game.drainEvents())).toEqual([]);
   });
 });
@@ -103,6 +108,28 @@ describe('Driving into deep water', () => {
     expect(respawns(events).sort()).toEqual(['player@clinic', 'vehicle@parking']);
   });
 
+  it('set Burning on the way in, its fire goes out in the water: it sinks without blowing up, and Respawns whole', async () => {
+    const game = await createGame(buildDistrict(harbour({ col: 8.5, row: 4.5 })));
+    hold(game, NO_INPUT, 1);
+    game.step({ ...NO_INPUT, interact: true });
+    hold(game, NO_INPUT, 1);
+    expect(game.snapshot().player.mode).toBe('in-vehicle');
+    expect(game.wearVehicle(game.snapshot().vehicles[0]!.position, Infinity)).toBe('sedan-sports');
+    game.drainEvents();
+    hold(game, { ...NO_INPUT, move: { x: 0, z: 1 } }, 3);
+
+    hold(game, NO_INPUT, 10);
+
+    const events = game.drainEvents();
+    const types = events.map((event) => event.type);
+    expect(types).toContain('vehicle-caught-fire');
+    expect(types).not.toContain('vehicle-blown-up');
+    expect(types).not.toContain('blast');
+    expect(events.filter((event) => event.type === 'player-died')).toEqual([expect.objectContaining({ cause: 'drowning' })]);
+    expect(respawns(events)).toContain('vehicle@parking');
+    expect(game.snapshot().vehicles[0]!.condition).toBe('whole');
+  });
+
   it('the Vehicle waits while the Player stands on its parking spot', () => {
     // A Vehicle the Player drove into the sea (only its Respawn's view of it), and the Player standing on its spot.
     const parking = { name: 'parking', kind: 'vehicle-parking' as const, position: { x: 0, y: 0, z: 0 }, heading: 0 };
@@ -110,6 +137,7 @@ describe('Driving into deep water', () => {
     const vehicle = {
       position: () => ({ x: 0, y: -3, z: -20 }),
       flipped: () => false,
+      health: { condition: () => 'whole', restore: () => {} },
       type: VEHICLE_TYPES['sedan-sports'],
       park: () => parked++,
     } as unknown as VehicleBody;

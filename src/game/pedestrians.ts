@@ -56,8 +56,9 @@ const PUSHED = { reach: 0.15, least: 1.5, more: 1 };
  * Fleeing: a Pedestrian runs from the Player at `speed` (m/s) once the Player shoots within `shot` metres of it, hits
  * it (and it still stands) or hits another Pedestrian within `hit` metres of it, or a Vehicle at ramming speed is on
  * the sidewalk within `vehicle` metres of it, or a slow one pushes it; it runs until it is `safe` metres from the Player.
+ * It runs as far from a Burning Vehicle within `fire` metres of it (from where that was), as a Driver out of one does.
  */
-export const FLEEING = { shot: 25, hit: 10, vehicle: 6, safe: 40, speed: 5 };
+export const FLEEING = { shot: 25, hit: 10, vehicle: 6, fire: 15, safe: 40, speed: 5 };
 /**
  * Ramming throws a Pedestrian, limp (see ragdoll.ts): it flies on along the Vehicle's way `carry` times as fast as the
  * Vehicle went, rising at `rise` of that (at most `highest` m/s), tumbling backwards over its swept-away legs at
@@ -78,6 +79,8 @@ const CROSSING_TILES = 4;
 const VIEW_HALF_ANGLE = (70 * Math.PI) / 180;
 /** The eye height a Pedestrian is seen from, and looked at (m over the feet). */
 export const EYE_HEIGHT = 1.6;
+/** A Driver jumping out of their Vehicle lands on the ground found up to this far (m) under its door. */
+const DOOR_DROP = 2;
 /** How many places a step tries to put a new Pedestrian at, at most. */
 const SPAWN_TRIES = 6;
 /** Room kept between a new Pedestrian and the others where it appears (m). */
@@ -203,8 +206,9 @@ interface Pedestrian {
   down?: number;
   /** Thrown by Ramming: its limp body, in place of its upright one. */
   ragdoll?: Ragdoll;
-  /** Running from the Player. */
+  /** Running from the Player, or from a Burning Vehicle, where that was (`fire`). */
   fleeing: boolean;
+  fire?: Vec3;
 }
 
 /** The Player as the Pedestrians see them: where their feet are, where they look, and their body (to look past). */
@@ -215,12 +219,13 @@ export interface Onlooker {
 }
 
 /**
- * What may scare the Pedestrians this step: the events since the last (`heard`), and where the Vehicles going at
- * ramming speed or more are (`speeding`).
+ * What may scare the Pedestrians this step: the events since the last (`heard`), where the Vehicles going at ramming
+ * speed or more are (`speeding`), and where the Burning Vehicles are (`burning`).
  */
 export interface Alarms {
   heard?: readonly GameEvent[];
   speeding?: readonly Vec3[];
+  burning?: readonly Vec3[];
 }
 
 /**
@@ -327,34 +332,41 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
       // Free of everything solid, and of the others (one put there this step is not in the world's queries yet).
       if (world.intersectionWithShape(centre, { x: 0, y: 0, z: 0, w: 1 }, shape)) continue;
       if (pedestrians.some((other) => between(feetOf(other), node.position) < PEDESTRIAN_SHAPE.radius * 2 + SPAWN_GAP)) continue;
-      const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(centre.x, centre.y, centre.z));
-      const collider = world.createCollider(
-        RAPIER.ColliderDesc.capsule(PEDESTRIAN_SHAPE.halfHeight, PEDESTRIAN_SHAPE.radius).setCollisionGroups(WALKER_GROUPS),
-        body,
-      );
       const way = node.next[Math.floor(random() * node.next.length)]!;
       const to = nodes[way.node]!.position;
-      pedestrians.push({
-        id: nextId++,
-        body,
-        collider,
-        from,
-        to: way.node,
-        lane: WALKING.laneFrom + random() * (WALKING.laneTo - WALKING.laneFrom),
-        facing: Math.atan2(-(to.x - node.position.x), -(to.z - node.position.z)),
-        fall: 0,
-        grounded: false,
-        speed: 0,
-        standing: 0,
-        stuck: 0,
-        health: PEDESTRIAN_HEALTH,
-        reeling: 0,
-        shove: { x: 0, z: 0 },
-        fleeing: false,
-      });
+      add(centre, from, way.node, Math.atan2(-(to.x - node.position.x), -(to.z - node.position.z)));
       return true;
     }
     return false;
+  };
+
+  /** A new Pedestrian with its middle at `centre`, facing `facing`, walking from the corner `from` to the corner `to`. */
+  const add = (centre: Vec3, from: number, to: number, facing: number) => {
+    const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(centre.x, centre.y, centre.z));
+    const collider = world.createCollider(
+      RAPIER.ColliderDesc.capsule(PEDESTRIAN_SHAPE.halfHeight, PEDESTRIAN_SHAPE.radius).setCollisionGroups(WALKER_GROUPS),
+      body,
+    );
+    const pedestrian: Pedestrian = {
+      id: nextId++,
+      body,
+      collider,
+      from,
+      to,
+      lane: WALKING.laneFrom + random() * (WALKING.laneTo - WALKING.laneFrom),
+      facing,
+      fall: 0,
+      grounded: false,
+      speed: 0,
+      standing: 0,
+      stuck: 0,
+      health: PEDESTRIAN_HEALTH,
+      reeling: 0,
+      shove: { x: 0, z: 0 },
+      fleeing: false,
+    };
+    pedestrians.push(pedestrian);
+    return pedestrian;
   };
 
   const go = (pedestrian: Pedestrian) => {
@@ -395,12 +407,16 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
     }
   };
 
-  /** Scared: it starts (or keeps) running from the Player, at `away`, turning back if it was walking towards them. */
-  const scare = (pedestrian: Pedestrian, away: Vec3) => {
+  /**
+   * Scared: it starts (or keeps) running from the Player, at `away` (or from a Burning Vehicle there, `fire`), turning
+   * back if it was walking towards them.
+   */
+  const scare = (pedestrian: Pedestrian, away: Vec3, fire = false) => {
     if (pedestrian.down !== undefined) return;
     pedestrian.standing = 0;
     if (pedestrian.fleeing) return;
     pedestrian.fleeing = true;
+    if (fire) pedestrian.fire = { ...away };
     if (between(nodes[pedestrian.to]!.position, away) < between(nodes[pedestrian.from]!.position, away)) {
       [pedestrian.from, pedestrian.to] = [pedestrian.to, pedestrian.from];
     }
@@ -419,9 +435,14 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
     return 0;
   };
 
-  const walk = (pedestrian: Pedestrian, others: Vec3[], away: Vec3) => {
+  const walk = (pedestrian: Pedestrian, others: Vec3[], player: Vec3) => {
     const feet = feetOf(pedestrian);
-    if (pedestrian.fleeing && between(feet, away) >= FLEEING.safe) pedestrian.fleeing = false;
+    // From the Player, or from where the Burning Vehicle it runs from was.
+    const away = pedestrian.fire ?? player;
+    if (pedestrian.fleeing && between(feet, away) >= FLEEING.safe) {
+      pedestrian.fleeing = false;
+      pedestrian.fire = undefined;
+    }
     const pace = pedestrian.fleeing ? FLEEING.speed : WALKING.speed;
     let wanted = { x: 0, z: 0 };
     if (pedestrian.reeling > 0) {
@@ -538,6 +559,31 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
   return {
     ...hits,
 
+    /**
+     * A Driver out of their Burning Vehicle: a Pedestrian from then on, standing on the ground under the first of `doors`
+     * with room for them, facing `facing`, Fleeing the Vehicle where it is (`fire`), first to the corner of the
+     * sidewalks nearest them that is further from it. Whether there was room for them anywhere.
+     */
+    flee(doors: readonly Vec3[], facing: number, fire: Vec3) {
+      if (nodes.length === 0) return false;
+      for (const door of doors) {
+        const ray = new RAPIER.Ray(door, { x: 0, y: -1, z: 0 });
+        const flags = RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS;
+        const hit = world.castRay(ray, DOOR_DROP, true, flags, PAST_LIMBS);
+        if (!hit) continue;
+        const feet = { x: door.x, y: door.y - hit.timeOfImpact, z: door.z };
+        const centre = { x: feet.x, y: feet.y + PEDESTRIAN_SHAPE.feetToCentre + 0.05, z: feet.z };
+        if (world.intersectionWithShape(centre, { x: 0, y: 0, z: 0, w: 1 }, shape, undefined, PAST_LIMBS)) continue;
+        const byNearness = nodes.map((node, index) => ({ index, metres: between(node.position, feet) })).sort((a, b) => a.metres - b.metres);
+        const away = byNearness.find(({ index }) => between(nodes[index]!.position, fire) > between(feet, fire)) ?? byNearness[0]!;
+        // Bound for that corner, and on from it any way but back towards the fire.
+        const pedestrian = add(centre, away.index, away.index, facing);
+        scare(pedestrian, fire, true);
+        return true;
+      }
+      return false;
+    },
+
     /** How many Pedestrians there should be about the Player at the Time of Day `minutes`. */
     wanted(minutes: number) {
       const night = minutes >= PEDESTRIANS.nightFrom || minutes < PEDESTRIANS.nightTo;
@@ -548,7 +594,7 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
      * One step: those too far away go, and those that have lain long enough (or out of the Player's sight); new ones
      * appear out of sight (up to as many as are wanted); Vehicles push aside those they touch, and all walk on.
      */
-    step(onlooker: Onlooker, minutes: number, { heard = [], speeding = [] }: Alarms = {}) {
+    step(onlooker: Onlooker, minutes: number, { heard = [], speeding = [], burning = [] }: Alarms = {}) {
       for (const pedestrian of [...pedestrians]) {
         const feet = feetOf(pedestrian);
         if (between(feet, onlooker.feet) > PEDESTRIANS.gone) go(pedestrian);
@@ -575,6 +621,7 @@ export function createPedestrians(world: RAPIER.World, layout: WorldLayout) {
         if (tileKindAt({ districts: districtsOf(layout) }, vehicle) !== 'sidewalk') continue;
         for (const pedestrian of within(vehicle, FLEEING.vehicle)) scare(pedestrian, away);
       }
+      for (const fire of burning) for (const pedestrian of within(fire, FLEEING.fire)) scare(pedestrian, fire, true);
 
       const wanted = this.wanted(minutes);
       while (pedestrians.length < wanted && appear(onlooker));

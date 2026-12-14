@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { VEHICLE_MODEL_SCALE, type VehicleSnapshot, type VehicleType } from '../game/game';
+import { VEHICLE_MODEL_SCALE, type VehicleCondition, type VehicleSnapshot, type VehicleType } from '../game/game';
 import { lerpAngle } from '../game/angles';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { childNamed } from './assets';
 import type { Headlight } from './headlights';
+import { PALETTE } from './scenery/palette';
 
 /** The four road wheels every model has (some have a spare too, which stays put). */
 const WHEELS = ['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right'] as const;
@@ -27,6 +28,12 @@ const BEACONS = {
 } as const;
 const BEACON_PERIOD = 0.7;
 const BEACON_INTENSITY = 3;
+
+/**
+ * A Vehicle burning chars all over, in `seconds`, to a Wreck's sooty black (`colour`, dull), its tyres burning flat: it
+ * comes to sit `sag` (m) lower. A Wreck's lights and Beacons are out for good.
+ */
+const CHAR = { seconds: 5, colour: new THREE.Color(PALETTE.vehicleFire.charred), roughness: 1, sag: 0.12 };
 
 /** Whether a Beacon lighting in half `half` (0 or 1) of the flashing is lit `seconds` in: twice in its half. */
 function beaconLit(half: 0 | 1, seconds: number) {
@@ -87,6 +94,51 @@ export function createVehicleModel(gltf: GLTF, type: VehicleType) {
     node.material = Array.isArray(node.material) ? node.material.map(own) : own(node.material);
   });
   let lightsOn = false;
+  /** How far it has charred (0–1), and whether it is a Wreck. */
+  let char = 0;
+  let wrecked = false;
+  /** Its meshes' materials as they were before it charred, to put back when it is whole again; its own charring copies. */
+  let unburnt: { mesh: THREE.Mesh; was: THREE.Material | THREE.Material[] }[] | undefined;
+  let charring: { material: THREE.MeshStandardMaterial; colour: THREE.Color; roughness: number; made: boolean }[] = [];
+  /** Its own copies of all its materials, to char (those of its lights and Beacons are its own already). */
+  const startCharring = () => {
+    unburnt = [];
+    const own = new Set<THREE.Material>([...glows.map(({ material }) => material), ...beacons.map(({ material }) => material)]);
+    const copies = new Map<THREE.Material, THREE.Material>();
+    car.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return;
+      unburnt!.push({ mesh: node, was: node.material });
+      const copy = (material: THREE.Material) => {
+        if (!(material instanceof THREE.MeshStandardMaterial)) return material;
+        let made = copies.get(material);
+        if (!made) {
+          const charrable = own.has(material) ? material : material.clone();
+          charring.push({ material: charrable, colour: material.color.clone(), roughness: material.roughness, made: charrable !== material });
+          copies.set(material, charrable);
+          made = charrable;
+        }
+        return made;
+      };
+      node.material = Array.isArray(node.material) ? node.material.map(copy) : copy(node.material);
+    });
+  };
+  const charTo = (amount: number) => {
+    if (amount === char) return;
+    char = amount;
+    for (const { material, colour, roughness } of charring) {
+      material.color.copy(colour).lerp(CHAR.colour, char);
+      material.roughness = roughness + (CHAR.roughness - roughness) * char;
+    }
+    body.position.y = type.modelOrigin.y - CHAR.sag * char;
+  };
+  /** Whole again (a Vehicle Respawned): its own materials back, as they were. */
+  const unchar = () => {
+    charTo(0);
+    for (const { mesh, was } of unburnt ?? []) mesh.material = was;
+    for (const { material, made } of charring) if (made) material.dispose();
+    unburnt = undefined;
+    charring = [];
+  };
 
   // A Tank's turret turns on its own: taken out of the body, which is scaled more along than across (turned in it, the
   // turret would stretch as it turned), its meshes scaled to metres themselves, about its ring's middle.
@@ -132,11 +184,31 @@ export function createVehicleModel(gltf: GLTF, type: VehicleType) {
       into.up.set(0, 1, 0).applyQuaternion(car.quaternion);
       return true;
     },
-    /** Turns its lights on or off (a model without them stays as it is). */
+    /** Turns its lights on or off (a model without them stays as it is; a Wreck's are out). */
     setLights(on: boolean) {
-      if (on === lightsOn) return;
-      lightsOn = on;
-      for (const { material, intensity } of glows) material.emissiveIntensity = on ? intensity : 0;
+      const lit = on && !wrecked;
+      if (lit === lightsOn) return;
+      lightsOn = lit;
+      for (const { material, intensity } of glows) material.emissiveIntensity = lit ? intensity : 0;
+    },
+    /**
+     * As the Vehicle is, `seconds` on: burning, it chars; a Wreck, it is charred black, its lights and Beacons out;
+     * whole (Respawned), it is as it was made.
+     */
+    setCondition(condition: VehicleCondition, seconds: number) {
+      if (condition === 'whole') {
+        if (unburnt) unchar();
+        wrecked = false;
+        return;
+      }
+      if (condition !== 'burning' && condition !== 'wreck') return;
+      if (!unburnt) startCharring();
+      charTo(condition === 'wreck' ? 1 : Math.min(1, char + seconds / CHAR.seconds));
+      if (condition === 'wreck' && !wrecked) {
+        wrecked = true;
+        this.setLights(false);
+        this.setBeacons(false, 0);
+      }
     },
     /** Turns its turret (a model with none has nothing to turn) `angle` from its nose (rad; positive turns left). */
     setTurret(angle: number) {
@@ -144,7 +216,7 @@ export function createVehicleModel(gltf: GLTF, type: VehicleType) {
     },
     /** Its Beacons (a model with none has nothing to flash): on, flashing, `seconds` into the game's run; or off. */
     setBeacons(on: boolean, seconds: number) {
-      for (const { material, half } of beacons) material.emissiveIntensity = on && beaconLit(half, seconds) ? BEACON_INTENSITY : 0;
+      for (const { material, half } of beacons) material.emissiveIntensity = on && !wrecked && beaconLit(half, seconds) ? BEACON_INTENSITY : 0;
     },
     update(previous: Moving, current: Moving, alpha: number) {
       car.position.lerpVectors(fromPosition.copy(previous.position), toPosition.copy(current.position), alpha);

@@ -3,6 +3,7 @@ import { PAST_LIMBS, VEHICLE_GROUPS } from './collisionGroups';
 import { rotate, type Quat, type Vec3 } from './geometry';
 import { STEP_SECONDS } from './model';
 import { clamp } from './numbers';
+import { createVehicleHealth, type VehicleHealth } from './vehicleHealth';
 import { SPEED_SCALE, SUSPENSION_STIFFNESS, type VehicleType } from './vehicleTypes';
 
 /** Forces and impulses below are for a Vehicle of this mass (kg); heavier ones get proportionally more. */
@@ -85,6 +86,8 @@ export interface VehicleBody {
   wheelSpin(): number;
   /** On its side or roof. */
   flipped(): boolean;
+  /** Its Health (see GLOSSARY.md): worn down, it is Smoking, then Burning, and blows up. */
+  readonly health: VehicleHealth;
   /** Puts the Vehicle back on the ground at `at`, upright, facing `heading`, at rest. */
   park(at: Vec3, heading: number): void;
   /** Takes the Vehicle out of the world for good. */
@@ -93,6 +96,10 @@ export interface VehicleBody {
 
 /** How far the front wheels turn at full steer (rad) at `speed` (m/s): sharp at walking pace, gentle at full speed. */
 export const steerLock = (speed: number) => STEER_SLOW + (STEER_FAST - STEER_SLOW) * clamp(Math.abs(speed) / STEER_FAST_SPEED, 0, 1);
+
+/** The Vehicle whose chassis `collider` is, if it is one's: what a bullet or a Blast reaching it wears down. */
+export const vehicleOf = (collider: RAPIER.Collider): VehicleBody | undefined =>
+  (collider.parent()?.userData as { vehicle?: VehicleBody } | undefined)?.vehicle;
 
 /** The rotation of a Vehicle facing `heading` (0 faces -Z, positive turns left). */
 const facing = (heading: number): Quat => ({ x: 0, y: Math.sin(heading / 2), z: 0, w: Math.cos(heading / 2) });
@@ -196,7 +203,7 @@ export function createVehicleBody(world: RAPIER.World, type: VehicleType, at: Ve
     for (const i of front) controller.setWheelSteering(i, steering);
   };
 
-  return {
+  const body: VehicleBody = {
     type,
     step(controls) {
       // Left at rest, a Vehicle falls asleep: its wheels need no updating until a driver, or a crash, wakes it.
@@ -248,9 +255,12 @@ export function createVehicleBody(world: RAPIER.World, type: VehicleType, at: Ve
       chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
       steering = 0;
     },
+    health: createVehicleHealth(type.health),
     remove() {
       world.removeVehicleController(controller);
       world.removeRigidBody(chassis);
     },
   };
+  chassis.userData = { vehicle: body };
+  return body;
 }

@@ -3,21 +3,27 @@ import { distance, type Vec3 } from './geometry';
 import type { Hittables } from './hits';
 import type { GameEvent } from './model';
 import { clamp } from './numbers';
+import { vehicleOf } from './vehicle';
 
 /**
- * A Blast (m, m/s): what a Tank's shell does where it bursts. Within `radius` of it the Player takes Damage, `damage` at
- * its middle and less and less further off, none at its edge (Armor taking it first); everyone on foot there is knocked
- * down, thrown away from it (at `throw` m/s from its middle, `throwEdge` from its edge), which is no Crime, the Player
- * not having done it; every Vehicle there is shoved away from it (by up to `push` m/s, `lift` of that upwards); the
- * Breakable Props there break and the Target Dummies fall.
+ * A Blast (m, m/s): what a Tank's shell does where it bursts, or a Vehicle blowing up. Within `radius` of it the Player
+ * takes Damage, `damage` at its middle and less and less further off, none at its edge (Armor taking it first);
+ * everyone on foot there is knocked down, thrown away from it (at `throw` m/s from its middle, `throwEdge` from its
+ * edge); every Vehicle there is shoved away from it (by up to `push` m/s, `lift` of that upwards) and worn down: one
+ * within `burning` of it (its bodywork) is Burning at once, one further off loses up to `wear` of Health, less and less
+ * further off, none at its edge; the Breakable Props there break and the Target Dummies fall.
  */
-export const BLAST = { radius: 7, damage: 80, throw: 12, throwEdge: 4, push: 8, lift: 0.5 };
+export const BLAST = { radius: 7, damage: 80, throw: 12, throwEdge: 4, push: 8, lift: 0.5, burning: 4, wear: 50 };
 
 /** How tall the Player is (m), from their feet (or their seat): a Blast hurts them by how near it is to any of that. */
 const PLAYER_HEIGHT = 1.75;
 
 /** The Damage a Blast `metres` from the Player takes from them. */
 export const blastDamage = (metres: number) => BLAST.damage * clamp(1 - metres / BLAST.radius, 0, 1);
+
+/** The Health a Blast `metres` from a Vehicle's bodywork wears off it: all it has, within BLAST.burning. */
+export const blastWear = (metres: number) =>
+  metres <= BLAST.burning ? Infinity : BLAST.wear * clamp((BLAST.radius - metres) / (BLAST.radius - BLAST.burning), 0, 1);
 
 /** How near (m) `point` is to the upright line `height` tall from `feet`. */
 function nearUpright(point: Vec3, feet: Vec3, height: number) {
@@ -32,12 +38,16 @@ export interface BlastVictim {
 
 /**
  * Blasts in `world`: what `struck` (the Targets, the Pedestrians, the Police Officers; struck so by no one, no Crime)
- * and the Vehicles there suffer from one. For the Tank's shells, and anything else that bursts.
+ * and the Vehicles there suffer from one; what `struckByPlayer` does, the Player's doing (a Vehicle they set Burning
+ * blowing up). For the Tank's shells, the Fighter's missile, and the Vehicles that blow up.
  */
-export function createBlasts(world: RAPIER.World, struck: Hittables) {
+export function createBlasts(world: RAPIER.World, struck: Hittables, struckByPlayer: Hittables = struck) {
   return {
-    /** A Blast at `at`: it hurts the Player (`player`), knocks down, breaks and shoves what is near it. */
-    burst(at: Vec3, player: BlastVictim, tick: number, emit: (event: GameEvent) => void) {
+    /**
+     * A Blast at `at`: it hurts the Player (`player`), knocks down, breaks, shoves and wears down what is near it; the
+     * Player's doing if `byPlayer`.
+     */
+    burst(at: Vec3, player: BlastVictim, tick: number, emit: (event: GameEvent) => void, byPlayer = false) {
       emit({ type: 'blast', tick, at: { ...at }, radius: BLAST.radius });
       player.hurt(blastDamage(nearUpright(at, player.feet, PLAYER_HEIGHT)));
 
@@ -49,6 +59,7 @@ export function createBlasts(world: RAPIER.World, struck: Hittables) {
       });
 
       const pushed = new Set<number>();
+      const hittable = byPlayer ? struckByPlayer : struck;
       for (const collider of within) {
         const centre = collider.translation();
         const near = 1 - Math.min(BLAST.radius, distance(at, centre)) / BLAST.radius;
@@ -57,16 +68,18 @@ export function createBlasts(world: RAPIER.World, struck: Hittables) {
         const dz = centre.z - at.z;
         const across = Math.hypot(dx, dz);
         const away = across > 1e-3 ? { x: dx / across, z: dz / across } : { x: 0, z: 0 };
-        const hit = struck.at(collider);
+        const hit = hittable.at(collider);
         if (hit) {
           const speed = BLAST.throwEdge + (BLAST.throw - BLAST.throwEdge) * near;
           const push = { x: away.x * speed, y: 0, z: away.z * speed };
-          struck.damage(hit, { damage: Infinity, push, byVehicle: true, from: at }, tick, emit);
+          hittable.damage(hit, { damage: Infinity, push, byVehicle: true, from: at }, tick, emit);
           continue;
         }
         const body = collider.parent();
         if (!body?.isDynamic() || pushed.has(body.handle)) continue;
         pushed.add(body.handle);
+        const vehicle = vehicleOf(collider);
+        vehicle?.health.wear(blastWear(vehicle.distanceTo(at)), byPlayer);
         const shove = BLAST.push * near * body.mass();
         body.applyImpulse({ x: away.x * shove, y: shove * BLAST.lift, z: away.z * shove }, true);
       }

@@ -19,6 +19,7 @@ import {
 import { type CityLayout, type SolidKind, type WorldLayout } from '../game/district';
 import { lerpAngle } from '../game/angles';
 import { ON_FOOT_FRAMING, ThirdPersonCamera, type Framing } from './camera';
+import { createVehicleFires } from './vehicleFire';
 import { createVehicleModel } from './vehicleModel';
 import { setHeadlights, type Headlight } from './headlights';
 import { createPlayerModel } from './playerModel';
@@ -271,7 +272,8 @@ export function createRenderer(
   const shots = createShotEffects();
   const blasts = createBlastEffects(assets.armyGear);
   const airStrike = createAirStrikeEffects(assets.fighter, (at) => blasts.trail(at));
-  scene.add(dummies.object, props.object, effects.object, shots.object, blasts.object, airStrike.object);
+  const fires = createVehicleFires();
+  scene.add(dummies.object, props.object, effects.object, shots.object, blasts.object, airStrike.object, fires.object);
   /** How hard the camera shakes now (m), from a Blast or the Tank's gun near the Player; it dies away. */
   let shaking = 0;
   const shake = new THREE.Vector3();
@@ -401,9 +403,12 @@ export function createRenderer(
       // After dark, a Vehicle's lights are on while someone is at its wheel (a Driver in Traffic always is).
       const dark = dayAndNight.vehicleLightsOn();
       vehicles.forEach((vehicle, index) => {
-        vehicle.update(previous.vehicles[index]!, current.vehicles[index]!, alpha);
-        vehicle.setLights(dark && current.vehicles[index]!.occupied);
-        vehicle.setBeacons(current.vehicles[index]!.beacons, now / 1000);
+        const parked = current.vehicles[index]!;
+        vehicle.update(previous.vehicles[index]!, parked, alpha);
+        vehicle.setCondition(parked.condition, seconds);
+        vehicle.setLights(dark && parked.occupied);
+        vehicle.setBeacons(parked.beacons, now / 1000);
+        fires.show(vehicle.object, VEHICLE_TYPES[parked.kind], parked.condition);
       });
       // The police cars hunting the Player flash their Beacons, as a parked one with its Beacons on does.
       const byDriver: { key: string; car: PoliceCarSnapshot | TrafficSnapshot; beacons: boolean }[] = [
@@ -423,8 +428,10 @@ export function createRenderer(
         }
         const before = drivenBefore.get(key) ?? car;
         model.update(before, car, alpha);
+        model.setCondition(car.condition, seconds);
         model.setLights(dark);
         model.setBeacons(beacons, now / 1000);
+        fires.show(model.object, VEHICLE_TYPES[car.kind], car.condition);
         // A Tank's turret turns to the Player.
         if ('turret' in car && car.turret !== undefined) model.setTurret(lerpAngle(('turret' in before && before.turret) || car.turret, car.turret, alpha));
       }
@@ -433,6 +440,7 @@ export function createRenderer(
         scene.remove(model.object);
         traffic.delete(key);
       }
+      fires.update(seconds, thirdPerson.camera.position);
       // The headlights that are on light the City round them.
       let lit = 0;
       for (const model of [...vehicles, ...traffic.values()]) {

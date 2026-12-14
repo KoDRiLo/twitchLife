@@ -30,6 +30,8 @@ export interface DebugHandle {
   setWantedLevel(stars: number): void;
   /** Sets off a Blast at (x, y, z), as a Tank's shell bursting there would. */
   blastAt(x: number, y: number, z: number): void;
+  /** Wears the Vehicle nearest (x, y, z) (within 10 m) down by `amount` of its Health, as the Player would; which kind it was. */
+  wearVehicle(x: number, y: number, z: number, amount: number): string | undefined;
 }
 
 declare global {
@@ -84,6 +86,7 @@ export function installDebugHandle(game: Game): DebugBridge {
     trafficAppearing: (on) => game.setTrafficAppearing(on),
     setWantedLevel: (stars) => game.setWantedLevel(stars),
     blastAt: (x, y, z) => game.blastAt({ x, y, z }),
+    wearVehicle: (x, y, z, amount) => game.wearVehicle({ x, y, z }, amount),
   };
 
   return {

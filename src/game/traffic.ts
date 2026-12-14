@@ -3,7 +3,7 @@ import { angleBetween } from './angles';
 import { PAST_LIMBS } from './collisionGroups';
 import type { GroundPoint, WorldLayout } from './district';
 import type { Quat, Vec3 } from './geometry';
-import { STEP_SECONDS, type GameEvent } from './model';
+import { STEP_SECONDS, type GameEvent, type VehicleCondition } from './model';
 import { clamp } from './numbers';
 import { outOfSight, PEDESTRIANS, type Onlooker } from './pedestrians';
 import { seededRandom } from './random';
@@ -15,7 +15,8 @@ import { VEHICLE_TYPES, type VehicleKind } from './vehicleTypes';
  * How much Traffic there is about the Player (m, s): so many by day, so many at night (the Pedestrians' night); none
  * appear nearer the Player than `nearest`, nor further than `radius`, nor near another Vehicle (`apart`) or someone
  * (`clear`); further than `gone`, they go. A Driver kept waiting `horn` seconds sounds the Horn; one stuck `stuck`
- * seconds, knocked `offRoad` metres off its lane, or flipped, is gone once the Player cannot see it.
+ * seconds or knocked `offRoad` metres off its lane is gone once the Player cannot see it, as is a Wreck. One Burning
+ * (a flipped one is, before long) drives no more: its Driver has jumped out.
  */
 export const TRAFFIC = {
   day: 8,
@@ -92,6 +93,9 @@ export interface TrafficSnapshot {
   keptWaiting: boolean;
   /** Its Horn is sounding: a blast of it, while its Driver is kept waiting. */
   horn: boolean;
+  condition: VehicleCondition;
+  /** Its Health left, 0–1 of what it can take (unseen in play). */
+  health: number;
 }
 
 interface Car {
@@ -371,8 +375,9 @@ export function createTraffic(world: RAPIER.World, layout: WorldLayout, options:
     bodies: () => cars.map(({ body }) => body),
 
     /**
-     * One step, before the world's: those far off, and those stuck, knocked off the road or flipped that the Player
-     * cannot see, go; new ones appear out of sight (up to as many as are wanted); every Driver drives on.
+     * One step, before the world's: those far off, and those stuck, knocked off the road or blown up that the Player
+     * cannot see, go (not those Burning, which blow up first); new ones appear out of sight (up to as many as are
+     * wanted); every Driver drives on, but those out of a Burning Vehicle, or one on its side or roof.
      */
     step(onlooker: Onlooker, minutes: number, around: Surroundings, tick: number, emit: (event: GameEvent) => void) {
       for (const car of [...cars]) {
@@ -385,7 +390,8 @@ export function createTraffic(world: RAPIER.World, layout: WorldLayout, options:
         // Knocked off its lane, or off a Bridge into the water.
         if (off > TRAFFIC.offRoad || position.y < layout.waterLevel) car.lost = true;
         car.still = Math.abs(car.body.speed()) < STILL ? car.still + STEP_SECONDS : 0;
-        const done = car.lost || car.body.flipped() || car.still >= TRAFFIC.stuck;
+        const condition = car.body.health.condition();
+        const done = condition === 'wreck' || (condition !== 'burning' && (car.lost || car.still >= TRAFFIC.stuck));
         if (done && unseen({ ...position, y: position.y - car.body.type.rideHeight }, onlooker, car.body.chassis)) go(car);
       }
       if (appearing) {
@@ -393,8 +399,9 @@ export function createTraffic(world: RAPIER.World, layout: WorldLayout, options:
         while (cars.length < wanted && appear(onlooker, around));
       }
       for (const car of cars) {
-        if (car.lost || car.body.flipped()) {
+        if (car.lost || car.body.flipped() || car.body.health.gone()) {
           car.claimed = undefined;
+          car.waiting = 0;
           car.body.step(undefined);
           continue;
         }
@@ -416,6 +423,8 @@ export function createTraffic(world: RAPIER.World, layout: WorldLayout, options:
         flipped: car.body.flipped(),
         keptWaiting: car.waiting >= TRAFFIC.horn,
         horn: car.waiting >= TRAFFIC.horn && (car.waiting - TRAFFIC.horn) % HONKING.every < HONKING.blast,
+        condition: car.body.health.condition(),
+        health: car.body.health.left(),
       }));
     },
 

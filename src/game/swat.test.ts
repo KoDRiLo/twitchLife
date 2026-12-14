@@ -201,6 +201,38 @@ describe('SWAT', () => {
     expect(after).toBeLessThan(SWAT_VAN.again + 3);
   });
 
+  it('a SWAT van set Burning lets out its four at once, who hunt on, on foot; the next comes 30 s after it blew up, none sooner', () => {
+    const up = inMidtown();
+    // On its way, 40 m off.
+    up.run(4, up.quarry, up.onlooker, 90, () => up.vans().some(({ position }) => ground(position, up.quarry.position) < 40));
+    const [first] = up.vans();
+    expect(first).toBeDefined();
+    expect(first!.speed).toBeGreaterThan(3);
+    expect(up.swat()).toHaveLength(0);
+    const body = up.police.bodies().find((one) => one.type.kind === 'swat-van')!;
+    body.health.wear(Infinity, true);
+    // Its Health takes its course, as the game has it, while the van is there.
+    const burn = () => void (up.police.bodies().includes(body) && body.health.step({ flipped: body.flipped(), sunk: false }));
+    up.run(4, up.quarry, up.onlooker, 1, burn);
+    expect(up.vans().find(({ id }) => id === first!.id)).toMatchObject({ condition: 'burning', beacons: false });
+    expect(up.swat()).toHaveLength(SWAT.perVan);
+    let blownUpAt: number | undefined;
+    let next: number | undefined;
+    up.run(4, up.quarry, up.onlooker, SWAT_VAN.again + 20, () => {
+      burn();
+      if (blownUpAt === undefined && body.health.condition() === 'wreck') blownUpAt = up.now();
+      if (up.vans().some(({ id }) => id !== first!.id)) next = up.now();
+      return next !== undefined;
+    });
+    expect(blownUpAt).toBeDefined();
+    expect(next).toBeDefined();
+    const after = (next! - blownUpAt!) * STEP_SECONDS;
+    expect(after).toBeGreaterThanOrEqual(SWAT_VAN.again - 1);
+    expect(after).toBeLessThan(SWAT_VAN.again + 3);
+    // The four still up, none of them having got back into a van.
+    expect(up.swat().filter(({ state }) => state !== 'down').length).toBeGreaterThan(0);
+  });
+
   it('a SWAT van left far behind goes once out of sight, and the next comes 30 s after', () => {
     const up = inMidtown();
     up.run(4, up.quarry, up.onlooker, 20, () => up.vans().length > 0);

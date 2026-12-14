@@ -92,12 +92,12 @@ export function createShotEffects() {
     handle(events: GameEvent[], muzzle: THREE.Vector3) {
       for (const event of events) {
         if (event.type === 'shot') {
-          // Targets, Pedestrians and Police Officers take their hits as sparks (see the general effects); walls and ground keep a hole.
-          const struck = event.target !== undefined || event.pedestrian !== undefined || event.officer !== undefined;
+          // Targets, Pedestrians, Police Officers and Vehicles take their hits as sparks (see the general effects); walls and ground keep a hole.
+          const struck = event.target !== undefined || event.pedestrian !== undefined || event.officer !== undefined || event.vehicle === true;
           fire(muzzle, event.from, event.direction, event.impact, !struck, !event.pellet);
         }
-        // A Police Officer's shot that strikes the Player leaves no hole; one that misses may.
-        if (event.type === 'officer-shot') fire(toVector(event.from), event.from, event.direction, event.impact, !event.hit);
+        // A Police Officer's shot that strikes the Player, or a Vehicle, leaves no hole; one that misses may.
+        if (event.type === 'officer-shot') fire(toVector(event.from), event.from, event.direction, event.impact, !event.hit && !event.vehicle);
       }
     },
 

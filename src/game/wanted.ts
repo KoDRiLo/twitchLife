@@ -9,19 +9,27 @@ export const WANTED = { stars: [1, 16, 32, 64, 128, 256], fallAwaySeconds: 25 } 
 /** The highest Wanted Level: nothing takes a star off it, and nothing falls away from it. */
 export const TOP_WANTED_LEVEL = WANTED.stars.length;
 
-/** Who a Crime harms: a Pedestrian, or one of those who hunt the Player (a Police Officer, SWAT or a Soldier). */
+/** Who a Crime harms: a Pedestrian, or those who hunt the Player (a Police Officer, SWAT or a Soldier, or their Vehicle). */
 export type CrimeVictim = 'pedestrian' | 'hunter';
-/** How badly: a hit they stand, or one that knocks them down. */
-export type Harm = 'hit' | 'knocked-down';
+/** How badly: a hit they stand, or one that knocks them down; or blowing up their Vehicle (a hunter's only). */
+export type Harm = 'hit' | 'knocked-down' | 'blown-up';
 
-/** The Crime points each Crime adds: knocking someone down counts in place of the hit that does it. */
-export const CRIME_POINTS: Record<CrimeVictim, Record<Harm, number>> = {
+/**
+ * The Crime points each Crime adds: knocking someone down counts in place of the hit that does it; blowing up a police
+ * car, the SWAT's van or the army's truck, as knocking down two of them.
+ */
+export const CRIME_POINTS: { pedestrian: Record<Exclude<Harm, 'blown-up'>, number>; hunter: Record<Harm, number> } = {
   pedestrian: { hit: 1, 'knocked-down': 3 },
-  hunter: { hit: 5, 'knocked-down': 10 },
+  hunter: { hit: 5, 'knocked-down': 10, 'blown-up': 20 },
 };
 
 /** Why the Wanted Level changed. */
 export type WantedLevelCause = 'crime' | 'fell-away' | 'star-pickup' | 'death' | 'busted';
+
+/** A Crime, as told to the Wanted Level: who it harms, how badly, when; and where to tell of a change of level. */
+type Crime =
+  | [victim: 'pedestrian', harm: Exclude<Harm, 'blown-up'>, tick: number, emit: (event: GameEvent) => void]
+  | [victim: 'hunter', harm: Harm, tick: number, emit: (event: GameEvent) => void];
 
 /** The Wanted Level `points` Crime points make: 0 to TOP_WANTED_LEVEL stars. */
 export const wantedLevelOf = (points: number) => WANTED.stars.filter((from) => points >= from).length;
@@ -51,9 +59,10 @@ export function createWanted() {
     level,
     points: () => points,
     /** A Crime: its points, up to the top star's, past which nothing more counts. */
-    crime(victim: CrimeVictim, harm: Harm, tick: number, emit: (event: GameEvent) => void) {
+    crime(...[victim, harm, tick, emit]: Crime) {
       if (level() === TOP_WANTED_LEVEL) return;
-      become(Math.min(points + CRIME_POINTS[victim][harm], pointsFor(TOP_WANTED_LEVEL)), 'crime', tick, emit);
+      const added = victim === 'hunter' ? CRIME_POINTS.hunter[harm] : CRIME_POINTS.pedestrian[harm];
+      become(Math.min(points + added, pointsFor(TOP_WANTED_LEVEL)), 'crime', tick, emit);
     },
     /** A Star Pickup: takes one star off, down to the fewest points of the one below; whether it took one (never at none, nor at the top). */
     starOff(tick: number, emit: (event: GameEvent) => void) {

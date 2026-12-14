@@ -3,7 +3,7 @@ import { angleBetween } from './angles';
 import { PAST_LIMBS } from './collisionGroups';
 import type { GroundPoint, WorldLayout } from './district';
 import type { Quat, Vec3 } from './geometry';
-import { STEP_SECONDS } from './model';
+import { STEP_SECONDS, type VehicleCondition } from './model';
 import { clamp } from './numbers';
 import { outOfSight, type Onlooker } from './pedestrians';
 import { seededRandom } from './random';
@@ -25,8 +25,9 @@ import { VEHICLE_TYPES, type VehicleKind } from './vehicleTypes';
  *
  * They drive flat out at `speed`, slowing to `turnSpeed` for a turn and braking at most `braking`; but for the Vehicle
  * they ram, they stop `stopShort` from the Player. Standing still `stuck` seconds while meaning to go, they back up for
- * `backUp` (`backUpToRam`, up against the Vehicle they ram); stuck or on their roof `lost` seconds, out of sight, they
- * go. Leaving, they drive off at `leavingSpeed`.
+ * `backUp` (`backUpToRam`, up against the Vehicle they ram); stuck (or sunk) `lost` seconds, out of sight, they go.
+ * Leaving, they drive off at `leavingSpeed`. One Burning hunts no more: its crew jump out, and another comes in its
+ * place; blown up, its Wreck goes once out of sight.
  */
 export const POLICE = {
   cars: [0, 1, 2, 3, 4, 4, 4],
@@ -58,14 +59,15 @@ export const RAMMING_FROM = 2;
  * The SWAT van (m, s): from `from` stars `vans` of them hunt the Player along with the police cars, as they do (but for
  * ramming: it comes up to the Player and stops `stopShort` from them, for its SWAT to get out). Once all its SWAT are
  * knocked down it drives off for good, and the next comes no sooner than `again` after; so too after one went, left far
- * behind. It is armoured: nothing the Player does breaks it.
+ * behind, or blown up. It wears down and blows up as any Vehicle does.
  */
 export const SWAT_VAN = { from: 4, vans: 1, stopShort: 12, again: 30 };
 
 /**
  * The army's truck (m, s): from `from` stars `trucks` of them hunt the Player along with the police, as a SWAT van does,
  * stopping `stopShort` from them for its Soldiers to get out; once all are knocked down it drives off for good, and the
- * next comes no sooner than `again` after (so too after one went, left far behind). Nothing the Player does breaks it.
+ * next comes no sooner than `again` after (so too after one went, left far behind, or blew up). It wears down and blows
+ * up as any Vehicle does.
  */
 export const ARMY_TRUCK = { from: 5, trucks: 1, stopShort: 12, again: 30 };
 
@@ -166,6 +168,9 @@ export interface PoliceCarSnapshot {
   flipped: boolean;
   /** Its Beacons are on, its Siren sounding: while it hunts the Player (the army's have none). */
   beacons: boolean;
+  condition: VehicleCondition;
+  /** Its Health left, 0–1 of what it can take (unseen in play; the Tank's always 1). */
+  health: number;
   /** A Tank's: which way its turret faces, from its nose (rad; positive turns left). */
   turret?: number;
 }
@@ -210,10 +215,12 @@ interface PoliceCar {
   /** Where it was at the last check (every CHECK_EVERY seconds), how long since, and how long it has got nowhere. */
   check: { at: Vec3; since: number };
   stuckFor: number;
-  /** How long it has been stuck or on its roof. */
+  /** How long it has been stuck, or in the water. */
   lostFor: number;
   /** No longer hunting: its Beacons off, it drives off and goes once out of sight. */
   leaving: boolean;
+  /** Burning (or blown up): it hunts the Player no more, nor drives; its Wreck goes once out of sight. */
+  burnt: boolean;
 }
 
 const ground = (a: GroundPoint, b: GroundPoint) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -556,6 +563,7 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
       stuckFor: 0,
       lostFor: 0,
       leaving: false,
+      burnt: false,
     });
     return cars.at(-1)!.id;
   };
@@ -563,8 +571,9 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
   const go = (car: PoliceCar) => {
     car.body.remove();
     cars.splice(cars.indexOf(car), 1);
-    // A SWAT van, an army truck or a Tank gone, left behind (one emptied waits from when it was): the next a while after.
-    if (PURSUIT[car.kind].again > 0 && !car.spent) comeIn.set(car.kind, PURSUIT[car.kind].again);
+    // A SWAT van, an army truck or a Tank gone, left behind (one emptied waits from when it was, one set Burning from its
+    // Blast): the next a while after.
+    if (PURSUIT[car.kind].again > 0 && !car.spent && !car.burnt) comeIn.set(car.kind, PURSUIT[car.kind].again);
   };
 
   const unseen = (car: PoliceCar, onlooker: Onlooker) => {
@@ -674,20 +683,22 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
      * `points` (the Player's feet, or round the bodywork of the Vehicle they drive).
      */
     standingBy: (points: readonly Vec3[], within: number, still: number) =>
-      cars.some((car) => !car.leaving && Math.abs(car.body.speed()) < still && points.some((point) => car.body.distanceTo(point) <= within)),
+      cars.some(
+        (car) => !car.leaving && !car.burnt && Math.abs(car.body.speed()) < still && points.some((point) => car.body.distanceTo(point) <= within),
+      ),
 
     /** Puts a police car on lane `laneId` (for checks). */
     place,
 
     /**
      * The police cars, for their Police Officers (a SWAT van's are SWAT, an army truck's Soldiers): each one's id, its
-     * body, and whether it leaves. No one gets out of a Tank.
+     * body, whether it leaves, and whether it is Burning (or blown up). No one gets out of a Tank.
      */
     cars: (): PatrolCar[] =>
       cars.flatMap((car) => {
         if (car.kind === 'tank') return [];
         const { crew } = PURSUIT[car.kind];
-        return [{ id: car.id, body: car.body, leaving: car.leaving, ...(crew && { crew }) }];
+        return [{ id: car.id, body: car.body, leaving: car.leaving, ...(car.burnt && { burning: true }), ...(crew && { crew }) }];
       }),
 
     /** The Tanks hunting the Player (or leaving), for their guns. */
@@ -696,8 +707,9 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
     /**
      * One step, before the world's: as many police cars (and SWAT vans, army trucks, Tanks) hunt the Player as `level`
      * calls for (new ones appearing out of sight, those too many leaving); a SWAT van (or army truck) whose crew are all
-     * `spent` (knocked down) leaves for good; those far off, stuck or on their roof out of sight go; every one drives on,
-     * but those `waiting` for their crew to get back in, which stand where they are.
+     * `spent` (knocked down) leaves for good; one Burning hunts no more, and another comes in its place (a SWAT van or an
+     * army truck no sooner than it may); those far off or stuck, and the Wrecks, go out of sight; every one drives on,
+     * but those `waiting` for their crew to get back in, which stand where they are, and those Burning.
      */
     step(
       level: number,
@@ -709,6 +721,12 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
     ) {
       for (const [kind, left] of comeIn) comeIn.set(kind, Math.max(0, left - STEP_SECONDS));
       for (const car of cars) {
+        if (!car.body.health.gone()) continue;
+        car.burnt = true;
+        // A SWAT van or an army truck Burning holds the next back: it comes no sooner than `again` after the Blast.
+        if (PURSUIT[car.kind].again > 0 && car.body.health.condition() === 'burning') comeIn.set(car.kind, PURSUIT[car.kind].again);
+      }
+      for (const car of cars) {
         if (!PURSUIT[car.kind].crew || car.spent || !spent(car.id)) continue;
         car.spent = true;
         car.leaving = true;
@@ -717,6 +735,12 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
       }
       for (const car of [...cars]) {
         const position = car.body.position();
+        // Burning, it stays; blown up (its Wreck), or sunk with its fire out, it goes once out of sight.
+        if (car.burnt) {
+          const done = car.body.health.condition() === 'wreck' || position.y < layout.waterLevel;
+          if (done && unseen(car, onlooker)) go(car);
+          continue;
+        }
         // Waiting for its officers, it is neither stuck nor going anywhere.
         if (waiting(car.id)) {
           car.check = { at: position, since: 0 };
@@ -731,8 +755,8 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
           car.stuckFor = car.meaning && moved < CHECK_MOVED ? car.stuckFor + car.check.since : 0;
           car.check = { at: position, since: 0 };
         }
-        const flipped = car.body.flipped() || position.y < layout.waterLevel;
-        car.lostFor = flipped ? car.lostFor + STEP_SECONDS : car.stuckFor;
+        const sunk = position.y < layout.waterLevel;
+        car.lostFor = sunk ? car.lostFor + STEP_SECONDS : car.stuckFor;
         const far = ground(position, onlooker.feet) > POLICE.gone;
         if ((car.leaving || far || car.lostFor >= POLICE.lost) && unseen(car, onlooker)) go(car);
       }
@@ -740,7 +764,7 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
       // and then new ones come (a SWAT van, an army truck, a Tank once it may).
       const away = (car: PoliceCar) => ground(car.body.position(), onlooker.feet);
       const muster = (kind: PursuitKind, wanted: number) => {
-        const ofKind = cars.filter((car) => car.kind === kind && !car.spent);
+        const ofKind = cars.filter((car) => car.kind === kind && !car.spent && !car.burnt);
         const hunting = ofKind.filter((car) => !car.leaving).sort((a, b) => away(a) - away(b));
         const leaving = ofKind.filter((car) => car.leaving).sort((a, b) => away(a) - away(b));
         for (const car of [...hunting.slice(wanted), ...leaving.slice(0, Math.max(0, wanted - hunting.length))]) {
@@ -758,7 +782,8 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
       const target = quarry.vehicle?.position() ?? quarry.position;
       seen = false;
       for (const car of cars) {
-        if (car.body.flipped()) {
+        if (car.burnt || car.body.flipped()) {
+          car.sees = false;
           car.body.step(undefined);
           continue;
         }
@@ -792,7 +817,9 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
         steering: car.body.steering,
         wheelSpin: car.body.wheelSpin(),
         flipped: car.body.flipped(),
-        beacons: !car.leaving && car.body.type.beacons,
+        beacons: !car.leaving && !car.burnt && car.body.type.beacons,
+        condition: car.body.health.condition(),
+        health: car.body.health.left(),
       }));
     },
   };

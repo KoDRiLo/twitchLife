@@ -159,21 +159,28 @@ describe('Damage at the wheel', () => {
     expect(damages(game.drainEvents())).toEqual([]);
   });
 
-  it('Death at the wheel: the Vehicle stays where it crashed, the Player Respawns away from it', async () => {
+  it('Death at the wheel: crashed till it burns, the Vehicle blows up with the Player in it; its Wreck stays where it was, the Player Respawns away from it', async () => {
     const game = await atTheWheel({ solids: [wallAhead(120)] });
-    // Crash, back up a long way, crash again, until the crashes have taken all their Health.
-    for (let crash = 0; crash < 20; crash++) {
+    // Crash, back up a long way, crash again, until the crashes have worn the Vehicle down to nothing (they have hurt
+    // the Player less: they live on); then stay in it, Burning.
+    for (let crash = 0; crash < 10 && game.snapshot().vehicles[0]!.condition !== 'burning'; crash++) {
       driveNorth(game, 8);
-      if (game.snapshot().player.dead) break;
+      if (game.snapshot().vehicles[0]!.condition === 'burning') break;
       hold(game, { ...driving, move: { x: 0, z: -1 } }, 12);
     }
-    expect(game.snapshot().player.dead).toBe(true);
+    expect(game.snapshot().player.dead).toBe(false);
+    let events: GameEvent[] = [];
+    for (let t = 0; t < 6 && !game.snapshot().player.dead; t += STEP_SECONDS) {
+      game.step(NO_INPUT);
+      events = [...events, ...game.drainEvents()];
+    }
+    expect(events.filter(({ type }) => type === 'player-died')).toEqual([{ type: 'player-died', tick: game.snapshot().tick, cause: 'blown-up' }]);
     const wreck = game.snapshot().vehicles[0]!.position;
     hold(game, NO_INPUT, 3.5);
     const { player, vehicles } = game.snapshot();
     expect(player).toMatchObject({ dead: false, mode: 'on-foot', health: 100 });
     expect(player.vehicle).toBeUndefined();
-    expect(vehicles[0]!.occupied).toBe(false);
+    expect(vehicles[0]).toMatchObject({ occupied: false, condition: 'wreck' });
     expect(Math.hypot(vehicles[0]!.position.x - wreck.x, vehicles[0]!.position.z - wreck.z)).toBeLessThan(1);
     // Where they started: this ground has no player-respawn Landmark.
     expect(Math.hypot(player.position.x + 3, player.position.z)).toBeLessThan(0.5);

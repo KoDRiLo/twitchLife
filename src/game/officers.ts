@@ -20,12 +20,12 @@ import {
   WALKING,
   type Onlooker,
 } from './pedestrians';
-import { PISTOL_DAMAGE } from './firearms';
+import { FIREARMS, PISTOL_DAMAGE } from './firearms';
 import type { Quarry } from './police';
 import type { Ragdoll, RagdollPose } from './ragdoll';
 import { seededRandom } from './random';
 import type { Blow } from './targets';
-import { LEVEL_GAP, type VehicleBody } from './vehicle';
+import { LEVEL_GAP, vehicleOf, type VehicleBody } from './vehicle';
 
 /**
  * Police Officers on foot (m, m/s): two get out of a police car of the Pursuit standing still (slower than `still`)
@@ -33,7 +33,9 @@ import { LEVEL_GAP, type VehicleBody } from './vehicle';
  * `most` in all; one of each car of a Roadblock stands guard at its post, at the Roadblock's end, and holds it. They run
  * at a Fleeing Pedestrian's `speed` up to `arrest` from the Player (or the Vehicle they are in), and see them within
  * `sight`. Once the Player is further than `back` from them (or no longer wanted, or their car leaves), they run back
- * to their car and get in, `door` from its door; or, out of the Player's sight, they are gone at once.
+ * to their car and get in, `door` from its door; or, out of the Player's sight, they are gone at once. Out of a car
+ * that is Burning all its crew jump out at once, wherever it is, and hunt on, on foot: with no car to get back into, no
+ * longer after the Player, they are gone once out of their sight.
  */
 export const OFFICERS = { getOut: 25, perCar: 2, most: 8, still: 1, speed: FLEEING.speed, arrest: 1.2, sight: 60, back: 60, door: 0.9 };
 
@@ -160,6 +162,8 @@ export interface PatrolCar {
   post?: Post;
   /** A SWAT van's crew are SWAT; an army truck's, Soldiers. */
   crew?: keyof typeof CREWS;
+  /** Burning, or blown up: those still in it jump out, and none get back in. */
+  burning?: boolean;
 }
 
 /** The Player as the Police Officers hunt them: also their chest (where a hit strikes) and whether they go fast. */
@@ -216,6 +220,11 @@ interface Officer {
   reeling: number;
   /** Pushed (by a blow, a Vehicle), m/s over the ground, dying away. */
   shove: { x: number; z: number };
+  /**
+   * Their car is Burning, or was blown up: they have none to get back into, and hunt on, on foot (no longer after the
+   * Player, they are gone once out of their sight).
+   */
+  stranded?: true;
   /** Knocked down: for how long they have lain. */
   down?: number;
   /** Thrown by Ramming: their limp body, in place of their upright one. */
@@ -358,6 +367,8 @@ export function createOfficers(
   };
   /** The Roadblocks' cars whose officer has been put at their post (or had no room for it). */
   const manned = new Set<number>();
+  /** The cars Burning, whose crew have all jumped out (as many as had room). */
+  const bailedOut = new Set<number>();
   /** How many of each SWAT van's (or army truck's) crew have been knocked down, of how many. */
   const downed = new Map<number, { count: number; of: number }>();
 
@@ -482,10 +493,10 @@ export function createOfficers(
 
   /**
    * `officer` fires at the Player: a hit (as likely as officerAccuracy has it) takes its Damage from them (`hurt`); a miss
-   * flies by them a little off (over their own `car`, beside them), on to whatever is behind them. Either way it is
-   * heard and seen.
+   * flies by them a little off (over their own `car`, beside them), on to whatever is behind them, wearing down a
+   * Vehicle it strikes as a bullet of their Firearm would. Either way it is heard and seen.
    */
-  const fire = (officer: Officer, suspect: Suspect, car: VehicleBody, hurt: (damage: number) => void, tick: number, emit: (event: GameEvent) => void) => {
+  const fire = (officer: Officer, suspect: Suspect, car: VehicleBody | undefined, hurt: (damage: number) => void, tick: number, emit: (event: GameEvent) => void) => {
     const feet = feetOf(officer);
     const from = muzzleOf(officer, officer.facing);
     const toChest = { x: suspect.chest.x - from.x, y: suspect.chest.y - from.y, z: suspect.chest.z - from.z };
@@ -506,9 +517,11 @@ export function createOfficers(
     };
     const direction = unit({ x: past.x - from.x, y: past.y - from.y, z: past.z - from.z });
     const ray = new RAPIER.Ray(from, direction);
-    const hit = world.castRayAndGetNormal(ray, BULLET_RANGE, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, PAST_PEOPLE, undefined, car.chassis);
+    const hit = world.castRayAndGetNormal(ray, BULLET_RANGE, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, PAST_PEOPLE, undefined, car?.chassis);
     const impact = hit && { point: along(from, direction, hit.timeOfImpact), normal: { ...hit.normal } };
-    emit({ type: 'officer-shot', tick, officer: officer.id, from, direction, hit: false, ...(impact && { impact }) });
+    const vehicle = hit ? vehicleOf(hit.collider) : undefined;
+    emit({ type: 'officer-shot', tick, officer: officer.id, from, direction, hit: false, ...(impact && { impact }), ...(vehicle && { vehicle: true }) });
+    vehicle?.health.wear(FIREARMS[ARMED[officer.force].weapon].wear, false);
   };
 
   /**
@@ -598,9 +611,10 @@ export function createOfficers(
 
     /**
      * One step, before the world's, at Wanted Level `level`: those lying long enough (or out of the Player's sight) go;
-     * out of each of the `cars` standing still near the Player get up to two; each runs at the Player (`suspect`) and,
-     * from two stars, shoots at them when they see them near enough (`hurt` takes a hit's Damage from them); no longer
-     * after them, back to their car. `others` are the people to step round (Pedestrians).
+     * out of each of the `cars` standing still near the Player get up to two, and out of one Burning all its crew at
+     * once; each runs at the Player (`suspect`) and, from two stars, shoots at them when they see them near enough
+     * (`hurt` takes a hit's Damage from them); no longer after them, back to their car (with none, gone once out of
+     * sight). `others` are the people to step round (Pedestrians).
      */
     step(
       level: number,
@@ -624,26 +638,37 @@ export function createOfficers(
       const byCar = new Map(cars.map((car) => [car.id, car]));
       for (const id of manned) if (!byCar.has(id)) manned.delete(id);
       for (const id of downed.keys()) if (!byCar.has(id)) downed.delete(id);
+      for (const id of bailedOut) if (!byCar.has(id)) bailedOut.delete(id);
       /** Room for more Police Officers (the SWAT and the Soldiers are as many as their van or truck holds). */
       const room = () => officers.filter((officer) => officer.force === 'police').length < OFFICERS.most;
-      if (level > 0) {
-        for (const car of cars) {
-          // A Roadblock's officer is at their post from when it appears.
-          if (car.post) {
-            if (!manned.has(car.id) && !car.leaving && room()) takeUp(car, car.post);
-            manned.add(car.id);
-            continue;
-          }
-          if (car.leaving || car.body.flipped() || Math.abs(car.body.speed()) >= OFFICERS.still) continue;
-          const crewed = car.crew && CREWS[car.crew];
-          if (groundDistance(car.body.position(), suspect.position) > (crewed ? crewed.getOut : OFFICERS.getOut)) continue;
-          // A police car's two get out again and again, those lying knocked down counted; a SWAT van's or an army
-          // truck's four but once.
-          const out = officers.filter((officer) => officer.car === car.id && (crewed ? up(officer) : true)).length;
-          let crew = out + (crewed ? (downed.get(car.id)?.count ?? 0) : 0);
-          const most = crewed ? crewed.most : OFFICERS.perCar;
-          while (crew < most && (crewed || room()) && getOut(car, crew % 2 === 0 ? -1 : 1, suspect.position)) crew++;
+      /**
+       * Those of `car`'s crew still in it get out: a police car's two again and again, those lying knocked down
+       * counted; a SWAT van's or an army truck's four but once.
+       */
+      const crewOut = (car: PatrolCar) => {
+        const crewed = car.crew && CREWS[car.crew];
+        const out = officers.filter((officer) => officer.car === car.id && (crewed ? up(officer) : true)).length;
+        let crew = out + (crewed ? (downed.get(car.id)?.count ?? 0) : 0);
+        const most = crewed ? crewed.most : OFFICERS.perCar;
+        while (crew < most && (crewed || room()) && getOut(car, crew % 2 === 0 ? -1 : 1, suspect.position)) crew++;
+      };
+      for (const car of cars) {
+        // A Roadblock's officer is at their post from when it appears.
+        if (car.post) {
+          if (level > 0 && !manned.has(car.id) && !car.leaving && room()) takeUp(car, car.post);
+          manned.add(car.id);
+          continue;
         }
+        // Out of one Burning (or blown up) they all jump out at once, as many as are still in it; then it is empty.
+        if (car.burning) {
+          if (!bailedOut.has(car.id)) crewOut(car);
+          bailedOut.add(car.id);
+          continue;
+        }
+        if (level === 0 || car.leaving || car.body.flipped() || Math.abs(car.body.speed()) >= OFFICERS.still) continue;
+        const crewed = car.crew && CREWS[car.crew];
+        if (groundDistance(car.body.position(), suspect.position) > (crewed ? crewed.getOut : OFFICERS.getOut)) continue;
+        crewOut(car);
       }
 
       const everyone = [...others, ...officers.filter(up).map(feetOf)];
@@ -654,13 +679,18 @@ export function createOfficers(
         if (shove) officer.shove = shove;
         const feet = feetOf(officer);
         const car = byCar.get(officer.car);
+        if (car?.burning) officer.stranded = true;
+        /** The car they get back into: none for those stranded, its Wreck still there or not. */
+        const home = officer.stranded ? undefined : car;
         // At a Roadblock they hold their post, the Player near or far.
         const post = car && !car.leaving ? officer.post : undefined;
-        // No longer after the Player: back to their car (or, unseen, gone).
-        if (level === 0 || !car || car.leaving || (!post && groundDistance(feet, suspect.position) > OFFICERS.back)) officer.doing = 'returning';
+        // No longer after the Player: back to their car (or, unseen, gone). Their car gone (a Roadblock taken down), they
+        // are gone with it, unless stranded: then they hunt on.
+        const carGone = !car && !officer.stranded;
+        if (level === 0 || carGone || car?.leaving || (!post && groundDistance(feet, suspect.position) > OFFICERS.back)) officer.doing = 'returning';
         else if (officer.doing === 'returning') officer.doing = post ? 'standing' : 'running';
         const returning = officer.doing === 'returning';
-        if (returning && (!car || outOfSight(world, feet, onlooker, EYE_HEIGHT, officer.body))) {
+        if (returning && (carGone || outOfSight(world, feet, onlooker, EYE_HEIGHT, officer.body))) {
           go(officer);
           continue;
         }
@@ -676,7 +706,12 @@ export function createOfficers(
           continue;
         }
         if (returning) {
-          const door = car!.body.toWorld(officer.exit);
+          // With no car to get back into, they stand where they are until the Player looks away.
+          if (!home) {
+            move(officer, { x: 0, z: 0 });
+            continue;
+          }
+          const door = home.body.toWorld(officer.exit);
           if (runTo(officer, door, groundDistance(feet, door) - OFFICERS.door, everyone)) go(officer);
           continue;
         }
@@ -690,12 +725,12 @@ export function createOfficers(
           officer.gap -= STEP_SECONDS;
           if (officer.burst > 0) {
             if (officer.gap <= 0) {
-              fire(officer, suspect, car!.body, hurt, tick, emit);
+              fire(officer, suspect, car?.body, hurt, tick, emit);
               officer.burst--;
               officer.gap = weapon.gap;
             }
           } else if (officer.seeing >= weapon.reaction && officer.cooldown <= 0 && off <= AIM.facing) {
-            fire(officer, suspect, car!.body, hurt, tick, emit);
+            fire(officer, suspect, car?.body, hurt, tick, emit);
             officer.burst = weapon.burst - 1;
             officer.gap = weapon.gap;
             officer.cooldown = weapon.every;

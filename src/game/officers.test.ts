@@ -297,6 +297,44 @@ describe('Police Officers', () => {
     expect(police.bodies().length === 0 || ground(police.bodies()[0]!.position(), parked) > 10).toBe(true);
   });
 
+  it('out of a Burning police car its two jump out at once, the Player however far off; they hunt on, on foot, and never go back to it', () => {
+    const world = buildWorld(city);
+    const police = createPolice(world, city);
+    const officers = createOfficers(world);
+    const lane = longest(police.graph);
+    police.place(lane.id, 20);
+    const feet = { ...pointAlong(lane, 20 + OFFICERS.getOut + 15).point, y: 0.2 };
+    const onlooker = { feet, look: lookAt(feet, pointAlong(lane, 20).point) };
+    const body = police.bodies()[0]!;
+    const doors = body.position();
+    body.health.wear(Infinity, true);
+    const step = () => {
+      police.step(2, { position: feet }, onlooker, { vehicles: [], people: officers.feet() }, officers.waiting, officers.spent);
+      officers.step(2, { position: feet, chest: { ...feet, y: 1.5 }, fast: false }, onlooker, police.cars(), [], () => {}, 0, () => {});
+      // Its Health takes its course, as the game has it, while the car is there.
+      if (police.bodies().includes(body)) body.health.step({ flipped: body.flipped(), sunk: false });
+      world.step();
+    };
+    for (let i = 0; i < 0.5 * STEPS_PER_SECOND && officers.snapshot().length === 0; i++) step();
+    expect(body.health.condition()).toBe('burning');
+    const out = officers.snapshot();
+    expect(out).toHaveLength(2);
+    for (const officer of out) expect(ground(officer.position, doors)).toBeLessThan(2);
+    // Past its Blast, after the Player (to within their Pistol's range, to shoot), never returning.
+    let returning = false;
+    for (let i = 0; i < 8 * STEPS_PER_SECOND; i++) {
+      step();
+      returning ||= officers.snapshot().some(({ id, state }) => out.some((o) => o.id === id) && state === 'returning');
+    }
+    expect(body.health.condition()).toBe('wreck');
+    expect(returning).toBe(false);
+    for (const { id } of out) {
+      const officer = officers.snapshot().find((o) => o.id === id)!;
+      expect(officer.state).not.toBe('returning');
+      expect(ground(officer.position, feet)).toBeLessThan(OFFICER_PISTOL.range + 1);
+    }
+  });
+
   it('three hits from the Pistol knock one down, Ramming at once; down, they shoot no more and lie there', () => {
     const { run, along, officers, events } = setUp(() => 0.99);
     run(1, along(12), 1 / 60);

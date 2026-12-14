@@ -6,6 +6,7 @@ import { canFight, DEATH, FIREARM_KINDS, GRAVITY, NO_INPUT, STEP_SECONDS, type D
 import { clamp } from './numbers';
 import { createPlayerBody } from './player';
 import { createVehicleBody, type DriverControls, type VehicleBody } from './vehicle';
+import { crashWear } from './vehicleHealth';
 import { createVehicleSeat, type SeatVehicle } from './vehicleSeat';
 import { VEHICLE_TYPES, type VehicleKind } from './vehicleTypes';
 import { createTargets } from './targets';
@@ -66,7 +67,9 @@ export {
   type OfficerSnapshot,
   type OfficerState,
 } from './officers';
-export { BLAST, blastDamage } from './blast';
+export { BLAST, blastDamage, blastWear } from './blast';
+export { CRASH_WEAR, crashWear, VEHICLE_HEALTH } from './vehicleHealth';
+export { VEHICLE_HEALTHS } from './vehicleTypes';
 export { TANK_GUN, type ShellSnapshot } from './tankGun';
 export { FIGHTER, type AirStrikeSnapshot, type FlyingSnapshot } from './airStrike';
 
@@ -91,6 +94,11 @@ const RAMMING_SPEED = 5;
 const RAMMING_LOOKAHEAD_STEPS = 2;
 /** …and this far (m) around the chassis there. */
 const RAMMING_MARGIN = 0.1;
+
+/** The kinds of Vehicle of those who hunt the Player: blowing one up is a Crime. */
+const HUNTERS_VEHICLES: readonly VehicleKind[] = ['police', 'swat-van', 'army-truck'];
+/** A Driver jumps out of their Burning Vehicle beside its door, this far (m) out from its side: theirs first, then the other. */
+const DRIVER_DOOR = { out: 0.6, ahead: -0.2 };
 
 /** In a Vehicle the look swings back behind it once the mouse has been still this long (s)… */
 const LOOK_RECENTRE_DELAY = 1;
@@ -122,6 +130,11 @@ export interface Game {
   setWantedLevel(stars: number): void;
   /** Sets off a Blast at `at`, as a Tank's shell bursting there would (for checks and the dev handle, not for the Player). */
   blastAt(at: Vec3): void;
+  /**
+   * Wears the Vehicle nearest `near` (within 10 m) down by `amount` of Health, as the Player's bullets would; gives its
+   * kind, if there was one (for checks and the dev handle, not for the Player).
+   */
+  wearVehicle(near: Vec3, amount: number): VehicleKind | undefined;
 }
 
 let rapierReady: Promise<void> | undefined;
@@ -191,7 +204,9 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     const sunk = () => isOutOfDepth(layout, body.position());
     /** Its Beacons are on: switched on by its driver, they stay on until switched off or it Respawns. */
     const beacons: boolean = false;
-    return { id: parking.name, body, sunk, usable: () => !sunk(), respawn: createVehicleRespawn(body, parking, sunk), beacons };
+    /** Nobody gets into one sunk, or blown up. */
+    const usable = () => !sunk() && body.health.condition() !== 'wreck';
+    return { id: parking.name, body, sunk, usable, respawn: createVehicleRespawn(body, parking, sunk), beacons };
   });
   /** The Player starts looking the way they face. */
   const look: Look = { yaw: start.heading ?? 0, pitch: 0 };
@@ -306,14 +321,12 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   const officers = createOfficers(world, { disarmed: (weapon, at, rounds, now, emit) => pickups.drop(weapon, at, rounds, now, emit) });
   /** What Fists, the Firearms and Ramming hit: the Targets, the Pedestrians and the Police Officers. */
   const struck = hittables(targets, pedestrians, officers);
-  /** The Blasts where the Tanks' shells burst: what they do is no one's Crime. */
-  const blasts = createBlasts(world, struck);
   /** The Tanks' guns, and their shells in flight. */
   const guns = createTankGuns(world);
   const airStrike = createAirStrike();
   /**
-   * The same, struck by the Player (their Weapon, or the Vehicle they drive): harm to a Pedestrian is a Crime, and more
-   * of one to a Police Officer, who hunts them.
+   * The same, struck by the Player (their Weapon, the Vehicle they drive, or the Blast of one they set Burning): harm to a
+   * Pedestrian is a Crime, and more of one to a Police Officer, who hunts them.
    */
   const struckByPlayer: Hittables = {
     ...struck,
@@ -327,6 +340,11 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
       wanted.crime('pedestrian' in hit ? 'pedestrian' : 'hunter', knockedDown ? 'knocked-down' : 'hit', now, emit);
     },
   };
+  /**
+   * The Blasts where the Tanks' shells and the Fighter's missile burst, no one's Crime, and where Vehicles blow up: the
+   * Player's doing if they set the Vehicle Burning.
+   */
+  const blasts = createBlasts(world, struck, struckByPlayer);
   const combat = createCombat(world, player, struckByPlayer);
   const garageDoors = createGarageDoors(world, garageDoorways(layout));
   const dockWork = createDockWork(world, layout);
@@ -407,6 +425,40 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   /** The Player as a Blast finds them: on foot or in their seat, its Damage taken as a Blast's. */
   const blastVictim = () => ({ feet: seat.seated() ? seat.seatPosition() : player.feet(), hurt: (damage: number) => takeDamage(damage, 'blast') });
 
+  /** Every Vehicle there is now: the parked ones, the Traffic, the Pursuit's and a Roadblock's. */
+  const everyVehicle = () => [...vehicles.map(({ body }) => body), ...traffic.bodies(), ...police.bodies(), ...roadblock.bodies()];
+
+  /** Whether Vehicles `a` and `b` touched in the world's last step. */
+  const touched = (a: VehicleBody, b: VehicleBody) => {
+    let contact = false;
+    world.contactPair(a.chassis.collider(0), b.chassis.collider(0), (manifold) => {
+      if (manifold.numContacts() > 0) contact = true;
+    });
+    return contact;
+  };
+
+  /**
+   * A Burning Vehicle blows up: a Blast at its middle, the Player's doing if they set it Burning (and then, for a police
+   * car, the SWAT's van or the army's truck, a Crime); the Player still in it: Death, whatever their Health and Armor.
+   */
+  const blowUp = (body: VehicleBody) => {
+    const at = body.position();
+    const byPlayer = body.health.byPlayer();
+    emit({ type: 'vehicle-blown-up', tick: tick + 1, kind: body.type.kind, at });
+    if (byPlayer && HUNTERS_VEHICLES.includes(body.type.kind)) wanted.crime('hunter', 'blown-up', tick + 1, emit);
+    if (seat.seated() && seat.vehicle?.body === body) takeDamage(Infinity, 'blown-up');
+    blasts.burst(at, blastVictim(), tick + 1, emit, byPlayer);
+  };
+
+  /** A Vehicle catches fire: a Driver in it jumps out, a Pedestrian from then on, Fleeing it (a police crew jump out of themselves). */
+  const catchFire = (body: VehicleBody) => {
+    const at = body.position();
+    emit({ type: 'vehicle-caught-fire', tick: tick + 1, kind: body.type.kind, at });
+    if (!traffic.bodies().includes(body)) return;
+    const doors = [-1, 1].map((side) => body.toWorld({ x: side * (body.type.halfWidth + DRIVER_DOOR.out), y: 0, z: DRIVER_DOOR.ahead }));
+    pedestrians.flee(doors, angleBetween(0, body.heading() + Math.PI / 2), at);
+  };
+
   /** Only the driver drives their Vehicle; while Exiting (and with nobody in it) a Vehicle brakes. */
   const driving = (input: InputFrame, vehicle: SeatVehicle) =>
     seat.mode === 'in-vehicle' && seat.vehicle === vehicle ? driverControls(input) : undefined;
@@ -469,6 +521,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
             const { x, z } = body.velocity();
             return Math.hypot(x, z) >= RAMMING_SPEED ? [body.position()] : [];
           }),
+          burning: everyVehicle().flatMap((body) => (body.health.condition() === 'burning' ? [body.position()] : [])),
         },
       );
       unheard = [];
@@ -534,13 +587,25 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         emit,
       );
 
-      // A crash: the driver's Vehicle's velocity changes all at once, by how much it had and lost (bouncing back too).
-      const driven = seat.seated() ? seat.vehicle : undefined;
-      const before = driven?.body.velocity();
+      // A crash: a Vehicle's velocity changes all at once, by how much it had and lost (bouncing back too). It is worn
+      // down, by the Player if they drive it or it is the one they crash into; and its driver, the Player, is harmed.
+      const driven = seat.seated() ? seat.vehicle?.body : undefined;
+      const moving = everyVehicle();
+      const before = moving.map((body) => body.velocity());
       world.step();
-      if (driven && before) {
-        const after = driven.body.velocity();
-        takeDamage(crashDamage(Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z)), 'crash');
+      moving.forEach((body, i) => {
+        const after = body.velocity();
+        const change = Math.hypot(after.x - before[i]!.x, after.y - before[i]!.y, after.z - before[i]!.z);
+        if (body === driven) takeDamage(crashDamage(change), 'crash');
+        const wear = crashWear(change);
+        if (wear > 0) body.health.wear(wear, driven !== undefined && (body === driven || touched(body, driven)));
+      });
+      // What wearing down comes to: worn to nothing (or long on its side or roof) a Vehicle catches fire, and Burning a
+      // while it blows up; in deep water its fire goes out.
+      for (const body of everyVehicle()) {
+        const change = body.health.step({ flipped: body.flipped(), sunk: isOutOfDepth(layout, body.position()) });
+        if (change === 'caught-fire') catchFire(body);
+        if (change === 'blew-up') blowUp(body);
       }
       // Held still with the police by them, at up to three stars, the Player is Busted.
       const feet = player.feet();
@@ -610,6 +675,8 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
           flipped: vehicle.body.flipped(),
           horn: honking && seat.vehicle === vehicle,
           beacons: vehicle.beacons,
+          condition: vehicle.body.health.condition(),
+          health: vehicle.body.health.left(),
         })),
         dummies: targets.dummies(),
         props: targets.props(),
@@ -638,6 +705,14 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     setTrafficAppearing: (appearing) => traffic.setAppearing(appearing),
     setWantedLevel: (stars) => wanted.set(stars),
     blastAt: (at) => blasts.burst(at, blastVictim(), tick + 1, emit),
+    wearVehicle(near, amount) {
+      const nearest = everyVehicle()
+        .map((body) => ({ body, metres: body.distanceTo(near) }))
+        .filter(({ metres }) => metres <= 10)
+        .sort((a, b) => a.metres - b.metres)[0]?.body;
+      nearest?.health.wear(amount, true);
+      return nearest?.type.kind;
+    },
     chooseDestination(place) {
       if (!places.has(place)) return;
       destination = place === destination ? undefined : place;

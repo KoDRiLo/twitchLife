@@ -183,6 +183,12 @@ export interface PlayerSnapshot {
   firearms: Record<Firearm, FirearmSnapshot>;
 }
 
+/**
+ * How worn down a Vehicle is (see GLOSSARY.md): whole; Smoking, its smoke white, or black once worn down to a quarter
+ * of its Health; Burning; or blown up, a Wreck. The Tank is always whole.
+ */
+export type VehicleCondition = 'whole' | 'smoking' | 'smoking-black' | 'burning' | 'wreck';
+
 export interface VehicleSnapshot {
   /** The name of the parking Landmark it Respawns on. */
   id: LandmarkName;
@@ -206,6 +212,9 @@ export interface VehicleSnapshot {
   horn: boolean;
   /** Its Beacons are on: flashing, its Siren wailing (only a kind that has them). */
   beacons: boolean;
+  condition: VehicleCondition;
+  /** Its Health left, 0–1 of what it can take (unseen in play). */
+  health: number;
 }
 
 export interface GameSnapshot {
@@ -239,8 +248,8 @@ export interface GameSnapshot {
   destination?: LandmarkName;
 }
 
-/** What a Player's Damage came from. */
-export type DamageCause = 'fall' | 'crash' | 'drowning' | 'bullet' | 'blast' | 'missile';
+/** What a Player's Damage came from: `blown-up`, the Vehicle they were in blowing up. */
+export type DamageCause = 'fall' | 'crash' | 'drowning' | 'bullet' | 'blast' | 'missile' | 'blown-up';
 
 /**
  * Death, in seconds: the screen fades out, then «ВІДКИНУВСЯ» shows on black; then the Player Respawns (and the screen
@@ -306,13 +315,27 @@ export type GameEvent =
   /**
    * The Police Officer `officer` fired their Pistol at the Player from `from` (its muzzle) along `direction`: `hit`
    * whether the bullet hit the Player (at `impact`), or else where it stopped behind them (`impact`; nothing within
-   * range: none).
+   * range: none), on a Vehicle or not (`vehicle`).
    */
-  | { type: 'officer-shot'; tick: number; officer: number; from: Vec3; direction: Vec3; hit: boolean; impact?: { point: Vec3; normal: Vec3 } }
+  | {
+      type: 'officer-shot';
+      tick: number;
+      officer: number;
+      from: Vec3;
+      direction: Vec3;
+      hit: boolean;
+      impact?: { point: Vec3; normal: Vec3 };
+      /** A miss that struck a Vehicle. */
+      vehicle?: true;
+    }
   /** The Tank `tank` fired its gun from `from` (its muzzle): its shell flies along `direction`. */
   | { type: 'tank-fired'; tick: number; tank: number; from: Vec3; direction: Vec3 }
-  /** A Blast at `at`, reaching `radius` (m) round: a shell or a missile burst there. */
+  /** A Blast at `at`, reaching `radius` (m) round: a shell or a missile burst there, or a Vehicle blew up. */
   | { type: 'blast'; tick: number; at: Vec3; radius: number }
+  /** A Vehicle of `kind` caught fire at `at` (its middle): Burning, it blows up a few seconds later. */
+  | { type: 'vehicle-caught-fire'; tick: number; kind: VehicleKind; at: Vec3 }
+  /** A Burning Vehicle of `kind` blew up at `at` (its middle), a Blast there; a Wreck is left. */
+  | { type: 'vehicle-blown-up'; tick: number; kind: VehicleKind; at: Vec3 }
   /** The Wanted Level reached the top: the Fighter launches its missile in `seconds`. */
   | { type: 'fighter-warning'; tick: number; seconds: number }
   /** The Fighter launched its missile from `from`, along `direction` at first: it homes in on the Player. */
@@ -328,7 +351,8 @@ export type GameEvent =
   /**
    * The Player's `weapon` fired from `from` along `direction`; `impact` is where the bullet stopped (nothing within
    * range: none), `target` the Target Dummy or Breakable Prop it hit, if any, `pedestrian` the Pedestrian or `officer`
-   * the Police Officer. A Shotgun fires several pellets at once, a shot each, numbered by `pellet` from 0.
+   * the Police Officer; `vehicle`, it struck a Vehicle. A Shotgun fires several pellets at once, a shot each, numbered
+   * by `pellet` from 0.
    */
   | {
       type: 'shot';
@@ -341,6 +365,7 @@ export type GameEvent =
       target?: LandmarkName;
       pedestrian?: number;
       officer?: number;
+      vehicle?: true;
     }
   | { type: 'reload-started'; tick: number; weapon: Firearm }
   /** The Player took the Pickup `pickup`. */

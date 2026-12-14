@@ -3,7 +3,7 @@ import { groundDistance, type Vec3 } from './geometry';
 import { STEP_SECONDS, type GameEvent } from './model';
 import type { VehicleBody } from './vehicle';
 
-/** How long the Vehicle must be lost (flipped or sunk, and left alone) before its Respawn, in seconds. */
+/** How long the Vehicle must be lost (sunk or blown up, and left alone) before its Respawn, in seconds. */
 const LOST_SECONDS = 2;
 /** A lost Vehicle Respawns only once the Player is at least this far away (m), so it never vanishes before their eyes. */
 const OUT_OF_SIGHT = 40;
@@ -18,8 +18,9 @@ export interface PlayerWhereabouts {
 }
 
 /**
- * Brings a lost Vehicle back to its parking Landmark (facing its `heading`): one flipped or sunk where the Player cannot
- * see it, or one the Player drove into deep water; it waits while the Player is on the parking spot.
+ * Brings a lost Vehicle back to its parking Landmark (facing its `heading`), whole: one sunk or blown up (its Wreck)
+ * where the Player cannot see it, or one the Player drove into deep water; it waits while the Player is on the parking
+ * spot. One on its side or roof is not lost: it is Burning before long (see vehicleHealth.ts).
  */
 export function createVehicleRespawn(
   vehicle: VehicleBody,
@@ -38,12 +39,14 @@ export function createVehicleRespawn(
 
     step(tick: number, player: PlayerWhereabouts, emit: (event: GameEvent) => void) {
       const outOfSight = groundDistance(vehicle.position(), player.feet) >= OUT_OF_SIGHT;
-      const lost = !player.inVehicle && (sunk() || vehicle.flipped()) && (outOfSight || drivenIntoWater);
+      const wreck = vehicle.health.condition() === 'wreck';
+      const lost = !player.inVehicle && (sunk() || wreck) && (outOfSight || drivenIntoWater);
       lostFor = lost ? lostFor + STEP_SECONDS : 0;
       if (lostFor < LOST_SECONDS) return;
 
       if (groundDistance(player.feet, parking.position) < vehicle.type.halfLength + SPOT_CLEARANCE) return; // taken
       vehicle.park(parking.position, parking.heading);
+      vehicle.health.restore();
       lostFor = 0;
       drivenIntoWater = false;
       emit({ type: 'respawn', tick, subject: 'vehicle', landmark: parking.name });

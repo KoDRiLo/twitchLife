@@ -188,6 +188,25 @@ describe('Roadblock', () => {
     expect(roadblock.bodies()).toHaveLength(0);
   });
 
+  it('one of its cars blown up, it stands with the other: the Wreck stays where it stood, its Beacons off, no longer barring the Player from going by', () => {
+    const { world, roadblock, at } = onAStraightRoad();
+    const [burnt, other] = roadblock.bodies();
+    const stood = burnt!.position();
+    burnt!.health.wear(Infinity, true);
+    for (let time = 0; time < 7; time += STEP_SECONDS) {
+      roadblock.step(3, at.where, undefined, at.onlooker, NOBODY);
+      world.step();
+      if (roadblock.bodies().includes(burnt!)) burnt!.health.step({ flipped: burnt!.flipped(), sunk: false });
+    }
+    expect(roadblock.spot()).toBeDefined();
+    const [wreck, standing] = roadblock.snapshot();
+    expect(wreck).toMatchObject({ condition: 'wreck', beacons: false });
+    expect(Math.hypot(wreck!.position.x - stood.x, wreck!.position.z - stood.z)).toBeLessThan(0.5);
+    expect(standing).toMatchObject({ condition: 'whole', beacons: true });
+    expect(roadblock.standingBy([burnt!.position()], 0.5)).toBe(false);
+    expect(roadblock.standingBy([other!.position()], 0.5)).toBe(true);
+  });
+
   it('two Police Officers stand guard behind it, hold their post, and shoot the Player coming near', () => {
     const { world, roadblock, spot } = onAStraightRoad();
     const officers = createOfficers(world, { random: () => 0 });
@@ -229,6 +248,27 @@ describe('Roadblock', () => {
     for (const [i, guard] of officers.snapshot().entries()) {
       expect(Math.hypot(guard.position.x - guards[i]!.position.x, guard.position.z - guards[i]!.position.z)).toBeLessThan(0.5);
     }
+  });
+
+  it('left behind out of sight, it goes, and its officers with it: none of them hunts on, on foot', () => {
+    const { world, roadblock, spot } = onAStraightRoad();
+    const officers = createOfficers(world, { random: () => 0.99 });
+    const step = (metres: number) => {
+      const point = { x: spot.middle.x + spot.way.x * metres, z: spot.middle.z + spot.way.z * metres };
+      const where = { x: point.x, y: groundAt(world, point) + SEAT, z: point.z };
+      // Looking on along the road, away from it once past it.
+      const onlooker = { feet: where, look: { yaw: headingOf(spot.way), pitch: 0 } };
+      roadblock.step(3, where, undefined, onlooker, NOBODY, (car) => officers.crewUnseen(car, onlooker));
+      officers.step(3, { position: where, chest: { ...where, y: where.y + 1.3 }, fast: false }, onlooker, roadblock.cars(), [], () => {}, 0, () => {});
+      world.step();
+    };
+    step(-80);
+    expect(officers.snapshot()).toHaveLength(2);
+    // Driven past: 30 m on, well within the reach of a Police Officer's hunt on foot.
+    step(ROADBLOCK.behind + 10);
+    expect(roadblock.spot()).toBeUndefined();
+    step(ROADBLOCK.behind + 10);
+    expect(officers.snapshot()).toHaveLength(0);
   });
 
   it('below three stars it is lifted: its Beacons go off, its officers get back in, and it goes once out of sight', () => {

@@ -155,7 +155,7 @@ describe('Traffic', () => {
     expect(car!.keptWaiting).toBe(true);
   });
 
-  it('a Vehicle stuck too long, or flipped, goes once the Player cannot see it, and not while they can', () => {
+  it('a Vehicle stuck too long goes once the Player cannot see it, and not while they can', () => {
     const { traffic, run } = setUp({ appear: false });
     const lane = longest(traffic.graph);
     const stuck = traffic.place('sedan', lane.id, 10)!;
@@ -168,14 +168,32 @@ describe('Traffic', () => {
     // Looking away, it goes.
     run({ ...looking, look: { yaw: looking.look.yaw + Math.PI, pitch: 0 } }, 1, [person]);
     expect(traffic.snapshot().map(({ id }) => id)).not.toContain(stuck);
+  });
 
-    const flipped = traffic.place('sedan', lane.id, 30)!;
-    const away = onlookerAt(watcher, { yaw: looking.look.yaw + Math.PI, pitch: 0 });
+  it('one Burning drives no more and stays, out of sight too, until it blows up; then its Wreck goes once the Player cannot see it', () => {
+    const { traffic, run } = setUp({ appear: false });
+    const lane = longest(traffic.graph);
+    const burning = traffic.place('sedan', lane.id, 30)!;
+    const watcher = pointAlong(lane, 70).point;
+    const there = pointAlong(lane, 30).point;
+    const looking = onlookerAt(watcher, { yaw: Math.atan2(-(there.x - watcher.x), -(there.z - watcher.z)), pitch: 0 });
+    const away = { ...looking, look: { yaw: looking.look.yaw + Math.PI, pitch: 0 } };
     run(away, 0.5);
     const body = traffic.bodies()[0]!;
-    body.chassis.setRotation({ x: 0, y: 0, z: 1, w: 0 }, true);
-    run(away, 2);
-    expect(traffic.snapshot().map(({ id }) => id)).not.toContain(flipped);
+    // Worn down to nothing, its Health takes its course, as the game has it, while the car is there.
+    body.health.wear(Infinity, false);
+    const burn = () => void (traffic.bodies().includes(body) && body.health.step({ flipped: body.flipped(), sunk: false }));
+    run(away, 1, [], 12 * 60, burn);
+    const at = traffic.snapshot().find(({ id }) => id === burning)!;
+    expect(at.condition).toBe('burning');
+    run(away, 3, [], 12 * 60, burn);
+    const still = traffic.snapshot().find(({ id }) => id === burning)!;
+    expect(still.condition).toBe('burning');
+    expect(ground(still.position, at.position)).toBeLessThan(1.5);
+    run(looking, 2, [], 12 * 60, burn);
+    expect(traffic.snapshot().find(({ id }) => id === burning)?.condition).toBe('wreck');
+    run(away, 1, [], 12 * 60, burn);
+    expect(traffic.snapshot().map(({ id }) => id)).not.toContain(burning);
   });
 });
 

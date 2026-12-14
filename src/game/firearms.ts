@@ -3,12 +3,14 @@ import { PAST_LIMBS } from './collisionGroups';
 import { along, cross, scaled, unit, type Vec3 } from './geometry';
 import { STEP_SECONDS, type Firearm, type FirearmSnapshot, type GameEvent } from './model';
 import { hitEvent, type Hittables, type Struck } from './hits';
+import { vehicleOf } from './vehicle';
 
 /**
  * How a Firearm shoots (m, s, rad): its magazine holds `capacity` rounds, a Reload takes `reload`; shots come no closer
  * than `interval` apart, one a trigger pull or, `automatic`, for as long as it is held; each shot is `pellets` bullets
- * (a Shotgun's many), each doing `damage` to what it hits, as far off as `range`, pushing what it breaks at `push` m/s.
- * Bullets stray from where the Player looks by up to `hip` from the hip, or `aimed` aiming.
+ * (a Shotgun's many), each doing `damage` to what it hits, as far off as `range`, pushing what it breaks at `push` m/s;
+ * each wears `wear` of Health off a Vehicle it strikes. Bullets stray from where the Player looks by up to `hip` from
+ * the hip, or `aimed` aiming.
  */
 export interface FirearmSpec {
   capacity: number;
@@ -19,19 +21,21 @@ export interface FirearmSpec {
   damage: number;
   range: number;
   push: number;
+  wear: number;
   spread: { hip: number; aimed: number };
 }
 
 /**
  * The Firearms. The Pistol: 12 rounds, a shot a pull, dead on aimed. The Shotgun: 6 shells of 8 pellets each, slow and
  * close, a blast at hand enough to knock down a Pedestrian. The SMG: 30 rounds as fast as it is held, light and loose.
- * The Rifle: 30 rounds as it is held, hard, far and straight.
+ * The Rifle: 30 rounds as it is held, hard, far and straight. A car (100 of Health) is Burning after about two of the
+ * Pistol's magazines, one of the SMG's or the Rifle's, or two or three Shotgun shells at hand.
  */
 export const FIREARMS: Record<Firearm, FirearmSpec> = {
-  pistol: { capacity: 12, reload: 1.5, interval: 0.15, automatic: false, pellets: 1, damage: 34, range: 150, push: 3, spread: { hip: 0.06, aimed: 0 } },
-  shotgun: { capacity: 6, reload: 2.4, interval: 0.85, automatic: false, pellets: 8, damage: 12, range: 40, push: 2, spread: { hip: 0.1, aimed: 0.06 } },
-  smg: { capacity: 30, reload: 1.8, interval: 0.08, automatic: true, pellets: 1, damage: 18, range: 100, push: 2, spread: { hip: 0.09, aimed: 0.025 } },
-  rifle: { capacity: 30, reload: 2, interval: 0.12, automatic: true, pellets: 1, damage: 36, range: 200, push: 3, spread: { hip: 0.07, aimed: 0.008 } },
+  pistol: { capacity: 12, reload: 1.5, interval: 0.15, automatic: false, pellets: 1, damage: 34, range: 150, push: 3, wear: 4.2, spread: { hip: 0.06, aimed: 0 } },
+  shotgun: { capacity: 6, reload: 2.4, interval: 0.85, automatic: false, pellets: 8, damage: 12, range: 40, push: 2, wear: 5, spread: { hip: 0.1, aimed: 0.06 } },
+  smg: { capacity: 30, reload: 1.8, interval: 0.08, automatic: true, pellets: 1, damage: 18, range: 100, push: 2, wear: 3.4, spread: { hip: 0.09, aimed: 0.025 } },
+  rifle: { capacity: 30, reload: 2, interval: 0.12, automatic: true, pellets: 1, damage: 36, range: 200, push: 3, wear: 4.2, spread: { hip: 0.07, aimed: 0.008 } },
 };
 
 /** The Pistol's Ammo: how many rounds its magazine holds; what it has at the start, in the magazine and in reserve. */
@@ -85,7 +89,7 @@ export function createFirearm(kind: Firearm, world: RAPIER.World, hittables: Hit
      * The trigger, pulled this step (or held, for an automatic): fires from `from` along `forward` (unit), unless
      * reloading or too soon after a shot; on an empty magazine (its Reload cancelled by a Weapon switch) it starts the
      * Reload instead, and spent it does nothing. Each of a Shotgun's pellets is a shot of its own, but what several of
-     * them strike takes one blow, of them all.
+     * them strike takes one blow, of them all. A Vehicle struck is worn down, by the Player.
      */
     fire(from: Vec3, forward: Vec3, aimed: boolean, tick: number, emit: (event: GameEvent) => void) {
       if (magazine === 0 && reserve === 0) return;
@@ -98,7 +102,9 @@ export function createFirearm(kind: Firearm, world: RAPIER.World, hittables: Hit
         const hit = world.castRayAndGetNormal(new RAPIER.Ray(from, direction), spec.range, true, undefined, PAST_LIMBS);
         const impact = hit && { point: along(from, direction, hit.timeOfImpact), normal: { ...hit.normal } };
         const struck = hit ? hittables.at(hit.collider) : undefined;
-        emit({ type: 'shot', tick, weapon: kind, ...(spec.pellets > 1 && { pellet }), from, direction, ...(impact && { impact }), ...struck });
+        const vehicle = hit && !struck ? vehicleOf(hit.collider) : undefined;
+        emit({ type: 'shot', tick, weapon: kind, ...(spec.pellets > 1 && { pellet }), from, direction, ...(impact && { impact }), ...struck, ...(vehicle && { vehicle: true }) });
+        vehicle?.health.wear(spec.wear, true);
         if (!struck || !impact) continue;
         const key = JSON.stringify(struck);
         const blow = blows.get(key);

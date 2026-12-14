@@ -211,24 +211,27 @@ export function createRoadblock(world: RAPIER.World, graph: RoadGraph, ids: () =
     /** Its cars, for the Traffic and the police to stop for, the Pedestrians to keep clear of and the Player to ram. */
     bodies: () => current?.cars.map(({ body }) => body) ?? [],
 
-    /** Its cars as their Police Officers know them: each one's officer stands guard at its post. */
-    cars: (): PatrolCar[] => current?.cars.map(({ id, body, post }) => ({ id, body, leaving: current!.lifted, post })) ?? [],
+    /** Its cars as their Police Officers know them: each one's officer stands guard at its post, its car Burning or not. */
+    cars: (): PatrolCar[] =>
+      current?.cars.map(({ id, body, post }) => ({ id, body, leaving: current!.lifted, post, ...(body.health.gone() && { burning: true }) })) ?? [],
 
     /** Where it stands, and the way the road runs there: none while there is no Roadblock. */
     spot: () => current?.spot,
 
-    /** Whether one of its cars, while it stands, has its bodywork within `within` (m) of any of `points`. */
+    /** Whether one of its cars, while it stands (not Burning), has its bodywork within `within` (m) of any of `points`. */
     standingBy: (points: readonly Vec3[], within: number) =>
-      !!current && !current.lifted && current.cars.some(({ body }) => points.some((point) => body.distanceTo(point) <= within)),
+      !!current &&
+      !current.lifted &&
+      current.cars.some(({ body }) => !body.health.gone() && points.some((point) => body.distanceTo(point) <= within)),
 
     /** Sets up a Roadblock at `spot` at once, seen or not (for checks); whether it fitted. */
     place: (spot: RoadblockSpot, onlooker: Onlooker, around: PoliceSurroundings) => !current && setUp(spot, onlooker, around, false),
 
     /**
      * One step, before the world's, at Wanted Level `level`, the Player at `where` (their feet, or their seat) and
-     * `driving` (at the wheel, else none): its cars stand braked; it goes once out of the Player's sight, left behind,
-     * far off or lifted (`crewUnseen` says whether a car's officers are out of sight too); a new one is set up ahead of
-     * the Player driving fast enough along a road, out of their sight.
+     * `driving` (at the wheel, else none): its cars stand braked (one blown up, a Wreck, the other stands on); it goes
+     * once out of the Player's sight, left behind, far off or lifted (`crewUnseen` says whether a car's officers are out
+     * of sight too); a new one is set up ahead of the Player driving fast enough along a road, out of their sight.
      */
     step(
       level: number,
@@ -270,7 +273,9 @@ export function createRoadblock(world: RAPIER.World, graph: RoadGraph, ids: () =
           steering: body.steering,
           wheelSpin: body.wheelSpin(),
           flipped: body.flipped(),
-          beacons: !current!.lifted,
+          beacons: !current!.lifted && !body.health.gone(),
+          condition: body.health.condition(),
+          health: body.health.left(),
         })) ?? []
       );
     },

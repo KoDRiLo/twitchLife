@@ -25,8 +25,8 @@ describe('Wanted Level', () => {
     expect([0, 1, 15, 16, 31, 32, 63, 64, 127, 128, 255, 256, 1000].map(wantedLevelOf)).toEqual([0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6]);
   });
 
-  it('a hit on a Pedestrian is 1 point, knocking one down 3; on those who hunt the Player 5 and 10', () => {
-    expect(CRIME_POINTS).toEqual({ pedestrian: { hit: 1, 'knocked-down': 3 }, hunter: { hit: 5, 'knocked-down': 10 } });
+  it('a hit on a Pedestrian is 1 point, knocking one down 3; on those who hunt the Player 5 and 10, blowing up their Vehicle 20', () => {
+    expect(CRIME_POINTS).toEqual({ pedestrian: { hit: 1, 'knocked-down': 3 }, hunter: { hit: 5, 'knocked-down': 10, 'blown-up': 20 } });
     const wanted = createWanted();
     const events: GameEvent[] = [];
     const emit = (event: GameEvent) => events.push(event);
@@ -36,9 +36,12 @@ describe('Wanted Level', () => {
     wanted.crime('hunter', 'hit', 3, emit);
     wanted.crime('hunter', 'knocked-down', 4, emit);
     expect([wanted.level(), wanted.points()]).toEqual([2, 19]);
+    wanted.crime('hunter', 'blown-up', 5, emit);
+    expect([wanted.level(), wanted.points()]).toEqual([3, 39]);
     expect(changes(events)).toEqual([
       { type: 'wanted-level-changed', tick: 1, from: 0, to: 1, cause: 'crime' },
       { type: 'wanted-level-changed', tick: 4, from: 1, to: 2, cause: 'crime' },
+      { type: 'wanted-level-changed', tick: 5, from: 2, to: 3, cause: 'crime' },
     ]);
   });
 

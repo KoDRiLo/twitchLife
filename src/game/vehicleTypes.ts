@@ -288,6 +288,8 @@ const PARKED_COMPRESSION = 9.81 / (4 * SUSPENSION_STIFFNESS);
 /** A kind of Vehicle in metres, relative to its chassis' centre; it faces -Z when its heading is 0. */
 export interface VehicleType extends Handling {
   kind: VehicleKind;
+  /** How much wearing down it takes (its Health, see GLOSSARY.md); Infinity for the Tank, which nothing wears down. */
+  health: number;
   /** The chassis: a box round the body. */
   halfWidth: number;
   halfHeight: number;
@@ -328,6 +330,24 @@ const LOW_HORNS: readonly VehicleKind[] = [
   'tractor-shovel',
 ];
 
+/**
+ * A Vehicle's Health: a car's; a van's or a truck's (the SWAT's van and the army's truck too) twice as much; the Tank's
+ * none to wear down.
+ */
+export const VEHICLE_HEALTHS = { car: 100, big: 200 };
+const BIG: readonly VehicleKind[] = [
+  'ambulance',
+  'delivery',
+  'delivery-flat',
+  'firetruck',
+  'garbage-truck',
+  'truck',
+  'truck-flat',
+  'van',
+  'swat-van',
+  'army-truck',
+];
+
 /** The kinds with Beacons, each with its Siren: their models have lights to flash (materials beacon-red, beacon-blue). */
 const WITH_BEACONS: Partial<Record<VehicleKind, SirenTone>> = { ambulance: 'wail', police: 'yelp', 'swat-van': 'yelp' };
 
@@ -350,6 +370,7 @@ function vehicleTypeOf(kind: VehicleKind): VehicleType {
     }));
   return {
     kind,
+    health: kind === 'tank' ? Infinity : BIG.includes(kind) ? VEHICLE_HEALTHS.big : VEHICLE_HEALTHS.car,
     ...HANDLING[kind],
     topSpeed: HANDLING[kind].topSpeed * SPEED_SCALE,
     acceleration: HANDLING[kind].acceleration * SPEED_SCALE,

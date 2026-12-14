@@ -162,6 +162,20 @@ const EFFECTS = {
     voice.tone(out, at, { wave: 'sine', from: 2600 + Math.random() * 800, to: 1700, peak: 0.08, decay: 0.16 });
     voice.noise(out, at, { filter: 'highpass', frequency: 2500, peak: 0.15, decay: 0.04 });
   },
+  /** A bullet striking a Vehicle's bodywork: a hard metal clank, ringing a moment. */
+  bodywork(voice: Synth, out: AudioNode, at: number) {
+    voice.noise(out, at, { filter: 'bandpass', frequency: 2200 + Math.random() * 900, q: 3, peak: 0.4, decay: 0.05 });
+    voice.tone(out, at, { wave: 'triangle', from: 900 + Math.random() * 250, to: 760, peak: 0.16, decay: 0.22 });
+    voice.tone(out, at, { wave: 'square', from: 260, to: 180, peak: 0.05, decay: 0.07 });
+  },
+  /** A Vehicle catching fire: a soft thump, then a rushing whoosh as the flames take hold, crackling. */
+  catchFire(voice: Synth, out: AudioNode, at: number) {
+    voice.tone(out, at, { wave: 'sine', from: 110, to: 50, peak: 0.45, decay: 0.25 });
+    voice.noise(out, at, { filter: 'bandpass', frequency: 260, sweepTo: 1100, sweepFor: 0.9, q: 0.9, peak: 0.55, attack: 0.25, decay: 0.9 });
+    for (let i = 0; i < 9; i++) {
+      voice.noise(out, at + 0.3 + Math.random() * 1.6, { filter: 'highpass', frequency: 2500 + Math.random() * 2500, peak: 0.08 + Math.random() * 0.08, decay: 0.02 });
+    }
+  },
   click(voice: Synth, out: AudioNode, at: number) {
     voice.noise(out, at, { filter: 'bandpass', frequency: 2400, q: 4, peak: 0.5, decay: 0.03 });
     voice.tone(out, at, { wave: 'square', from: 900, to: 700, peak: 0.05, decay: 0.02 });
@@ -628,10 +642,10 @@ export function createAudio(layout: WorldLayout): GameAudio {
             const sound = { pistol: EFFECTS.shot, shotgun: EFFECTS.shotgun, smg: EFFECTS.smg, rifle: EFFECTS.rifle }[event.weapon];
             play(event.from, (out, at) => sound(voice, out, at));
             const { impact } = event;
-            // Off a wall or the ground (a Target answers with its own hit), heard once the sound gets back.
+            // Off a wall or the ground, or a Vehicle's bodywork (a Target answers with its own hit), heard once the sound gets back.
             if (impact && !event.target && event.pedestrian === undefined && event.officer === undefined) {
               const echo = distance(event.from, impact.point) / SPEED_OF_SOUND;
-              play(impact.point, (out, at) => EFFECTS.ricochet(voice, out, at), echo);
+              play(impact.point, (out, at) => (event.vehicle ? EFFECTS.bodywork(voice, out, at) : EFFECTS.ricochet(voice, out, at)), echo);
             }
             break;
           }
@@ -643,7 +657,8 @@ export function createAudio(layout: WorldLayout): GameAudio {
             // Striking the Player, the bullet is heard there (their Damage is heard on its own); missing, off what is behind them.
             if (impact) {
               const delay = distance(event.from, impact.point) / SPEED_OF_SOUND;
-              play(impact.point, (out, at) => (event.hit ? EFFECTS.bulletHit(voice, out, at) : EFFECTS.ricochet(voice, out, at)), event.hit ? 0 : delay);
+              const missed = event.vehicle ? EFFECTS.bodywork : EFFECTS.ricochet;
+              play(impact.point, (out, at) => (event.hit ? EFFECTS.bulletHit(voice, out, at) : missed(voice, out, at)), event.hit ? 0 : delay);
             }
             break;
           }
@@ -652,6 +667,9 @@ export function createAudio(layout: WorldLayout): GameAudio {
             break;
           case 'blast':
             boom(event.at, (out, at) => EFFECTS.blast(voice, out, at));
+            break;
+          case 'vehicle-caught-fire':
+            play(event.at, (out, at) => EFFECTS.catchFire(voice, out, at));
             break;
           case 'missile-launched':
             boom(event.from, (out, at) => EFFECTS.launch(voice, out, at));

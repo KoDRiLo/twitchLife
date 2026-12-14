@@ -230,7 +230,7 @@ describe('Police', () => {
     expect(police.snapshot().map(({ id, beacons }) => ({ id, beacons }))).toEqual([{ id: car!.id, beacons: true }]);
   });
 
-  it('a police car on its roof goes once the Player cannot see it, and another comes in its place', () => {
+  it('a police car Burning hunts no more: another comes in its place; blown up, its Wreck goes once the Player cannot see it', () => {
     const { police, run } = setUp();
     const lane = longest(police.graph);
     const first = police.place(lane.id, 20)!;
@@ -238,16 +238,51 @@ describe('Police', () => {
     const car = pointAlong(lane, 20).point;
     const looking = onlookerAt(watcher, { yaw: Math.atan2(-(car.x - watcher.x), -(car.z - watcher.z)), pitch: 0 });
     run(1, { position: looking.feet }, looking, 0.2);
-    police.bodies()[0]!.chassis.setRotation({ x: 0, y: 0, z: 1, w: 0 }, true);
-    // Watched, it stays on its roof however long.
-    run(1, { position: looking.feet }, looking, POLICE.lost + 2);
-    expect(police.snapshot().map(({ id }) => id)).toContain(first);
-    // Looking away, it goes, and another comes.
+    const body = police.bodies()[0]!;
+    // Worn down to nothing, its Health takes its course, as the game has it, while the car is there.
+    body.health.wear(Infinity, false);
+    const burn = { after: () => void (police.bodies().includes(body) && body.health.step({ flipped: body.flipped(), sunk: false })) };
+    run(1, { position: looking.feet }, looking, 1, burn);
+    const burning = police.snapshot().find(({ id }) => id === first)!;
+    expect(burning).toMatchObject({ condition: 'burning', beacons: false });
+    // Watched, it burns, blows up and its Wreck stays; another has come to hunt the Player.
+    run(1, { position: looking.feet }, looking, 6, burn);
+    expect(police.snapshot().find(({ id }) => id === first)?.condition).toBe('wreck');
+    expect(police.snapshot().filter(({ id }) => id !== first)).toHaveLength(1);
+    // Looking away, the Wreck goes.
     const away = { ...looking, look: { yaw: looking.look.yaw + Math.PI, pitch: 0 } };
-    run(1, { position: away.feet }, away, 2);
+    run(1, { position: away.feet }, away, 1, burn);
     const ids = police.snapshot().map(({ id }) => id);
     expect(ids).not.toContain(first);
     expect(ids).toHaveLength(1);
+  });
+
+  it('a police car Burning shoved into deep water, its fire out, goes once the Player cannot see it', () => {
+    const { police, run } = setUp();
+    const lane = longest(police.graph);
+    const first = police.place(lane.id, 20)!;
+    const watcher = pointAlong(lane, 45).point;
+    const car = pointAlong(lane, 20).point;
+    const looking = onlookerAt(watcher, { yaw: Math.atan2(-(car.x - watcher.x), -(car.z - watcher.z)), pitch: 0 });
+    run(1, { position: looking.feet }, looking, 0.2);
+    const body = police.bodies()[0]!;
+    body.health.wear(Infinity, false);
+    // Under the water there (held there, as the sea's bottom would), its Health takes its course as the game has it.
+    const at = body.position();
+    const under = () => {
+      if (!police.bodies().includes(body)) return;
+      body.chassis.setTranslation({ x: at.x, y: city.waterLevel - 4, z: at.z }, true);
+      body.chassis.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    };
+    const sink = { before: under, after: () => void (police.bodies().includes(body) && body.health.step({ flipped: false, sunk: true })) };
+    body.health.step({ flipped: false, sunk: false });
+    expect(body.health.condition()).toBe('burning');
+    run(1, { position: looking.feet }, looking, 0.5, sink);
+    expect(police.bodies().includes(body) && body.health.condition()).not.toBe('burning');
+    // Looking away, it goes for good; it never blows up.
+    const away = { ...looking, look: { yaw: looking.look.yaw + Math.PI, pitch: 0 } };
+    run(1, { position: away.feet }, away, 1, sink);
+    expect(police.snapshot().map(({ id }) => id)).not.toContain(first);
   });
 });
 

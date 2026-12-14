@@ -24,6 +24,8 @@ interface BurstStyle {
 const HIT_SPARKS: BurstStyle = { colours: PALETTE.hitSpark, glow: 3, count: 8, speed: 3.5, lifetime: 0.45, upward: 0.4 };
 const KNOCKBACK_SPARKS: BurstStyle = { ...HIT_SPARKS, count: 14, speed: 5 };
 const RICOCHET: BurstStyle = { colours: [PALETTE.pistol.ricochet], glow: 3, count: 6, speed: 2.5, lifetime: 0.25, upward: 0.3 };
+/** A bullet striking a Vehicle's bodywork: more sparks than off a wall, brighter, flying further. */
+const METAL_SPARKS: BurstStyle = { colours: [PALETTE.pistol.ricochet, PALETTE.pistol.flash], glow: 4, count: 11, speed: 4.5, lifetime: 0.3, upward: 0.35 };
 const MISS_PUFF: BurstStyle = { colours: [PALETTE.missPuff], glow: 1, count: 6, speed: 1.2, lifetime: 0.3, upward: 0.2 };
 
 interface Particle {
@@ -79,10 +81,10 @@ export function createEffects() {
         }
         if (event.type === 'punch' && !event.hit) burst(event.point, MISS_PUFF);
         if (event.type === 'shot' && event.impact && !event.target && event.pedestrian === undefined && event.officer === undefined) {
-          burst(event.impact.point, RICOCHET);
+          burst(event.impact.point, event.vehicle ? METAL_SPARKS : RICOCHET);
         }
         // A Police Officer's bullet: sparks where it strikes the Player, a ricochet off what is behind them if it misses.
-        if (event.type === 'officer-shot' && event.impact) burst(event.impact.point, event.hit ? HIT_SPARKS : RICOCHET);
+        if (event.type === 'officer-shot' && event.impact) burst(event.impact.point, event.hit ? HIT_SPARKS : event.vehicle ? METAL_SPARKS : RICOCHET);
       }
     },
 

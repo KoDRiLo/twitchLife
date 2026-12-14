@@ -332,3 +332,29 @@ describe('Fleeing', () => {
   });
 });
 
+describe('A Burning Vehicle', () => {
+  it('its Driver jumps out of a Traffic car set Burning, by its door, a Pedestrian Fleeing from it; all those near it flee it too, and get away', async () => {
+    const game = await onOceanStrip(12 * 60, { col: 22.5, row: 9 });
+    hold(game, NO_INPUT, 20);
+    const { player, traffic } = game.snapshot();
+    const car = [...traffic].sort((a, b) => ground(a.position, player.position) - ground(b.position, player.position))[0]!;
+    expect(car).toBeDefined();
+    const before = new Set(game.snapshot().pedestrians.map(({ id }) => id));
+    expect(game.wearVehicle(car.position, Infinity)).toBe(car.kind);
+    hold(game, NO_INPUT, 2 * STEP_SECONDS);
+    const now = game.snapshot();
+    const burning = now.traffic.find(({ id }) => id === car.id)!;
+    expect(burning.condition).toBe('burning');
+    const [driver, ...others] = now.pedestrians.filter(({ id }) => !before.has(id));
+    expect(others).toEqual([]);
+    expect(driver).toBeDefined();
+    expect(ground(driver!.position, burning.position)).toBeLessThan(3);
+    expect(driver!.state).toBe('fleeing');
+    const near = now.pedestrians.filter(({ position, state }) => state !== 'down' && ground(position, burning.position) < FLEEING.fire - 0.5);
+    for (const { id, state } of near) expect(state, `Pedestrian ${id}`).toBe('fleeing');
+    // Before it blows up, the Driver has got well away.
+    hold(game, NO_INPUT, 4);
+    const fled = game.snapshot().pedestrians.find(({ id }) => id === driver!.id);
+    expect(fled && ground(fled.position, burning.position)).toBeGreaterThan(10);
+  });
+});
