@@ -3,11 +3,12 @@ import { FIGHTER, VEHICLE_TYPES, type AirStrikeSnapshot, type GameEvent, type Ga
 import { distance } from '../game/geometry';
 import { distanceToWater } from '../game/water';
 import { loadSoundSettings, saveSoundSettings, type SoundSettings } from './soundSettings';
+import { loadClips, type PlayClip } from './clips';
 import { createCarRadio, type CarRadio } from './radio';
 
 /**
- * Sound: effects for what happens in the game, running engines (the Player's, Traffic's), Horns, the sea and the Radio (see radio.ts). Every sound is
- * synthesised with Web Audio (no recordings), and sound only reads events and snapshots.
+ * Sound: effects for what happens in the game, running engines (the Player's, Traffic's), Horns, the sea and the Radio (see radio.ts). Shots are
+ * recordings (see clips.ts), every other sound is synthesised with Web Audio, and sound only reads events and snapshots.
  */
 
 /** One-off sounds fade with distance: at this many metres they are at half loudness. */
@@ -53,7 +54,7 @@ const SMOOTHING = 0.08;
 const JET = { loudness: 0.5, half: 120, far: 0.17, whine: 2400, doppler: 0.5, smoothing: 0.25 };
 
 /** The pieces sounds are made of, played into `out` at `at` (AudioContext time). */
-function synth(context: AudioContext, noise: AudioBuffer) {
+function synth(context: AudioContext, noise: AudioBuffer, clip: PlayClip) {
   const envelope = (out: AudioNode, at: number, peak: number, attack: number, decay: number) => {
     const gain = context.createGain();
     gain.gain.setValueAtTime(0.0001, at);
@@ -64,6 +65,9 @@ function synth(context: AudioContext, noise: AudioBuffer) {
   };
 
   return {
+    /** A recording. */
+    clip,
+
     /** Filtered noise: hisses, cracks, thumps, whooshes. `sweepTo` moves the filter over the sound. */
     noise(
       out: AudioNode,
@@ -107,33 +111,26 @@ type Synth = ReturnType<typeof synth>;
 
 /** Each sound effect, played into `out` starting at `at`. */
 const EFFECTS = {
+  /** A Pistol, the Player's or a Police Officer's. */
   shot(voice: Synth, out: AudioNode, at: number) {
-    voice.noise(out, at, { filter: 'lowpass', frequency: 4000, sweepTo: 600, peak: 0.9, decay: 0.2 });
-    voice.tone(out, at, { wave: 'sine', from: 170, to: 55, peak: 0.7, decay: 0.14 });
+    voice.clip(out, at, 'pistol');
   },
-  /** The Shotgun: a deep, heavy boom, then the pump racked back and forth. */
+  /** The Shotgun: its blast, then the pump racked back and forth. */
   shotgun(voice: Synth, out: AudioNode, at: number) {
-    voice.noise(out, at, { filter: 'lowpass', frequency: 3200, sweepTo: 280, peak: 1, decay: 0.32 });
-    voice.tone(out, at, { wave: 'sine', from: 125, to: 38, peak: 0.95, decay: 0.24 });
+    voice.clip(out, at, 'shotgun');
     voice.noise(out, at + 0.38, { filter: 'bandpass', frequency: 1300, sweepTo: 1900, q: 2, peak: 0.3, decay: 0.07 });
     EFFECTS.click(voice, out, at + 0.5);
   },
-  /** The SMG: a quick, light pop, many to the second. */
   smg(voice: Synth, out: AudioNode, at: number) {
-    voice.noise(out, at, { filter: 'lowpass', frequency: 5200, sweepTo: 1100, peak: 0.6, decay: 0.07 });
-    voice.tone(out, at, { wave: 'sine', from: 260, to: 105, peak: 0.38, decay: 0.06 });
+    voice.clip(out, at, 'smg');
   },
-  /** A Soldier's rifle (the Player's Rifle too): a sharper, harder crack than a Pistol's. */
+  /** A Soldier's rifle (the Player's Rifle too). */
   rifle(voice: Synth, out: AudioNode, at: number) {
-    voice.noise(out, at, { filter: 'lowpass', frequency: 7000, sweepTo: 900, peak: 0.85, decay: 0.12 });
-    voice.noise(out, at, { filter: 'highpass', frequency: 2500, peak: 0.35, decay: 0.03 });
-    voice.tone(out, at, { wave: 'sine', from: 210, to: 60, peak: 0.55, decay: 0.11 });
+    voice.clip(out, at, 'rifle');
   },
-  /** The Tank's gun: a crack, then a deep boom rolling away. */
+  /** The Tank's gun. */
   cannon(voice: Synth, out: AudioNode, at: number) {
-    voice.noise(out, at, { filter: 'highpass', frequency: 1800, peak: 0.6, decay: 0.07 });
-    voice.noise(out, at, { filter: 'lowpass', frequency: 1600, sweepTo: 120, peak: 1, attack: 0.006, decay: 1.2 });
-    voice.tone(out, at, { wave: 'sine', from: 95, to: 26, peak: 1, attack: 0.006, decay: 0.9 });
+    voice.clip(out, at, 'cannon');
   },
   /** The Fighter's missile leaving it: a rushing whoosh. */
   launch(voice: Synth, out: AudioNode, at: number) {
@@ -485,6 +482,7 @@ export interface GameAudio {
  * Starts with the first click or key press (browsers only allow sound after one).
  */
 export function createAudio(layout: WorldLayout): GameAudio {
+  const clips = loadClips();
   let settings = loadSoundSettings();
   let paused = true;
   let latest: GameSnapshot | undefined;
@@ -529,7 +527,7 @@ export function createAudio(layout: WorldLayout): GameAudio {
       context,
       master,
       effects,
-      voice: synth(context, noise),
+      voice: synth(context, noise, clips.decode(context)),
       engine: createEngine(context, master),
       waves: createWaves(context, noise, master),
       jet: createJet(context, noise, master),
@@ -823,6 +821,7 @@ export type SoundboardEffect =
  * Starts its audio on the first call, which must come from a click.
  */
 export function createSoundboard() {
+  const clips = loadClips();
   let started:
     | {
         context: AudioContext;
@@ -843,7 +842,7 @@ export function createSoundboard() {
       started = {
         context,
         out,
-        voice: synth(context, noise),
+        voice: synth(context, noise, clips.decode(context)),
         engine: createEngine(context, out),
         waves: createWaves(context, noise, out),
         horns: { high: createHorn(context, out, 'high'), low: createHorn(context, out, 'low') },

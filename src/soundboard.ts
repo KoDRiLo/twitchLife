@@ -1,4 +1,4 @@
-/** The dev-only sound page (sounds.html): plays each of the game's synthesised sounds next to CC0 recordings to compare. */
+/** The dev-only sound page (sounds.html): plays each of the game's sounds next to CC0 recordings to compare. */
 import { createSoundboard, type SoundboardEffect } from './browser/audio';
 
 const board = createSoundboard();
