@@ -13,18 +13,37 @@ export const CLIPS = {
   smg: 0.32,
   rifle: 0.54,
   cannon: 1.6,
+  door: 0.62,
+  'catch-fire': 0.59,
+  // These go round and round without a seam.
+  'engine-idle': 2.8,
+  'engine-driving': 3.12,
+  'horn-high': 4.73,
+  'horn-low': 3.05,
+  'siren-wail': 1.58,
+  'siren-yelp': 1.7,
 } as const;
 
 export type ClipName = keyof typeof CLIPS;
 
-/** Plays the clip `name` into `out` at `at` (AudioContext time); silent if it has not loaded. */
-export type PlayClip = (out: AudioNode, at: number, name: ClipName) => void;
+export interface Clips {
+  /** Plays the clip `name` once into `out` at `at` (AudioContext time); silent if it has not loaded. */
+  play(out: AudioNode, at: number, name: ClipName): void;
+  /** Plays the clip `name` round and round into `out`, from somewhere in it, once it has loaded, until stopped. */
+  loop(out: AudioNode, name: ClipName): ClipLoop;
+}
+
+export interface ClipLoop {
+  /** How fast it plays, and so how high it sounds: 1 is as recorded. */
+  speed: AudioParam;
+  stop(): void;
+}
 
 /** How much (either way) each playing's speed, and so its pitch, differs, so that one shot after another is not heard as the same. */
 const CLIP_VARIATION = 0.05;
 
 /** Starts fetching every clip at once; `decode` makes them ready to play once there is an AudioContext (after a click). */
-export function loadClips(): { decode(context: AudioContext): PlayClip } {
+export function loadClips(): { decode(context: AudioContext): Clips } {
   const files = (Object.keys(CLIPS) as ClipName[]).map((name) => {
     const file = fetch(`${import.meta.env.BASE_URL}sounds/${name}.ogg`).then((response) => {
       if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
@@ -38,22 +57,53 @@ export function loadClips(): { decode(context: AudioContext): PlayClip } {
   return {
     decode(context) {
       const buffers = new Map<ClipName, AudioBuffer>();
-      for (const [name, file] of files) {
-        file
-          .then((data) => context.decodeAudioData(data))
-          .then((buffer) => buffers.set(name, buffer))
-          .catch((error: unknown) => console.warn(`Sound ${name} cannot be played:`, error));
-      }
-      return (out, at, name) => {
-        const buffer = buffers.get(name);
-        if (!buffer) return;
+      const loading = new Map(
+        files.map(([name, file]) => [
+          name,
+          file
+            .then((data) => context.decodeAudioData(data))
+            .then((buffer) => void buffers.set(name, buffer))
+            .catch((error: unknown) => console.warn(`Sound ${name} cannot be played:`, error)),
+        ]),
+      );
+      const sourceOf = (out: AudioNode, name: ClipName) => {
         const source = context.createBufferSource();
-        source.buffer = buffer;
-        source.playbackRate.value = 1 + (Math.random() * 2 - 1) * CLIP_VARIATION;
         const gain = context.createGain();
         gain.gain.value = CLIPS[name];
         source.connect(gain).connect(out);
-        source.start(at);
+        return source;
+      };
+      return {
+        play(out, at, name) {
+          const buffer = buffers.get(name);
+          if (!buffer) return;
+          const source = sourceOf(out, name);
+          source.buffer = buffer;
+          source.playbackRate.value = 1 + (Math.random() * 2 - 1) * CLIP_VARIATION;
+          source.start(at);
+        },
+        loop(out, name) {
+          const source = sourceOf(out, name);
+          source.loop = true;
+          let state: 'loading' | 'playing' | 'stopped' = 'loading';
+          const begin = () => {
+            const buffer = buffers.get(name);
+            if (!buffer || state !== 'loading') return;
+            state = 'playing';
+            source.buffer = buffer;
+            // Not all from the same place, or a street's engines would throb as one.
+            source.start(0, Math.random() * buffer.duration);
+          };
+          if (buffers.has(name)) begin();
+          else void loading.get(name)?.then(begin);
+          return {
+            speed: source.playbackRate,
+            stop() {
+              if (state === 'playing') source.stop();
+              state = 'stopped';
+            },
+          };
+        },
       };
     },
   };
