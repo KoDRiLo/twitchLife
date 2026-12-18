@@ -30,7 +30,7 @@ Make new 3D models (props, scenery) with Forma (`forma-3d`), not by hand-writing
 
 ## Sounds
 
-Make new sounds (effects, engines, ambience) with the local AudioGen model in `../audioCraftModel` (next to this repo), not by synthesising them in Web Audio code, downloading them or using other tools. The sounds synthesised in `src/browser/audio.ts` and `src/browser/radio.ts` stay as they are until asked to replace them.
+Make new sounds (effects, engines, ambience) with the local AudioGen model in `../audioCraftModel` (next to this repo), not by synthesising them in Web Audio code, downloading them or using other tools. Only the Radio (`src/browser/radio.ts`) is synthesised; it stays as it is until asked to replace it.
 
 - Generate: `cd ../audioCraftModel && .venv/bin/python generate.py "<prompt in English>" --duration <seconds> --out <folder>`. Several prompts in one call load the model once; run one call at a time (the GPU has 6 GB). Each clip is saved as `<nn>_<prompt>.wav`, 16 kHz mono.
 - Generate into a temporary folder, not into this repo; make a few variants, and have the user listen and pick, as you cannot hear them.

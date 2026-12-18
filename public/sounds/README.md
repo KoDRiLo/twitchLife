@@ -2,7 +2,7 @@
 
 Generated with AudioGen (`facebook/audiogen-medium`) through `../audioCraftModel/generate.py`, the best of several; then cut, normalised and saved as Ogg Vorbis, 16 kHz mono. How loud each is played is in `src/browser/clips.ts`.
 
-Once at a time, 2.5 s generated, cut to the one sound and faded out:
+Once at a time, 2.5 s generated (the Blast 3.5 s), cut to the one sound and faded out:
 
 | File | Cut to | Prompt |
 | --- | --- | --- |
@@ -13,6 +13,29 @@ Once at a time, 2.5 s generated, cut to the one sound and faded out:
 | `cannon.ogg` | 2 s | single cannon shot, loud boom, echo |
 | `door.ogg` | 0.7 s | car door slams shut, single solid thump, close up |
 | `catch-fire.ogg` | 2 s | fire igniting with a sudden whoosh, flames roaring and crackling |
+| `blast.ogg` | 3.3 s | huge car explosion, powerful deep blast, debris falling after |
+| `reload-start.ogg` | 1.1 s | pistol magazine taken out and a new magazine inserted, gun reload, close up |
+| `reload-finish.ogg` | 0.6 s | gun slide racked, metallic cocking click, close up |
+| `pump.ogg` | 0.55 s | pump action shotgun racked once, close up |
+| `bullet-hit.ogg` | 0.35 s | bullet hitting flesh, short dull thud impact |
+| `bodywork.ogg` | 0.6 s | bullet hitting a metal car door, hard metallic clank |
+| `ricochet.ogg` | 0.6 s | bullet ricochet whizzing off a concrete wall |
+| `punch.ogg` | 0.35 s | single punch hitting a body, short fist impact |
+| `punch-heavy.ogg` | 0.5 s | one very heavy punch, deep powerful body blow impact |
+| `whoosh.ogg` | 0.45 s | fast arm swing through the air, short whoosh |
+| `knocked-down.ogg` | 0.7 s | human body falling on the ground, heavy thud |
+| `damage.ogg` | 0.7 s | person hit hard, dull body impact with male grunt of pain |
+| `clatter.ogg` | 0.9 s | metal gun dropped on concrete floor, clattering |
+| `crate.ogg` | 1.2 s | wooden crate smashed to pieces, wood breaking |
+| `hydrant.ogg` | 1.6 s | metal fire hydrant broken off by a car, heavy metal clang, water bursting out |
+| `lamp-post.ogg` | 1.8 s | street lamp post crashing down, metal crash and glass shattering |
+| `splash.ogg` | 1.5 s | person falling into deep water, big splash |
+| `struggle.ogg` | 0.5 s | person struggling in water, splashing and bubbling |
+| `launch.ogg` | 1.5 s | rocket missile launch, rushing whoosh |
+| `incoming.ogg` | 1 s | missile flying towards, whistling shriek getting louder and higher |
+| `pickup.ogg` | 0.6 s | video game item pickup, short bright two-note chime |
+| `wanted-up.ogg` | 0.7 s | short police alert beep, two quick high electronic tones |
+| `wanted-down.ogg` | 0.7 s | soft descending electronic tone, single gentle notification |
 
 Round and round, 4 s generated, a steady stretch of it cut out and its end crossfaded (80 ms) into its beginning:
 
@@ -24,3 +47,5 @@ Round and round, 4 s generated, a steady stretch of it cut out and its end cross
 | `horn-low.ogg` | large truck horn, one long continuous low blast |
 | `siren-wail.ogg` | slow ambulance siren wail, one long pitch rise and then long fall, close up |
 | `siren-yelp.ogg` | police car siren, fast yelp, close up |
+| `waves.ogg` | calm ocean waves washing on a sandy beach, steady |
+| `jet.ogg` | fighter jet engine roaring, steady loud turbine roar, close up |

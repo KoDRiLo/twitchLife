@@ -7,8 +7,8 @@ import { loadClips, type ClipName, type Clips } from './clips';
 import { createCarRadio, type CarRadio } from './radio';
 
 /**
- * Sound: effects for what happens in the game, running engines (the Player's, Traffic's), Horns, the sea and the Radio (see radio.ts). Shots,
- * and Vehicles' engines, Horns, Sirens and doors, are recordings (see clips.ts), every other sound is synthesised with Web Audio, and sound only reads events and snapshots.
+ * Sound: effects for what happens in the game, running engines (the Player's, Traffic's), Horns, Sirens, the sea, all recordings
+ * (see clips.ts), and the Radio, which is synthesised (see radio.ts). Sound only reads events and snapshots.
  */
 
 /** One-off sounds fade with distance: at this many metres they are at half loudness. */
@@ -40,207 +40,108 @@ const STRUGGLE_EVERY = 0.4;
 const SMOOTHING = 0.08;
 /**
  * The Fighter's engine: as loud as `loudness` right over the Player, half that `half` m off; while the warning runs,
- * unseen far off, it swells up to `far`; its whine (`whine` Hz) shifts by `doppler` of the true Doppler shift as it
- * comes and goes; it follows changes this slowly (s).
+ * unseen far off, it swells up to `far`; its pitch shifts by `doppler` of the true Doppler shift as it comes and goes;
+ * it follows changes this slowly (s).
  */
-const JET = { loudness: 0.5, half: 120, far: 0.17, whine: 2400, doppler: 0.5, smoothing: 0.25 };
-
-/** The pieces sounds are made of, played into `out` at `at` (AudioContext time). */
-function synth(context: AudioContext, noise: AudioBuffer, clips: Clips) {
-  const envelope = (out: AudioNode, at: number, peak: number, attack: number, decay: number) => {
-    const gain = context.createGain();
-    gain.gain.setValueAtTime(0.0001, at);
-    gain.gain.exponentialRampToValueAtTime(peak, at + attack);
-    gain.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
-    gain.connect(out);
-    return gain;
-  };
-
-  return {
-    /** A recording. */
-    clip: clips.play,
-
-    /** Filtered noise: hisses, cracks, thumps, whooshes. `sweepTo` moves the filter over the sound. */
-    noise(
-      out: AudioNode,
-      at: number,
-      options: { filter: BiquadFilterType; frequency: number; sweepTo?: number; sweepFor?: number; q?: number; peak: number; attack?: number; decay: number },
-    ) {
-      const source = context.createBufferSource();
-      source.buffer = noise;
-      source.playbackRate.value = 0.8 + Math.random() * 0.4;
-      const filter = context.createBiquadFilter();
-      filter.type = options.filter;
-      filter.frequency.setValueAtTime(options.frequency, at);
-      // Over its decay, or over `sweepFor`.
-      if (options.sweepTo) filter.frequency.exponentialRampToValueAtTime(options.sweepTo, at + (options.sweepFor ?? options.decay));
-      filter.Q.value = options.q ?? 1;
-      const attack = options.attack ?? 0.004;
-      source.connect(filter).connect(envelope(out, at, options.peak, attack, options.decay));
-      source.start(at, Math.random() * (noise.duration - 1));
-      source.stop(at + attack + options.decay + 0.05);
-    },
-
-    /** A pitched tone gliding from one frequency to another: thuds, pings, knocks. */
-    tone(
-      out: AudioNode,
-      at: number,
-      options: { wave: OscillatorType; from: number; to: number; peak: number; attack?: number; decay: number },
-    ) {
-      const oscillator = context.createOscillator();
-      oscillator.type = options.wave;
-      oscillator.frequency.setValueAtTime(options.from, at);
-      oscillator.frequency.exponentialRampToValueAtTime(options.to, at + options.decay);
-      const attack = options.attack ?? 0.003;
-      oscillator.connect(envelope(out, at, options.peak, attack, options.decay));
-      oscillator.start(at);
-      oscillator.stop(at + attack + options.decay + 0.05);
-    },
-  };
-}
-
-type Synth = ReturnType<typeof synth>;
+const JET = { loudness: 0.5, half: 120, far: 0.17, doppler: 0.5, smoothing: 0.25 };
 
 /** Each sound effect, played into `out` starting at `at`. */
 const EFFECTS = {
   /** A Pistol, the Player's or a Police Officer's. */
-  shot(voice: Synth, out: AudioNode, at: number) {
-    voice.clip(out, at, 'pistol');
+  shot(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'pistol');
   },
   /** The Shotgun: its blast, then the pump racked back and forth. */
-  shotgun(voice: Synth, out: AudioNode, at: number) {
-    voice.clip(out, at, 'shotgun');
-    voice.noise(out, at + 0.38, { filter: 'bandpass', frequency: 1300, sweepTo: 1900, q: 2, peak: 0.3, decay: 0.07 });
-    EFFECTS.click(voice, out, at + 0.5);
+  shotgun(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'shotgun');
+    clips.play(out, at + 0.38, 'pump');
   },
-  smg(voice: Synth, out: AudioNode, at: number) {
-    voice.clip(out, at, 'smg');
+  smg(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'smg');
   },
   /** A Soldier's rifle (the Player's Rifle too). */
-  rifle(voice: Synth, out: AudioNode, at: number) {
-    voice.clip(out, at, 'rifle');
+  rifle(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'rifle');
   },
   /** The Tank's gun. */
-  cannon(voice: Synth, out: AudioNode, at: number) {
-    voice.clip(out, at, 'cannon');
+  cannon(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'cannon');
   },
-  /** The Fighter's missile leaving it: a rushing whoosh. */
-  launch(voice: Synth, out: AudioNode, at: number) {
-    voice.noise(out, at, { filter: 'bandpass', frequency: 500, sweepTo: 1800, q: 1.2, peak: 0.8, attack: 0.03, decay: 0.7 });
+  /** The Fighter's missile leaving it. */
+  launch(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'launch');
   },
-  /** The missile coming in on the Player: a shriek rising until it strikes. */
-  incoming(voice: Synth, out: AudioNode, at: number) {
-    voice.noise(out, at, { filter: 'bandpass', frequency: 700, sweepTo: 3600, sweepFor: FIGHTER.flight, q: 4, peak: 0.6, attack: FIGHTER.flight * 0.9, decay: 0.1 });
+  /** The missile coming in on the Player: a shriek rising until it strikes, as long as its flight. */
+  incoming(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'incoming');
   },
-  /** A Blast: a heavy boom, a long rumble, and its debris clattering down after. */
-  blast(voice: Synth, out: AudioNode, at: number) {
-    voice.noise(out, at, { filter: 'lowpass', frequency: 2400, sweepTo: 90, peak: 1, attack: 0.008, decay: 1.8 });
-    voice.tone(out, at, { wave: 'sine', from: 75, to: 22, peak: 1, attack: 0.008, decay: 1.4 });
-    voice.tone(out, at, { wave: 'triangle', from: 140, to: 40, peak: 0.45, decay: 0.5 });
-    for (let i = 0; i < 7; i++) {
-      voice.noise(out, at + 0.35 + Math.random() * 0.9, { filter: 'bandpass', frequency: 700 + Math.random() * 1800, q: 3, peak: 0.12 + Math.random() * 0.1, decay: 0.05 });
-    }
+  /** A Blast, its debris falling after. */
+  blast(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'blast');
   },
-  /** A Firearm falling to the ground: metal knocking on it, a bounce or two. */
-  clatter(voice: Synth, out: AudioNode, at: number) {
-    for (const [offset, peak] of [[0.05, 0.3], [0.17, 0.18], [0.24, 0.1]] as const) {
-      voice.noise(out, at + offset, { filter: 'bandpass', frequency: 2600 + Math.random() * 1200, q: 5, peak, decay: 0.05 });
-      voice.tone(out, at + offset, { wave: 'triangle', from: 1450 + Math.random() * 300, to: 1300, peak: peak * 0.25, decay: 0.06 });
-    }
+  /** A Firearm falling to the ground. */
+  clatter(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'clatter');
   },
-  ricochet(voice: Synth, out: AudioNode, at: number) {
-    voice.tone(out, at, { wave: 'sine', from: 2600 + Math.random() * 800, to: 1700, peak: 0.08, decay: 0.16 });
-    voice.noise(out, at, { filter: 'highpass', frequency: 2500, peak: 0.15, decay: 0.04 });
+  ricochet(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'ricochet');
   },
-  /** A bullet striking a Vehicle's bodywork: a hard metal clank, ringing a moment. */
-  bodywork(voice: Synth, out: AudioNode, at: number) {
-    voice.noise(out, at, { filter: 'bandpass', frequency: 2200 + Math.random() * 900, q: 3, peak: 0.4, decay: 0.05 });
-    voice.tone(out, at, { wave: 'triangle', from: 900 + Math.random() * 250, to: 760, peak: 0.16, decay: 0.22 });
-    voice.tone(out, at, { wave: 'square', from: 260, to: 180, peak: 0.05, decay: 0.07 });
+  /** A bullet striking a Vehicle's bodywork. */
+  bodywork(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'bodywork');
   },
-  catchFire(voice: Synth, out: AudioNode, at: number) {
-    voice.clip(out, at, 'catch-fire');
+  catchFire(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'catch-fire');
   },
-  click(voice: Synth, out: AudioNode, at: number) {
-    voice.noise(out, at, { filter: 'bandpass', frequency: 2400, q: 4, peak: 0.5, decay: 0.03 });
-    voice.tone(out, at, { wave: 'square', from: 900, to: 700, peak: 0.05, decay: 0.02 });
+  /** The magazine out, and another in. */
+  reloadStarted(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'reload-start');
   },
-  reloadStarted(voice: Synth, out: AudioNode, at: number) {
-    EFFECTS.click(voice, out, at); // magazine out
-    voice.noise(out, at + 0.55, { filter: 'bandpass', frequency: 1200, sweepTo: 1800, q: 2, peak: 0.25, decay: 0.09 });
-    EFFECTS.click(voice, out, at + 0.7); // magazine in
+  /** The slide racked. */
+  reloadFinished(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'reload-finish');
   },
-  reloadFinished(voice: Synth, out: AudioNode, at: number) {
-    voice.noise(out, at, { filter: 'bandpass', frequency: 1500, sweepTo: 900, q: 2, peak: 0.35, decay: 0.1 }); // slide
-    EFFECTS.click(voice, out, at + 0.1);
+  wantedUp(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'wanted-up');
   },
-  /** The Wanted Level rising: a quick high-low police warble, twice. */
-  wantedUp(voice: Synth, out: AudioNode, at: number) {
-    for (const [offset, from, to] of [[0, 1320, 1250], [0.11, 880, 840], [0.22, 1320, 1250], [0.33, 880, 840]] as const) {
-      voice.tone(out, at + offset, { wave: 'square', from, to, peak: 0.07, decay: 0.1 });
-    }
+  wantedDown(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'wanted-down');
   },
-  /** The Wanted Level falling: one soft note gliding down. */
-  wantedDown(voice: Synth, out: AudioNode, at: number) {
-    voice.tone(out, at, { wave: 'triangle', from: 880, to: 520, peak: 0.18, decay: 0.35 });
+  pickup(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'pickup');
   },
-  /** Taking a Pickup: two quick rising notes. */
-  pickup(voice: Synth, out: AudioNode, at: number) {
-    voice.tone(out, at, { wave: 'triangle', from: 660, to: 700, peak: 0.25, decay: 0.09 });
-    voice.tone(out, at + 0.08, { wave: 'triangle', from: 990, to: 1050, peak: 0.25, decay: 0.16 });
+  /** A punch at nothing. */
+  whoosh(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'whoosh');
   },
-  whoosh(voice: Synth, out: AudioNode, at: number) {
-    voice.noise(out, at, { filter: 'bandpass', frequency: 350, sweepTo: 1400, q: 1.5, peak: 0.3, attack: 0.05, decay: 0.18 });
+  punchHit(clips: Clips, out: AudioNode, at: number, heavy: boolean) {
+    clips.play(out, at, heavy ? 'punch-heavy' : 'punch');
   },
-  punchHit(voice: Synth, out: AudioNode, at: number, heavy: boolean) {
-    voice.tone(out, at, { wave: 'sine', from: heavy ? 130 : 160, to: 45, peak: heavy ? 0.9 : 0.7, decay: heavy ? 0.22 : 0.15 });
-    voice.noise(out, at, { filter: 'lowpass', frequency: 900, peak: 0.5, decay: 0.08 });
+  bulletHit(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'bullet-hit');
   },
-  bulletHit(voice: Synth, out: AudioNode, at: number) {
-    voice.noise(out, at, { filter: 'bandpass', frequency: 1800, q: 1.5, peak: 0.45, decay: 0.06 });
-    voice.tone(out, at, { wave: 'triangle', from: 320, to: 110, peak: 0.35, decay: 0.09 });
+  /** Somebody falling: heard as they reach the ground. */
+  knockedDown(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at + 0.35, 'knocked-down');
   },
-  knockedDown(voice: Synth, out: AudioNode, at: number) {
-    voice.tone(out, at + 0.35, { wave: 'sine', from: 95, to: 38, peak: 0.8, decay: 0.3 });
-    voice.noise(out, at + 0.35, { filter: 'lowpass', frequency: 500, peak: 0.4, decay: 0.25 });
+  destroyed(clips: Clips, out: AudioNode, at: number, prop: PropKind | undefined) {
+    clips.play(out, at, prop ?? 'crate');
   },
-  destroyed(voice: Synth, out: AudioNode, at: number, prop: PropKind | undefined) {
-    voice.noise(out, at, { filter: 'lowpass', frequency: 2200, sweepTo: 400, peak: 0.8, decay: 0.4 });
-    for (let i = 0; i < 4; i++) {
-      voice.noise(out, at + 0.04 + Math.random() * 0.25, { filter: 'bandpass', frequency: 900 + Math.random() * 1500, q: 3, peak: 0.25, decay: 0.05 });
-    }
-    if (prop === 'lamp-post') voice.noise(out, at + 0.05, { filter: 'highpass', frequency: 4500, peak: 0.4, decay: 0.5 }); // glass
-    if (prop === 'hydrant') voice.tone(out, at, { wave: 'triangle', from: 600, to: 420, peak: 0.25, decay: 0.6 }); // metal
+  door(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'door');
   },
-  door(voice: Synth, out: AudioNode, at: number) {
-    voice.clip(out, at, 'door');
+  splash(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'splash');
   },
-  splash(voice: Synth, out: AudioNode, at: number) {
-    voice.noise(out, at, { filter: 'lowpass', frequency: 1800, sweepTo: 300, peak: 0.7, attack: 0.02, decay: 0.7 });
+  /** The Player taking Damage. */
+  damage(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'damage');
   },
-  /** The Player taking Damage: a heavy blow, a thud and a crack. */
-  damage(voice: Synth, out: AudioNode, at: number) {
-    voice.tone(out, at, { wave: 'sine', from: 120, to: 40, peak: 1, decay: 0.28 });
-    voice.noise(out, at, { filter: 'lowpass', frequency: 1200, sweepTo: 300, peak: 0.6, decay: 0.16 });
-    voice.tone(out, at + 0.02, { wave: 'triangle', from: 260, to: 150, peak: 0.25, decay: 0.12 });
-  },
-  /** A Drowning Player's struggle, a moment of it: arms slapping the water, and air bubbling up. */
-  struggle(voice: Synth, out: AudioNode, at: number) {
-    voice.noise(out, at, { filter: 'bandpass', frequency: 900 + Math.random() * 600, sweepTo: 350, q: 1.2, peak: 0.45, attack: 0.01, decay: 0.22 });
-    for (let i = 0; i < 3; i++) {
-      const from = 300 + Math.random() * 250;
-      voice.tone(out, at + 0.05 + Math.random() * 0.3, { wave: 'sine', from, to: from * 2.2, peak: 0.12, decay: 0.05 });
-    }
+  /** A Drowning Player's struggle, a moment of it. */
+  struggle(clips: Clips, out: AudioNode, at: number) {
+    clips.play(out, at, 'struggle');
   },
 } as const;
-
-/** Two seconds of white noise, the raw stuff of hisses, cracks and the sea. */
-function whiteNoise(context: AudioContext) {
-  const buffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  return buffer;
-}
 
 /**
  * The engine, idling or driving, quiet until somebody sits in the Vehicle (or drives it, in Traffic, `loud` times as
@@ -306,26 +207,19 @@ const createHorn = (context: AudioContext, clips: Clips, out: AudioNode, tone: H
 const createSiren = (context: AudioContext, clips: Clips, out: AudioNode, tone: SirenTone) =>
   createSounding(context, clips, out, `siren-${tone}`, SIREN_LOUDNESS, 0.03);
 
-/** The sea: low rumbling noise that swells and ebbs slowly. */
-function createWaves(context: AudioContext, noise: AudioBuffer, out: AudioNode) {
-  const source = context.createBufferSource();
-  source.buffer = noise;
-  source.loop = true;
-  source.playbackRate.value = 0.5;
-  const filter = context.createBiquadFilter();
-  filter.type = 'lowpass';
-  filter.frequency.value = 450;
+/** The sea: waves washing in, swelling and ebbing slowly over it, so that it is not heard to go round. */
+function createWaves(context: AudioContext, clips: Clips, out: AudioNode) {
   const swell = context.createGain();
-  swell.gain.value = 0.6;
+  swell.gain.value = 0.7;
   const lfo = context.createOscillator();
   lfo.frequency.value = 0.11;
   const lfoDepth = context.createGain();
-  lfoDepth.gain.value = 0.4;
+  lfoDepth.gain.value = 0.3;
   lfo.connect(lfoDepth).connect(swell.gain);
   const loudness = context.createGain();
   loudness.gain.value = 0;
-  source.connect(filter).connect(swell).connect(loudness).connect(out);
-  source.start();
+  swell.connect(loudness).connect(out);
+  clips.loop(swell, 'waves');
   lfo.start();
 
   const follow = (distanceToSea: number) => {
@@ -338,39 +232,21 @@ function createWaves(context: AudioContext, noise: AudioBuffer, out: AudioNode) 
 /** How loud a sound `distance` metres away is, 0..1. */
 const fade = (distance: number, half = HALF_LOUDNESS_DISTANCE) => 1 / (1 + distance / half);
 
-/**
- * The Fighter's engine: a deep roar (noise, its filter opening as it comes) under a turbine's whine (noise through a
- * narrow filter, its pitch shifting as it comes and goes); silent until it comes.
- */
-function createJet(context: AudioContext, noise: AudioBuffer, out: AudioNode) {
+/** The Fighter's engine: a roar, dull far off and brighter as it comes, higher as it comes and lower as it goes; silent until it comes. */
+function createJet(context: AudioContext, clips: Clips, out: AudioNode) {
   const loudness = context.createGain();
   loudness.gain.value = 0;
-  loudness.connect(out);
-  const looping = (rate: number) => {
-    const source = context.createBufferSource();
-    source.buffer = noise;
-    source.loop = true;
-    source.playbackRate.value = rate;
-    source.start();
-    return source;
-  };
-  const roar = context.createBiquadFilter();
-  roar.type = 'lowpass';
-  roar.frequency.value = 300;
-  looping(0.7).connect(roar).connect(loudness);
-  const whine = context.createBiquadFilter();
-  whine.type = 'bandpass';
-  whine.frequency.value = JET.whine;
-  whine.Q.value = 8;
-  const whineLoudness = context.createGain();
-  whineLoudness.gain.value = 0.6;
-  looping(1).connect(whine).connect(whineLoudness).connect(loudness);
-  /** As loud as `level`, as bright as `brightness` (0..1), its whine at `pitch` times its own. */
+  const filter = context.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 400;
+  filter.connect(loudness).connect(out);
+  const roar = clips.loop(filter, 'jet');
+  /** As loud as `level`, as bright as `brightness` (0..1), `pitch` times as high as recorded. */
   const follow = (level: number, brightness: number, pitch: number) => {
     const now = context.currentTime;
     loudness.gain.setTargetAtTime(level, now, JET.smoothing);
-    roar.frequency.setTargetAtTime(250 + Math.min(1, brightness) * 2800, now, JET.smoothing);
-    whine.frequency.setTargetAtTime(JET.whine * pitch, now, JET.smoothing);
+    filter.frequency.setTargetAtTime(400 + Math.min(1, brightness) * 7000, now, JET.smoothing);
+    roar.speed.setTargetAtTime(pitch, now, JET.smoothing);
   };
   return Object.assign(follow, { loudness: () => loudness.gain.value });
 }
@@ -442,7 +318,6 @@ export function createAudio(layout: WorldLayout): GameAudio {
         clips: Clips;
         master: GainNode;
         effects: GainNode;
-        voice: Synth;
         engine: ReturnType<typeof createEngine>;
         waves: ReturnType<typeof createWaves>;
         jet: ReturnType<typeof createJet>;
@@ -470,17 +345,15 @@ export function createAudio(layout: WorldLayout): GameAudio {
     master.connect(context.destination);
     const effects = context.createGain();
     effects.connect(master);
-    const noise = whiteNoise(context);
     const clips = files.decode(context);
     started = {
       context,
       clips,
       master,
       effects,
-      voice: synth(context, noise, clips),
       engine: createEngine(context, clips, master),
-      waves: createWaves(context, noise, master),
-      jet: createJet(context, noise, master),
+      waves: createWaves(context, clips, master),
+      jet: createJet(context, clips, master),
       radio: createCarRadio(context, master),
       trafficEngines: new Map(),
       horns: new Map(),
@@ -573,7 +446,7 @@ export function createAudio(layout: WorldLayout): GameAudio {
   return {
     handle(events) {
       if (!started || paused) return;
-      const voice = started.voice;
+      const { clips } = started;
       const now = started.context.currentTime;
       /** Plays `effect` at `where` (quieter the further it is from the Player), `delay` seconds from now. */
       const play = (where: Vec3 | undefined, effect: (out: AudioNode, at: number) => void, delay = 0) => {
@@ -593,106 +466,106 @@ export function createAudio(layout: WorldLayout): GameAudio {
             // A Shotgun's pellets are one blast: heard once, its first ricocheting.
             if (event.pellet) break;
             const sound = { pistol: EFFECTS.shot, shotgun: EFFECTS.shotgun, smg: EFFECTS.smg, rifle: EFFECTS.rifle }[event.weapon];
-            play(event.from, (out, at) => sound(voice, out, at));
+            play(event.from, (out, at) => sound(clips, out, at));
             const { impact } = event;
             // Off a wall or the ground, or a Vehicle's bodywork (a Target answers with its own hit), heard once the sound gets back.
             if (impact && !event.target && event.pedestrian === undefined && event.officer === undefined) {
               const echo = distance(event.from, impact.point) / SPEED_OF_SOUND;
-              play(impact.point, (out, at) => (event.vehicle ? EFFECTS.bodywork(voice, out, at) : EFFECTS.ricochet(voice, out, at)), echo);
+              play(impact.point, (out, at) => (event.vehicle ? EFFECTS.bodywork(clips, out, at) : EFFECTS.ricochet(clips, out, at)), echo);
             }
             break;
           }
           case 'officer-shot': {
             // A Soldier's rifle cracks; a Police Officer's (or the SWAT's) Pistol bangs.
             const soldier = latest?.officers.some(({ id, force }) => id === event.officer && force === 'army');
-            play(event.from, (out, at) => (soldier ? EFFECTS.rifle(voice, out, at) : EFFECTS.shot(voice, out, at)));
+            play(event.from, (out, at) => (soldier ? EFFECTS.rifle(clips, out, at) : EFFECTS.shot(clips, out, at)));
             const { impact } = event;
             // Striking the Player, the bullet is heard there (their Damage is heard on its own); missing, off what is behind them.
             if (impact) {
               const delay = distance(event.from, impact.point) / SPEED_OF_SOUND;
               const missed = event.vehicle ? EFFECTS.bodywork : EFFECTS.ricochet;
-              play(impact.point, (out, at) => (event.hit ? EFFECTS.bulletHit(voice, out, at) : missed(voice, out, at)), event.hit ? 0 : delay);
+              play(impact.point, (out, at) => (event.hit ? EFFECTS.bulletHit(clips, out, at) : missed(clips, out, at)), event.hit ? 0 : delay);
             }
             break;
           }
           case 'tank-fired':
-            boom(event.from, (out, at) => EFFECTS.cannon(voice, out, at));
+            boom(event.from, (out, at) => EFFECTS.cannon(clips, out, at));
             break;
           case 'blast':
-            boom(event.at, (out, at) => EFFECTS.blast(voice, out, at));
+            boom(event.at, (out, at) => EFFECTS.blast(clips, out, at));
             break;
           case 'vehicle-caught-fire':
-            play(event.at, (out, at) => EFFECTS.catchFire(voice, out, at));
+            play(event.at, (out, at) => EFFECTS.catchFire(clips, out, at));
             break;
           case 'missile-launched':
-            boom(event.from, (out, at) => EFFECTS.launch(voice, out, at));
+            boom(event.from, (out, at) => EFFECTS.launch(clips, out, at));
             // Its shriek, rising as it comes in on the Player.
-            play(player, (out, at) => EFFECTS.incoming(voice, out, at));
+            play(player, (out, at) => EFFECTS.incoming(clips, out, at));
             break;
           case 'reload-started':
-            play(player, (out, at) => EFFECTS.reloadStarted(voice, out, at));
+            play(player, (out, at) => EFFECTS.reloadStarted(clips, out, at));
             break;
           case 'reload-finished':
-            play(player, (out, at) => EFFECTS.reloadFinished(voice, out, at));
+            play(player, (out, at) => EFFECTS.reloadFinished(clips, out, at));
             break;
           case 'pickup-taken':
-            play(player, (out, at) => EFFECTS.pickup(voice, out, at));
+            play(player, (out, at) => EFFECTS.pickup(clips, out, at));
             break;
           case 'weapon-dropped':
-            play(event.at, (out, at) => EFFECTS.clatter(voice, out, at));
+            play(event.at, (out, at) => EFFECTS.clatter(clips, out, at));
             break;
           case 'punch':
-            if (!event.hit) play(event.point, (out, at) => EFFECTS.whoosh(voice, out, at));
+            if (!event.hit) play(event.point, (out, at) => EFFECTS.whoosh(clips, out, at));
             break;
           case 'target-hit':
           case 'pedestrian-hit':
           case 'officer-hit':
             play(event.point, (out, at) =>
               event.weapon === 'fists'
-                ? EFFECTS.punchHit(voice, out, at, event.knockback)
-                : EFFECTS.bulletHit(voice, out, at),
+                ? EFFECTS.punchHit(clips, out, at, event.knockback)
+                : EFFECTS.bulletHit(clips, out, at),
             );
             break;
           case 'pedestrian-knocked-down': {
             const pedestrian = latest?.pedestrians.find((candidate) => candidate.id === event.pedestrian);
-            play(pedestrian?.position, (out, at) => EFFECTS.knockedDown(voice, out, at));
+            play(pedestrian?.position, (out, at) => EFFECTS.knockedDown(clips, out, at));
             break;
           }
           case 'officer-knocked-down': {
             const officer = latest?.officers.find((candidate) => candidate.id === event.officer);
-            play(officer?.position, (out, at) => EFFECTS.knockedDown(voice, out, at));
+            play(officer?.position, (out, at) => EFFECTS.knockedDown(clips, out, at));
             break;
           }
           case 'dummy-knocked-down': {
             const dummy = latest?.dummies.find((candidate) => candidate.id === event.dummy);
-            play(dummy?.position, (out, at) => EFFECTS.knockedDown(voice, out, at));
+            play(dummy?.position, (out, at) => EFFECTS.knockedDown(clips, out, at));
             break;
           }
           case 'prop-destroyed': {
             const prop = latest?.props.find((candidate) => candidate.id === event.prop);
-            play(prop?.position, (out, at) => EFFECTS.destroyed(voice, out, at, prop?.prop));
+            play(prop?.position, (out, at) => EFFECTS.destroyed(clips, out, at, prop?.prop));
             break;
           }
           case 'street-lamp-knocked-down':
-            play(event.position, (out, at) => EFFECTS.destroyed(voice, out, at, 'lamp-post'));
+            play(event.position, (out, at) => EFFECTS.destroyed(clips, out, at, 'lamp-post'));
             break;
           case 'vehicle-entered':
           case 'vehicle-exited': {
             const vehicle = latest?.vehicles.find((candidate) => candidate.id === event.vehicle);
-            play(vehicle?.position, (out, at) => EFFECTS.door(voice, out, at));
+            play(vehicle?.position, (out, at) => EFFECTS.door(clips, out, at));
             break;
           }
           case 'player-drowning':
-            play(player, (out, at) => EFFECTS.splash(voice, out, at));
+            play(player, (out, at) => EFFECTS.splash(clips, out, at));
             break;
           case 'wanted-level-changed':
             // Death and Busted clear it in silence: the fade says enough.
-            if (event.to > event.from) play(player, (out, at) => EFFECTS.wantedUp(voice, out, at));
-            else if (event.cause !== 'death' && event.cause !== 'busted') play(player, (out, at) => EFFECTS.wantedDown(voice, out, at));
+            if (event.to > event.from) play(player, (out, at) => EFFECTS.wantedUp(clips, out, at));
+            else if (event.cause !== 'death' && event.cause !== 'busted') play(player, (out, at) => EFFECTS.wantedDown(clips, out, at));
             break;
           case 'player-damaged':
             // Drowning is heard as the struggle, not blow by blow.
-            if (event.cause !== 'drowning') play(player, (out, at) => EFFECTS.damage(voice, out, at));
+            if (event.cause !== 'drowning') play(player, (out, at) => EFFECTS.damage(clips, out, at));
             break;
           default:
             break;
@@ -716,7 +589,7 @@ export function createAudio(layout: WorldLayout): GameAudio {
       if (player.movement === 'drowning' && !player.dead && !paused && now >= nextStruggle) {
         nextStruggle = now + STRUGGLE_EVERY * (0.8 + Math.random() * 0.4);
         const out = outputNear(undefined);
-        if (out) EFFECTS.struggle(started.voice, out, now);
+        if (out) EFFECTS.struggle(started.clips, out, now);
       }
     },
 
@@ -775,8 +648,8 @@ export function createSoundboard() {
   let started:
     | {
         context: AudioContext;
+        clips: Clips;
         out: GainNode;
-        voice: Synth;
         engine: ReturnType<typeof createEngine>;
         waves: ReturnType<typeof createWaves>;
         horns: Record<HornTone, ReturnType<typeof createHorn>>;
@@ -788,14 +661,13 @@ export function createSoundboard() {
       const context = new AudioContext();
       const out = context.createGain();
       out.connect(context.destination);
-      const noise = whiteNoise(context);
       const clips = files.decode(context);
       started = {
         context,
+        clips,
         out,
-        voice: synth(context, noise, clips),
         engine: createEngine(context, clips, out),
-        waves: createWaves(context, noise, out),
+        waves: createWaves(context, clips, out),
         horns: { high: createHorn(context, clips, out, 'high'), low: createHorn(context, clips, out, 'low') },
         sirens: { wail: createSiren(context, clips, out, 'wail'), yelp: createSiren(context, clips, out, 'yelp') },
       };
@@ -804,11 +676,11 @@ export function createSoundboard() {
   };
   return {
     play(effect: SoundboardEffect) {
-      const { context, out, voice } = start();
+      const { context, clips, out } = start();
       const at = context.currentTime + 0.02;
-      if (effect === 'punchHit' || effect === 'punchHitHeavy') return EFFECTS.punchHit(voice, out, at, effect === 'punchHitHeavy');
-      if (effect.startsWith('destroyed:')) return EFFECTS.destroyed(voice, out, at, effect.slice('destroyed:'.length) as PropKind);
-      EFFECTS[effect as Exclude<SoundboardEffect, 'punchHit' | 'punchHitHeavy' | `destroyed:${PropKind}`>](voice, out, at);
+      if (effect === 'punchHit' || effect === 'punchHitHeavy') return EFFECTS.punchHit(clips, out, at, effect === 'punchHitHeavy');
+      if (effect.startsWith('destroyed:')) return EFFECTS.destroyed(clips, out, at, effect.slice('destroyed:'.length) as PropKind);
+      EFFECTS[effect as Exclude<SoundboardEffect, 'punchHit' | 'punchHitHeavy' | `destroyed:${PropKind}`>](clips, out, at);
     },
     /** The engine running at `speed` (m/s), or off (null). */
     engine(speed: number | null) {

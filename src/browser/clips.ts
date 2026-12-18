@@ -1,11 +1,10 @@
 /**
- * The sounds that are recordings: generated with AudioGen (see public/sounds/README.md), not synthesised as those in
- * audio.ts are.
+ * The recordings the game's sounds are made of, generated with AudioGen (see public/sounds/README.md).
  */
 
 /**
  * Each clip (public/sounds/<name>.ogg), and how loud it is played. The files are normalised to the same peak; these
- * set them against each other and against the synthesised sounds.
+ * set them against each other.
  */
 export const CLIPS = {
   pistol: 0.68,
@@ -15,6 +14,29 @@ export const CLIPS = {
   cannon: 1.6,
   door: 0.62,
   'catch-fire': 0.59,
+  launch: 0.157,
+  incoming: 0.144,
+  blast: 1.749,
+  clatter: 0.034,
+  ricochet: 0.134,
+  bodywork: 0.144,
+  'reload-start': 0.053,
+  'reload-finish': 0.046,
+  pump: 0.053,
+  'bullet-hit': 0.273,
+  whoosh: 0.049,
+  punch: 0.645,
+  'punch-heavy': 0.949,
+  'knocked-down': 0.794,
+  damage: 1.073,
+  crate: 0.238,
+  hydrant: 0.323,
+  'lamp-post': 0.343,
+  splash: 0.305,
+  struggle: 0.091,
+  pickup: 0.155,
+  'wanted-up': 0.063,
+  'wanted-down': 0.104,
   // These go round and round without a seam.
   'engine-idle': 2.8,
   'engine-driving': 3.12,
@@ -22,6 +44,8 @@ export const CLIPS = {
   'horn-low': 3.05,
   'siren-wail': 1.58,
   'siren-yelp': 1.7,
+  waves: 0.597,
+  jet: 1.033,
 } as const;
 
 export type ClipName = keyof typeof CLIPS;
@@ -41,6 +65,8 @@ export interface ClipLoop {
 
 /** How much (either way) each playing's speed, and so its pitch, differs, so that one shot after another is not heard as the same. */
 const CLIP_VARIATION = 0.05;
+/** These are always the same: signals, and the missile, whose shriek lasts just as long as its flight. */
+const UNVARIED: ReadonlySet<ClipName> = new Set(['pickup', 'wanted-up', 'wanted-down', 'incoming']);
 
 /** Starts fetching every clip at once; `decode` makes them ready to play once there is an AudioContext (after a click). */
 export function loadClips(): { decode(context: AudioContext): Clips } {
@@ -79,7 +105,7 @@ export function loadClips(): { decode(context: AudioContext): Clips } {
           if (!buffer) return;
           const source = sourceOf(out, name);
           source.buffer = buffer;
-          source.playbackRate.value = 1 + (Math.random() * 2 - 1) * CLIP_VARIATION;
+          if (!UNVARIED.has(name)) source.playbackRate.value = 1 + (Math.random() * 2 - 1) * CLIP_VARIATION;
           source.start(at);
         },
         loop(out, name) {
