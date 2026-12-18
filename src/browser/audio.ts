@@ -3,10 +3,11 @@ import { FIGHTER, VEHICLE_TYPES, type AirStrikeSnapshot, type GameEvent, type Ga
 import { distance } from '../game/geometry';
 import { distanceToWater } from '../game/water';
 import { loadSoundSettings, saveSoundSettings, type SoundSettings } from './soundSettings';
+import { createCarRadio, type CarRadio } from './radio';
 
 /**
- * Sound: effects for what happens in the game, running engines (the Player's, Traffic's), Horns and the sea. Every sound is synthesised here with Web
- * Audio (no recordings), and sound only reads events and snapshots.
+ * Sound: effects for what happens in the game, running engines (the Player's, Traffic's), Horns, the sea and the Radio (see radio.ts). Every sound is
+ * synthesised with Web Audio (no recordings), and sound only reads events and snapshots.
  */
 
 /** One-off sounds fade with distance: at this many metres they are at half loudness. */
@@ -474,6 +475,8 @@ export interface GameAudio {
         sirens: Record<string, number>;
         /** The Fighter's engine. */
         jet: number;
+        /** The Radio. */
+        radio: number;
       }
     | undefined;
 }
@@ -497,6 +500,7 @@ export function createAudio(layout: WorldLayout): GameAudio {
         engine: ReturnType<typeof createEngine>;
         waves: ReturnType<typeof createWaves>;
         jet: ReturnType<typeof createJet>;
+        radio: CarRadio;
         /** The engines of Traffic and of the police cars near enough to hear, by `traffic:` or `police:` and the car's id. */
         trafficEngines: Map<string, ReturnType<typeof createEngine>>;
         /** The Horns that have sounded, by `vehicle:` or `traffic:` and the Vehicle's id. */
@@ -529,6 +533,7 @@ export function createAudio(layout: WorldLayout): GameAudio {
       engine: createEngine(context, master),
       waves: createWaves(context, noise, master),
       jet: createJet(context, noise, master),
+      radio: createCarRadio(context, master),
       trafficEngines: new Map(),
       horns: new Map(),
       sirens: new Map(),
@@ -754,6 +759,7 @@ export function createAudio(layout: WorldLayout): GameAudio {
       const { player } = snapshot;
       const vehicle = snapshot.vehicles.find((candidate) => candidate.id === player.vehicle);
       started.engine(vehicle !== undefined, vehicle?.speed ?? 0, vehicle ? distance(vehicle.position, player.position) : 0);
+      started.radio.setPlaying(vehicle !== undefined && !player.dead && !paused && !settings.radioMuted);
       started.waves(distanceToWater(layout, player.position));
       started.jet(...jetHeard(snapshot.strike, player.position));
       followTraffic(snapshot);
@@ -799,6 +805,7 @@ export function createAudio(layout: WorldLayout): GameAudio {
         horns: Object.fromEntries([...started.horns].map(([key, horn]) => [key, horn.loudness()])),
         sirens: Object.fromEntries([...started.sirens].map(([id, siren]) => [id, siren.loudness()])),
         jet: started.jet.loudness(),
+        radio: started.radio.loudness(),
       };
     },
   };

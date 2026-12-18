@@ -56,6 +56,7 @@ async function main() {
     panel: element('#sound-settings'),
     volume: element<HTMLInputElement>('#volume'),
     mute: element<HTMLInputElement>('#mute'),
+    radioMute: element<HTMLInputElement>('#radio-mute'),
   });
 
   let debug: DebugBridge | undefined;

@@ -266,6 +266,10 @@ The sound of a Vehicle's Beacons, sounding while they are on: an ambulance's wai
 car's yelps (quickly).
 _Avoid_: Alarm
 
+**Radio**:
+The music playing in any Vehicle while the Player is in it: one synthwave track, going round and round. The Player can switch it off on the pause screen, apart from the other sounds.
+_Avoid_: Music, soundtrack, station (there is only the one track)
+
 **Driver**:
 The person the game puts at the wheel of a Vehicle in Traffic. The Player cannot Enter a Vehicle with a Driver in it (that is carjacking, which the demo does not have), and for now does nothing to a Driver; a Driver whose Vehicle is Burning jumps out and is a Pedestrian from then on, Fleeing.
 _Avoid_: NPC, AI
