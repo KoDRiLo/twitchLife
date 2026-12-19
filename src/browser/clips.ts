@@ -34,7 +34,7 @@ export const CLIPS = {
   'lamp-post': 0.343,
   splash: 0.305,
   struggle: 0.091,
-  pickup: 0.155,
+  pickup: 0.146,
   'wanted-up': 0.063,
   'wanted-down': 0.104,
   // These go round and round without a seam.

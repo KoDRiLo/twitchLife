@@ -2,7 +2,7 @@
 
 Generated with AudioGen (`facebook/audiogen-medium`) through `../audioCraftModel/generate.py`, the best of several; then cut, normalised and saved as Ogg Vorbis, 16 kHz mono. How loud each is played is in `src/browser/clips.ts`.
 
-Once at a time, 2.5 s generated (the Blast 3.5 s), cut to the one sound and faded out:
+Once at a time, 2.5 s generated (the Blast 3.5 s, the Pickup 2 s), cut to the one sound and faded out:
 
 | File | Cut to | Prompt |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ Once at a time, 2.5 s generated (the Blast 3.5 s), cut to the one sound and fade
 | `struggle.ogg` | 0.5 s | person struggling in water, splashing and bubbling |
 | `launch.ogg` | 1.5 s | rocket missile launch, rushing whoosh |
 | `incoming.ogg` | 1 s | missile flying towards, whistling shriek getting louder and higher |
-| `pickup.ogg` | 0.6 s | video game item pickup, short bright two-note chime |
+| `pickup.ogg` | 0.17 s | Short retro video game pickup sound, quick bright electronic blip, no other sounds |
 | `wanted-up.ogg` | 0.7 s | short police alert beep, two quick high electronic tones |
 | `wanted-down.ogg` | 0.7 s | soft descending electronic tone, single gentle notification |
 
