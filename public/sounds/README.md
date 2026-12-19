@@ -11,7 +11,7 @@ Once at a time, 2.5 s generated (the Blast 3.5 s, the Pickup 2 s), cut to the on
 | `smg.ogg` | 0.28 s | one single shot from a submachine gun, short dry punchy pop, close up |
 | `rifle.ogg` | 0.5 s | single assault rifle gunshot, hard sharp crack, close up, outdoors |
 | `cannon.ogg` | 2 s | single cannon shot, loud boom, echo |
-| `door.ogg` | 0.7 s | car door slams shut, single solid thump, close up |
+| `door.ogg` | 0.44 s | Old sedan car door unlatching and swinging open, close up, no other sounds |
 | `catch-fire.ogg` | 2 s | fire igniting with a sudden whoosh, flames roaring and crackling |
 | `blast.ogg` | 3.3 s | huge car explosion, powerful deep blast, debris falling after |
 | `reload-start.ogg` | 1.1 s | pistol magazine taken out and a new magazine inserted, gun reload, close up |

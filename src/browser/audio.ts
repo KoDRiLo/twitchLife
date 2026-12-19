@@ -142,6 +142,7 @@ const EFFECTS = {
   destroyed(clips: Clips, out: AudioNode, at: number, prop: PropKind | undefined) {
     clips.play(out, at, prop ?? 'crate');
   },
+  /** A Vehicle's door opening, as the Player gets in or out. */
   door(clips: Clips, out: AudioNode, at: number) {
     clips.play(out, at, 'door');
   },
@@ -603,7 +604,6 @@ export function createAudio(layout: WorldLayout): GameAudio {
           case 'street-lamp-knocked-down':
             play(event.position, (out, at) => EFFECTS.destroyed(clips, out, at, 'lamp-post'));
             break;
-          case 'vehicle-entered':
           case 'vehicle-exited': {
             const vehicle = latest?.vehicles.find((candidate) => candidate.id === event.vehicle);
             play(vehicle?.position, (out, at) => EFFECTS.door(clips, out, at));
@@ -628,8 +628,14 @@ export function createAudio(layout: WorldLayout): GameAudio {
     },
 
     update(snapshot) {
+      const before = latest?.player.mode;
       latest = snapshot;
       if (!started) return;
+      // Getting in, the door opens at once, as the Player reaches for it; getting out, as they step out (see handle).
+      if (snapshot.player.mode === 'entering' && before !== 'entering') {
+        const out = outputNear(undefined);
+        if (out) EFFECTS.door(started.clips, out, started.context.currentTime);
+      }
       // Only the Vehicle the Player is in runs its engine.
       const { player } = snapshot;
       const vehicle = snapshot.vehicles.find((candidate) => candidate.id === player.vehicle);

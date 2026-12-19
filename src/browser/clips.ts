@@ -12,7 +12,7 @@ export const CLIPS = {
   smg: 0.32,
   rifle: 0.54,
   cannon: 1.6,
-  door: 0.62,
+  door: 1.21,
   'catch-fire': 0.59,
   launch: 0.157,
   incoming: 0.144,
