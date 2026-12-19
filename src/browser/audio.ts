@@ -1,9 +1,10 @@
 import type { WorldLayout } from '../game/district';
-import { FIGHTER, VEHICLE_TYPES, type AirStrikeSnapshot, type GameEvent, type GameSnapshot, type HornTone, type PropKind, type SirenTone, type Vec3 } from '../game/game';
+import { FIGHTER, VEHICLE_TYPES, type AirStrikeSnapshot, type GameEvent, type GameSnapshot, type HornTone, type PropKind, type SirenTone, type Vec3, type VehicleKind } from '../game/game';
 import { distance } from '../game/geometry';
 import { distanceToWater } from '../game/water';
 import { loadSoundSettings, saveSoundSettings, type SoundSettings } from './soundSettings';
 import { loadClips, type ClipName, type Clips } from './clips';
+import { createRevs } from './engineRevs';
 import { createCarRadio, type CarRadio } from './radio';
 
 /**
@@ -23,12 +24,26 @@ const WAVES_LOUDNESS = 0.3;
 /** At this speed (m/s) the engine sounds flat out: as bright and loud as it gets. */
 const ENGINE_FULL_SPEED = 32;
 /**
- * The engine is two recordings, one idling and one driving: it goes over from the one to the other by `changed` (m/s),
- * and each plays faster, and so higher, the faster the Vehicle goes (from its first number at a standstill to its second flat out).
+ * The engine (every Vehicle's but the classic sedan's) is two recordings, one idling and one driving: it goes over from
+ * the one to the other by `changed` (m/s), and each plays faster, and so higher, the faster the Vehicle goes (from its
+ * first number at a standstill to its second flat out).
  */
 const ENGINE = { changed: 9, idle: [1, 1.8], driving: [0.65, 1.35] } as const;
 const ENGINE_IDLE_LOUDNESS = 0.07;
 const ENGINE_SPEED_LOUDNESS = 0.08;
+/**
+ * The classic sedan's engine is one even recording, which follows its revs (see engineRevs.ts) through its gears: from
+ * idling to its highest revs it plays faster, and so higher (`speed`), brighter (`bright`, Hz) and louder (`loud`);
+ * off the throttle, duller and quieter by `coasting`.
+ */
+const SEDAN_CLASSIC_ENGINE = {
+  gearbox: { gears: [9, 17, 26, 34, 44], idle: 0.22 },
+  speed: [0.45, 1.4],
+  bright: [260, 5720],
+  loud: [0.16, 0.22],
+  coasting: { bright: 0.65, loud: 0.7 },
+  smoothing: 0.09,
+} as const;
 /** Traffic's engines sound this much quieter than the Player's, and fall silent this far off (m). */
 const TRAFFIC_ENGINE_LOUDNESS = 0.45;
 const TRAFFIC_HEARD = 90;
@@ -143,11 +158,50 @@ const EFFECTS = {
   },
 } as const;
 
-/**
- * The engine, idling or driving, quiet until somebody sits in the Vehicle (or drives it, in Traffic, `loud` times as
- * loud).
- */
-function createEngine(context: AudioContext, clips: Clips, out: AudioNode, loud = 1) {
+/** A Vehicle's engine, sounding. */
+interface Engine {
+  /** Running (or not), at `speed` (m/s), `distance` metres from the Player. */
+  (running: boolean, speed: number, distance: number): void;
+  levels(): { pitch: number; loudness: number };
+  stop(): void;
+}
+
+/** The engine of a Vehicle of `kind`, quiet until somebody sits in it (or drives it, in Traffic, `loud` times as loud). */
+const createEngine = (context: AudioContext, clips: Clips, out: AudioNode, kind: VehicleKind, loud = 1): Engine =>
+  (kind === 'sedan-classic' ? createSedanClassicEngine : createCommonEngine)(context, clips, out, loud);
+
+/** The classic sedan's engine, revving through its gears. */
+function createSedanClassicEngine(context: AudioContext, clips: Clips, out: AudioNode, loud: number): Engine {
+  const { gearbox, speed: pitch, bright, loud: level, coasting, smoothing } = SEDAN_CLASSIC_ENGINE;
+  const loudness = context.createGain();
+  loudness.gain.value = 0;
+  const filter = context.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.Q.value = 0.5;
+  filter.frequency.value = bright[0];
+  filter.connect(loudness).connect(out);
+  const loop = clips.loop(filter, 'engine-sedan-classic');
+  const revsAt = createRevs(gearbox);
+
+  const follow = (running: boolean, speed: number, distance: number) => {
+    const now = context.currentTime;
+    const { revs, pulling } = revsAt(speed, now);
+    const between = ([low, high]: readonly [number, number]) => low + (high - low) * revs;
+    loop.speed.setTargetAtTime(between(pitch), now, smoothing);
+    const brightness = bright[0] * (bright[1] / bright[0]) ** revs * (pulling ? 1 : coasting.bright);
+    filter.frequency.setTargetAtTime(brightness, now, smoothing);
+    const heard = running ? between(level) * (pulling ? 1 : coasting.loud) * fade(distance) * loud : 0;
+    loudness.gain.setTargetAtTime(heard, now, smoothing);
+  };
+  const stop = () => {
+    loop.stop();
+    loudness.disconnect();
+  };
+  return Object.assign(follow, { levels: () => ({ pitch: loop.speed.value, loudness: loudness.gain.value }), stop });
+}
+
+/** Every other Vehicle's engine, going over from idling to driving. */
+function createCommonEngine(context: AudioContext, clips: Clips, out: AudioNode, loud: number): Engine {
   const loudness = context.createGain();
   loudness.gain.value = 0;
   loudness.connect(out);
@@ -318,12 +372,13 @@ export function createAudio(layout: WorldLayout): GameAudio {
         clips: Clips;
         master: GainNode;
         effects: GainNode;
-        engine: ReturnType<typeof createEngine>;
+        /** The engine of the Vehicle the Player is in, or was in last. */
+        engine?: { vehicle: string; follow: Engine };
         waves: ReturnType<typeof createWaves>;
         jet: ReturnType<typeof createJet>;
         radio: CarRadio;
         /** The engines of Traffic and of the police cars near enough to hear, by `traffic:` or `police:` and the car's id. */
-        trafficEngines: Map<string, ReturnType<typeof createEngine>>;
+        trafficEngines: Map<string, Engine>;
         /** The Horns that have sounded, by `vehicle:` or `traffic:` and the Vehicle's id. */
         horns: Map<string, ReturnType<typeof createHorn>>;
         /** The Sirens that have sounded, by the Vehicle's id, or by `police:` and the police car's id. */
@@ -351,7 +406,6 @@ export function createAudio(layout: WorldLayout): GameAudio {
       clips,
       master,
       effects,
-      engine: createEngine(context, clips, master),
       waves: createWaves(context, clips, master),
       jet: createJet(context, clips, master),
       radio: createCarRadio(context, master),
@@ -397,7 +451,7 @@ export function createAudio(layout: WorldLayout): GameAudio {
       if (away >= TRAFFIC_HEARD) continue;
       heard.add(key);
       let engine = trafficEngines.get(key);
-      if (!engine) trafficEngines.set(key, (engine = createEngine(context, clips, master, TRAFFIC_ENGINE_LOUDNESS)));
+      if (!engine) trafficEngines.set(key, (engine = createEngine(context, clips, master, car.kind, TRAFFIC_ENGINE_LOUDNESS)));
       // Fading to nothing at the edge of hearing.
       engine(true, car.speed, away / Math.max(0.05, 1 - away / TRAFFIC_HEARD));
     }
@@ -579,7 +633,11 @@ export function createAudio(layout: WorldLayout): GameAudio {
       // Only the Vehicle the Player is in runs its engine.
       const { player } = snapshot;
       const vehicle = snapshot.vehicles.find((candidate) => candidate.id === player.vehicle);
-      started.engine(vehicle !== undefined, vehicle?.speed ?? 0, vehicle ? distance(vehicle.position, player.position) : 0);
+      if (vehicle && started.engine?.vehicle !== vehicle.id) {
+        started.engine?.follow.stop();
+        started.engine = { vehicle: vehicle.id, follow: createEngine(started.context, started.clips, started.master, vehicle.kind) };
+      }
+      started.engine?.follow(vehicle !== undefined, vehicle?.speed ?? 0, vehicle ? distance(vehicle.position, player.position) : 0);
       started.radio.setPlaying(vehicle !== undefined && !player.dead && !paused && !settings.radioMuted);
       started.waves(distanceToWater(layout, player.position));
       started.jet(...jetHeard(snapshot.strike, player.position));
@@ -620,7 +678,7 @@ export function createAudio(layout: WorldLayout): GameAudio {
       return {
         state: started.context.state,
         master: started.master.gain.value,
-        engine: started.engine.levels(),
+        engine: started.engine?.follow.levels() ?? { pitch: 1, loudness: 0 },
         waves: started.waves.loudness(),
         traffic: Object.fromEntries([...started.trafficEngines].map(([id, engine]) => [id, engine.levels().loudness])),
         horns: Object.fromEntries([...started.horns].map(([key, horn]) => [key, horn.loudness()])),
@@ -632,7 +690,7 @@ export function createAudio(layout: WorldLayout): GameAudio {
   };
 }
 
-/** The sounds the soundboard can play one by one: each effect (with its variants), the engine, the sea and the Horns. */
+/** The sounds the soundboard can play one by one: each effect (with its variants), the engines, the sea and the Horns. */
 export type SoundboardEffect =
   | Exclude<keyof typeof EFFECTS, 'punchHit' | 'destroyed'>
   | 'punchHit'
@@ -650,7 +708,7 @@ export function createSoundboard() {
         context: AudioContext;
         clips: Clips;
         out: GainNode;
-        engine: ReturnType<typeof createEngine>;
+        engines: Map<VehicleKind, Engine>;
         waves: ReturnType<typeof createWaves>;
         horns: Record<HornTone, ReturnType<typeof createHorn>>;
         sirens: Record<SirenTone, ReturnType<typeof createSiren>>;
@@ -666,7 +724,7 @@ export function createSoundboard() {
         context,
         clips,
         out,
-        engine: createEngine(context, clips, out),
+        engines: new Map(),
         waves: createWaves(context, clips, out),
         horns: { high: createHorn(context, clips, out, 'high'), low: createHorn(context, clips, out, 'low') },
         sirens: { wail: createSiren(context, clips, out, 'wail'), yelp: createSiren(context, clips, out, 'yelp') },
@@ -682,9 +740,11 @@ export function createSoundboard() {
       if (effect.startsWith('destroyed:')) return EFFECTS.destroyed(clips, out, at, effect.slice('destroyed:'.length) as PropKind);
       EFFECTS[effect as Exclude<SoundboardEffect, 'punchHit' | 'punchHitHeavy' | `destroyed:${PropKind}`>](clips, out, at);
     },
-    /** The engine running at `speed` (m/s), or off (null). */
-    engine(speed: number | null) {
-      start().engine(speed !== null, speed ?? 0, 0);
+    /** The engine of a Vehicle of `kind` running at `speed` (m/s), and no other; or none (null). */
+    engine(kind: VehicleKind | null, speed = 0) {
+      const { context, clips, out, engines } = start();
+      if (kind && !engines.has(kind)) engines.set(kind, createEngine(context, clips, out, kind));
+      for (const [key, engine] of engines) engine(key === kind, key === kind ? speed : 0, 0);
     },
     /** The sea as heard from its edge, or silent. */
     waves(on: boolean) {

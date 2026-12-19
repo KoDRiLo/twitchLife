@@ -49,3 +49,9 @@ Round and round, 4 s generated, a steady stretch of it cut out and its end cross
 | `siren-yelp.ogg` | police car siren, fast yelp, close up |
 | `waves.ogg` | calm ocean waves washing on a sandy beach, steady |
 | `jet.ogg` | fighter jet engine roaring, steady loud turbine roar, close up |
+
+The classic sedan's engine, round and round, 10 s generated. Its slow swells (0.4 s and longer) evened out in every band, so that it is monotonous, and 9 s of it looped with a 0.5 s crossfade; how it follows the revs is in `src/browser/audio.ts`:
+
+| File | Prompt |
+| --- | --- |
+| `engine-sedan-classic.ogg` | Hum of a Volkswagen engine idling, heard inside the car cabin, only the engine, no other sounds |

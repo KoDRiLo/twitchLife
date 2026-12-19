@@ -40,6 +40,7 @@ export const CLIPS = {
   // These go round and round without a seam.
   'engine-idle': 2.8,
   'engine-driving': 3.12,
+  'engine-sedan-classic': 1.91,
   'horn-high': 4.73,
   'horn-low': 3.05,
   'siren-wail': 1.58,

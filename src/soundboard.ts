@@ -1,11 +1,12 @@
 /** The dev-only sound page (sounds.html): plays each of the game's sounds next to CC0 recordings to compare. */
 import { createSoundboard, type SoundboardEffect } from './browser/audio';
+import type { VehicleKind } from './game/game';
 
 const board = createSoundboard();
 
 type Row = { label: string; search: string } & (
   | { effects: { label: string; effect: SoundboardEffect }[] }
-  | { engine: true }
+  | { engine: VehicleKind }
   | { waves: true }
   | { horn: true }
   | { siren: true }
@@ -62,7 +63,8 @@ const ROWS: Row[] = [
       { label: '▶ летить', effect: 'incoming' },
     ],
   },
-  { label: 'Двигун', search: 'car engine loop', engine: true },
+  { label: 'Двигун', search: 'car engine loop', engine: 'sedan' },
+  { label: 'Двигун класичного седана (з гаража)', search: 'car interior engine loop', engine: 'sedan-classic' },
   { label: 'Море', search: 'ocean waves', waves: true },
   { label: 'Клаксон', search: 'car horn', horn: true },
   { label: 'Сирена', search: 'ambulance siren', siren: true },
@@ -88,9 +90,9 @@ for (const row of ROWS) {
     for (const { label, effect } of row.effects) play.append(button(label, () => board.play(effect)));
   } else if ('engine' in row) {
     play.append(
-      button('▶ на місці', () => board.engine(0)),
-      button('▶ 15 м/с', () => board.engine(15)),
-      button('▶ максимум', () => board.engine(32)),
+      button('▶ на місці', () => board.engine(row.engine)),
+      button('▶ 15 м/с', () => board.engine(row.engine, 15)),
+      button('▶ максимум', () => board.engine(row.engine, 32)),
       button('■ стоп', () => board.engine(null)),
     );
   } else if ('horn' in row) {
