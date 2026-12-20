@@ -149,8 +149,11 @@ export type HospitalDoorwayName = keyof typeof DOORWAYS;
  */
 export const HOSPITAL_PROPS = {
   // The lobby, the corridors, the emergency hall.
-  reception: { width: 5.4, depth: 2.2, height: 1.15, parts: [[-2.7, 2.7, 0.3, 1.1, 1.15], [-2.7, -2.1, -1.1, 0.3, 1.15], [2.1, 2.7, -1.1, 0.3, 1.15]] },
-  'triage-desk': { width: 3.2, depth: 1.6, height: 1.1, parts: [[-1.6, 1.6, 0.1, 0.8, 1.1], [-1.6, -1, -0.8, 0.1, 1.1]] },
+  reception: {
+    width: 5.4, depth: 2.2, height: 1.15,
+    parts: [[-2.7, 2.7, 0.3, 1.1, 1.15], [-2.7, -2.1, -1.1, 0.3, 1.15], [2.1, 2.7, -1.1, 0.3, 1.15], [-2.1, 2.1, 0.04, 0.3, 0.76]],
+  },
+  'triage-desk': { width: 3.2, depth: 1.6, height: 1.1, parts: [[-1.6, 1.6, 0.1, 0.8, 1.1], [-1.6, -1, -0.8, 0.1, 1.1], [-1, 1.56, -0.14, 0.1, 0.76]] },
   'nurses-desk': {
     width: 5, depth: 2.4, height: 1.1,
     parts: [[-2.5, 2.5, 0.65, 1.2, 1.1], [-2.5, -0.6, -1.2, -0.65, 1.1], [0.6, 2.5, -1.2, -0.65, 1.1], [-2.5, -1.95, -0.65, 0.65, 1.1], [1.95, 2.5, -0.65, 0.65, 1.1]],

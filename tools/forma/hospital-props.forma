@@ -54,19 +54,20 @@ _figures = box(0.045, 0.004, 0.035) | move(0.125, 0, 0)
 # ---------------------------------------------------------------------------------------------------------------------
 # The lobby, the corridors, the emergency hall.
 # The reception: a counter with two wings behind it; wooden slats on its front, a red cross on white in their middle, light
-# along its foot; screens for those behind it, leaflets and a plant on its top.
+# along its foot; leaflets and a plant on its top. Behind it, for those who sit there, a lower desk with their monitors:
+# these end below the counter's top and stand a hand's breadth from its edge, so they never seem to go through it.
 _rc_side = b(-2.66, -2.14, -1.08, 0.5, 0.1, 1.07)
 rc_body = m_white(b(-2.66, 2.66, 0.44, 1, 0.1, 1.07) | add(_rc_side) | add(_rc_side | mirror(x))) | group("reception")
 _rc_top = b(-2.7, -2.1, -1.1, 0.5, 1.09, 1.15)
-rc_top = m_wood(b(-2.7, 2.7, 0.42, 1.1, 1.09, 1.15) | add(_rc_top) | add(_rc_top | mirror(x)) | add(b(-2.15, 2.15, 0.16, 0.46, 0.72, 0.76))) | group("reception")
+rc_top = m_wood(b(-2.7, 2.7, 0.42, 1.1, 1.09, 1.15) | add(_rc_top) | add(_rc_top | mirror(x)) | add(b(-2.15, 2.15, 0.04, 0.46, 0.72, 0.76))) | group("reception")
 _rc_slats = b(-2.64, -2.58, 1, 1.03, 0.13, 1.07) | array(16, (0.12, 0, 0))
 rc_slats = m_wood(_rc_slats | add(_rc_slats | mirror(x))) | group("reception")
 rc_foot = m_dark(b(-2.6, 2.6, 0.5, 0.95, 0, 0.1) | add(b(-2.6, -2.2, -1.04, 0.5, 0, 0.1)) | add(b(2.2, 2.6, -1.04, 0.5, 0, 0.1))) | group("reception")
 rc_light = m_neon_teal(b(-2.66, 2.66, 0.96, 0.975, 0.075, 0.095) | add(b(-2.67, 2.67, 1.035, 1.045, 1.075, 1.088))) | group("reception")
 rc_cross = m_red(cross(0.62) | move(0, -1.02, 0.6)) | group("reception")
-_rc_screen = b(-0.29, 0.29, 0.36, 0.39, 0.84, 1.2) | add(b(-0.03, 0.03, 0.38, 0.41, 0.76, 0.9)) | add(b(-0.12, 0.12, 0.33, 0.43, 0.755, 0.77)) | add(b(-0.2, 0.2, 0.19, 0.31, 0.755, 0.775))
+_rc_screen = b(-0.25, 0.25, 0.27, 0.295, 0.79, 1.07) | add(b(-0.03, 0.03, 0.285, 0.315, 0.755, 0.9)) | add(b(-0.11, 0.11, 0.24, 0.34, 0.755, 0.77)) | add(b(-0.2, 0.2, 0.08, 0.2, 0.755, 0.775))
 rc_screens = m_dark(_rc_screen | move(-1.15, 0, 0) | add(_rc_screen, at=[(1.15, 0, 0)])) | group("reception")
-rc_faces = m_screen(b(-1.42, -0.88, 0.353, 0.358, 0.86, 1.18) | add(b(0.88, 1.42, 0.353, 0.358, 0.86, 1.18))) | group("reception")
+rc_faces = m_screen(b(-1.385, -0.915, 0.263, 0.268, 0.805, 1.055) | add(b(0.915, 1.385, 0.263, 0.268, 0.805, 1.055))) | group("reception")
 _leaflet = box(0.1, 0.02, 0.15) | rot(-15, 0, 0)
 rc_leaflets_a = m_teal(_leaflet | move(-1.85, -0.75, 1.23) | add(_leaflet, at=[(-1.61, -0.75, 1.23)]) | add(c(0.05, 2.3, 0.75, 1.15, 1.25))) | group("reception")
 rc_leaflets_b = m_yellow(_leaflet | move(-1.73, -0.75, 1.23) | add(_leaflet, at=[(-1.49, -0.75, 1.23)])) | group("reception")
@@ -74,13 +75,13 @@ rc_bell = m_chrome(cone(0.045, 0.015, 0.04) | align_z0(1.15) | move(0.3, -0.75, 
 _sprig = box(0.16, 0.03, 0.006) | move(0.1, 0, 0) | rot(0, -55, 0) | radial(7)
 rc_sprig = m_leaf(_sprig | move(2.3, -0.75, 1.24)) | group("reception")
 
-# The desk where those who come in an ambulance are seen first: red on its front.
+# The desk where those who come in an ambulance are seen first: red on its front, its monitor as at the reception.
 td_body = m_white(b(-1.57, 1.57, 0.18, 0.72, 0.1, 1.02) | add(b(-1.57, -1.04, -0.77, 0.2, 0.1, 1.02))) | group("triage-desk")
-td_top = m_wood(b(-1.6, 1.6, 0.2, 0.8, 1.04, 1.1) | add(b(-1.6, -1, -0.8, 0.25, 1.04, 1.1)) | add(b(-1.05, 1.56, -0.04, 0.2, 0.72, 0.76))) | group("triage-desk")
+td_top = m_wood(b(-1.6, 1.6, 0.2, 0.8, 1.04, 1.1) | add(b(-1.6, -1, -0.8, 0.25, 1.04, 1.1)) | add(b(-1.05, 1.56, -0.14, 0.2, 0.72, 0.76))) | group("triage-desk")
 td_front = m_red(b(-1.57, 1.57, 0.72, 0.735, 0.3, 0.82)) | group("triage-desk")
 td_cross = m_white(cross(0.4) | move(0, -0.74, 0.56)) | group("triage-desk")
-td_foot = m_dark(b(-1.5, 1.5, 0.24, 0.66, 0, 0.1) | add(b(-1.5, -1.1, -0.7, 0.24, 0, 0.1)) | add(b(0.1, 0.68, 0.14, 0.17, 0.82, 1.17)) | add(b(0.36, 0.42, 0.155, 0.175, 0.74, 0.85)) | add(b(0.27, 0.51, 0.1, 0.175, 0.755, 0.77)) | add(b(0.19, 0.59, -0.02, 0.08, 0.755, 0.775))) | group("triage-desk")
-td_face = m_screen(b(0.12, 0.66, 0.133, 0.138, 0.84, 1.15)) | group("triage-desk")
+td_foot = m_dark(b(-1.5, 1.5, 0.24, 0.66, 0, 0.1) | add(b(-1.5, -1.1, -0.7, 0.24, 0, 0.1)) | add(b(0.16, 0.62, 0.06, 0.085, 0.785, 1.035)) | add(b(0.36, 0.42, 0.075, 0.1, 0.755, 0.87)) | add(b(0.28, 0.5, 0.03, 0.125, 0.755, 0.77)) | add(b(0.19, 0.59, -0.12, -0.01, 0.755, 0.775))) | group("triage-desk")
+td_face = m_screen(b(0.175, 0.605, 0.053, 0.058, 0.8, 1.02)) | group("triage-desk")
 td_kit = m_chrome(b(-0.9, -0.5, 0.35, 0.6, 1.1, 1.13) | add(c(0.05, 1.2, 0.45, 1.1, 1.22)) | add(b(-1.45, -1.15, -0.5, -0.2, 1.1, 1.14))) | group("triage-desk")
 
 # The nurses' station: counters round a place to sit, a way in at the back.
