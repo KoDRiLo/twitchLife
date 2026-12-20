@@ -46,11 +46,16 @@
         font: 600 14px/1 ui-monospace, monospace; padding: 4px 8px; border-radius: 6px;
         background: rgb(255 255 255 / 0.12); border: 1px solid rgb(255 255 255 / 0.3);
       }
-      #sound-settings { display: flex; gap: 20px; justify-content: center; align-items: center; cursor: default;
-        padding: 8px 14px; border-radius: 10px; background: rgb(255 255 255 / 0.08); }
-      #sound-settings label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
-      #volume, #radio-volume { accent-color: #ff3d8b; width: 130px; }
-      #radio-station { font: inherit; padding: 3px 8px; border-radius: 6px; color: #fff; background: #2a1547; border: 1px solid #25d9e6; cursor: pointer; }
+      /* The sound settings: a panel of their own under the controls, a setting to a row. */
+      #sound-settings { justify-self: center; display: grid; grid-template-columns: auto 200px; gap: 12px 22px; align-items: center;
+        cursor: default; text-align: left; padding: 14px 24px 18px; border-radius: 14px; background: rgb(20 8 36 / 0.6);
+        border: 2px solid #25d9e6; box-shadow: 0 0 12px rgb(37 217 230 / 0.45); }
+      #sound-settings h2 { grid-column: 1 / -1; margin: 0; padding-bottom: 8px; font-size: 18px; font-weight: 800; letter-spacing: 0.08em;
+        text-align: center; color: #fff; text-shadow: 0 0 8px #25d9e6; border-bottom: 1px solid rgb(37 217 230 / 0.4); }
+      #sound-settings label { cursor: pointer; }
+      #mute { justify-self: start; width: 18px; height: 18px; margin: 0; accent-color: #ff3d8b; cursor: pointer; }
+      #volume, #radio-volume { accent-color: #ff3d8b; width: 100%; margin: 0; }
+      #radio-station { width: 100%; font: inherit; padding: 3px 8px; border-radius: 6px; color: #fff; background: #2a1547; border: 1px solid #25d9e6; cursor: pointer; }
       /* The Radio: the Station's name in neon tubes at the top, as the dial is turned. */
       #radio-sign { --neon: #ff2e88; position: fixed; top: 26px; left: 50%; transform: translateX(-50%); padding: 6px 30px 10px;
         text-align: center; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.5s;
@@ -185,10 +190,11 @@
         <span><kbd>Esc</kbd></span><span>пауза</span>
       </div>
       <div id="sound-settings">
-        <label>🔊 Гучність <input id="volume" type="range" min="0" max="100" step="1" /></label>
-        <label><input id="mute" type="checkbox" /> Без звуку</label>
-        <label>📻 Радіо <select id="radio-station"></select></label>
-        <label>Гучність радіо <input id="radio-volume" type="range" min="0" max="100" step="1" /></label>
+        <h2>Звук</h2>
+        <label for="volume">Загальна гучність</label><input id="volume" type="range" min="0" max="100" step="1" />
+        <label for="mute">Без звуку</label><input id="mute" type="checkbox" />
+        <label for="radio-station">Радіостанція</label><select id="radio-station"></select>
+        <label for="radio-volume">Гучність радіо</label><input id="radio-volume" type="range" min="0" max="100" step="1" />
       </div>
     </div>
     <div id="status">
