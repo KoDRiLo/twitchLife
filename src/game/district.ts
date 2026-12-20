@@ -486,7 +486,7 @@ const WAREHOUSE_HEIGHT = 7;
 export const HANGAR_HEIGHT = 16;
 /** The Hangar Yard's metal fence and its gates (m): too high to climb or jump. */
 export const YARD_FENCE = { height: 3.2, thickness: 0.2 };
-/** The low railing round a plaza's lawns (m): too high to step over, low enough to jump. */
+/** The low railing round the lawns of a plaza and of a Hospital's grounds (m): too high to step over, low enough to jump. */
 export const PARK_FENCE = { height: 0.55, thickness: 0.08 };
 /**
  * A Bench (m): its seat (length, depth, height) and back (height over the ground, thickness), solid; and its bin, a
@@ -821,7 +821,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
   solids.push(...bridgeSolids(tiles, { toX, toZ }, fail));
   solids.push(...beachFences(tiles, { toX, toZ }));
   solids.push(...yardFences(tiles, { toX, toZ }));
-  solids.push(...plazaParkFences(tiles, { toX, toZ }));
+  solids.push(...lawnFences(tiles, definition.concreteFences ?? [], { toX, toZ }));
   solids.push(...craneLegs(tiles, { toX, toZ }));
 
   const hills: Hill[] = (definition.hills ?? []).map(({ name, at, height, top, foot, lighthouse }) => ({
@@ -1621,24 +1621,29 @@ export function benchSolids({ at, heading, bin }: Bench): Solid[] {
 }
 
 /**
- * The railing round a plaza's lawns: every park that touches a plaza (and the park joined to it) is railed in along
- * each edge where it meets the plaza or a sidewalk, just inside the park.
+ * The railing round lawns: every park that touches a plaza (and the park joined to it) is railed in along each edge
+ * where it meets the plaza or a sidewalk, just inside the park; and every park in `grounds` closed in by a concrete
+ * fence, along each edge where it meets a path, a road or a parking lot in there (along their edge that fence stands).
  */
-function plazaParkFences(
+function lawnFences(
   tiles: Tile[][],
+  grounds: NonNullable<DistrictDefinition['concreteFences']>,
   { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
 ): Solid[] {
   const surfaceAt = (row: number, col: number) => {
     const tile = tiles[row]?.[col];
     return tile && 'surface' in tile ? tile.surface : undefined;
   };
+  const groundsAt = (row: number, col: number) =>
+    grounds.find(({ from, to }) => row >= Math.min(from.row, to.row) && row < Math.max(from.row, to.row) && col >= Math.min(from.col, to.col) && col < Math.max(from.col, to.col));
   const sides = [[-1, 0], [1, 0], [0, -1], [0, 1]] as const;
-  // The lawns: park tiles beside the plaza, and the park tiles joined to them.
+  // The lawns: park tiles in the grounds or beside the plaza, and the park tiles joined to them.
   const lawn = new Set<string>();
   const queue: [number, number][] = [];
   tiles.forEach((tileRow, row) =>
     tileRow.forEach((_, col) => {
-      if (surfaceAt(row, col) === 'park' && sides.some(([dr, dc]) => surfaceAt(row + dr, col + dc) === 'plaza')) queue.push([row, col]);
+      if (surfaceAt(row, col) !== 'park') return;
+      if (groundsAt(row, col) || sides.some(([dr, dc]) => surfaceAt(row + dr, col + dc) === 'plaza')) queue.push([row, col]);
     }),
   );
   while (queue.length > 0) {
@@ -1654,7 +1659,9 @@ function plazaParkFences(
     const bottom = groundOf(tiles[row]![col]!)!.top;
     for (const [dr, dc] of sides) {
       const beside = surfaceAt(row + dr, col + dc);
-      if (beside !== 'plaza' && beside !== 'sidewalk') continue;
+      const within = groundsAt(row, col);
+      if (within && groundsAt(row + dr, col + dc) !== within) continue;
+      if (beside !== 'plaza' && beside !== 'sidewalk' && !(within && (beside === 'road' || beside === 'parking-lot'))) continue;
       // A north or south edge runs along x; an east or west edge along z.
       const alongX = dr !== 0;
       const [from, to] = alongX ? [toX(col), toX(col + 1)] : [toZ(row), toZ(row + 1)];

@@ -28,7 +28,7 @@ const DRUM = { rim: 0.025, opening: 0.17 };
  */
 const BED = { coping: 0.05, post: 0.36, postRise: 0.12, soilUnder: 0.1, clumpsPerSquareMetre: 5, clump: [0.16, 0.26], flowers: 3, flower: 0.07 };
 
-/** The railings round the plaza's lawns, the benches and their bins, and the flower beds. */
+/** The railings round the lawns of the plaza and the Hospital, the benches and their bins, and the flower beds. */
 export function createParkFurniture(city: CityLayout): THREE.Group {
   const group = new THREE.Group();
   const iron: THREE.BufferGeometry[] = [];

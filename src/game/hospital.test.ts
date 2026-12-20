@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { coralBay } from './coralBay';
-import { buildCity, CONCRETE_FENCE, tileAt, type CityDefinition, type DistrictDefinition, type Doorway, type LandmarkDefinition } from './district';
+import { buildCity, CONCRETE_FENCE, PARK_FENCE, tileAt, type CityDefinition, type DistrictDefinition, type Doorway, type LandmarkDefinition } from './district';
 import { coralHeights as coralHeightsDefinition } from './districts/coralHeights';
 import { PALM_KINDS } from './fixtures';
 import type { Vec3 } from './geometry';
@@ -163,6 +163,28 @@ describe('The hospital in Coral Heights', () => {
     const palms = city.fixtures.filter(({ kind }) => (PALM_KINDS as readonly string[]).includes(kind));
     const round = palms.filter(({ position: { x, z } }) => x > grounds.west - 20 && x < grounds.east + 20 && z > grounds.north - 20 && z < grounds.south + 20);
     expect(round).toEqual([]);
+  });
+
+  it('has every lawn railed in, low enough to jump, wherever it meets a path, a road or the car park, and no railing where the concrete fence runs', () => {
+    const rails = city.solids.filter(({ kind, box }) => kind === 'park-fence' && inGrounds(box.center)).map(({ box }) => box);
+    for (const { halfExtents } of rails) expect(halfExtents.y * 2).toBeCloseTo(PARK_FENCE.height);
+    let edges = 0;
+    for (let row = fence!.from.row; row < fence!.to.row; row++)
+      for (let col = fence!.from.col; col < fence!.to.col; col++) {
+        if (kinds[row]![col] !== 'park') continue;
+        for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
+          const [r, c] = [row + dr, col + dc];
+          const outside = r < fence!.from.row || r >= fence!.to.row || c < fence!.from.col || c >= fence!.to.col;
+          const open = !outside && ['road', 'plaza', 'sidewalk', 'parking-lot'].includes(kinds[r]![c]!);
+          if (open) edges++;
+          // The middle of the edge, 4 cm into the lawn.
+          const middle = tilePoint(coralHeights, col + 0.5 + dc / 2, row + 0.5 + dr / 2);
+          const at = { x: middle.x - dc * 0.04, z: middle.z - dr * 0.04 };
+          const railed = rails.some(({ center: b, halfExtents: h }) => Math.abs(at.x - b.x) < h.x && Math.abs(at.z - b.z) < h.z);
+          expect(railed, `row ${row}, column ${col}, towards ${dr} ${dc}`).toBe(open);
+        }
+      }
+    expect(rails).toHaveLength(edges);
   });
 
   it('the Player walks in from the street along the path, up to its main entrance', async () => {
