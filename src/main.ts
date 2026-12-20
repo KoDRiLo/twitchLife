@@ -12,6 +12,7 @@ import { createFade } from './browser/fade';
 import { createDamageScreen } from './browser/damageScreen';
 import { createAudio } from './browser/audio';
 import { loadAssets } from './browser/assets';
+import { createRadioDisplay } from './browser/radioDisplay';
 import { connectSoundSettings } from './browser/soundSettings';
 import type { DebugBridge } from './browser/debug';
 
@@ -52,11 +53,13 @@ async function main() {
   const fade = createFade({ fade: element('#fade'), caption: element('#death') });
   const damageScreen = createDamageScreen(element('#damage'));
   const audio = createAudio(city);
-  connectSoundSettings(audio, {
+  const radioDisplay = createRadioDisplay({ sign: element('#radio-sign'), name: element('#radio-name'), note: element('#radio-note') });
+  const soundSettings = connectSoundSettings(audio, {
     panel: element('#sound-settings'),
     volume: element<HTMLInputElement>('#volume'),
     mute: element<HTMLInputElement>('#mute'),
-    radioMute: element<HTMLInputElement>('#radio-mute'),
+    radioVolume: element<HTMLInputElement>('#radio-volume'),
+    station: element<HTMLSelectElement>('#radio-station'),
   });
 
   let debug: DebugBridge | undefined;
@@ -67,13 +70,20 @@ async function main() {
   }
 
   const loop = startLoop(game, {
-    readInput: () => debug?.nextQueuedInput() ?? input.read(),
+    readInput: () => {
+      const frame = debug?.nextQueuedInput() ?? input.read();
+      // In a Vehicle the wheel turns the Radio's dial, not through the Weapons.
+      if (frame.cycleWeapon === 0 || game.snapshot().player.vehicle === undefined) return frame;
+      audio.turnDial(frame.cycleWeapon);
+      return { ...frame, cycleWeapon: 0 };
+    },
     render: (view) => {
       renderer.render(view);
       hud.update(view.current);
       damageScreen.update(view.current);
       minimap.update(view.current);
       audio.update(view.current);
+      radioDisplay.update(audio.radio());
     },
     onEvents: (events: GameEvent[]) => {
       fade.handle(events);
@@ -89,6 +99,7 @@ async function main() {
   const stopPlay = () => {
     input.reset();
     audio.pause();
+    soundSettings.show();
     minimap.show(false);
   };
   const startPlay = () => {

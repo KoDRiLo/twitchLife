@@ -30,7 +30,7 @@ Make new 3D models (props, scenery) with Forma (`forma-3d`), not by hand-writing
 
 ## Sounds
 
-Make new sounds (effects, engines, ambience) with the local Stable Audio 3 model (`small-sfx`) in `../stableAudio3SmallSfx` (next to this repo), not by synthesising them in Web Audio code, downloading them or using other tools. Only the Radio (`src/browser/radio.ts`) is synthesised; it stays as it is until asked to replace it. It took the place of AudioGen (`../audioCraftModel`), which the older sounds were made with, and is far better: don't use AudioGen any more.
+Make new sounds (effects, engines, ambience) with the local Stable Audio 3 model (`small-sfx`) in `../stableAudio3SmallSfx` (next to this repo), not by synthesising them in Web Audio code, downloading them or using other tools. Only the Radio's own Station, Coral Bay FM (`src/browser/radio.ts`), is synthesised; it stays as it is until asked to replace it. The Radio's other Stations are real ones, streamed live (`src/browser/stations.ts`). It took the place of AudioGen (`../audioCraftModel`), which the older sounds were made with, and is far better: don't use AudioGen any more.
 
 - Generate: `cd ../stableAudio3SmallSfx && HF_HUB_OFFLINE=1 uv run --no-sync stable-audio --model small-sfx -p "TrackType: SFX, <prompt in English>" --duration <seconds> --seed <n> -o <folder>/<name>.wav`; its own `CLAUDE.md` says more. Several prompts in one call load the model once, all of one duration; run one call at a time (the GPU has 6 GB). Clips are WAV, 44.1 kHz stereo.
 - Generate into a temporary folder, not into this repo; make a few variants, and have the user listen and pick, as you cannot hear them.

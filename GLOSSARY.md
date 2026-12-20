@@ -267,8 +267,12 @@ car's yelps (quickly).
 _Avoid_: Alarm
 
 **Radio**:
-The music playing in any Vehicle while the Player is in it: one synthwave track, going round and round. The Player can switch it off on the pause screen, apart from the other sounds.
-_Avoid_: Music, soundtrack, station (there is only the one track)
+What plays in any Vehicle while the Player is in it: one Station, or nothing, switched off. The mouse wheel turns its dial, round the Stations and off; the pause screen chooses too, and sets its volume apart from the other sounds. The Station's name lights up in neon at the top of the screen as the dial comes to it.
+_Avoid_: Music, soundtrack
+
+**Station**:
+One of what the Radio can be tuned to: the five most listened-to radio stations of Ukraine (Хіт FM, Люкс FM, Radio ROKS, Наше Радіо, Радіо Relax), live over the internet, and Coral Bay FM, the game's own, one synthwave track going round and round.
+_Avoid_: Channel
 
 **Driver**:
 The person the game puts at the wheel of a Vehicle in Traffic. The Player cannot Enter a Vehicle with a Driver in it (that is carjacking, which the demo does not have), and for now does nothing to a Driver; a Driver whose Vehicle is Burning jumps out and is a Pedestrian from then on, Fleeing.

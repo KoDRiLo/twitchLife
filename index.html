@@ -49,7 +49,21 @@
       #sound-settings { display: flex; gap: 20px; justify-content: center; align-items: center; cursor: default;
         padding: 8px 14px; border-radius: 10px; background: rgb(255 255 255 / 0.08); }
       #sound-settings label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
-      #volume { accent-color: #ff3d8b; width: 160px; }
+      #volume, #radio-volume { accent-color: #ff3d8b; width: 130px; }
+      #radio-station { font: inherit; padding: 3px 8px; border-radius: 6px; color: #fff; background: #2a1547; border: 1px solid #25d9e6; cursor: pointer; }
+      /* The Radio: the Station's name in neon tubes at the top, as the dial is turned. */
+      #radio-sign { --neon: #ff2e88; position: fixed; top: 26px; left: 50%; transform: translateX(-50%); padding: 6px 30px 10px;
+        text-align: center; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.5s;
+        border: 3px solid #fff; border-radius: 18px; background: rgb(20 8 36 / 0.5); border-color: color-mix(in srgb, var(--neon) 35%, #fff);
+        box-shadow: 0 0 10px var(--neon), 0 0 28px var(--neon), inset 0 0 10px var(--neon), inset 0 0 22px rgb(0 0 0 / 0.4); }
+      #radio-sign.shown { opacity: 1; transition: opacity 0.1s; }
+      #radio-name { font-size: clamp(28px, 3.6vw, 48px); line-height: 1.2; font-weight: 800; letter-spacing: 0.06em; color: #fff;
+        text-shadow: 0 0 4px #fff, 0 0 10px var(--neon), 0 0 22px var(--neon), 0 0 44px var(--neon), 0 0 80px var(--neon);
+        animation: neon-on 0.55s linear; }
+      #radio-note { font-size: 14px; font-weight: 700; letter-spacing: 0.14em; color: color-mix(in srgb, var(--neon) 45%, #fff);
+        text-shadow: 0 0 8px var(--neon); }
+      #radio-note:empty { display: none; }
+      @keyframes neon-on { 0%, 18%, 40% { opacity: 0.25; } 10%, 30%, 55%, 100% { opacity: 1; } 47% { opacity: 0.5; } }
       #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
       /* Damage: the edges of the screen flash red; Drowning, they pulse. */
       #damage { position: fixed; inset: 0; pointer-events: none; opacity: 0;
@@ -144,6 +158,7 @@
     <canvas id="minimap" hidden></canvas>
     <div id="minimap-destination" hidden></div>
     <div id="hud"><div id="hud-clock"></div><div id="hud-health"><span id="hud-armor" hidden><svg id="hud-shield" viewBox="0 0 20 22" aria-hidden="true"><path d="M10 1 L18.5 4 Q18.5 15 10 21 Q1.5 15 1.5 4 Z" /></svg> <span id="hud-armor-value"></span></span><span id="hud-heart">♥</span> <span id="hud-health-value"></span></div><div id="hud-wanted" hidden><span class="hud-star">★</span><span class="hud-star">★</span><span class="hud-star">★</span><span class="hud-star">★</span><span class="hud-star">★</span><span class="hud-star">★</span></div><div id="hud-weapon"><span id="hud-fists">✊</span><svg id="hud-pistol" class="hud-gun" width="52" viewBox="0 0 52 30" aria-hidden="true"><path class="body" fill-rule="evenodd" d="M5 4 H48 Q49.5 4 49.5 5.5 V12 H27 V14.5 Q27 20 21.5 20 H20.5 L18.5 28 Q18.2 29 17.2 29 H8.2 Q7 29 7.3 27.8 L10.5 14 L5 13 Q3.5 12.6 3.5 11 V5.5 Q3.5 4 5 4 Z M19 12.5 H24.5 V14.5 Q24.5 17.5 21.5 17.5 H19.8 Z" /><path class="detail" d="M7.5 6.5 V10 M10 6.5 V10 M12.5 6.5 V10 M30 7.5 H41 M21.5 12.5 Q21 14.5 20.6 16" /></svg><svg id="hud-shotgun" class="hud-gun" width="96" viewBox="0 0 96 30" aria-hidden="true"><path class="body" d="M3 9 L30 8 L93 8 L93 11 L80 11 L80 14 L72 14 L72 17 L56 17 L56 14 L46 14 L46 16 L38 16 L36.5 25 L31.5 25 L32.5 16 L30 16 L4 23.5 Q3 23.5 3 22.5 Z" /><path class="detail" d="M6 10 V22 M59.5 14 V16 M63 14 V16 M66.5 14 V16 M70 14 V16 M40.5 16 Q40.5 20.5 36.8 20.5 M37.5 16 Q37 18 36.7 19" /></svg><svg id="hud-smg" class="hud-gun" width="60" viewBox="0 0 60 30" aria-hidden="true"><path class="wire" d="M14 9 H4 M14 13 H4 M3.5 6.5 V15.5 M17 7 V4.5 M40 7 V4.5" /><path class="body" d="M14 7 L42 7 L42 9.5 L56 9.5 L56 12.5 L42 12.5 L42 15 L37 15 L37 28 L32 28 L32 15 L25 15 L22.5 24.5 L17.5 24.5 L20 15 L14 15 Z" /><path class="detail" d="M28 10 H38 M32 18.5 H27.5 Q25.5 18.5 25.2 16.2 M24.5 15.5 Q24 17.5 23.6 19" /></svg><svg id="hud-rifle" class="hud-gun" width="98" viewBox="0 0 98 30" aria-hidden="true"><path class="body" d="M39 7 V3.5 H47 V7 Z" /><path class="body" d="M2 8 L26 9 L27 7 L61 7 L61 9 L77 9 L77 10.5 L90 10.5 L90 9 L95.5 9 L95.5 14 L90 14 L90 12.5 L77 12.5 L77 15 L61 15 L61 15.5 L49 15.5 Q50.5 22 47.5 27.5 L41 26.5 Q43 21 42.5 15.5 L40 15.5 L37.5 24.5 L32.5 24.5 L35 15.5 L27 15.5 L26 14 L3 20.5 Q2 20.5 2 19.5 Z" /><path class="detail" d="M64 11 H74 M30 10 H44 M42.5 5.2 H43.5 M40 15.5 Q40 20 36.5 20" /></svg></div><div id="hud-ammo"></div></div>
+    <div id="radio-sign"><div id="radio-name"></div><div id="radio-note"></div></div>
     <div id="crosshair" hidden></div>
     <div id="hud-hint" hidden></div>
     <div id="map-screen" hidden>
@@ -164,6 +179,7 @@
         <span><kbd>ПКМ</kbd></span><span>приціл</span>
         <span><kbd>R</kbd></span><span>перезарядка</span>
         <span><kbd>1</kbd>–<kbd>5</kbd> <kbd>Колесо</kbd></span><span>кулаки / пістолет / дробовик / пістолет-кулемет / автомат</span>
+        <span><kbd>Колесо</kbd> у машині</span><span>радіостанція / вимкнути радіо</span>
         <span><kbd>Миша</kbd></span><span>огляд</span>
         <span><kbd>M</kbd></span><span>мапа</span>
         <span><kbd>Esc</kbd></span><span>пауза</span>
@@ -171,7 +187,8 @@
       <div id="sound-settings">
         <label>🔊 Гучність <input id="volume" type="range" min="0" max="100" step="1" /></label>
         <label><input id="mute" type="checkbox" /> Без звуку</label>
-        <label><input id="radio-mute" type="checkbox" /> Вимкнути радіо</label>
+        <label>📻 Радіо <select id="radio-station"></select></label>
+        <label>Гучність радіо <input id="radio-volume" type="range" min="0" max="100" step="1" /></label>
       </div>
     </div>
     <div id="status">

@@ -6,11 +6,15 @@ import { loadSoundSettings, saveSoundSettings, type SoundSettings } from './soun
 import { loadClips, type ClipName, type Clips } from './clips';
 import { createRevs } from './engineRevs';
 import { gearboxOf, REVVING_ENGINES, type RevvingEngine } from './engineSounds';
+import { createLiveRadio } from './liveRadio';
 import { createCarRadio, type CarRadio } from './radio';
+import type { RadioState } from './radioDisplay';
+import { stationOf, turnedDial } from './stations';
 
 /**
  * Sound: effects for what happens in the game, running engines (the Player's, Traffic's), Horns, Sirens, the sea, all recordings
- * (see clips.ts), and the Radio, which is synthesised (see radio.ts). Sound only reads events and snapshots.
+ * (see clips.ts), and the Radio, live from its Stations' streams (see liveRadio.ts)
+ * or, the game's own Station, synthesised (see radio.ts). Sound only reads events and snapshots.
  */
 
 /** One-off sounds fade with distance: at this many metres they are at half loudness. */
@@ -46,6 +50,11 @@ const REVVING = {
 /** Traffic's engines sound this much quieter than the Player's, and fall silent this far off (m). */
 const TRAFFIC_ENGINE_LOUDNESS = 0.45;
 const TRAFFIC_HEARD = 90;
+/** How loud a live Station plays, the volumes all the way up; and the Radio's volume at which the game's own plays as it was made. */
+const LIVE_RADIO_LOUDNESS = 0.6;
+const DEFAULT_RADIO_VOLUME = 0.7;
+/** The dial takes at most one notch in this time (ms): a touchpad sends many. */
+const DIAL_NOTCH = 120;
 const HORN_LOUDNESS = 0.14;
 const SIREN_LOUDNESS = 0.09;
 /** A Drowning Player struggles audibly this often (s). */
@@ -330,6 +339,10 @@ export interface GameAudio {
   /** Follows the game: where the Player hears from, the engine, the sea. */
   update(snapshot: GameSnapshot): void;
   settings(): SoundSettings;
+  /** The Radio of the Vehicle the Player is in; undefined in none, or while the game stands still. */
+  radio(): RadioState | undefined;
+  /** Turns the Radio's dial a notch, on or back: to the next Station, or off. */
+  turnDial(way: 1 | -1): void;
   changeSettings(settings: Partial<SoundSettings>): void;
   /** Silences everything while the game is paused, and back. */
   pause(): void;
@@ -379,6 +392,8 @@ export function createAudio(layout: WorldLayout): GameAudio {
         waves: ReturnType<typeof createWaves>;
         jet: ReturnType<typeof createJet>;
         radio: CarRadio;
+        /** The Radio's own volume, for the synthesised Station. */
+        radioVolume: GainNode;
         /** The engines of Traffic and of the police cars near enough to hear, by `traffic:` or `police:` and the car's id. */
         trafficEngines: Map<string, Engine>;
         /** The Horns that have sounded, by `vehicle:` or `traffic:` and the Vehicle's id. */
@@ -388,9 +403,14 @@ export function createAudio(layout: WorldLayout): GameAudio {
       }
     | undefined;
 
+  const liveRadio = createLiveRadio();
+  let radio: RadioState | undefined;
+  let dialTurned = -Infinity;
+
   const applySettings = () => {
     if (!started) return;
     const level = settings.muted || paused ? 0 : settings.volume;
+    started.radioVolume.gain.setTargetAtTime(settings.radioVolume / DEFAULT_RADIO_VOLUME, started.context.currentTime, 0.03);
     started.master.gain.setTargetAtTime(level, started.context.currentTime, 0.03);
   };
 
@@ -402,6 +422,8 @@ export function createAudio(layout: WorldLayout): GameAudio {
     master.connect(context.destination);
     const effects = context.createGain();
     effects.connect(master);
+    const radioVolume = context.createGain();
+    radioVolume.connect(master);
     const clips = files.decode(context);
     started = {
       context,
@@ -410,7 +432,8 @@ export function createAudio(layout: WorldLayout): GameAudio {
       effects,
       waves: createWaves(context, clips, master),
       jet: createJet(context, clips, master),
-      radio: createCarRadio(context, master),
+      radio: createCarRadio(context, radioVolume),
+      radioVolume,
       trafficEngines: new Map(),
       horns: new Map(),
       sirens: new Map(),
@@ -645,7 +668,11 @@ export function createAudio(layout: WorldLayout): GameAudio {
         started.engine = { vehicle: vehicle.id, follow: createEngine(started.context, started.clips, started.master, vehicle.kind) };
       }
       started.engine?.follow(vehicle !== undefined, vehicle?.speed ?? 0, vehicle ? distance(vehicle.position, player.position) : 0);
-      started.radio.setPlaying(vehicle !== undefined && !player.dead && !paused && !settings.radioMuted);
+      const radioOn = vehicle !== undefined && !player.dead && !paused;
+      const station = radioOn ? stationOf(settings.station) : undefined;
+      started.radio.setPlaying(station !== undefined && !station.stream);
+      liveRadio.tune(station?.stream, settings.muted ? 0 : settings.volume * settings.radioVolume * LIVE_RADIO_LOUDNESS);
+      radio = radioOn ? { station: settings.station, signal: station?.stream ? liveRadio.signal() : station ? 'playing' : 'off' } : undefined;
       started.waves(distanceToWater(layout, player.position));
       started.jet(...jetHeard(snapshot.strike, player.position));
       followTraffic(snapshot);
@@ -659,6 +686,15 @@ export function createAudio(layout: WorldLayout): GameAudio {
     },
 
     settings: () => ({ ...settings }),
+
+    radio: () => radio,
+
+    turnDial(way) {
+      const now = performance.now();
+      if (now - dialTurned < DIAL_NOTCH) return;
+      dialTurned = now;
+      this.changeSettings({ station: turnedDial(settings.station, way) });
+    },
 
     changeSettings(changes) {
       settings = { ...settings, ...changes };
