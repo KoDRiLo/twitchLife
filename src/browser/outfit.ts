@@ -288,7 +288,10 @@ function hawaiianPrint() {
  */
 export function printOn(material: THREE.MeshStandardMaterial, map: THREE.Texture, size: number) {
   material.map = map;
-  material.onBeforeCompile = (shader) => {
+  material.onBeforeCompile = (shader, renderer) => {
+    // This stands in for what every material is given (see lightEverythingIndoors), so it does that first: without it
+    // the cloth would be all but black under the lamps indoors at night.
+    THREE.Material.prototype.onBeforeCompile.call(material, shader, renderer);
     shader.uniforms.printScale = { value: 1 / size };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vBodyPosition;\nvarying vec3 vBodyNormal;')

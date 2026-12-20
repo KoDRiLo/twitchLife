@@ -391,7 +391,7 @@ const FURNISHINGS: Record<HospitalStorey, Spot[]> = {
     ['hedge-box', 21.75, 7.8, 'east'],
     ['hedge-box', 21.75, 10.9, 'east'],
     ['hedge-box', 21.75, -7.8, 'east'],
-    ['hedge-box', 21.75, -10.9, 'east'],
+    ['hedge-box', 21.75, -10.95, 'east'],
     ['garden-bench', 27.4, 8.2, 'north'],
     ['garden-bench', 30, 8.2, 'north'],
     ['garden-bench', 27.4, -8.2, 'south'],
