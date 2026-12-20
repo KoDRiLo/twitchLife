@@ -1,6 +1,29 @@
 # Sounds
 
-Generated with AudioGen (`facebook/audiogen-medium`) through `../audioCraftModel/generate.py`, the best of several; then cut, normalised and saved as Ogg Vorbis, 16 kHz mono. How loud each is played is in `src/browser/clips.ts`.
+New sounds are generated with Stable Audio 3 (`small-sfx`) through `../stableAudio3SmallSfx` (how: see Sounds in `CLAUDE.md`), the best of several; then cut, normalised and saved as Ogg Vorbis, 44.1 kHz mono. How loud each is played is in `src/browser/clips.ts`.
+
+## Stable Audio 3
+
+The engines that follow their revs, round and round, 12 s generated each. 10 s of each cut out, its slow swells (0.5 s and longer) evened out in every band, so that it is monotonous, and looped with a 0.5 s crossfade. Which Vehicle has which is in `src/browser/engineSounds.ts`, how they follow the revs in `src/browser/audio.ts`:
+
+| File | Seed | Prompt |
+| --- | --- | --- |
+| `engine-sedan-classic.ogg` | 42 | (5) |
+| `engine-tractor.ogg` | 42 | (4) |
+| `engine-suv.ogg` | 11 | (2) |
+| `engine-big.ogg` | 42 | (2) |
+
+Each seed was one call with all five prompts in this order, on which the result depends:
+
+1. TrackType: SFX, hum of a Volkswagen engine idling, heard inside the car cabin, constant steady loop, only the engine
+2. TrackType: SFX, interior car cabin recording, old four-cylinder petrol engine running at constant rpm, smooth low hum, steady
+3. TrackType: SFX, classic 1980s sedan engine idling, close-mic under the hood, steady even rhythm, dry, no wind
+4. TrackType: SFX, car engine holding constant 2500 rpm, steady monotonous drone, onboard recording, no gear changes
+5. TrackType: SFX, vintage car exhaust note at steady idle, warm deep purr, tailpipe close-mic, constant
+
+## AudioGen (older)
+
+Made with the model used before, AudioGen (`facebook/audiogen-medium`), through `../audioCraftModel/generate.py`; 16 kHz mono. One that is made anew is made with Stable Audio 3, and moves up.
 
 Once at a time, 2.5 s generated (the Blast 3.5 s, the Pickup 2 s), cut to the one sound and faded out:
 
@@ -49,9 +72,3 @@ Round and round, 4 s generated, a steady stretch of it cut out and its end cross
 | `siren-yelp.ogg` | police car siren, fast yelp, close up |
 | `waves.ogg` | calm ocean waves washing on a sandy beach, steady |
 | `jet.ogg` | fighter jet engine roaring, steady loud turbine roar, close up |
-
-The classic sedan's engine, round and round, 10 s generated. Its slow swells (0.4 s and longer) evened out in every band, so that it is monotonous, and 9 s of it looped with a 0.5 s crossfade; how it follows the revs is in `src/browser/audio.ts`:
-
-| File | Prompt |
-| --- | --- |
-| `engine-sedan-classic.ogg` | Hum of a Volkswagen engine idling, heard inside the car cabin, only the engine, no other sounds |

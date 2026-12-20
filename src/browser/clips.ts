@@ -1,5 +1,6 @@
 /**
- * The recordings the game's sounds are made of, generated with AudioGen (see public/sounds/README.md).
+ * The recordings the game's sounds are made of, generated with Stable Audio 3, the older ones with AudioGen (see
+ * public/sounds/README.md).
  */
 
 /**
@@ -40,7 +41,10 @@ export const CLIPS = {
   // These go round and round without a seam.
   'engine-idle': 2.8,
   'engine-driving': 3.12,
-  'engine-sedan-classic': 1.91,
+  'engine-sedan-classic': 2.07,
+  'engine-tractor': 2.12,
+  'engine-suv': 2.07,
+  'engine-big': 2.37,
   'horn-high': 4.73,
   'horn-low': 3.05,
   'siren-wail': 1.58,

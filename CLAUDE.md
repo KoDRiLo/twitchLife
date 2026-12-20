@@ -30,10 +30,10 @@ Make new 3D models (props, scenery) with Forma (`forma-3d`), not by hand-writing
 
 ## Sounds
 
-Make new sounds (effects, engines, ambience) with the local AudioGen model in `../audioCraftModel` (next to this repo), not by synthesising them in Web Audio code, downloading them or using other tools. Only the Radio (`src/browser/radio.ts`) is synthesised; it stays as it is until asked to replace it.
+Make new sounds (effects, engines, ambience) with the local Stable Audio 3 model (`small-sfx`) in `../stableAudio3SmallSfx` (next to this repo), not by synthesising them in Web Audio code, downloading them or using other tools. Only the Radio (`src/browser/radio.ts`) is synthesised; it stays as it is until asked to replace it. It took the place of AudioGen (`../audioCraftModel`), which the older sounds were made with, and is far better: don't use AudioGen any more.
 
-- Generate: `cd ../audioCraftModel && .venv/bin/python generate.py "<prompt in English>" --duration <seconds> --out <folder>`. Several prompts in one call load the model once; run one call at a time (the GPU has 6 GB). Each clip is saved as `<nn>_<prompt>.wav`, 16 kHz mono.
+- Generate: `cd ../stableAudio3SmallSfx && HF_HUB_OFFLINE=1 uv run --no-sync stable-audio --model small-sfx -p "TrackType: SFX, <prompt in English>" --duration <seconds> --seed <n> -o <folder>/<name>.wav`; its own `CLAUDE.md` says more. Several prompts in one call load the model once, all of one duration; run one call at a time (the GPU has 6 GB). Clips are WAV, 44.1 kHz stereo.
 - Generate into a temporary folder, not into this repo; make a few variants, and have the user listen and pick, as you cannot hear them.
-- Put only the picked clips in the repo: trim silence, convert with `ffmpeg`, and save as `public/sounds/<name>.ogg`. Keep the prompt and duration of each in `public/sounds/README.md`, so it can be made again.
+- Put only the picked clips in the repo: trim silence, convert with `ffmpeg`, and save as `public/sounds/<name>.ogg`. Keep the prompt, duration and seed of each in `public/sounds/README.md`, so it can be made again.
 - Play them through the mixer in `src/browser/audio.ts`, so volume, mute, pause and fading with distance work as for every other sound.
-- AudioGen makes sound effects, not music.
+- The model makes sound effects, not music.

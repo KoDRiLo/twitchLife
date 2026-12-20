@@ -5,6 +5,7 @@ import { distanceToWater } from '../game/water';
 import { loadSoundSettings, saveSoundSettings, type SoundSettings } from './soundSettings';
 import { loadClips, type ClipName, type Clips } from './clips';
 import { createRevs } from './engineRevs';
+import { gearboxOf, REVVING_ENGINES, type RevvingEngine } from './engineSounds';
 import { createCarRadio, type CarRadio } from './radio';
 
 /**
@@ -24,7 +25,7 @@ const WAVES_LOUDNESS = 0.3;
 /** At this speed (m/s) the engine sounds flat out: as bright and loud as it gets. */
 const ENGINE_FULL_SPEED = 32;
 /**
- * The engine (every Vehicle's but the classic sedan's) is two recordings, one idling and one driving: it goes over from
+ * The common engine (of every Vehicle not in REVVING_ENGINES, see engineSounds.ts) is two recordings, one idling and one driving: it goes over from
  * the one to the other by `changed` (m/s), and each plays faster, and so higher, the faster the Vehicle goes (from its
  * first number at a standstill to its second flat out).
  */
@@ -32,13 +33,11 @@ const ENGINE = { changed: 9, idle: [1, 1.8], driving: [0.65, 1.35] } as const;
 const ENGINE_IDLE_LOUDNESS = 0.07;
 const ENGINE_SPEED_LOUDNESS = 0.08;
 /**
- * The classic sedan's engine is one even recording, which follows its revs (see engineRevs.ts) through its gears: from
- * idling to its highest revs it plays faster, and so higher (`speed`), brighter (`bright`, Hz) and louder (`loud`);
+ * A revving engine (see engineSounds.ts) is one even recording, which follows its revs (see engineRevs.ts) through its
+ * gears: from idling to its highest revs it plays faster, and so higher, brighter (`bright`, Hz) and louder (`loud`);
  * off the throttle, duller and quieter by `coasting`.
  */
-const SEDAN_CLASSIC_ENGINE = {
-  gearbox: { gears: [9, 17, 26, 34, 44], idle: 0.22 },
-  speed: [0.45, 1.4],
+const REVVING = {
   bright: [260, 5720],
   loud: [0.16, 0.22],
   coasting: { bright: 0.65, loud: 0.7 },
@@ -168,12 +167,14 @@ interface Engine {
 }
 
 /** The engine of a Vehicle of `kind`, quiet until somebody sits in it (or drives it, in Traffic, `loud` times as loud). */
-const createEngine = (context: AudioContext, clips: Clips, out: AudioNode, kind: VehicleKind, loud = 1): Engine =>
-  (kind === 'sedan-classic' ? createSedanClassicEngine : createCommonEngine)(context, clips, out, loud);
+const createEngine = (context: AudioContext, clips: Clips, out: AudioNode, kind: VehicleKind, loud = 1): Engine => {
+  const revving = REVVING_ENGINES[kind];
+  return revving ? createRevvingEngine(context, clips, out, kind, revving, loud) : createCommonEngine(context, clips, out, loud);
+};
 
-/** The classic sedan's engine, revving through its gears. */
-function createSedanClassicEngine(context: AudioContext, clips: Clips, out: AudioNode, loud: number): Engine {
-  const { gearbox, speed: pitch, bright, loud: level, coasting, smoothing } = SEDAN_CLASSIC_ENGINE;
+/** The engine of a Vehicle of `kind`, revving through its gears. */
+function createRevvingEngine(context: AudioContext, clips: Clips, out: AudioNode, kind: VehicleKind, engine: RevvingEngine, loud: number): Engine {
+  const { bright, loud: level, coasting, smoothing } = REVVING;
   const loudness = context.createGain();
   loudness.gain.value = 0;
   const filter = context.createBiquadFilter();
@@ -181,14 +182,14 @@ function createSedanClassicEngine(context: AudioContext, clips: Clips, out: Audi
   filter.Q.value = 0.5;
   filter.frequency.value = bright[0];
   filter.connect(loudness).connect(out);
-  const loop = clips.loop(filter, 'engine-sedan-classic');
-  const revsAt = createRevs(gearbox);
+  const loop = clips.loop(filter, engine.clip);
+  const revsAt = createRevs(gearboxOf(kind, engine));
 
   const follow = (running: boolean, speed: number, distance: number) => {
     const now = context.currentTime;
     const { revs, pulling } = revsAt(speed, now);
     const between = ([low, high]: readonly [number, number]) => low + (high - low) * revs;
-    loop.speed.setTargetAtTime(between(pitch), now, smoothing);
+    loop.speed.setTargetAtTime(between(engine.speed), now, smoothing);
     const brightness = bright[0] * (bright[1] / bright[0]) ** revs * (pulling ? 1 : coasting.bright);
     filter.frequency.setTargetAtTime(brightness, now, smoothing);
     const heard = running ? between(level) * (pulling ? 1 : coasting.loud) * fade(distance) * loud : 0;
