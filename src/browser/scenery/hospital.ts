@@ -1,193 +1,237 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CONCRETE_FENCE, HOSPITAL_CANOPY, PASSAGE_ROOF, type CityLayout, type Doorway } from '../../game/district';
-import type { Box } from '../../game/geometry';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { CONCRETE_FENCE, type CityLayout, type Facing } from '../../game/district';
+import type { Vec3 } from '../../game/geometry';
+import { HOSPITAL, hospitalParts, type Hospital } from '../../game/hospital';
 import { seededRandom } from '../../game/random';
-import { canvasTexture, projectUVs, solidGeometry, type SolidScenery } from './helpers';
+import { childNamed } from '../assets';
+import { addTo, bakedGeometry, boxGeometry, canvasTexture, glowMaterial, projectUVs, type SolidScenery } from './helpers';
+import { dimIndoors } from './home';
+import { createHospitalSigns } from './hospitalSigns';
+import { litWindow, windowPanes } from './litWindows';
 import { PALETTE } from './palette';
 
 const COLOURS = PALETTE.hospital;
 
-/** One storey of the hospital's walls (m), and one bay of them: one window, as the facade texture repeats. */
-const STOREY = 3.6;
-/** Its parapet round the roof (m): how high over the roof, how thick; the coloured band round the top of its walls. */
-const PARAPET = { height: 0.9, thickness: 0.35 };
-const BAND = { height: 1.1 };
-/** Its entrances' glass doors (m): how wide and high; the sign over each canopy, and the big one at the top of the front. */
-const DOORS = { main: { width: 5, height: 3 }, emergency: { width: 4, height: 3.2 } };
-const SIGN = { main: { width: 9, height: 1.6, above: 0.5 }, emergency: { height: 1.5 } };
-const FRONT_SIGN = { width: 18, height: 4.4, under: 1.6 };
-/** The helipad painted on its roof (m). */
-const HELIPAD = { radius: 7 };
+/**
+ * How the models' parts glow (see glowMaterial): its neon, its lamps, the screens; its windows, lit from inside after
+ * dark; the letters and the crosses on its walls, after dark too, the white ones less, so that they do not bloom.
+ */
+const GLOW = { neon: 2.4, lamp: 1.2, screen: 1.1, window: 0.9, sign: 1.4, whiteSign: 0.75 };
+/** How many of its windows are lit after dark: it never sleeps. */
+const LIT_WINDOWS = 0.45;
+/** How brightly its lamps light it inside, day and night. */
+const LAMPS = 0.72;
+/**
+ * The entrances' glass doors: how near somebody must come for them to slide open (m), how long that takes (s); their
+ * leaves (parts of the model, where they are shut), and how far each slides, along the wall (m).
+ */
+const DOORS = {
+  reach: 4.5,
+  takes: 0.6,
+  main: [
+    { part: 'door-main-n', x: 0, z: -2 },
+    { part: 'door-main-s', x: 0, z: 2 },
+  ],
+  emergency: [
+    { part: 'door-emergency-w', x: -1.5, z: 0 },
+    { part: 'door-emergency-e', x: 1.5, z: 0 },
+  ],
+} as const;
+/** The furnishings are drawn while the camera is within this of the Hospital's walls (m): farther off, nobody sees them through its windows. */
+const FURNISHINGS_SEEN = 60;
 /** A concrete fence's precast panels, one texture repeat each, and its posts (m). */
 const PANEL = 2.4;
 const POST = { size: 0.3, above: 0.12 };
 /** How many metres of post one repeat of its plain concrete covers. */
 const POST_TEXTURE_METRES = 1;
 
+const TURN: Record<Facing, number> = { south: 0, east: Math.PI / 2, north: Math.PI, west: -Math.PI / 2 };
+
 /**
- * The hospitals: each of their blocks white with ribbons of windows and a teal band round its top, a parapet round
- * its roof; on the tallest a helipad, and a red cross and the name at the top of the side the main entrance faces.
- * Glass doors under a canopy at the main entrance and in the passage through the one-storey emergency department, a
- * red sign over each end of the passage; and the concrete fences round their grounds.
+ * The Hospitals, and the concrete fences round their grounds. `update` slides the entrances' doors open for whoever of
+ * `people` is near them (so many `seconds` on from the last), and draws what is inside only while the camera is near.
  */
-export function createHospitals(city: CityLayout): SolidScenery {
+export function createHospitals(city: CityLayout, models: { building: GLTF; props: GLTF }): SolidScenery & { update(seconds: number, camera: Vec3, people: Vec3[]): void } {
   const group = new THREE.Group();
   const obstacles: THREE.Object3D[] = [];
-  const textures = hospitalTextures();
-  const walls: THREE.BufferGeometry[] = [];
-  const roofs: THREE.BufferGeometry[] = [];
-  const white: THREE.BufferGeometry[] = [];
-  const bands: THREE.BufferGeometry[] = [];
-  const glass: THREE.BufferGeometry[] = [];
-  const signs = new THREE.Group();
-
-  for (const hospital of city.hospitals) {
-    const { blocks, main, emergency, passage } = hospital;
-    for (const [index, block] of blocks.entries()) {
-      const { center, halfExtents: half } = block;
-      const bottom = center.y - half.y;
-      const top = center.y + half.y;
-      // The walls up to the band; the band; the roof and the parapet round it.
-      const wallTop = top - BAND.height;
-      walls.push(new THREE.BoxGeometry(half.x * 2, wallTop - bottom, half.z * 2).translate(center.x, (bottom + wallTop) / 2, center.z));
-      bands.push(new THREE.BoxGeometry(half.x * 2 + 0.1, BAND.height, half.z * 2 + 0.1).translate(center.x, top - BAND.height / 2, center.z));
-      roofs.push(new THREE.PlaneGeometry(half.x * 2, half.z * 2).rotateX(-Math.PI / 2).translate(center.x, top + 0.01, center.z));
-      const t = PARAPET.thickness;
-      for (const [x, z, sx, sz] of [
-        [0, -half.z + t / 2, half.x * 2, t],
-        [0, half.z - t / 2, half.x * 2, t],
-        [-half.x + t / 2, 0, t, half.z * 2],
-        [half.x - t / 2, 0, t, half.z * 2],
-      ] as const) {
-        bands.push(new THREE.BoxGeometry(sx, PARAPET.height, sz).translate(center.x + x, top + PARAPET.height / 2, center.z + z));
-      }
-      if (index === 0) {
-        // The tallest: plant and the helipad on its roof, the red cross and the name at the top of the side the main
-        // entrance faces.
-        white.push(new THREE.BoxGeometry(4, 2.2, 3).translate(center.x - half.x * 0.5, top + 1.1, center.z - half.z * 0.6));
-        white.push(new THREE.BoxGeometry(3, 1.6, 5).translate(center.x + half.x * 0.45, top + 0.8, center.z - half.z * 0.65));
-        signs.add(
-          new THREE.Mesh(
-            new THREE.CircleGeometry(Math.min(HELIPAD.radius, half.x - 2, half.z - 2), 40).rotateX(-Math.PI / 2).translate(center.x, top + 0.02, center.z + half.z * 0.2),
-            new THREE.MeshStandardMaterial({ map: textures.helipad, roughness: 0.8, transparent: true }),
-          ),
-          sign(textures.frontSign, face(block, main.heading), FRONT_SIGN.width, FRONT_SIGN.height, wallTop - FRONT_SIGN.under - FRONT_SIGN.height / 2, 0.06),
-        );
-      } else if (top > STOREY * 2) {
-        white.push(new THREE.BoxGeometry(3, 1.6, 3).translate(center.x - half.x * 0.3, top + 0.8, center.z));
-      }
-    }
-
-    entrance(main, DOORS.main, glass, bands);
-    entrance(emergency, DOORS.emergency, glass, bands);
-    signs.add(
-      sign(textures.mainSign, main, SIGN.main.width, SIGN.main.height, main.at.y + HOSPITAL_CANOPY.height + HOSPITAL_CANOPY.roof + SIGN.main.above + SIGN.main.height / 2, 0.06),
-    );
-    // Over each end of the passage, on its roof, the emergency department's sign.
-    const { center, halfExtents: half } = passage;
-    const alongX = half.x >= half.z;
-    const roofTop = center.y + half.y + PASSAGE_ROOF;
-    for (const side of [-1, 1]) {
-      const end: Doorway = {
-        at: { x: center.x + (alongX ? side * half.x : 0), y: 0, z: center.z + (alongX ? 0 : side * half.z) },
-        heading: alongX ? -side * (Math.PI / 2) : side > 0 ? Math.PI : 0,
-      };
-      signs.add(sign(textures.emergencySign, end, 2 * (alongX ? half.z : half.x), SIGN.emergency.height, roofTop + SIGN.emergency.height / 2, 0.02));
-    }
+  const built = city.hospitals.map((hospital) => createHospital(hospital, models));
+  for (const hospital of built) {
+    group.add(hospital.group);
+    obstacles.push(...hospital.obstacles);
   }
-  const ceilings: THREE.BufferGeometry[] = [];
-  for (const solid of city.solids) {
-    if (solid.kind !== 'hospital-canopy') continue;
-    white.push(solidGeometry(solid));
-    // Under each canopy's roof (the wide, flat piece), a lit ceiling.
-    const { center, halfExtents: half } = solid.box;
-    if (half.y < 0.5 && Math.min(half.x, half.z) > 1) {
-      ceilings.push(new THREE.PlaneGeometry(half.x * 2 - 0.4, half.z * 2 - 0.4).rotateX(Math.PI / 2).translate(center.x, center.y - half.y - 0.01, center.z));
-    }
-  }
-
-  const wallGeometry = walls.length > 0 ? mergeGeometries(walls) : undefined;
-  if (wallGeometry) {
-    projectUVs(wallGeometry, STOREY);
-    const body = new THREE.Mesh(
-      wallGeometry,
-      new THREE.MeshStandardMaterial({
-        map: textures.facade.map,
-        emissive: '#ffffff',
-        emissiveMap: textures.facade.emissiveMap,
-        emissiveIntensity: 0.55,
-        roughness: 0.6,
-      }),
-    );
-    group.add(body);
-    obstacles.push(body);
-    group.add(new THREE.Mesh(mergeGeometries(roofs), new THREE.MeshStandardMaterial({ color: COLOURS.roof, roughness: 0.95 })));
-    group.add(new THREE.Mesh(mergeGeometries(bands), new THREE.MeshStandardMaterial({ color: COLOURS.band, roughness: 0.5 })));
-    group.add(new THREE.Mesh(mergeGeometries(white), new THREE.MeshStandardMaterial({ color: COLOURS.trim, roughness: 0.55 })));
-    group.add(
-      new THREE.Mesh(
-        mergeGeometries(glass),
-        new THREE.MeshStandardMaterial({ map: textures.doors, emissive: '#ffffff', emissiveMap: textures.doors, emissiveIntensity: 0.6, metalness: 0.4, roughness: 0.1 }),
-      ),
-    );
-    group.add(signs);
-    if (ceilings.length > 0) {
-      group.add(new THREE.Mesh(mergeGeometries(ceilings), new THREE.MeshStandardMaterial({ color: COLOURS.trim, emissive: COLOURS.ceiling, emissiveIntensity: 0.6 })));
-    }
-  }
-
-  const fences = createConcreteFences(city, textures);
+  const fences = createConcreteFences(city);
   if (fences) {
     group.add(fences);
     obstacles.push(fences);
   }
-  return { group, obstacles };
+  return { group, obstacles, update: (seconds, camera, people) => built.forEach((hospital) => hospital.update(seconds, camera, people)) };
 }
 
-/** The middle of the foot of the side of `block` that faces `heading`, as a doorway there would stand. */
-function face({ center, halfExtents: half }: Box, heading: number): Doorway {
-  const out = { x: -Math.sin(heading), z: -Math.cos(heading) };
-  const reach = Math.abs(out.x) > 0.5 ? half.x : half.z;
-  return { at: { x: center.x + out.x * reach, y: 0, z: center.z + out.z * reach }, heading };
-}
+/**
+ * A Hospital (tools/forma/hospital.forma) where it stands, its furnishings about it (hospital-props.forma), merged into
+ * one mesh per material: its lamps, screens and neon glowing (the lamps outside and the red letters on its walls after
+ * dark, as the City's lights do), some of its windows lit after dark, the inside lit by its lamps day and night; its
+ * signs; its sliding doors. The camera keeps out of its walls, its floors and its stairs.
+ */
+function createHospital(hospital: Hospital, models: { building: GLTF; props: GLTF }) {
+  const group = new THREE.Group();
+  const furnishings = new THREE.Group();
+  group.add(furnishings);
+  const building = models.building.scene;
+  building.updateMatrixWorld(true);
+  models.props.scene.updateMatrixWorld(true);
+  const placed = new THREE.Matrix4().makeTranslation(hospital.origin.x, hospital.origin.y, hospital.origin.z);
+  const made = new Map<string, THREE.Material>();
+  const materialOf = (source: THREE.Material) => made.get(source.name) ?? made.set(source.name, materialFor(source as THREE.MeshStandardMaterial)).get(source.name)!;
+  const part = (name: string) => childNamed(building, name, 'hospital.glb');
 
-/** A doorway's own frame: its middle on the wall at the origin, x along the wall, y up, -z out of the building. */
-function doorFrame({ at, heading }: Doorway) {
-  return new THREE.Matrix4().makeTranslation(at.x, 0, at.z).multiply(new THREE.Matrix4().makeRotationY(heading));
-}
-
-/** A doorway's glass doors on the wall, a little proud of it, and a frame of teal round them. */
-function entrance(
-  doorway: Doorway,
-  doors: { width: number; height: number },
-  glass: THREE.BufferGeometry[],
-  bands: THREE.BufferGeometry[],
-) {
-  // In the doorway's frame the outside is -z (heading 0 faces north, out of the wall).
-  const frame = doorFrame(doorway);
-  const y = doorway.at.y;
-  glass.push(new THREE.PlaneGeometry(doors.width, doors.height).rotateY(Math.PI).translate(0, y + doors.height / 2, -0.04).applyMatrix4(frame));
-  for (const side of [-1, 1]) {
-    bands.push(new THREE.BoxGeometry(0.25, doors.height + 0.25, 0.12).translate((side * (doors.width + 0.25)) / 2, y + (doors.height + 0.25) / 2, -0.06).applyMatrix4(frame));
+  // The building but its doors' leaves, merged by its materials; its windows lit or dark, pane by pane.
+  const leaves = [...DOORS.main, ...DOORS.emergency].map((leaf) => part(leaf.part));
+  const windows = new Map<THREE.MeshStandardMaterial, THREE.BufferGeometry[]>();
+  const walls = merger(group);
+  eachMesh(building, (node, source) => {
+    if (leaves.some((leaf) => isWithin(node, leaf))) return;
+    const geometry = bakedGeometry(node.geometry, placed.clone().multiply(node.matrixWorld));
+    if (source.name === 'window') addTo(windows, source, geometry);
+    else walls.add(materialOf(source), geometry);
+  });
+  for (const [source, geometries] of windows) {
+    const { lit, dark } = windowPanes(mergeGeometries(geometries), seededRandom(1999), LIT_WINDOWS, COLOURS.windowLight);
+    if (dark) walls.add(materialOf(source), dark);
+    for (const [colour, panes] of lit) walls.add(litWindow(source, colour, GLOW.window), panes);
   }
-  bands.push(new THREE.BoxGeometry(doors.width + 0.5, 0.25, 0.12).translate(0, y + doors.height + 0.125, -0.06).applyMatrix4(frame));
+  walls.build();
+
+  // Its furnishings, each a copy of its kind's part turned as it stands.
+  const things = merger(furnishings);
+  for (const { kind, box, facing } of hospital.props) {
+    const stands = new THREE.Matrix4().makeRotationY(TURN[facing]).setPosition(box.center.x, box.center.y - box.halfExtents.y, box.center.z);
+    eachMesh(childNamed(models.props.scene, kind, 'hospital-props.glb'), (node, source) =>
+      things.add(materialOf(source), bakedGeometry(node.geometry, stands.clone().multiply(node.matrixWorld))),
+    );
+  }
+  things.build();
+
+  const signs = createHospitalSigns(hospital, (name) => new THREE.Box3().setFromObject(part(name)).applyMatrix4(placed));
+  group.add(signs.lit, signs.paper);
+
+  // The sliding doors: each leaf on its own, from where it is shut; how far open each pair is (0 shut, 1 open).
+  const doors = ([['main', hospital.main], ['emergency', hospital.emergency]] as const).map(([name, { at }]) => ({
+    at,
+    open: 0,
+    leaves: DOORS[name].map(({ part: leaf, x, z }) => {
+      const object = new THREE.Group();
+      const pieces = merger(object);
+      eachMesh(part(leaf), (node, source) => pieces.add(materialOf(source), bakedGeometry(node.geometry, placed.clone().multiply(node.matrixWorld))));
+      pieces.build();
+      group.add(object);
+      return { object, x, z };
+    }),
+  }));
+
+  // Indoors, from half way into its outer walls to just over the ceilings: the two storeys of the middle block, and the
+  // emergency hall; and under the passage's roof, to just inside its ends (each a little into the one before, so that
+  // nothing between them is out of doors). Lit by its lamps day and night; the light from outside comes in only a little.
+  const { blocks, wall, groundCeiling, ceiling } = HOSPITAL;
+  const { origin, passage } = hospital;
+  const into = wall / 2;
+  const roomOver = (west: number, east: number, north: number, south: number, top: number) => ({
+    west: origin.x + west,
+    east: origin.x + east,
+    north: origin.z + north,
+    south: origin.z + south,
+    bottom: origin.y - 1,
+    top: origin.y + top + 0.05,
+  });
+  const { middle, north, south } = blocks;
+  const rooms = [
+    roomOver(middle.west + into, middle.east - into, middle.north + into, middle.south - into, ceiling),
+    roomOver(north.west + into, north.east - into, north.north - into - 0.05, north.south - into, groundCeiling),
+    roomOver(north.west + 0.02, north.east - 0.02, north.south - into - 0.05, south.north + into, 2 * passage.halfExtents.y),
+  ];
+  const lit = new Set<THREE.MeshStandardMaterial>();
+  group.traverse((node) => {
+    if (node instanceof THREE.Mesh && node.material instanceof THREE.MeshStandardMaterial && !node.material.transparent) lit.add(node.material);
+  });
+  for (const material of lit) {
+    dimIndoors(material, rooms, { lamps: LAMPS, lampColour: COLOURS.lamps, glow: material.emissive.getHex() !== 0, allDay: true });
+  }
+
+  const { closed, walls: solidWalls, floors, stairs, canopy, passageRoof } = hospitalParts(hospital);
+  const solid = new THREE.Mesh(mergeGeometries([...closed, ...solidWalls, ...floors, ...stairs, ...canopy, ...passageRoof].map(boxGeometry)), new THREE.MeshBasicMaterial());
+  solid.visible = false;
+  group.add(solid);
+  const around = new THREE.Box3().setFromObject(solid);
+
+  return {
+    group,
+    obstacles: [solid],
+    update(seconds: number, camera: Vec3, people: Vec3[]) {
+      furnishings.visible = around.distanceToPoint(new THREE.Vector3(camera.x, camera.y, camera.z)) < FURNISHINGS_SEEN;
+      for (const door of doors) {
+        const { at } = door;
+        const wanted = people.some(({ x, y, z }) => Math.hypot(x - at.x, z - at.z) < DOORS.reach && Math.abs(y - at.y) < 3);
+        door.open = THREE.MathUtils.clamp(door.open + (wanted ? seconds : -seconds) / DOORS.takes, 0, 1);
+        const slid = THREE.MathUtils.smoothstep(door.open, 0, 1);
+        for (const { object, x, z } of door.leaves) object.position.set(x * slid, 0, z * slid);
+      }
+    },
+  };
 }
 
-/** A sign facing out of a doorway, `width` by `height`, its middle `y` high and `out` metres out from the wall. */
-function sign(texture: THREE.Texture, doorway: Doorway, width: number, height: number, y: number, out: number) {
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(width, height).rotateY(Math.PI).translate(0, y, -out).applyMatrix4(doorFrame(doorway)),
-    new THREE.MeshBasicMaterial({ map: texture, transparent: true, toneMapped: false }),
-  );
-  return mesh;
+/** Gathers geometry by material; `build` adds it to `group`, one mesh for each. */
+function merger(group: THREE.Group) {
+  const parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  return {
+    add: (material: THREE.Material, geometry: THREE.BufferGeometry) => addTo(parts, material, geometry),
+    build() {
+      for (const [material, geometries] of parts) group.add(new THREE.Mesh(mergeGeometries(geometries), material));
+    },
+  };
+}
+
+/** Every mesh in `root`, with its material. */
+function eachMesh(root: THREE.Object3D, visit: (mesh: THREE.Mesh, material: THREE.MeshStandardMaterial) => void) {
+  root.traverse((node) => {
+    if (node instanceof THREE.Mesh && !Array.isArray(node.material)) visit(node, node.material as THREE.MeshStandardMaterial);
+  });
+}
+
+/** Whether `node` is `root`, or within it. */
+function isWithin(node: THREE.Object3D, root: THREE.Object3D) {
+  for (let at: THREE.Object3D | null = node; at; at = at.parent) if (at === root) return true;
+  return false;
+}
+
+/**
+ * The models' material `source` as the Hospital draws it, by its name: lamps, neon and screens glow day and night, the
+ * lamps out on the street after dark, as the City's lights do, and so do the letters and the crosses on its walls (by
+ * day they are plain paint); glass is clear (and hides nothing behind it).
+ */
+function materialFor(source: THREE.MeshStandardMaterial): THREE.Material {
+  const { name } = source;
+  const colour = `#${source.color.getHexString()}`;
+  if (name === 'street-lamp') return glowMaterial(colour, GLOW.lamp);
+  if (name === 'lamp') return glowMaterial(colour, GLOW.lamp, { cityLight: false });
+  if (name === 'screen') return glowMaterial(colour, GLOW.screen, { cityLight: false });
+  if (name.startsWith('neon')) return glowMaterial(colour, GLOW.neon, { cityLight: false });
+  const material = source.clone();
+  if (name.startsWith('sign-')) {
+    material.emissive.copy(material.color);
+    material.emissiveIntensity = name === 'sign-white' ? GLOW.whiteSign : GLOW.sign;
+    material.userData.cityLight = { emissiveIntensity: material.emissiveIntensity };
+  }
+  if (material.transparent) material.depthWrite = false;
+  return material;
 }
 
 /**
  * The concrete fences: precast panels with a relief, one between each pair of posts, the posts plain concrete with
  * caps a little higher.
  */
-function createConcreteFences(city: CityLayout, textures: { panel: THREE.Texture; post: THREE.Texture }): THREE.Group | undefined {
+function createConcreteFences(city: CityLayout): THREE.Group | undefined {
   const panels: THREE.BufferGeometry[] = [];
   const posts: THREE.BufferGeometry[] = [];
   const { thickness } = CONCRETE_FENCE;
@@ -217,6 +261,7 @@ function createConcreteFences(city: CityLayout, textures: { panel: THREE.Texture
     }
   }
   if (panels.length === 0) return undefined;
+  const textures = fenceTextures();
   const group = new THREE.Group();
   group.add(
     new THREE.Mesh(mergeGeometries(panels), new THREE.MeshStandardMaterial({ map: textures.panel, roughness: 0.95 })),
@@ -225,89 +270,9 @@ function createConcreteFences(city: CityLayout, textures: { panel: THREE.Texture
   return group;
 }
 
-/** The hospital's textures: its facade, its doors, its signs, the helipad, and a concrete fence's panel. */
-function hospitalTextures() {
+/** The fences' textures: a precast panel and a post. */
+function fenceTextures() {
   const random = seededRandom(1999);
-  const size = 128;
-  // One bay of one storey: white render, a wide window with a pale frame, sill under it.
-  const paintFacade = (context: CanvasRenderingContext2D, lit: boolean) => {
-    context.fillStyle = lit ? '#000000' : COLOURS.wall;
-    context.fillRect(0, 0, size, size);
-    const [x, y, w, h] = [14, 30, size - 28, 66];
-    if (!lit) {
-      context.fillStyle = COLOURS.frame;
-      context.fillRect(x - 4, y - 4, w + 8, h + 8);
-      context.fillStyle = COLOURS.glass;
-      context.fillRect(x, y, w, h);
-      context.fillStyle = 'rgb(255 255 255 / 0.25)';
-      context.fillRect(x, y, w, 10);
-      context.fillStyle = COLOURS.frame;
-      context.fillRect(x + w / 2 - 2, y, 4, h);
-      context.fillStyle = COLOURS.sill;
-      context.fillRect(x - 8, y + h + 4, w + 16, 6);
-    } else {
-      context.fillStyle = COLOURS.windowLight;
-      context.fillRect(x, y, w, h);
-    }
-  };
-  // Some windows lit, more of them in the evening: the emissive map has four bays across, two storeys up.
-  const facadeMap = canvasTexture(size, size, (context) => paintFacade(context, false));
-  const emissiveMap = canvasTexture(size, size, (context) => {
-    paintFacade(context, true);
-    if (random() < 0.5) {
-      context.fillStyle = '#000000';
-      context.fillRect(size / 2, 0, size / 2, size);
-    }
-  });
-  const doors = canvasTexture(256, 160, (context) => {
-    context.fillStyle = COLOURS.doorGlass;
-    context.fillRect(0, 0, 256, 160);
-    context.fillStyle = COLOURS.doorLight;
-    context.fillRect(16, 20, 224, 140);
-    context.fillStyle = COLOURS.doorFrame;
-    for (const x of [0, 124, 252]) context.fillRect(x, 0, 6, 160);
-    context.fillRect(0, 0, 256, 12);
-  });
-  const lettering = (width: number, height: number, text: string, background: string, colour: string, cross: boolean) =>
-    canvasTexture(width, height, (context) => {
-      context.fillStyle = background;
-      context.fillRect(0, 0, width, height);
-      let x = width / 2;
-      if (cross) {
-        const s = height * 0.7;
-        const cx = height * 0.65;
-        const cy = height / 2;
-        context.fillStyle = '#ffffff';
-        context.fillRect(cx - s / 2 - 6, cy - s / 2 - 6, s + 12, s + 12);
-        context.fillStyle = COLOURS.cross;
-        context.fillRect(cx - s / 6, cy - s / 2, s / 3, s);
-        context.fillRect(cx - s / 2, cy - s / 6, s, s / 3);
-        x = (width + cx + s / 2) / 2;
-      }
-      context.fillStyle = colour;
-      context.font = `bold ${Math.round(height * 0.52)}px sans-serif`;
-      context.textAlign = 'center';
-      context.textBaseline = 'middle';
-      context.fillText(text, x, height / 2 + 2);
-    });
-  const helipad = canvasTexture(256, 256, (context) => {
-    context.clearRect(0, 0, 256, 256);
-    context.fillStyle = COLOURS.helipad;
-    context.beginPath();
-    context.arc(128, 128, 124, 0, Math.PI * 2);
-    context.fill();
-    context.strokeStyle = '#ffffff';
-    context.lineWidth = 8;
-    context.beginPath();
-    context.arc(128, 128, 104, 0, Math.PI * 2);
-    context.stroke();
-    context.fillStyle = '#ffffff';
-    context.font = 'bold 150px sans-serif';
-    context.textAlign = 'center';
-    context.textBaseline = 'middle';
-    context.fillText('H', 128, 136);
-  });
-  helipad.wrapS = helipad.wrapT = THREE.ClampToEdgeWrapping;
   // A precast panel: grey concrete, a raised border, and the relief of diamonds across it.
   const panel = canvasTexture(128, 128, (context) => {
     context.fillStyle = COLOURS.concrete;
@@ -348,14 +313,5 @@ function hospitalTextures() {
       context.fillRect(random() * 64, random() * 64, r, r);
     }
   });
-  return {
-    post,
-    facade: { map: facadeMap, emissiveMap },
-    doors,
-    panel,
-    helipad,
-    mainSign: lettering(512, 90, 'ГОЛОВНИЙ ВХІД', COLOURS.band, '#ffffff', false),
-    frontSign: lettering(1024, 250, 'ЛІКАРНЯ', COLOURS.wall, COLOURS.cross, true),
-    emergencySign: lettering(1024, 100, 'ПРИЙМАЛЬНЕ ВІДДІЛЕННЯ', COLOURS.cross, '#ffffff', false),
-  };
+  return { panel, post };
 }

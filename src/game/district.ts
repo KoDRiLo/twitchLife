@@ -13,6 +13,7 @@ import {
 } from './island';
 import { PALM_KINDS, placeFixtures, type Fixture } from './fixtures';
 import { homeSolids, placeHome, type Home, type HomeDefinition } from './home';
+import { HOSPITAL, hospitalParts, placeHospital, type Hospital } from './hospital';
 import { clubSolids, placeClub, type Club, type ClubDefinition } from './club';
 import { MALL, mallParts, mallSolids, placeMall, type Mall, type MallDefinition } from './mall';
 import { MANSION, mansionParts, mansionSolids, placeMansion, type Mansion, type MansionDefinition } from './mansion';
@@ -213,17 +214,6 @@ export interface DoorwayDefinition {
 export interface Doorway {
   at: Vec3;
   heading: number;
-}
-
-/**
- * A hospital as placed: its blocks (each a rectangle of tiles all one height, tallest first), its main entrance, its
- * emergency entrance, and the passage through it: the room under its roof, from the road up.
- */
-export interface Hospital {
-  blocks: Box[];
-  main: Doorway;
-  emergency: Doorway;
-  passage: Box;
 }
 
 /** A Bench: where the middle of its seat is (tile units), and which way whoever sits on it looks. */
@@ -492,8 +482,6 @@ export const FOUNTAIN = {
 };
 /** The harbour's warehouses, and one container of a stack (m). */
 const WAREHOUSE_HEIGHT = 7;
-/** The hospital's blocks, each to the top of its walls (m): eight storeys, four, and one tall one. */
-export const HOSPITAL_HEIGHTS = { tall: 29, middle: 15, low: 5 };
 /** A hangar in the Hangar Yard, to the top of its roof (m). */
 export const HANGAR_HEIGHT = 16;
 /** The Hangar Yard's metal fence and its gates (m): too high to climb or jump. */
@@ -514,12 +502,6 @@ const PALM_FREE_ROUND_FENCES = 25;
 export const CONCRETE_FENCE = { height: 2.4, thickness: 0.2 };
 /** A Wooden Fence (m): boards nailed between posts, too high to jump. */
 export const WOODEN_FENCE = { height: 2.4, thickness: 0.12 };
-/**
- * The canopy over a hospital's main entrance (m): so wide and deep, so high, on two posts at its outer corners; and
- * how thick the roof over the passage through its one-storey block is, under that block's top.
- */
-export const HOSPITAL_CANOPY = { width: 7, depth: 3.6, height: 3.4, post: 0.3, roof: 0.35 };
-export const PASSAGE_ROOF = 0.6;
 /** A terrace's steps (m): how high each rises, how deep each is. */
 export const TERRACE = { rise: 0.17, tread: 0.45 };
 /** A chain-link fence (m): too high to climb or jump, standing on the ground (its top's 0). */
@@ -600,9 +582,9 @@ const BLOCKS_BY_CODE: Record<string, { building: number; block: BlockKind }> = {
   h: { building: HOUSE_STOREY, block: 'house' },
   n: { building: 2 * HOUSE_STOREY, block: 'house' },
   a: { building: HANGAR_HEIGHT, block: 'hangar' },
-  x: { building: HOSPITAL_HEIGHTS.tall, block: 'hospital' },
-  u: { building: HOSPITAL_HEIGHTS.middle, block: 'hospital' },
-  v: { building: HOSPITAL_HEIGHTS.low, block: 'hospital' },
+  x: { building: HOSPITAL.heights.tall, block: 'hospital' },
+  u: { building: HOSPITAL.heights.middle, block: 'hospital' },
+  v: { building: HOSPITAL.heights.low, block: 'hospital' },
 };
 
 function parseTile(code: string): Tile | undefined {
@@ -826,7 +808,9 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
       });
 
       solids.push({ kind: current.kind, box: slab(GROUND_BOTTOM, current.top) });
-      if (current.on) solids.push({ kind: current.on.kind, box: slab(current.top, current.on.top) });
+      // A hospital's blocks are not solid through and through: its walls, floors and the like are added below.
+      const hollow = current.on?.kind === 'hospital' && definition.hospitals?.length;
+      if (current.on && !hollow) solids.push({ kind: current.on.kind, box: slab(current.top, current.on.top) });
       if (current.water) water.push(slab(current.top, WATER_LEVEL));
       start = col;
     }
@@ -1008,7 +992,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
       });
     }
   });
-  const hospitals = (definition.hospitals ?? []).map((hospital, index) => placeHospital(hospital, index, tiles, { toX, toZ }, fail));
+  const hospitals = (definition.hospitals ?? []).map((hospital, index) => placeDistrictHospital(hospital, index, tiles, { toX, toZ }, fail));
   solids.push(...hospitals.flatMap(hospitalSolids));
 
   const fences = (definition.chainLinkFences ?? []).map((fence) => chainLinkFence(fence, tiles, { toX, toZ }, fail));
@@ -1191,9 +1175,10 @@ function concreteFence(
 
 /**
  * A hospital: its blocks of hospital tiles, its two entrances, each on a wall of a block that faces open ground, and
- * the passage through it: road, a block along each side of it, all of them one height, its roof that height.
+ * the passage through it: road, a block along each side of it, all of them one height, its roof that height; laid out
+ * inside as HOSPITAL has it.
  */
-function placeHospital(
+function placeDistrictHospital(
   { main, emergency, passage }: NonNullable<DistrictDefinition['hospitals']>[number],
   index: number,
   tiles: Tile[][],
@@ -1266,16 +1251,19 @@ function placeHospital(
   }
   const [x0, x1, z0, z1] = [toX(c0), toX(c1), toZ(r0), toZ(r1)];
   const floor = SURFACE_TOP.road;
-  const ceiling = roof! - PASSAGE_ROOF;
-  return {
-    blocks,
-    main: doorway(main, 'main entrance'),
-    emergency: doorway(emergency, 'emergency entrance'),
-    passage: {
-      center: { x: (x0 + x1) / 2, y: (floor + ceiling) / 2, z: (z0 + z1) / 2 },
-      halfExtents: { x: (x1 - x0) / 2, y: (ceiling - floor) / 2, z: (z1 - z0) / 2 },
+  const ceiling = roof! - HOSPITAL.passageRoof;
+  return placeHospital(
+    {
+      blocks,
+      main: doorway(main, 'main entrance'),
+      emergency: doorway(emergency, 'emergency entrance'),
+      passage: {
+        center: { x: (x0 + x1) / 2, y: (floor + ceiling) / 2, z: (z0 + z1) / 2 },
+        halfExtents: { x: (x1 - x0) / 2, y: (ceiling - floor) / 2, z: (z1 - z0) / 2 },
+      },
     },
-  };
+    (problem) => fail(`hospital ${index} ${problem}`),
+  );
 }
 
 /**
@@ -1446,36 +1434,12 @@ export function parkingGarageSolids(garage: ParkingGarage): Solid[] {
   ];
 }
 
-/** A hospital's solids besides its blocks: the canopy over its main entrance, on two posts; its passage's roof. */
-export function hospitalSolids({ main, passage }: Hospital): Solid[] {
-  const { width, depth, height, post, roof } = HOSPITAL_CANOPY;
-  const { at, heading } = main;
-  const out = { x: -Math.sin(heading), z: -Math.cos(heading) };
-  const along = { x: -out.z, z: out.x };
-  const alongX = Math.abs(along.x) > 0.5;
-  const box = (u: number, v: number, w: number, d: number, bottom: number, top: number): Solid => {
-    // u along the wall, v out from it; w and d the sizes along and out.
-    const centre = { x: at.x + along.x * u + out.x * v, z: at.z + along.z * u + out.z * v };
-    return {
-      kind: 'hospital-canopy',
-      box: {
-        center: { x: centre.x, y: (bottom + top) / 2, z: centre.z },
-        halfExtents: alongX ? { x: w / 2, y: (top - bottom) / 2, z: d / 2 } : { x: d / 2, y: (top - bottom) / 2, z: w / 2 },
-      },
-    };
-  };
-  const top = at.y + height;
-  const ceiling = passage.center.y + passage.halfExtents.y;
+/** All a hospital's solids (see hospitalParts): the canopy over its main entrance and the roof over its passage apart. */
+function hospitalSolids(hospital: Hospital): Solid[] {
+  const { canopy, passageRoof, ...building } = hospitalParts(hospital);
   return [
-    box(0, depth / 2, width, depth, top, top + roof),
-    ...[-1, 1].map((side) => box(side * (width / 2 - post), depth - post, post, post, at.y, top)),
-    {
-      kind: 'hospital-canopy',
-      box: {
-        center: { x: passage.center.x, y: ceiling + PASSAGE_ROOF / 2, z: passage.center.z },
-        halfExtents: { x: passage.halfExtents.x, y: PASSAGE_ROOF / 2, z: passage.halfExtents.z },
-      },
-    },
+    ...Object.values(building).flat().map((box): Solid => ({ kind: 'hospital', box })),
+    ...[...canopy, ...passageRoof].map((box): Solid => ({ kind: 'hospital-canopy', box })),
   ];
 }
 

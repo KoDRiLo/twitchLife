@@ -40,6 +40,9 @@ const MODELS = {
   ...Object.fromEntries(TOWN_BUILDING_DESIGNS.map((design) => [design, `models/buildings/${design}.glb`])),
   /** The Mall: the whole building, its Shops' furnishings, the escalators and the Showcase with it. */
   mall: 'models/buildings/mall.glb',
+  /** The Hospital: the whole building, inside and out; and its furnishings, each its own part, named after its kind. */
+  hospital: 'models/buildings/hospital.glb',
+  hospitalProps: 'models/buildings/hospital-props.glb',
 } as Record<
   | 'player'
   | 'playerMoves'
@@ -57,6 +60,8 @@ const MODELS = {
   | 'weapons'
   | 'fighter'
   | 'mall'
+  | 'hospital'
+  | 'hospitalProps'
   | VehicleKind
   | TownBuildingDesign,
   string

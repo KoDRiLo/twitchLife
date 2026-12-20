@@ -236,7 +236,7 @@ export function createRenderer(
   const yard = createHangarYard(city);
   const checkpoints = createCheckpoints(city);
   const malls = createMalls(city, assets.mall, assets['race-future']);
-  const hospitals = createHospitals(city);
+  const hospitals = createHospitals(city, { building: assets.hospital, props: assets.hospitalProps });
   const homes = createHomes(city);
   const mansions = createMansions(city, assets.mansionProps);
   const garageDoors = createGarageDoors(city);
@@ -488,6 +488,7 @@ export function createRenderer(
       island.update(sinceStart);
       clubs.update(sinceStart);
       malls.update(sinceStart);
+      hospitals.update(seconds, thirdPerson.camera.position, [player.position, ...current.officers.map(({ position }) => position), ...current.pedestrians.map(({ position }) => position)]);
       ships.update(current.dockWork.map((clock, index) => {
         const before = previous.dockWork[index] ?? clock;
         return before + (clock - before) * alpha;

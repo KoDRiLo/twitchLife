@@ -415,26 +415,33 @@ export const PALETTE = {
     },
   },
   /**
-   * The hospital: its white walls, window frames, sills and glass, the light in its windows, its teal band, roof and
-   * trim, its doors, the red of its cross and signs, its helipad; and the grey concrete of the fence round its grounds.
+   * The Hospital: the light in its windows after dark, its lamps indoors; the grey concrete of the fence round its
+   * grounds; its signs and posters: the dark boards, their letters and the fainter ones; the lines on the floor, each
+   * leading to a department; the exits' green; paper and ink; a screen and the number called on it, the cafe's board; and
+   * what is in the posters' pictures.
    */
   hospital: {
-    wall: '#f4f2ee',
-    frame: '#d9dde0',
-    sill: '#c9ced2',
-    glass: '#5f8fa8',
-    windowLight: '#ffe7b8',
-    band: '#2a9d9a',
-    roof: '#8d8a86',
-    trim: '#f7f7f5',
-    ceiling: '#fff4dc',
-    doorGlass: '#24485c',
-    doorLight: '#9fd8e8',
-    doorFrame: '#d9dde0',
-    cross: '#e3262f',
-    helipad: '#3d4146',
+    windowLight: ['#ffe7b8', '#fff4dc', '#dcefff'],
+    lamps: '#fff8ee',
     concrete: '#b9b5ae',
     post: '#c4c0b9',
+    signs: {
+      board: '#0f3a3d',
+      letters: '#ffffff',
+      faint: '#9cc9c5',
+      lines: { yellow: '#f2b61f', red: '#cf2a30', blue: '#2f6fd0', green: '#2f9e57', teal: '#1c9c95' },
+      exit: '#0b8f45',
+      paper: '#f4f1e8',
+      ink: '#1b2a30',
+      floor: '#e9ece6',
+      screen: '#0c1f33',
+      called: '#1d4a63',
+      slate: '#23282b',
+      moon: '#ffe08a',
+      skin: '#f2bd98',
+      bear: '#9a5f38',
+      bearFace: '#e9c39a',
+    },
   },
   /**
    * Ocean Strip's Town Buildings: the paints their walls and accents (balconies, bands, awnings) come in, a pair for

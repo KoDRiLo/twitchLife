@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { coralBay } from './coralBay';
-import { buildCity, CONCRETE_FENCE, HOSPITAL_HEIGHTS, tileAt, type CityDefinition, type DistrictDefinition, type Doorway } from './district';
+import { buildCity, CONCRETE_FENCE, tileAt, type CityDefinition, type DistrictDefinition, type Doorway, type LandmarkDefinition } from './district';
 import { coralHeights as coralHeightsDefinition } from './districts/coralHeights';
 import { PALM_KINDS } from './fixtures';
+import type { Vec3 } from './geometry';
 import { createGame, NO_INPUT } from './game';
-import { driving, hold, startingIn, tilePoint, travel, walking, WEST, where } from './testing';
+import { HOSPITAL, hospitalParts, type HospitalStorey } from './hospital';
+import { driving, EAST, hold, NORTH, SOUTH, startingIn, tilePoint, travel, walking, WEST, where } from './testing';
 import { VEHICLE_TYPES } from './vehicleTypes';
 
 const city = buildCity(coralBay);
@@ -45,16 +47,16 @@ describe('The hospital in Coral Heights', () => {
 
   it('is built of blocks: a tall one, a lower one with the main entrance, and the one-storey emergency department', () => {
     const heights = hospital!.blocks.map(({ halfExtents }) => halfExtents.y * 2);
-    expect(heights[0]).toBeCloseTo(HOSPITAL_HEIGHTS.tall);
-    expect(heights).toContain(HOSPITAL_HEIGHTS.middle);
-    expect(heights.filter((height) => height === HOSPITAL_HEIGHTS.low)).toHaveLength(2);
+    expect(heights[0]).toBeCloseTo(HOSPITAL.heights.tall);
+    expect(heights).toContain(HOSPITAL.heights.middle);
+    expect(heights.filter((height) => height === HOSPITAL.heights.low)).toHaveLength(2);
     // The main entrance is in the middle block, the emergency entrance in the one-storey one.
     const blockBehind = ({ at, heading }: Doorway) => {
       const inside = { x: at.x + Math.sin(heading), z: at.z + Math.cos(heading) };
       return hospital!.blocks.find(({ center: c, halfExtents: h }) => Math.abs(inside.x - c.x) < h.x && Math.abs(inside.z - c.z) < h.z)!;
     };
-    expect(blockBehind(hospital!.main).halfExtents.y * 2).toBeCloseTo(HOSPITAL_HEIGHTS.middle);
-    expect(blockBehind(hospital!.emergency).halfExtents.y * 2).toBeCloseTo(HOSPITAL_HEIGHTS.low);
+    expect(blockBehind(hospital!.main).halfExtents.y * 2).toBeCloseTo(HOSPITAL.heights.middle);
+    expect(blockBehind(hospital!.emergency).halfExtents.y * 2).toBeCloseTo(HOSPITAL.heights.low);
   });
 
   it('is closed in by a concrete fence too high to jump, open only where the path and the drive go in and out', () => {
@@ -196,5 +198,138 @@ describe('The hospital in Coral Heights', () => {
     expect(() => buildCity(withHospital({ main: { at: { col: 9, row: 15 }, facing: 'east' } }))).toThrow(/main entrance/);
     expect(() => buildCity(withHospital({ passage: { from: { col: 4, row: 17 }, to: { col: 9, row: 20 } } }))).toThrow(/passage/);
     expect(() => buildCity(withHospital({ passage: { from: { col: 2, row: 18 }, to: { col: 9, row: 20 } } }))).toThrow(/passage/);
+  });
+});
+
+/** A point of the Hospital's own frame (see HOSPITAL) in the world. */
+const inside = (x: number, z: number) => ({ x: hospital!.origin.x + x, z: hospital!.origin.z + z });
+/** A point of the world in the Hospital's own frame. */
+const fromOrigin = ({ x, z }: { x: number; z: number }) => ({ x: x - hospital!.origin.x, z: z - hospital!.origin.z });
+/** The game with the Player standing at (x, z) of the Hospital's own frame, on its floor `storey`. */
+const standingAt = async (x: number, z: number, storey: HospitalStorey = 0) => {
+  const game = await createGame(city);
+  game.placePlayer({ ...inside(x, z), y: hospital!.floors[storey] + 0.05 });
+  hold(game, NO_INPUT, 0.3);
+  return game;
+};
+/** The rooms a point is in, stood on their floor. */
+const roomsAt = ({ x, y, z }: Vec3) =>
+  hospital!.rooms
+    .filter(({ box: { center: c, halfExtents: h } }) => Math.abs(x - c.x) < h.x && Math.abs(z - c.z) < h.z && Math.abs(y - (c.y - h.y)) < 0.3)
+    .map(({ name }) => name);
+
+describe('Inside the Hospital', () => {
+  it('the Player walks in off the plaza between the bollards, through the main entrance into the lobby, up to the reception', async () => {
+    const game = await standingAt(26, 0);
+    travel(game, WEST, walking, () => false, 5);
+    const at = where(game);
+    expect(roomsAt(at)).toEqual(['lobby']);
+    expect(at.y).toBeCloseTo(hospital!.floors[0], 1);
+    const reception = hospital!.props.find(({ kind }) => kind === 'reception')!.box;
+    expect(at.x).toBeGreaterThan(reception.center.x + reception.halfExtents.x);
+    expect(at.x).toBeLessThan(reception.center.x + reception.halfExtents.x + 1);
+  });
+
+  it('from the drive the Player walks in at the emergency entrance, through its hall into the resuscitation room', async () => {
+    const game = await standingAt(0, 22);
+    travel(game, NORTH, walking, (at) => roomsAt(at).includes('emergency-hall'), 4);
+    expect(roomsAt(where(game))).toEqual(['emergency-hall']);
+    travel(game, NORTH, walking, (at) => roomsAt(at).includes('resuscitation'), 4);
+    expect(roomsAt(where(game))).toEqual(['resuscitation']);
+    expect(where(game).y).toBeCloseTo(hospital!.floors[0], 1);
+  });
+
+  it('up the grand stairs in the lobby to the gallery, whose railing holds the Player there', async () => {
+    const game = await standingAt(17.5, -10.5);
+    travel(game, WEST, walking, ({ x }) => fromOrigin({ x, z: 0 }).x < 8, 6);
+    expect(roomsAt(where(game))).toEqual(['gallery']);
+    expect(where(game).y).toBeCloseTo(hospital!.floors[1], 1);
+    travel(game, SOUTH, walking, ({ z }) => fromOrigin({ x: 0, z }).z > 0, 5);
+    // On towards the lobby: the railing.
+    travel(game, EAST, walking, () => false, 3);
+    expect(roomsAt(where(game))).toEqual(['gallery']);
+  });
+
+  it('up the back stairs, round their landing, out into the corridor upstairs; and down again', async () => {
+    const game = await standingAt(-18.6, -0.75);
+    const x = () => fromOrigin(where(game)).x;
+    const z = () => fromOrigin(where(game)).z;
+    travel(game, EAST, walking, () => x() > -12, 6);
+    expect(where(game).y).toBeCloseTo((hospital!.floors[0] + hospital!.floors[1]) / 2, 1);
+    travel(game, SOUTH, walking, () => z() > 0.75, 2);
+    travel(game, WEST, walking, () => x() < -18.2, 6);
+    expect(roomsAt(where(game))).toEqual(['upper-west-corridor']);
+    expect(where(game).y).toBeCloseTo(hospital!.floors[1], 1);
+    travel(game, EAST, walking, () => x() > -12, 6);
+    travel(game, NORTH, walking, () => z() < -0.75, 2);
+    travel(game, WEST, walking, () => x() < -18.2, 6);
+    expect(roomsAt(where(game))).toEqual(['west-corridor']);
+  });
+
+  it('every room on both storeys is open to the Player: nothing stands in the way of any', () => {
+    /** The ground a storey takes up, in squares (m), and how wide and tall the Player is, and how high they step up. */
+    const SQUARE = 0.2;
+    const PLAYER = { radius: 0.36, height: 1.8, step: 0.35 };
+    const solids = city.solids.filter(({ kind }) => kind === 'hospital').map(({ box }) => box);
+    for (const [storey, from] of [[0, inside(19, 0)], [1, inside(7.5, -10.5)]] as const) {
+      const floor = hospital!.floors[storey];
+      const inTheWay = solids.filter(({ center: c, halfExtents: h }) => c.y - h.y < floor + PLAYER.height && c.y + h.y > floor + PLAYER.step);
+      // Upstairs there is no floor over the lobby, and on the stairs the Player is on another storey.
+      const onFloor = ({ x, z }: { x: number; z: number }) =>
+        solids.some(({ center: c, halfExtents: h }) => Math.abs(c.y + h.y - floor) < 0.01 && Math.abs(x - c.x) <= h.x && Math.abs(z - c.z) <= h.z);
+      const free = ({ x, z }: { x: number; z: number }) =>
+        onFloor({ x, z }) &&
+        !inTheWay.some(({ center: c, halfExtents: h }) => Math.hypot(Math.max(0, Math.abs(x - c.x) - h.x), Math.max(0, Math.abs(z - c.z) - h.z)) < PLAYER.radius);
+      const key = (i: number, j: number) => `${i},${j}`;
+      const reached = new Set([key(0, 0)]);
+      const open: [number, number][] = [[0, 0]];
+      const pointAt = (i: number, j: number) => ({ x: from.x + i * SQUARE, z: from.z + j * SQUARE });
+      expect(free(from), `the start on storey ${storey}`).toBe(true);
+      while (open.length > 0) {
+        const [i, j] = open.pop()!;
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          const next = [i + di, j + dj] as [number, number];
+          if (reached.has(key(...next)) || !free(pointAt(...next))) continue;
+          reached.add(key(...next));
+          open.push(next);
+        }
+      }
+      const squares = [...reached].map((each) => pointAt(...(each.split(',').map(Number) as [number, number])));
+      for (const { name, storey: on, box: { center: c, halfExtents: h } } of hospital!.rooms) {
+        if (on !== storey) continue;
+        const inRoom = squares.filter(({ x, z }) => Math.abs(x - c.x) < h.x && Math.abs(z - c.z) < h.z);
+        expect(inRoom.length * SQUARE * SQUARE, `m² of the ${name} one can walk to`).toBeGreaterThan(0.8);
+      }
+    }
+  });
+
+  it('its furnishings stand on its floors, none of them in a wall', () => {
+    const { closed, walls } = hospitalParts(hospital!);
+    const deep = 0.02;
+    for (const { kind, box: { center: c, halfExtents: h } } of hospital!.props) {
+      const into = [...closed, ...walls].filter(
+        ({ center, halfExtents }) =>
+          Math.abs(c.x - center.x) < h.x + halfExtents.x - deep && Math.abs(c.z - center.z) < h.z + halfExtents.z - deep && Math.abs(c.y - center.y) < h.y + halfExtents.y - deep,
+      );
+      // The surgical lights hang from the ceiling, their stem going up through it.
+      if (kind !== 'surgical-lights') expect(into, `${kind} at ${JSON.stringify(fromOrigin(c))}`).toEqual([]);
+    }
+  });
+
+  it.each([
+    { entrance: 'main', from: [34, 0], facing: 'west', yaw: WEST, stopped: (x: number, _z: number) => x > HOSPITAL.blocks.middle.east + HOSPITAL.bollards.main.out },
+    { entrance: 'emergency', from: [0, 26], facing: 'north', yaw: NORTH, stopped: (_x: number, z: number) => z > HOSPITAL.blocks.north.south + HOSPITAL.bollards.emergency.out },
+  ] as const)('no Vehicle gets in: the bollards before the $entrance entrance stop a car driven at it', async ({ from: [x, z], facing, yaw, stopped }) => {
+    const at = toTiles(inside(x, z));
+    const beside = toTiles(inside(facing === 'west' ? x : x + 2.5, facing === 'west' ? z + 2.5 : z));
+    const sedan: LandmarkDefinition = { name: 'test-sedan', kind: 'vehicle-parking', vehicle: 'sedan', facing, at };
+    const game = await createGame(buildCity(startingIn(coralBay, coralHeightsDefinition, beside, [sedan])));
+    hold(game, NO_INPUT, 1);
+    game.step({ ...NO_INPUT, interact: true });
+    hold(game, NO_INPUT, 1);
+    expect(game.snapshot().player.vehicle).toBe('test-sedan');
+    travel(game, yaw, driving, () => false, 5);
+    const stands = fromOrigin(game.snapshot().vehicles.find(({ id }) => id === 'test-sedan')!.position);
+    expect(stopped(stands.x, stands.z), JSON.stringify(stands)).toBe(true);
   });
 });

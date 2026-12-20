@@ -1,0 +1,452 @@
+# What stands about the Hospital (src/game/hospital.ts, HOSPITAL_PROPS): each kind once, a group named after it, in the
+# middle of the ground it takes up, standing on z=0, its front towards -y (the GLB's +Z); the browser puts one wherever
+# the game has one (src/browser/scenery/hospital.ts). Metres, Z-up.
+#
+# b(...) takes the game's numbers as they are in HOSPITAL_PROPS' parts: from left to right as one faces the front, from the
+# back (-) to the front (+), from bottom to top. What is solid in the game is within a kind's size; small things standing
+# on it (a screen, a cup, flowers) rise a little over it. Materials named as in hospital.forma are the same there.
+# Look at them side by side in the viewer: «частини в ряд».
+def b(x0, x1, z0, z1, y0, y1) = box(x1 - x0, z1 - z0, y1 - y0) | move((x0 + x1) / 2, -(z0 + z1) / 2, (y0 + y1) / 2)
+# Round: standing (c), lying along x (cx) or from back to front (cz); wheels.
+def c(r, x, z, y0, y1) = cyl(r, y1 - y0, segs=18) | move(x, -z, (y0 + y1) / 2)
+def cx(r, x0, x1, e, h) = cyl(r, x1 - x0, segs=10, axis=x) | move((x0 + x1) / 2, -e, h)
+def cz(r, a, z0, z1, h) = cyl(r, z1 - z0, segs=10, axis=y) | move(a, -(z0 + z1) / 2, h)
+def wheels(a, e, r) = cyl(r, 0.04, segs=14, axis=x) | move(a, -e, r) | add(cyl(r, 0.04, segs=14, axis=x), at=[(-a, -e, r), (a, e, r), (-a, e, r)])
+# Small round things, few triangles in them: a ball r across its half (sized to look it), a rounder one.
+def ball(r) = box(r * 2, r * 2, r * 2) | subsurf(levels=1)
+def blob(r) = box(r * 2.27, r * 2.27, r * 2.27) | subsurf(levels=2)
+# A cross standing up, its middle at the origin, s high, facing the front.
+def cross(s) = box(s, 0.012, s * 0.34) | add(box(s * 0.34, 0.012, s))
+
+def m_white(p) = p | mat("white", color=(0.84, 0.85, 0.84), roughness=0.5)
+def m_plastic(p) = p | mat("plastic", color=(0.62, 0.65, 0.67), roughness=0.5)
+def m_dark(p) = p | mat("dark", color=(0.05, 0.055, 0.065), roughness=0.6)
+def m_chrome(p) = p | mat("chrome", color=(0.66, 0.68, 0.71), metallic=0.5, roughness=0.3)
+def m_steel(p) = p | mat("steel", color=(0.62, 0.64, 0.67), metallic=0.6, roughness=0.35)
+def m_wood(p) = p | mat("wood", color=(0.6, 0.42, 0.26), roughness=0.6)
+def m_wood_dark(p) = p | mat("wood-dark", color=(0.3, 0.19, 0.12), roughness=0.6)
+def m_teal(p) = p | mat("band", color=(0.07, 0.47, 0.45), roughness=0.5)
+def m_mint(p) = p | mat("panel-mint", color=(0.4, 0.68, 0.64), roughness=0.6)
+def m_red(p) = p | mat("red", color=(0.72, 0.02, 0.03), roughness=0.45)
+def m_yellow(p) = p | mat("yellow", color=(0.85, 0.55, 0.03), roughness=0.6)
+def m_blue(p) = p | mat("line-blue", color=(0.05, 0.22, 0.6), roughness=0.5)
+def m_green(p) = p | mat("line-green", color=(0.08, 0.42, 0.16), roughness=0.5)
+def m_cloth(p) = p | mat("theatre", color=(0.26, 0.56, 0.54), roughness=0.5)
+def m_glass(p) = p | mat("glass", color=(0.7, 0.88, 0.92), alpha=0.2, metallic=0.2, roughness=0.05, double_sided=true)
+def m_water(p) = p | mat("drip", color=(0.45, 0.75, 0.95), alpha=0.5, roughness=0.1)
+def m_lamp(p) = p | mat("lamp", color=(1, 0.97, 0.9), emissive=(1, 0.97, 0.9))
+def m_screen(p) = p | mat("screen", color=(0.3, 0.75, 0.85), emissive=(0.3, 0.75, 0.85))
+def m_neon_teal(p) = p | mat("neon-teal", color=(0.08, 0.9, 0.78), emissive=(0.08, 0.9, 0.78))
+def m_neon_green(p) = p | mat("neon-green", color=(0.15, 1, 0.3), emissive=(0.15, 1, 0.3))
+def m_cushion(p) = p | mat("cushion", color=(0.06, 0.42, 0.46), roughness=0.7)
+def m_linen(p) = p | mat("linen", color=(0.8, 0.84, 0.86), roughness=0.9)
+def m_blanket(p) = p | mat("blanket", color=(0.2, 0.5, 0.63), roughness=0.9)
+def m_curtain(p) = p | mat("curtain", color=(0.42, 0.7, 0.72), roughness=0.9, double_sided=true)
+def m_leaf(p) = p | mat("leaf", color=(0.16, 0.42, 0.14), roughness=0.7, double_sided=true)
+def m_soil(p) = p | mat("soil", color=(0.12, 0.08, 0.05), roughness=1)
+def m_bear(p) = p | mat("bear", color=(0.52, 0.32, 0.17), roughness=0.95)
+
+# A monitor's traces, 0.3 wide: two heartbeats and a wave under them; a few figures beside them. Facing the front.
+_beat = extrude2d([(-0.15, -0.0025), (-0.0989, -0.0025), (-0.087, 0.0103), (-0.0761, -0.0014), (-0.0674, -0.0195), (-0.0541, 0.0545), (-0.0404, -0.0295), (-0.0302, -0.0025), (0.0011, -0.0025), (0.013, 0.0103), (0.0239, -0.0014), (0.0326, -0.0195), (0.0459, 0.0545), (0.0596, -0.0295), (0.0698, -0.0025), (0.085, -0.0025), (0.085, 0.0025), (0.0662, 0.0025), (0.0604, -0.0185), (0.0461, 0.0655), (0.0314, -0.0085), (0.0281, 0.0014), (0.013, 0.0177), (-0.0011, 0.0025), (-0.0338, 0.0025), (-0.0396, -0.0185), (-0.0539, 0.0655), (-0.0686, -0.0085), (-0.0719, 0.0014), (-0.087, 0.0177), (-0.1011, 0.0025), (-0.15, 0.0025)], 0, 0.004) | rot(90, 0, 0)
+_wave = extrude2d([(-0.1486, -0.0021), (-0.12, 0.017), (-0.09, -0.003), (-0.06, 0.017), (-0.03, -0.003), (0, 0.017), (0.03, -0.003), (0.06, 0.017), (0.0836, 0.0009), (0.0864, 0.0051), (0.06, 0.023), (0.03, 0.003), (0, 0.023), (-0.03, 0.003), (-0.06, 0.023), (-0.09, 0.003), (-0.12, 0.023), (-0.1514, 0.0021)], 0, 0.004) | rot(90, 0, 0)
+_figures = box(0.045, 0.004, 0.035) | move(0.125, 0, 0)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The lobby, the corridors, the emergency hall.
+# The reception: a counter with two wings behind it; wooden slats on its front, a red cross on white in their middle, light
+# along its foot; screens for those behind it, leaflets and a plant on its top.
+_rc_side = b(-2.66, -2.14, -1.08, 0.5, 0.1, 1.07)
+rc_body = m_white(b(-2.66, 2.66, 0.44, 1, 0.1, 1.07) | add(_rc_side) | add(_rc_side | mirror(x))) | group("reception")
+_rc_top = b(-2.7, -2.1, -1.1, 0.5, 1.09, 1.15)
+rc_top = m_wood(b(-2.7, 2.7, 0.3, 1.1, 1.09, 1.15) | add(_rc_top) | add(_rc_top | mirror(x)) | add(b(-2.14, 2.14, 0.3, 0.46, 0.72, 0.76))) | group("reception")
+_rc_slats = b(-2.64, -2.58, 1, 1.03, 0.13, 1.07) | array(16, (0.12, 0, 0))
+rc_slats = m_wood(_rc_slats | add(_rc_slats | mirror(x))) | group("reception")
+rc_foot = m_dark(b(-2.6, 2.6, 0.5, 0.95, 0, 0.1) | add(b(-2.6, -2.2, -1.04, 0.5, 0, 0.1)) | add(b(2.2, 2.6, -1.04, 0.5, 0, 0.1))) | group("reception")
+rc_light = m_neon_teal(b(-2.66, 2.66, 0.96, 0.975, 0.075, 0.095) | add(b(-2.67, 2.67, 1.035, 1.045, 1.075, 1.088))) | group("reception")
+rc_cross = m_red(cross(0.62) | move(0, -1.02, 0.6)) | group("reception")
+_rc_screen = b(-0.29, 0.29, 0.36, 0.39, 0.84, 1.2) | add(b(-0.03, 0.03, 0.38, 0.41, 0.76, 0.9)) | add(b(-0.12, 0.12, 0.33, 0.45, 0.755, 0.77))
+rc_screens = m_dark(_rc_screen | move(-1.15, 0, 0) | add(_rc_screen, at=[(1.15, 0, 0)])) | group("reception")
+rc_faces = m_screen(b(-1.42, -0.88, 0.353, 0.358, 0.86, 1.18) | add(b(0.88, 1.42, 0.353, 0.358, 0.86, 1.18))) | group("reception")
+_leaflet = box(0.1, 0.02, 0.15) | rot(-15, 0, 0)
+rc_leaflets_a = m_teal(_leaflet | move(-1.85, -0.75, 1.23) | add(_leaflet, at=[(-1.61, -0.75, 1.23)]) | add(c(0.05, 2.3, 0.75, 1.15, 1.25))) | group("reception")
+rc_leaflets_b = m_yellow(_leaflet | move(-1.73, -0.75, 1.23) | add(_leaflet, at=[(-1.49, -0.75, 1.23)])) | group("reception")
+rc_bell = m_chrome(cone(0.045, 0.015, 0.04) | align_z0(1.15) | move(0.3, -0.75, 0) | add(b(-1.93, -1.42, 0.7, 0.72, 1.15, 1.24))) | group("reception")
+_sprig = box(0.16, 0.03, 0.006) | move(0.1, 0, 0) | rot(0, -55, 0) | radial(7)
+rc_sprig = m_leaf(_sprig | move(2.3, -0.75, 1.24)) | group("reception")
+
+# The desk where those who come in an ambulance are seen first: red on its front.
+td_body = m_white(b(-1.57, 1.57, 0.18, 0.72, 0.1, 1.02) | add(b(-1.57, -1.04, -0.77, 0.2, 0.1, 1.02))) | group("triage-desk")
+td_top = m_wood(b(-1.6, 1.6, 0.1, 0.8, 1.04, 1.1) | add(b(-1.6, -1, -0.8, 0.1, 1.04, 1.1)) | add(b(-1.04, 1.57, 0.1, 0.2, 0.72, 0.76))) | group("triage-desk")
+td_front = m_red(b(-1.57, 1.57, 0.72, 0.735, 0.3, 0.82)) | group("triage-desk")
+td_cross = m_white(cross(0.4) | move(0, -0.74, 0.56)) | group("triage-desk")
+td_foot = m_dark(b(-1.5, 1.5, 0.24, 0.66, 0, 0.1) | add(b(-1.5, -1.1, -0.7, 0.24, 0, 0.1)) | add(b(0.1, 0.68, 0.14, 0.17, 0.82, 1.17)) | add(b(0.36, 0.42, 0.16, 0.19, 0.74, 0.85))) | group("triage-desk")
+td_face = m_screen(b(0.12, 0.66, 0.133, 0.138, 0.84, 1.15)) | group("triage-desk")
+td_kit = m_chrome(b(-0.9, -0.5, 0.35, 0.6, 1.1, 1.13) | add(c(0.05, 1.2, 0.45, 1.1, 1.22)) | add(b(-1.45, -1.15, -0.5, -0.2, 1.1, 1.14))) | group("triage-desk")
+
+# The nurses' station: counters round a place to sit, a way in at the back.
+def _nd_ring(t, y0, y1) = b(-2.5 + t, 2.5 - t, 0.65 + t, 1.2 - t, y0, y1) | add(b(-2.5 + t, -1.95 - t, -1.2 + t, 1.2 - t, y0, y1)) | add(b(1.95 + t, 2.5 - t, -1.2 + t, 1.2 - t, y0, y1)) | add(b(-2.5 + t, -0.6 - t, -1.2 + t, -0.65 - t, y0, y1)) | add(b(0.6 + t, 2.5 - t, -1.2 + t, -0.65 - t, y0, y1))
+nd_body = m_white(_nd_ring(0.06, 0.1, 1.02)) | group("nurses-desk")
+nd_top = m_wood(_nd_ring(0, 1.04, 1.1)) | group("nurses-desk")
+nd_foot = m_dark(_nd_ring(0.12, 0, 0.1)) | group("nurses-desk")
+nd_band = m_teal(b(-2.45, 2.45, 1.135, 1.15, 0.55, 0.8) | add(b(-2.45, -0.65, -1.15, -1.135, 0.55, 0.8)) | add(b(0.65, 2.45, -1.15, -1.135, 0.55, 0.8))) | group("nurses-desk")
+_nd_screen = b(-0.27, 0.27, 0.72, 0.75, 1.16, 1.48) | add(b(-0.03, 0.03, 0.74, 0.77, 1.1, 1.2)) | add(b(-0.12, 0.12, 0.69, 0.83, 1.1, 1.11))
+nd_screens = m_dark(_nd_screen | move(-1, 0, 0) | add(_nd_screen, at=[(0.6, 0, 0), (1.3, 0, 0)])) | group("nurses-desk")
+nd_faces = m_screen(b(-1.25, -0.75, 0.713, 0.718, 1.18, 1.46) | add(b(0.35, 0.85, 0.713, 0.718, 1.18, 1.46)) | add(b(1.05, 1.55, 0.713, 0.718, 1.18, 1.46))) | group("nurses-desk")
+nd_files_red = m_red(b(-1.9, -1.84, -1.1, -0.8, 1.1, 1.38) | array(3, (0.14, 0, 0))) | group("nurses-desk")
+nd_files_blue = m_blue(b(-1.83, -1.77, -1.1, -0.8, 1.1, 1.38) | array(3, (0.14, 0, 0))) | group("nurses-desk")
+nd_flowers = m_glass(c(0.045, 2.2, 0.9, 1.1, 1.26)) | group("nurses-desk")
+nd_stems = m_leaf(box(0.2, 0.015, 0.006) | move(0.115, 0, 0) | rot(0, -70, 0) | radial(6) | move(2.2, -0.9, 1.14)) | group("nurses-desk")
+nd_blooms = m_red(ball(0.035) | move(0.07, 0, 0.2) | radial(5) | move(2.2, -0.9, 1.14)) | group("nurses-desk")
+
+# Seats in a row of four, on one beam.
+_ws_pan = box(0.5, 0.44, 0.045) | rot(4, 0, 0) | move(0, -0.06, 0.44) | add(box(0.5, 0.045, 0.44) | rot(-12, 0, 0) | move(0, 0.23, 0.63))
+ws_pans = m_cushion(_ws_pan | move(-0.8625, 0, 0) | array(4, (0.575, 0, 0))) | group("waiting-seats")
+_ws_arm = b(-0.018, 0.018, -0.18, 0.24, 0.62, 0.645) | add(b(-0.012, 0.012, 0, 0.03, 0.38, 0.62))
+ws_frame = m_chrome(b(-1.12, 1.12, -0.03, 0.05, 0.34, 0.4) | add(_ws_arm | move(-1.13, 0, 0) | array(5, (0.565, 0, 0))) | add(b(-0.83, -0.77, -0.02, 0.04, 0.03, 0.36)) | add(b(0.77, 0.83, -0.02, 0.04, 0.03, 0.36)) | add(b(-0.83, -0.77, -0.3, 0.3, 0, 0.04)) | add(b(0.77, 0.83, -0.3, 0.3, 0, 0.04))) | group("waiting-seats")
+
+oc_base = m_dark(box(0.26, 0.04, 0.035) | move(0.13, 0, 0.09) | radial(5) | add(cyl(0.028, 0.03, segs=8, axis=y) | move(0.25, 0, 0.03) | radial(5)) | add(c(0.025, 0, 0, 0.09, 0.45)) | add(b(-0.27, -0.22, -0.12, 0.14, 0.66, 0.69)) | add(b(0.22, 0.27, -0.12, 0.14, 0.66, 0.69)) | add(b(-0.26, -0.235, -0.02, 0.02, 0.46, 0.67)) | add(b(0.235, 0.26, -0.02, 0.02, 0.46, 0.67)) | add(b(-0.03, 0.03, -0.27, -0.24, 0.45, 0.75))) | group("office-chair")
+oc_seat = m_cushion(b(-0.24, 0.24, -0.22, 0.25, 0.45, 0.53) | add(box(0.42, 0.06, 0.42) | rot(-8, 0, 0) | move(0, 0.24, 0.79))) | group("office-chair")
+
+# A plant in a white pot.
+pl_pot = m_white(cone(0.25, 0.33, 0.5, segs=24) | align_z0(0) | cut(cyl(0.29, 0.1, segs=24) | move(0, 0, 0.49))) | group("planter")
+pl_soil = m_soil(cyl(0.295, 0.02, segs=18) | move(0, 0, 0.45)) | group("planter")
+pl_trunks = m_wood_dark(cyl(0.02, 0.5, segs=8) | move(0.05, 0.03, 0.68) | add(cyl(0.018, 0.75, segs=8) | move(-0.05, -0.02, 0.8))) | group("planter")
+_leaf = extrude2d([(0.035, -0.012), (0.3, -0.07), (0.6, 0), (0.3, 0.07), (0.035, 0.012)], -0.004, 0.004)
+pl_leaves = m_leaf(_leaf | scale(1.15, 1.1, 1) | rot(0, -63, 0) | radial(8) | move(0, 0, 0.48) | add(_leaf | scale(0.95, 1.1, 1) | rot(0, -57, 0) | radial(8) | rot(0, 0, 20) | move(0.04, 0.03, 0.86)) | add(_leaf | scale(1.08, 1, 1) | rot(0, -64, 0) | radial(7) | rot(0, 0, 8) | move(-0.05, -0.02, 1.12))) | group("planter")
+
+# A machine selling snacks and drinks: rows of them behind its glass, a lit sign over it.
+_vm_body = b(-0.475, 0.475, -0.4, 0.38, 0.06, 1.9) | cut(b(-0.42, 0.2, -0.1, 0.5, 0.56, 1.58)) | cut(b(-0.42, 0.2, 0.2, 0.5, 0.2, 0.42))
+vm_body = m_teal(_vm_body) | group("vending-machine")
+vm_dark = m_dark(b(-0.44, 0.44, -0.36, 0.34, 0, 0.06) | add(b(0.25, 0.44, 0.38, 0.395, 0.72, 1.5)) | add(b(-0.42, 0.2, 0.18, 0.2, 0.2, 0.42)) | add(b(-0.42, 0.2, -0.095, -0.085, 0.56, 1.58))) | group("vending-machine")
+vm_sign = m_screen(b(-0.43, 0.43, 0.38, 0.4, 1.64, 1.84) | add(b(0.28, 0.41, 0.395, 0.4, 1.32, 1.42))) | group("vending-machine")
+vm_shelves = m_white(b(-0.42, 0.2, -0.09, 0.22, 0.56, 0.58) | array(5, (0, 0, 0.2))) | group("vending-machine")
+_vm_row = b(-0.4, -0.33, 0.02, 0.18, 0.58, 0.72) | array(3, (0.2, 0, 0)) | array(5, (0, 0, 0.2))
+vm_goods_red = m_red(_vm_row) | group("vending-machine")
+vm_goods_yellow = m_yellow(_vm_row | move(0.1, 0, 0)) | group("vending-machine")
+vm_lamp = m_lamp(b(-0.42, 0.2, 0.2, 0.24, 1.55, 1.575)) | group("vending-machine")
+vm_keys = m_chrome(b(0.3, 0.33, 0.395, 0.402, 1.0, 1.03) | array(3, (0.045, 0, 0)) | array(4, (0, 0, 0.05)) | add(b(0.31, 0.39, 0.395, 0.4, 0.82, 0.88))) | group("vending-machine")
+vm_glass = m_glass(b(-0.42, 0.2, 0.36, 0.37, 0.56, 1.58)) | group("vending-machine")
+
+wc_body = m_white(b(-0.16, 0.16, -0.17, 0.15, 0, 0.92) | cut(b(-0.12, 0.12, 0.06, 0.3, 0.58, 0.82))) | group("water-cooler")
+wc_bottle = m_water(cyl(0.135, 0.25, segs=18) | move(0, 0.01, 1.11) | add(cone(0.05, 0.135, 0.06) | move(0, 0.01, 0.955))) | group("water-cooler")
+wc_taps = m_red(b(-0.08, -0.04, 0.08, 0.14, 0.74, 0.78)) | group("water-cooler")
+wc_tap_cold = m_blue(b(0.04, 0.08, 0.08, 0.14, 0.74, 0.78)) | group("water-cooler")
+wc_tray = m_dark(b(-0.12, 0.12, 0.06, 0.16, 0.56, 0.585)) | group("water-cooler")
+
+# A board to read the Hospital's plan on (the browser draws it: 1.12 by 1.5, its foot 0.56 up).
+ib_frame = m_chrome(b(-0.62, -0.57, -0.04, 0.04, 0, 2.2) | add(b(0.57, 0.62, -0.04, 0.04, 0, 2.2)) | add(b(-0.65, -0.54, -0.15, 0.15, 0, 0.03)) | add(b(0.54, 0.65, -0.15, 0.15, 0, 0.03))) | group("info-board")
+ib_panel = m_teal(b(-0.57, 0.57, -0.025, 0.025, 0.5, 2.12)) | group("info-board")
+
+# A bed on wheels: its head raised a little, rails down its sides.
+gu_wheels = m_dark(wheels(0.28, 0.8, 0.08)) | group("gurney")
+gu_frame = m_chrome(b(-0.3, 0.3, -0.88, 0.88, 0.2, 0.25) | add(b(-0.32, 0.32, -1.02, 1.02, 0.62, 0.66)) | add(b(-0.14, 0.14, -0.6, -0.45, 0.25, 0.62)) | add(b(-0.14, 0.14, 0.45, 0.6, 0.25, 0.62)) | add(cz(0.013, -0.355, -0.5, 0.55, 0.93)) | add(cz(0.013, 0.355, -0.5, 0.55, 0.93)) | add(cz(0.01, -0.355, -0.5, 0.55, 0.82)) | add(cz(0.01, 0.355, -0.5, 0.55, 0.82))
+  | add(box(0.02, 0.025, 0.32) | move(-0.355, 0.5, 0.78) | array(4, (0, -0.35, 0))) | add(box(0.02, 0.025, 0.32) | move(0.355, 0.5, 0.78) | array(4, (0, -0.35, 0))) | add(cx(0.014, -0.3, 0.3, -1.03, 0.8)) | add(b(-0.3, -0.28, -1.04, -1.01, 0.64, 0.8)) | add(b(0.28, 0.3, -1.04, -1.01, 0.64, 0.8))) | group("gurney")
+gu_pad = m_cushion(b(-0.31, 0.31, -0.28, 1, 0.66, 0.75) | add(box(0.62, 0.72, 0.09) | rot(18, 0, 0) | move(0, 0.62, 0.82))) | group("gurney")
+gu_sheet = m_linen(b(-0.315, 0.315, -0.2, 0.9, 0.72, 0.765) | add(box(0.46, 0.28, 0.08) | rot(18, 0, 0) | move(0, 0.76, 0.93))) | group("gurney")
+
+_wh_rim = cyl(0.288, 0.03, segs=24, axis=x) | cut(cyl(0.255, 1, segs=24, axis=x)) | add(box(0.008, 0.52, 0.012)) | add(box(0.008, 0.012, 0.52)) | add(box(0.008, 0.52, 0.012) | rot(45, 0, 0)) | add(box(0.008, 0.52, 0.012) | rot(-45, 0, 0))
+wh_wheels = m_dark(_wh_rim | move(-0.29, 0.14, 0.29) | add(_wh_rim, at=[(0.29, 0.14, 0.29)]) | add(cyl(0.07, 0.03, segs=14, axis=x) | move(-0.22, -0.3, 0.07)) | add(cyl(0.07, 0.03, segs=14, axis=x) | move(0.22, -0.3, 0.07)) | add(b(-0.27, -0.22, -0.2, 0.16, 0.7, 0.73)) | add(b(0.22, 0.27, -0.2, 0.16, 0.7, 0.73)) | add(cz(0.018, -0.22, -0.46, -0.36, 0.92)) | add(cz(0.018, 0.22, -0.46, -0.36, 0.92))) | group("wheelchair")
+wh_frame = m_chrome(cz(0.012, -0.22, -0.4, -0.22, 0.92) | add(cz(0.012, 0.22, -0.4, -0.22, 0.92)) | add(b(-0.232, -0.208, -0.25, -0.225, 0.1, 0.93)) | add(b(0.208, 0.232, -0.25, -0.225, 0.1, 0.93)) | add(b(-0.232, -0.208, -0.25, 0.3, 0.44, 0.465)) | add(b(0.208, 0.232, -0.25, 0.3, 0.44, 0.465)) | add(b(-0.232, -0.208, 0.28, 0.305, 0.12, 0.46)) | add(b(0.208, 0.232, 0.28, 0.305, 0.12, 0.46)) | add(b(-0.21, -0.03, 0.3, 0.46, 0.1, 0.115)) | add(b(0.03, 0.21, 0.3, 0.46, 0.1, 0.115)) | add(b(-0.25, -0.235, 0.1, 0.12, 0.46, 0.7)) | add(b(0.235, 0.25, 0.1, 0.12, 0.46, 0.7))) | group("wheelchair")
+wh_seat = m_blue(b(-0.21, 0.21, -0.22, 0.24, 0.465, 0.5) | add(b(-0.21, 0.21, -0.245, -0.225, 0.5, 0.88))) | group("wheelchair")
+
+cc_wheels = m_dark(wheels(0.38, 0.2, 0.06) | add(b(-0.46, 0.46, -0.26, 0.26, 0.12, 0.17)) | add(cz(0.012, -0.28, -0.1, -0.08, 1.1))) | group("cleaning-cart")
+cc_frame = m_chrome(b(-0.45, -0.425, -0.24, -0.215, 0.17, 1.0) | add(b(0.425, 0.45, -0.24, -0.215, 0.17, 1.0)) | add(b(0.425, 0.45, 0.215, 0.24, 0.17, 1.0)) | add(b(0.02, 0.45, -0.24, 0.24, 0.98, 1.0) | cut(b(0.05, 0.42, -0.21, 0.21, 0.9, 1.1))) | add(b(-0.45, 0.03, -0.24, -0.02, 0.88, 0.9)) | add(b(0.02, 0.045, -0.24, 0.24, 0.17, 0.98) | cut(b(0, 0.1, -0.21, 0.21, 0.2, 0.95)))) | group("cleaning-cart")
+cc_bag = m_yellow(b(0.07, 0.41, -0.2, 0.2, 0.22, 0.97) | add(b(-0.43, -0.03, -0.2, 0.2, 0.17, 0.42) | cut(b(-0.4, -0.06, -0.17, 0.17, 0.22, 0.6)))) | group("cleaning-cart")
+cc_mop = m_wood(cyl(0.013, 1.0, segs=8) | rot(6, 0, 0) | move(-0.23, 0, 0.66)) | group("cleaning-cart")
+cc_mop_head = m_linen(cone(0.09, 0.03, 0.2) | move(-0.23, -0.05, 0.28)) | group("cleaning-cart")
+cc_bottles = m_teal(c(0.035, -0.36, -0.13, 0.9, 1.08) | add(c(0.035, -0.14, -0.13, 0.9, 1.06))) | group("cleaning-cart")
+cc_bottles_b = m_red(c(0.035, -0.25, -0.13, 0.9, 1.1)) | group("cleaning-cart")
+
+bn_body = m_steel(c(0.165, 0, 0, 0.03, 0.6) | add(b(-0.04, 0.04, 0.14, 0.18, 0.01, 0.03))) | group("bin")
+bn_lid = m_dark(c(0.17, 0, 0, 0.6, 0.64) | add(c(0.12, 0, 0, 0.64, 0.67)) | add(c(0.17, 0, 0, 0, 0.03))) | group("bin")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Beds, and what stands by them.
+# A hospital bed, its head at the back, raised; half covered with a blanket.
+hb_wheels = m_dark(wheels(0.36, 0.85, 0.07) | add(b(-0.2, 0.2, -0.6, -0.4, 0.22, 0.5)) | add(b(-0.2, 0.2, 0.3, 0.5, 0.22, 0.5))) | group("hospital-bed")
+hb_frame = m_plastic(b(-0.4, 0.4, -0.95, 0.95, 0.14, 0.22) | add(b(-0.46, 0.46, -1.02, 1.02, 0.48, 0.55)) | add(b(-0.47, 0.47, -1.1, -1.04, 0.42, 0.62)) | add(b(-0.47, 0.47, 1.03, 1.09, 0.42, 0.62))) | group("hospital-bed")
+hb_boards = m_wood(b(-0.49, 0.49, -1.1, -1.05, 0.62, 1.1) | add(b(-0.49, 0.49, 1.04, 1.09, 0.62, 0.94))) | group("hospital-bed")
+hb_mattress = m_linen(b(-0.43, 0.43, -0.27, 1, 0.55, 0.69) | add(box(0.86, 0.8, 0.13) | rot(26, 0, 0) | move(0, 0.62, 0.8))) | group("hospital-bed")
+hb_pillow = m_white(box(0.62, 0.34, 0.1) | rot(26, 0, 0) | move(0, 0.79, 1.0) | add(b(-0.455, 0.455, -0.24, -0.08, 0.6, 0.715))) | group("hospital-bed")
+hb_blanket = m_blanket(b(-0.45, 0.45, -0.09, 1.02, 0.56, 0.71)) | group("hospital-bed")
+_hb_rail = b(0.47, 0.49, -0.72, 0.1, 0.94, 0.965) | add(b(0.47, 0.49, -0.72, 0.1, 0.8, 0.82)) | add(b(0.47, 0.49, -0.7, -0.675, 0.55, 0.95)) | add(b(0.47, 0.49, -0.32, -0.295, 0.55, 0.95)) | add(b(0.47, 0.49, 0.055, 0.08, 0.55, 0.95))
+hb_rails = m_chrome(_hb_rail | add(_hb_rail | mirror(x))) | group("hospital-bed")
+hb_chart = m_white(b(-0.13, 0.13, 1.09, 1.1, 0.66, 0.9) | add(b(0.485, 0.5, -0.2, 0.0, 0.82, 0.93))) | group("hospital-bed")
+
+# A child's: bars down its sides, its ends yellow, a bear in it.
+ct_ends = m_yellow(b(-0.41, 0.41, -0.8, -0.76, 0.14, 1.05) | add(b(-0.41, 0.41, 0.76, 0.8, 0.14, 1.05)) | cut(cyl(0.14, 3, segs=28, axis=y) | move(0, 0, 0.78))) | group("cot")
+_ct_bars = box(0.016, 0.016, 0.5) | move(0.4, -0.66, 0.71) | array(12, (0, 0.12, 0))
+ct_bars = m_white(_ct_bars | add(_ct_bars | mirror(x)) | add(b(0.385, 0.415, -0.76, 0.76, 0.95, 0.985)) | add(b(-0.415, -0.385, -0.76, 0.76, 0.95, 0.985)) | add(b(0.385, 0.415, -0.76, 0.76, 0.42, 0.46)) | add(b(-0.415, -0.385, -0.76, 0.76, 0.42, 0.46))) | group("cot")
+ct_wheels = m_dark(wheels(0.34, 0.74, 0.06) | add(b(-0.36, 0.36, -0.74, 0.74, 0.34, 0.4))) | group("cot")
+ct_mattress = m_linen(b(-0.37, 0.37, -0.75, 0.75, 0.42, 0.56) | add(box(0.46, 0.26, 0.07) | move(0, 0.54, 0.6))) | group("cot")
+ct_blanket = m_mint(b(-0.375, 0.375, -0.2, 0.755, 0.45, 0.58)) | group("cot")
+ct_bear = m_bear(blob(0.085) | move(0.18, 0.3, 0.64) | add(blob(0.065) | move(0.18, 0.33, 0.76)) | add(ball(0.026) | move(0.13, 0.34, 0.82)) | add(ball(0.026) | move(0.23, 0.34, 0.82)) | add(ball(0.034) | move(0.1, 0.25, 0.65)) | add(ball(0.034) | move(0.26, 0.25, 0.65)) | add(ball(0.036) | move(0.13, 0.2, 0.6)) | add(ball(0.036) | move(0.23, 0.2, 0.6))) | group("cot")
+
+bt_body = m_white(b(-0.22, 0.22, -0.2, 0.19, 0.08, 0.74)) | group("bedside-table")
+bt_top = m_wood(b(-0.25, 0.25, -0.22, 0.22, 0.74, 0.77)) | group("bedside-table")
+bt_fronts = m_mint(b(-0.2, 0.2, 0.19, 0.205, 0.54, 0.71) | add(b(-0.2, 0.2, 0.19, 0.205, 0.12, 0.51))) | group("bedside-table")
+bt_handles = m_chrome(b(-0.06, 0.06, 0.205, 0.22, 0.62, 0.635) | add(b(0.13, 0.145, 0.205, 0.22, 0.26, 0.4))) | group("bedside-table")
+bt_wheels = m_dark(wheels(0.18, 0.15, 0.04)) | group("bedside-table")
+bt_glass = m_glass(c(0.032, 0.13, 0.08, 0.77, 0.88) | add(c(0.04, -0.12, -0.05, 0.77, 0.9))) | group("bedside-table")
+bt_stems = m_leaf(box(0.16, 0.012, 0.006) | move(0.095, 0, 0) | rot(0, -72, 0) | radial(5) | move(-0.12, 0.05, 0.82)) | group("bedside-table")
+bt_blooms = m_yellow(ball(0.026) | move(0.045, 0, 0.15) | radial(5) | move(-0.12, 0.05, 0.82)) | group("bedside-table")
+
+# On the wall over a bed's head: a panel with the gases, the sockets and the nurse's call, a lamp over it.
+bp_panel = m_white(b(-0.85, 0.85, -0.07, 0, 1.16, 1.42) | add(b(-0.6, 0.6, -0.07, 0.05, 1.8, 1.9))) | group("bed-panel")
+bp_strip = m_wood(b(-0.85, 0.85, -0.07, 0.008, 1.42, 1.47) | add(b(-0.85, 0.85, -0.07, 0.008, 1.11, 1.16))) | group("bed-panel")
+bp_lamp = m_lamp(b(-0.57, 0.57, -0.04, 0.045, 1.785, 1.8)) | group("bed-panel")
+bp_sockets = m_dark(b(-0.75, -0.67, 0, 0.004, 1.25, 1.33) | array(3, (0.11, 0, 0)) | add(b(0.45, 0.8, 0, 0.004, 1.235, 1.345))) | group("bed-panel")
+bp_oxygen = m_chrome(c(0.03, -0.18, 0.02, 1.24, 1.34) | add(c(0.03, 0, 0.02, 1.24, 1.34)) | add(b(-0.85, 0.85, 0.02, 0.035, 1.5, 1.52))) | group("bed-panel")
+bp_air = m_blue(b(-0.215, -0.145, 0, 0.012, 1.2, 1.235) | add(b(-0.035, 0.035, 0, 0.012, 1.2, 1.235))) | group("bed-panel")
+bp_call = m_red(b(0.2, 0.27, 0, 0.02, 1.26, 1.33)) | group("bed-panel")
+
+_pm_foot = box(0.22, 0.035, 0.03) | move(0.11, 0, 0.06) | radial(5) | add(ball(0.026) | move(0.215, 0, 0.026) | radial(5))
+pm_foot = m_dark(_pm_foot | add(b(-0.18, 0.18, 0.052, 0.057, 1.17, 1.43))) | group("patient-monitor")
+pm_pole = m_chrome(c(0.016, 0, 0, 0.06, 1.15) | add(b(-0.14, 0.14, -0.05, 0.13, 0.7, 0.715)) | add(b(-0.14, 0.14, 0.125, 0.13, 0.7, 0.8))) | group("patient-monitor")
+pm_case = m_white(b(-0.21, 0.21, -0.08, 0.05, 1.13, 1.47) | add(b(-0.06, 0.06, -0.06, 0.02, 1.47, 1.5))) | group("patient-monitor")
+pm_beat = m_neon_green(_beat | move(-0.01, -0.058, 1.35) | add(_figures | move(0, -0.06, 1.365))) | group("patient-monitor")
+pm_wave = m_neon_teal(_wave | move(-0.01, -0.058, 1.25) | add(_figures | move(0, -0.06, 1.265)) | add(_wave | scale(1, 1, 0.5) | move(-0.01, -0.058, 1.2))) | group("patient-monitor")
+
+iv_stand = m_chrome(box(0.2, 0.025, 0.02) | move(0.1, 0, 0.055) | radial(5) | add(c(0.013, 0, 0, 0.05, 1.96)) | add(b(-0.15, 0.15, -0.006, 0.006, 1.955, 1.97)) | add(b(-0.15, -0.138, -0.006, 0.006, 1.9, 1.96)) | add(b(0.138, 0.15, -0.006, 0.006, 1.9, 1.96))) | group("iv-stand")
+iv_wheels = m_dark(ball(0.024) | move(0.2, 0, 0.024) | radial(5) | add(cyl(0.004, 0.62, segs=6) | move(-0.144, 0, 1.28)) | add(b(-0.05, 0.05, 0.06, 0.063, 1.14, 1.2))) | group("iv-stand")
+iv_bag = m_water(b(-0.2, -0.09, -0.02, 0.02, 1.6, 1.88)) | group("iv-stand")
+iv_bag_b = m_red(b(0.1, 0.19, -0.018, 0.018, 1.66, 1.88)) | group("iv-stand")
+iv_pump = m_white(b(-0.07, 0.07, -0.02, 0.06, 1.06, 1.24)) | group("iv-stand")
+
+vn_foot = m_dark(wheels(0.22, 0.24, 0.05) | add(b(-0.25, 0.25, -0.27, 0.27, 0.09, 0.15)) | add(box(0.45, 0.01, 0.29) | move(0, -0.03, 0) | rot(-10, 0, 0) | move(0, -0.03, 1.23))) | group("ventilator")
+vn_body = m_white(b(-0.13, 0.13, -0.16, 0.1, 0.15, 0.8) | add(b(-0.26, 0.26, -0.24, 0.18, 0.8, 1.03))) | group("ventilator")
+vn_screen = m_plastic(box(0.5, 0.05, 0.34) | rot(-10, 0, 0) | move(0, -0.03, 1.23)) | group("ventilator")
+vn_trace = m_neon_teal(_wave | scale(1.3, 1, 2) | move(0.02, -0.036, 0.05) | add(_wave | scale(1.3, 1, 1.4) | move(0.02, -0.036, -0.06)) | rot(-10, 0, 0) | move(0, -0.03, 1.23)) | group("ventilator")
+vn_knobs = m_teal(b(-0.2, -0.14, 0.18, 0.2, 0.88, 0.94) | array(4, (0.11, 0, 0))) | group("ventilator")
+vn_hoses = m_blue(tube([(-0.12, -0.18, 0.85), (-0.14, -0.27, 0.78), (-0.2, -0.28, 0.55), (-0.25, -0.2, 0.5), (-0.26, -0.05, 0.75), (-0.25, 0.05, 1.05)], r=0.018)) | group("ventilator")
+vn_hose_b = m_linen(tube([(0.12, -0.18, 0.85), (0.14, -0.27, 0.78), (0.2, -0.28, 0.6), (0.25, -0.2, 0.55), (0.26, -0.05, 0.78), (0.25, 0.05, 1.05)], r=0.018)) | group("ventilator")
+
+# A curtain drawn, its folds; and one drawn aside.
+# (A zigzag, 34 folds 0.0935 along each.)
+_cu_out = box(0.112, 0.01, 2.16) | rot(0, 0, 35) | move(-1.543, 0, 1.38) | array(17, (0.187, 0, 0))
+_cu_in = box(0.112, 0.01, 2.16) | rot(0, 0, -35) | move(-1.4495, 0, 1.38) | array(17, (0.187, 0, 0))
+cu_cloth = m_curtain(_cu_out | add(_cu_in)) | group("curtain")
+cu_rings = m_chrome(box(0.012, 0.012, 0.08) | move(-1.55, 0, 2.47) | array(17, (0.194, 0, 0))) | group("curtain")
+_co_fold = box(0.2, 0.012, 2.16) | rot(0, 0, 72) | move(-0.36, 0, 1.38) | array(6, (0.13, 0, 0)) | add(box(0.2, 0.012, 2.16) | rot(0, 0, -72) | move(-0.295, 0, 1.38) | array(6, (0.13, 0, 0)))
+co_cloth = m_curtain(_co_fold) | group("curtain-open")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Consulting, tests, scans.
+# A desk, its front the side one sits at: a screen on it, papers, a mug.
+de_top = m_wood(b(-0.75, 0.75, -0.375, 0.375, 0.72, 0.76)) | group("desk")
+de_body = m_white(b(0.34, 0.72, -0.33, 0.33, 0.05, 0.72) | add(b(-0.72, -0.68, -0.33, 0.33, 0, 0.72)) | add(b(-0.7, 0.36, -0.33, -0.31, 0.25, 0.72)) | add(b(0.36, 0.6, 0, 0.3, 0.76, 0.772)) | add(b(-0.62, -0.4, 0.05, 0.33, 0.76, 0.768))) | group("desk")
+de_handles = m_chrome(b(0.46, 0.6, 0.33, 0.35, 0.6, 0.615) | array(3, (0, 0, -0.2)) | add(tube([(-0.6, 0.25, 0.76), (-0.6, 0.25, 1.05), (-0.45, 0.12, 1.16)], r=0.01))) | group("desk")
+de_dark = m_dark(b(-0.3, 0.3, -0.16, -0.13, 0.9, 1.25) | add(b(-0.03, 0.03, -0.2, -0.16, 0.76, 1.0)) | add(b(-0.12, 0.12, -0.24, -0.08, 0.76, 0.772)) | add(b(-0.22, 0.22, 0.06, 0.19, 0.76, 0.78)) | add(b(0.27, 0.32, 0.08, 0.17, 0.76, 0.785)) | add(b(0.34, 0.72, 0.328, 0.332, 0.48, 0.49)) | add(b(0.34, 0.72, 0.328, 0.332, 0.28, 0.29))) | group("desk")
+de_screen = m_screen(b(-0.28, 0.28, -0.13, -0.126, 0.92, 1.23)) | group("desk")
+de_lamp = m_teal(cone(0.07, 0.03, 0.09) | rot(0, 35, 0) | move(-0.42, 0.1, 1.15) | add(c(0.05, -0.6, -0.25, 0.76, 0.775)) | add(c(0.035, 0.62, -0.18, 0.76, 0.85))) | group("desk")
+
+vc_frame = m_chrome(b(-0.23, -0.205, 0.2, 0.225, 0, 0.45) | add(b(0.205, 0.23, 0.2, 0.225, 0, 0.45)) | add(b(-0.23, -0.205, -0.25, -0.225, 0, 0.86)) | add(b(0.205, 0.23, -0.25, -0.225, 0, 0.86)) | add(b(-0.23, 0.23, -0.25, 0.225, 0.42, 0.44))) | group("visitor-chair")
+vc_seat = m_cushion(b(-0.24, 0.24, -0.23, 0.26, 0.44, 0.5) | add(b(-0.21, 0.21, -0.265, -0.225, 0.58, 0.9))) | group("visitor-chair")
+
+ec_frame = m_chrome(b(-0.3, -0.26, -0.85, -0.81, 0, 0.62) | add(b(0.26, 0.3, -0.85, -0.81, 0, 0.62)) | add(b(-0.3, -0.26, 0.81, 0.85, 0, 0.62)) | add(b(0.26, 0.3, 0.81, 0.85, 0, 0.62)) | add(b(-0.31, 0.31, -0.9, 0.9, 0.6, 0.65)) | add(b(-0.28, 0.28, -0.84, 0.84, 0.18, 0.2))) | group("exam-couch")
+ec_pad = m_cushion(b(-0.34, 0.34, -0.36, 0.94, 0.65, 0.75) | add(box(0.68, 0.6, 0.1) | rot(15, 0, 0) | move(0, 0.64, 0.775))) | group("exam-couch")
+ec_paper = m_white(b(-0.22, 0.22, -0.34, 0.945, 0.66, 0.758) | add(box(0.44, 0.58, 0.012) | rot(15, 0, 0) | move(0, 0.628, 0.829))) | group("exam-couch")
+
+# A cabinet of medicines behind glass.
+mc_body = m_white(b(-0.475, 0.475, -0.21, 0.18, 0.04, 1.95) | cut(b(-0.43, 0.43, -0.17, 0.4, 0.84, 1.88)) | add(b(-0.44, 0.44, -0.18, 0.13, 1.16, 1.175)) | add(b(-0.44, 0.44, -0.18, 0.13, 1.5, 1.515))) | group("medicine-cabinet")
+mc_frame = m_chrome(b(-0.46, 0.46, 0.18, 0.2, 0.82, 1.9) | cut(b(-0.41, -0.03, 0, 1, 0.87, 1.85)) | cut(b(0.03, 0.41, 0, 1, 0.87, 1.85)) | add(b(-0.07, -0.055, 0.18, 0.21, 0.3, 0.5)) | add(b(0.055, 0.07, 0.18, 0.21, 0.3, 0.5))) | group("medicine-cabinet")
+mc_glass = m_glass(b(-0.42, 0.42, 0.187, 0.193, 0.86, 1.86)) | group("medicine-cabinet")
+mc_dark = m_dark(b(-0.45, 0.45, -0.19, 0.15, 0, 0.04) | add(b(-0.004, 0.004, 0.17, 0.182, 0.06, 0.8))) | group("medicine-cabinet")
+_mc_box = box(0.09, 0.12, 0.15) | array(4, (0.2, 0, 0))
+mc_boxes_a = m_teal(_mc_box | move(-0.35, 0, 0.92) | add(_mc_box | move(-0.25, 0, 1.25)) | add(_mc_box | move(-0.35, 0, 1.59))) | group("medicine-cabinet")
+mc_boxes_b = m_red(_mc_box | scale(0.8, 1, 0.8) | move(-0.25, 0, 0.9) | add(_mc_box | scale(1, 1, 1.2) | move(-0.35, 0, 1.265))) | group("medicine-cabinet")
+mc_boxes_c = m_linen(_mc_box | scale(0.9, 1, 1.3) | move(-0.27, 0, 1.612)) | group("medicine-cabinet")
+
+# Binders and books.
+bc_body = m_wood(b(-0.5, 0.5, -0.18, 0.18, 0, 1.95) | cut(b(-0.47, 0.47, -0.15, 0.3, 0.06, 0.41)) | cut(b(-0.47, 0.47, -0.15, 0.3, 0.44, 0.79)) | cut(b(-0.47, 0.47, -0.15, 0.3, 0.82, 1.17)) | cut(b(-0.47, 0.47, -0.15, 0.3, 1.2, 1.55)) | cut(b(-0.47, 0.47, -0.15, 0.3, 1.58, 1.92))) | group("bookcase")
+_bc_book = b(-0.45, -0.4, -0.13, 0.13, 0, 0.27) | array(5, (0.18, 0, 0))
+bc_red = m_red(_bc_book | move(0, 0, 0.06) | add(_bc_book | move(0.06, 0, 0.82)) | add(_bc_book | scale(1, 1, 0.85) | move(0.12, 0, 1.2))) | group("bookcase")
+bc_blue = m_blue(_bc_book | scale(1, 1, 1.1) | move(0.06, 0, 0.06) | add(_bc_book | move(0.12, 0, 0.44)) | add(_bc_book | move(0, 0, 1.2)) | add(_bc_book | scale(1, 1, 0.9) | move(0.06, 0, 1.58))) | group("bookcase")
+bc_green = m_green(_bc_book | scale(1, 1, 0.9) | move(0.12, 0, 0.06) | add(_bc_book | move(0, 0, 0.44)) | add(_bc_book | scale(1, 1, 1.1) | move(0, 0, 0.82))) | group("bookcase")
+bc_white = m_linen(_bc_book | scale(1, 1, 1.1) | move(0.06, 0, 0.44) | add(_bc_book | move(0.12, 0, 0.82)) | add(_bc_book | move(0.06, 0, 1.2)) | add(_bc_book | move(0, 0, 1.58))) | group("bookcase")
+
+wb_basin = m_white(b(-0.29, 0.29, -0.25, 0.25, 0.76, 0.9) | cut(b(-0.23, 0.23, -0.1, 0.2, 0.8, 1)) | add(b(-0.09, 0.09, -0.24, -0.02, 0, 0.78))) | group("washbasin")
+wb_tap = m_chrome(c(0.018, 0, -0.17, 0.9, 1.04) | add(cz(0.014, 0, -0.17, 0, 1.03)) | add(b(-0.02, 0.02, -0.19, -0.15, 1.04, 1.06)) | add(c(0.025, 0.2, -0.17, 0.9, 1.02))) | group("washbasin")
+
+# The laboratory: a bench with a microscope, tubes, a centrifuge; an analyser; a fridge of blood and samples.
+lb_body = m_white(b(-1.2, 1.2, -0.33, 0.3, 0.1, 0.86)) | group("lab-bench")
+lb_top = m_dark(b(-1.2, 1.2, -0.35, 0.35, 0.86, 0.92) | add(b(-1.17, 1.17, -0.3, 0.24, 0, 0.1)) | add(b(-0.602, -0.598, 0.298, 0.303, 0.12, 0.84)) | add(b(-0.002, 0.002, 0.298, 0.303, 0.12, 0.84)) | add(b(0.598, 0.602, 0.298, 0.303, 0.12, 0.84))) | group("lab-bench")
+lb_handles = m_chrome(b(-1, -0.8, 0.3, 0.32, 0.74, 0.755) | array(4, (0.6, 0, 0))) | group("lab-bench")
+lb_scope = m_linen(b(-0.92, -0.72, -0.12, 0.14, 0.92, 0.96) | add(b(-0.85, -0.79, -0.12, -0.05, 0.96, 1.2)) | add(b(-0.89, -0.75, -0.04, 0.1, 1.02, 1.035)) | add(b(-0.855, -0.785, -0.12, 0.08, 1.18, 1.23))) | group("lab-bench")
+lb_scope_dark = m_dark(cyl(0.024, 0.12, segs=12) | move(-0.82, -0.04, 1.12) | add(cyl(0.02, 0.14, segs=12) | rot(40, 0, 0) | move(-0.82, -0.12, 1.27)) | add(cyl(0.028, 0.03, segs=12, axis=x) | move(-0.765, 0.08, 1.04)) | add(b(0.78, 1.04, 0.1, 0.16, 0.95, 1.0))) | group("lab-bench")
+lb_rack = m_mint(b(-0.36, 0.06, -0.06, 0.08, 0.92, 0.935) | add(b(-0.36, 0.06, -0.06, 0.08, 0.99, 1.0)) | add(b(-0.36, -0.35, -0.06, 0.08, 0.92, 1.0)) | add(b(0.05, 0.06, -0.06, 0.08, 0.92, 1.0))) | group("lab-bench")
+_lb_tube = cyl(0.012, 0.13, segs=8) | move(-0.32, -0.04, 1.005) | array(5, (0.08, 0, 0))
+lb_tubes_red = m_red(_lb_tube) | group("lab-bench")
+lb_tubes_yellow = m_yellow(_lb_tube | move(0.02, 0.06, 0)) | group("lab-bench")
+lb_beakers = m_glass(c(0.045, 0.3, 0, 0.92, 1.04) | add(c(0.035, 0.42, 0.1, 0.92, 1.0)) | add(cone(0.06, 0.02, 0.13) | align_z0(0.92) | move(0.54, 0.02, 0))) | group("lab-bench")
+lb_liquid = m_blue(c(0.04, 0.3, 0, 0.922, 0.98) | add(cone(0.054, 0.035, 0.06) | align_z0(0.922) | move(0.54, 0.02, 0))) | group("lab-bench")
+lb_spinner = m_linen(c(0.15, 0.91, -0.06, 0.92, 1.1) | add(cyl(0.14, 0.03, segs=18) | move(0.91, 0.06, 1.115)) | add(b(0.76, 1.06, 0, 0.14, 0.92, 1.03))) | group("lab-bench")
+
+la_body = m_white(b(-0.65, 0.65, -0.375, 0.33, 0.06, 0.82) | add(b(-0.65, 0.65, -0.375, 0.02, 0.86, 1.48)) | add(b(0.32, 0.65, 0.02, 0.2, 0.86, 1.48))) | group("lab-analyser")
+la_dark = m_dark(b(-0.62, 0.62, -0.35, 0.3, 0, 0.06) | add(b(-0.65, 0.65, -0.375, 0.36, 0.82, 0.86)) | add(b(-0.58, 0.24, 0.02, 0.026, 0.96, 1.36)) | add(b(0.35, 0.62, 0.2, 0.206, 1.08, 1.4)) | add(c(0.17, -0.18, 0.18, 0.86, 0.9))) | group("lab-analyser")
+la_screen = m_screen(b(0.365, 0.605, 0.206, 0.21, 1.1, 1.38)) | group("lab-analyser")
+la_line = m_neon_teal(b(-0.63, 0.63, 0.012, 0.03, 1.4, 1.415) | add(b(-0.65, 0.65, 0.33, 0.336, 0.74, 0.755))) | group("lab-analyser")
+la_teal = m_teal(b(-0.65, 0.65, -0.375, 0.335, 0.3, 0.42) | add(b(-0.65, 0.65, -0.375, 0.02, 1.48, 1.5))) | group("lab-analyser")
+la_tubes = m_red(cyl(0.013, 0.1, segs=8) | move(0.13, 0, 0.94) | radial(10) | move(-0.18, -0.18, 0)) | group("lab-analyser")
+
+lf_body = m_white(b(-0.4, 0.4, -0.35, 0.3, 0.05, 1.95) | cut(b(-0.35, 0.35, -0.3, 0.5, 0.2, 1.75)) | add(b(-0.35, 0.35, -0.3, 0.24, 0.56, 0.575)) | add(b(-0.35, 0.35, -0.3, 0.24, 0.94, 0.955)) | add(b(-0.35, 0.35, -0.3, 0.24, 1.34, 1.355))) | group("lab-fridge")
+lf_frame = m_steel(b(-0.4, 0.4, 0.3, 0.34, 0.14, 1.82) | cut(b(-0.32, 0.32, 0, 1, 0.22, 1.74)) | add(b(0.34, 0.37, 0.34, 0.37, 0.8, 1.2))) | group("lab-fridge")
+lf_glass = m_glass(b(-0.33, 0.33, 0.315, 0.325, 0.21, 1.75)) | group("lab-fridge")
+lf_lamp = m_lamp(b(-0.33, 0.33, 0.22, 0.26, 1.72, 1.745)) | group("lab-fridge")
+lf_dark = m_dark(b(-0.38, 0.38, -0.32, 0.27, 0, 0.05) | add(b(-0.12, 0.12, 0.298, 0.304, 1.85, 1.91))) | group("lab-fridge")
+_lf_bag = box(0.11, 0.04, 0.19) | array(4, (0.18, 0, 0))
+lf_blood = m_red(_lf_bag | move(-0.27, -0.08, 0.68) | add(_lf_bag | move(-0.27, -0.08, 1.06)) | add(_lf_bag | move(-0.27, 0.06, 0.68))) | group("lab-fridge")
+lf_plasma = m_yellow(_lf_bag | move(-0.27, -0.08, 1.46) | add(_lf_bag | scale(1, 1, 0.9) | move(-0.27, -0.08, 0.31))) | group("lab-fridge")
+
+# The CT scanner: its ring at the back, the couch running out of it to the front.
+_cs_ring = cyl(1.12, 1.2, segs=64, axis=y) | move(0, 1.6, 0.93) | intersect(b(-1.15, 1.15, -2.2, -1, 0, 2.05)) | add(b(-0.9, 0.9, -2.15, -1.05, 0, 0.5)) | cut(cyl(0.44, 3, segs=48, axis=y) | move(0, 1.6, 1.05))
+cs_ring = m_white(_cs_ring) | group("ct-scanner")
+cs_bore = m_plastic(cyl(0.46, 1.16, segs=48, axis=y) | cut(cyl(0.4, 3, segs=48, axis=y)) | move(0, 1.6, 1.05)) | group("ct-scanner")
+cs_light = m_neon_teal(cyl(0.52, 0.02, segs=64, axis=y) | cut(cyl(0.49, 1, segs=64, axis=y)) | move(0, 0.995, 1.05)) | group("ct-scanner")
+cs_band = m_teal(cyl(0.98, 0.016, segs=64, axis=y) | cut(cyl(0.93, 1, segs=64, axis=y)) | move(0, 0.998, 0.96) | cut(b(-2, 2, -3, 0, -1, 0.3))) | group("ct-scanner")
+cs_panels = m_dark(b(-0.82, -0.6, -1, -0.985, 0.95, 1.2) | add(b(0.6, 0.82, -1, -0.985, 0.95, 1.2)) | add(b(-0.2, 0.2, -1, -0.985, 1.68, 1.8)) | add(b(-0.2, 0.2, -1.4, 2.1, 0.9, 0.95))) | group("ct-scanner")
+cs_faces = m_screen(b(-0.8, -0.62, -0.985, -0.98, 0.97, 1.18) | add(b(0.62, 0.8, -0.985, -0.98, 0.97, 1.18)) | add(b(-0.18, 0.18, -0.985, -0.98, 1.7, 1.78))) | group("ct-scanner")
+cs_couch = m_white(b(-0.24, 0.24, -1.5, 2.2, 0.82, 0.9) | add(b(-0.22, 0.22, -0.9, 1.5, 0.28, 0.82)) | add(b(-0.35, 0.35, -0.95, 1.8, 0, 0.28))) | group("ct-scanner")
+cs_head = m_cushion(b(-0.14, 0.14, -1.45, -1.15, 0.95, 1.01) | add(b(-0.2, 0.2, -1.1, 2.08, 0.945, 0.975))) | group("ct-scanner")
+
+cn_top = m_wood(b(-1, 1, -0.4, 0.4, 0.74, 0.78)) | group("control-console")
+cn_body = m_white(b(-0.98, -0.6, -0.36, 0.34, 0.04, 0.74) | add(b(0.6, 0.98, -0.36, 0.34, 0.04, 0.74)) | add(b(-0.6, 0.6, -0.36, -0.33, 0.1, 0.74))) | group("control-console")
+_cn_screen = b(-0.27, 0.27, -0.24, -0.21, 0.88, 1.2) | add(b(-0.03, 0.03, -0.27, -0.23, 0.78, 0.96)) | add(b(-0.1, 0.1, -0.3, -0.14, 0.78, 0.792))
+cn_screens = m_dark(_cn_screen | move(-0.6, 0, 0) | add(_cn_screen, at=[(0, 0, 0), (0.6, 0, 0)]) | add(b(-0.25, 0.2, 0.06, 0.2, 0.78, 0.8)) | add(b(0.45, 0.8, 0, 0.28, 0.78, 0.81))) | group("control-console")
+cn_faces = m_screen(b(-0.85, -0.35, -0.21, -0.206, 0.9, 1.18) | add(b(-0.25, 0.25, -0.21, -0.206, 0.9, 1.18)) | add(b(0.35, 0.85, -0.21, -0.206, 0.9, 1.18))) | group("control-console")
+_cn_slice = cyl(0.1, 0.004, segs=24, axis=y) | scale(1.15, 1, 0.9) | cut(cyl(0.075, 1, segs=24, axis=y))
+cn_slices = m_dark(_cn_slice | add(cyl(0.02, 0.004, segs=12, axis=y) | move(-0.035, 0, 0)) | add(cyl(0.02, 0.004, segs=12, axis=y) | move(0.035, 0, 0)) | move(-0.6, 0.204, 1.04) | add(_cn_slice | scale(0.8, 1, 0.8) | move(0.12, 0.204, 1.04)) | add(_cn_slice | scale(0.8, 1, 0.8) | move(-0.12, 0.204, 1.04))) | group("control-console")
+cn_stop = m_red(c(0.025, 0.72, 0.1, 0.81, 0.835)) | group("control-console")
+
+# A toilet between its two walls, its door standing open inwards.
+tc_walls = m_mint(b(-0.55, -0.51, -0.75, 0.75, 0.12, 2.1) | add(b(0.51, 0.55, -0.75, 0.75, 0.12, 2.1)) | add(b(-0.5, -0.475, 0.08, 0.7, 0.15, 2.02))) | group("toilet-cubicle")
+tc_rail = m_chrome(b(-0.55, 0.55, 0.71, 0.75, 2.06, 2.1) | add(b(-0.54, -0.52, 0.7, 0.74, 0, 0.12)) | add(b(0.52, 0.54, 0.7, 0.74, 0, 0.12)) | add(b(-0.54, -0.52, -0.7, -0.66, 0, 0.12)) | add(b(0.52, 0.54, -0.7, -0.66, 0, 0.12)) | add(c(0.02, 0, -0.64, 0.8, 0.82)) | add(b(-0.475, -0.45, 0.1, 0.16, 1.0, 1.04))) | group("toilet-cubicle")
+tc_bowl = m_white(b(-0.19, 0.19, -0.74, -0.56, 0.4, 0.8) | add(cyl(0.185, 0.06, segs=24) | scale(1, 1.25, 1) | move(0, 0.34, 0.4)) | add(cone(0.1, 0.17, 0.38) | align_z0(0) | scale(1, 1.2, 1) | move(0, 0.36, 0)) | add(b(-0.1, 0.1, -0.7, -0.4, 0, 0.4)) | add(cyl(0.05, 0.1, segs=14, axis=x) | move(0.45, 0.2, 0.75))) | group("toilet-cubicle")
+tc_seat = m_dark(cyl(0.12, 0.01, segs=20) | scale(1, 1.25, 1) | move(0, 0.34, 0.431)) | group("toilet-cubicle")
+
+# The crash cart: red, its drawers; a defibrillator on it, an oxygen bottle at its side.
+cr_body = m_red(b(-0.32, 0.32, -0.23, 0.22, 0.12, 0.84)) | group("crash-cart")
+cr_lines = m_dark(b(-0.3, 0.3, 0.219, 0.224, 0.24, 0.25) | array(5, (0, 0, 0.125)) | add(wheels(0.27, 0.17, 0.05)) | add(b(-0.24, 0.06, -0.12, 0.14, 0.88, 1.05))) | group("crash-cart")
+cr_chrome = m_chrome(b(-0.34, 0.34, -0.25, 0.24, 0.84, 0.88) | add(b(-0.1, 0.1, 0.224, 0.245, 0.3, 0.315) | array(5, (0, 0, 0.125))) | add(b(0.33, 0.36, -0.2, 0.2, 0.75, 0.775)) | add(b(-0.2, 0.02, -0.02, 0, 1.05, 1.09))) | group("crash-cart")
+cr_screen = m_neon_green(_beat | scale(0.75, 1, 0.9) | move(-0.07, -0.142, 0.985)) | group("crash-cart")
+cr_yellow = m_yellow(b(0.1, 0.28, -0.1, 0.12, 0.88, 0.98) | add(b(-0.22, -0.16, 0.14, 0.145, 0.9, 0.95))) | group("crash-cart")
+cr_oxygen = m_blue(c(0.04, -0.33, -0.1, 0.25, 0.75)) | group("crash-cart")
+
+it_frame = m_chrome(b(-0.43, -0.405, -0.23, -0.205, 0.08, 0.84) | add(b(0.405, 0.43, -0.23, -0.205, 0.08, 0.84)) | add(b(-0.43, -0.405, 0.205, 0.23, 0.08, 0.84)) | add(b(0.405, 0.43, 0.205, 0.23, 0.08, 0.84)) | add(b(-0.45, 0.45, -0.25, 0.25, 0.84, 0.86)) | add(b(-0.43, 0.43, -0.23, 0.23, 0.3, 0.315))) | group("instrument-table")
+it_wheels = m_dark(wheels(0.41, 0.21, 0.04)) | group("instrument-table")
+it_cloth = m_cloth(b(-0.44, 0.44, -0.24, 0.24, 0.858, 0.868) | add(b(-0.44, 0.44, 0.24, 0.25, 0.62, 0.868))) | group("instrument-table")
+it_tools = m_steel(b(-0.36, -0.35, -0.14, 0.08, 0.868, 0.876) | array(7, (0.055, 0, 0)) | add(c(0.085, 0.24, -0.06, 0.868, 0.92)) | add(c(0.06, 0.2, 0.13, 0.868, 0.9)) | add(b(-0.35, -0.05, -0.12, 0.12, 0.315, 0.39)) | add(b(0.05, 0.32, -0.12, 0.12, 0.315, 0.42))) | group("instrument-table")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The operating theatre and the scrub room.
+ot_base = m_plastic(b(-0.24, 0.24, -0.45, 0.45, 0.02, 0.1) | add(b(-0.15, 0.15, -0.2, 0.2, 0.1, 0.5))) | group("operating-table")
+ot_steel = m_chrome(b(-0.13, 0.13, -0.17, 0.17, 0.5, 0.78) | add(b(-0.28, 0.28, -0.6, 0.98, 0.78, 0.83)) | add(b(-0.18, 0.18, -0.98, -0.6, 0.78, 0.82)) | add(b(-0.32, -0.3, -0.55, 0.9, 0.79, 0.82)) | add(b(0.3, 0.32, -0.55, 0.9, 0.79, 0.82))) | group("operating-table")
+ot_pads = m_dark(b(-0.2, 0.2, -1, -0.62, 0.83, 0.92) | add(b(-0.28, 0.28, -0.58, 0.06, 0.83, 0.92)) | add(b(-0.28, 0.28, 0.1, 1, 0.83, 0.92))) | group("operating-table")
+ot_cloth = m_cloth(b(-0.325, 0.325, -0.1, 0.94, 0.6, 0.945) | cut(b(-0.31, 0.31, -2, 2, 0.5, 0.925))) | group("operating-table")
+
+# Two lamps on arms from the ceiling (the stem goes up as high as the higher ceilings are).
+_sl_head = cyl(0.36, 0.08, segs=36) | add(cone(0.34, 0.16, 0.08) | move(0, 0, 0.08))
+sl_body = m_white(c(0.05, 0, 0, 2.6, 3.8) | add(c(0.11, 0, 0, 3.02, 3.16)) | add(b(-0.8, 0, -0.035, 0.035, 2.82, 2.9)) | add(b(-0.82, -0.75, -0.035, 0.035, 2.3, 2.9)) | add(b(0, 0.78, -0.035, 0.035, 2.64, 2.72)) | add(b(0.73, 0.8, -0.035, 0.035, 2.4, 2.72)) | add(_sl_head | rot(0, -12, 0) | move(-0.78, 0, 2.2)) | add(_sl_head | scale(0.85, 0.85, 1) | rot(0, 16, 0) | move(0.76, 0, 2.32))) | group("surgical-lights")
+_sl_bulbs = cyl(0.075, 0.012, segs=12) | move(0.21, 0, -0.044) | radial(7) | add(cyl(0.08, 0.012, segs=12) | move(0, 0, -0.044))
+sl_bulbs = m_lamp(_sl_bulbs | rot(0, -12, 0) | move(-0.78, 0, 2.2) | add(_sl_bulbs | scale(0.85, 0.85, 1) | rot(0, 16, 0) | move(0.76, 0, 2.32))) | group("surgical-lights")
+sl_handles = m_chrome(cyl(0.02, 0.14, segs=12) | move(0, 0, -0.1) | rot(0, -12, 0) | move(-0.78, 0, 2.2) | add(cyl(0.02, 0.14, segs=12) | move(0, 0, -0.1) | rot(0, 16, 0) | move(0.76, 0, 2.32))) | group("surgical-lights")
+
+am_body = m_white(b(-0.38, 0.38, -0.33, 0.2, 0.12, 0.8) | add(b(-0.38, 0.38, -0.33, -0.05, 0.8, 1.2))) | group("anaesthesia-machine")
+am_dark = m_dark(wheels(0.32, 0.24, 0.06) | add(b(-0.4, 0.4, -0.35, 0.33, 0.8, 0.83)) | add(b(-0.3, 0.12, -0.12, -0.07, 1.22, 1.56)) | add(b(-0.12, -0.06, -0.16, -0.12, 1.15, 1.4)) | add(b(-0.35, 0.35, 0.198, 0.204, 0.34, 0.35)) | add(b(-0.35, 0.35, 0.198, 0.204, 0.56, 0.57))) | group("anaesthesia-machine")
+am_trace = m_neon_green(_beat | scale(1.2, 1, 1.2) | move(-0.08, 0.066, 1.45)) | group("anaesthesia-machine")
+am_trace_b = m_neon_teal(_wave | scale(1.2, 1, 1.6) | move(-0.08, 0.066, 1.31)) | group("anaesthesia-machine")
+am_glass = m_glass(c(0.06, 0.26, 0.1, 0.83, 1.12) | add(c(0.05, 0.14, 0.16, 0.83, 1.05))) | group("anaesthesia-machine")
+am_bellows = m_blue(c(0.045, 0.26, 0.1, 0.84, 0.86) | add(c(0.045, 0.26, 0.1, 0.88, 0.9)) | add(c(0.045, 0.26, 0.1, 0.92, 0.94)) | add(c(0.045, 0.26, 0.1, 0.96, 0.98)) | add(b(0.2, 0.34, -0.06, -0.04, 0.9, 1.1))) | group("anaesthesia-machine")
+am_dials = m_yellow(b(-0.3, -0.18, -0.05, -0.02, 0.9, 1.1)) | group("anaesthesia-machine")
+am_hoses = m_linen(tube([(-0.2, -0.2, 0.9), (-0.24, -0.3, 0.8), (-0.3, -0.32, 0.6), (-0.36, -0.25, 0.55), (-0.38, -0.12, 0.8)], r=0.02) | add(tube([(-0.1, -0.2, 0.9), (-0.14, -0.3, 0.78), (-0.22, -0.33, 0.5), (-0.34, -0.3, 0.46), (-0.385, -0.16, 0.75)], r=0.02))) | group("anaesthesia-machine")
+
+ss_trough = m_steel(b(-1.1, 1.1, -0.3, 0.28, 0.7, 0.96) | cut(b(-1.04, 1.04, -0.2, 0.22, 0.78, 1.2)) | add(b(-1.1, 1.1, -0.3, -0.28, 0.96, 1.4)) | add(b(-0.95, -0.85, -0.24, 0.1, 0, 0.7)) | add(b(0.85, 0.95, -0.24, 0.1, 0, 0.7))) | group("scrub-sink")
+ss_taps = m_chrome(tube([(-0.7, 0.27, 1.12), (-0.7, 0.12, 1.16), (-0.7, 0, 1.12), (-0.7, -0.02, 1.04)], r=0.015) | array(3, (0.7, 0, 0)) | add(b(-0.78, -0.62, -0.28, -0.25, 1.0, 1.04) | array(3, (0.7, 0, 0)))) | group("scrub-sink")
+ss_soap = m_teal(b(-0.42, -0.32, -0.28, -0.2, 1.1, 1.3) | array(2, (0.7, 0, 0))) | group("scrub-sink")
+
+lk_body = m_mint(b(-0.9, 0.9, -0.25, 0.23, 0.08, 1.9)) | group("lockers")
+_lk_vent = b(-0.83, -0.67, 0.228, 0.236, 1.72, 1.73) | array(4, (0, 0, -0.035))
+lk_dark = m_dark(b(-0.88, 0.88, -0.22, 0.2, 0, 0.08) | add(b(-0.603, -0.597, 0.226, 0.234, 0.1, 1.88) | array(5, (0.3, 0, 0))) | add(_lk_vent | array(6, (0.3, 0, 0)))) | group("lockers")
+lk_handles = m_chrome(b(-0.66, -0.64, 0.23, 0.25, 0.95, 1.1) | array(6, (0.3, 0, 0))) | group("lockers")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Sitting about: the staff room, the single ward, the cafe, the children's corner.
+so_body = m_cushion(b(-0.95, 0.95, -0.42, 0.38, 0.1, 0.3) | add(b(-1, -0.82, -0.42, 0.42, 0.1, 0.58)) | add(b(0.82, 1, -0.42, 0.42, 0.1, 0.58)) | add(b(-0.82, -0.005, -0.2, 0.42, 0.3, 0.44)) | add(b(0.005, 0.82, -0.2, 0.42, 0.3, 0.44)) | add(b(-0.82, -0.005, -0.42, -0.18, 0.3, 0.8)) | add(b(0.005, 0.82, -0.42, -0.18, 0.3, 0.8))) | group("sofa")
+so_pillow = m_yellow(box(0.4, 0.12, 0.36) | rot(-18, 0, 0) | move(-0.58, 0.1, 0.62)) | group("sofa")
+so_feet = m_dark(b(-0.92, -0.84, -0.36, -0.28, 0, 0.1) | add(b(0.84, 0.92, -0.36, -0.28, 0, 0.1)) | add(b(-0.92, -0.84, 0.28, 0.36, 0, 0.1)) | add(b(0.84, 0.92, 0.28, 0.36, 0, 0.1))) | group("sofa")
+
+lt_top = m_wood(b(-0.5, 0.5, -0.3, 0.3, 0.38, 0.42) | add(b(-0.44, 0.44, -0.24, 0.24, 0.14, 0.16))) | group("low-table")
+lt_legs = m_dark(b(-0.47, -0.43, -0.27, -0.23, 0, 0.38) | add(b(0.43, 0.47, -0.27, -0.23, 0, 0.38)) | add(b(-0.47, -0.43, 0.23, 0.27, 0, 0.38)) | add(b(0.43, 0.47, 0.23, 0.27, 0, 0.38))) | group("low-table")
+lt_mag_a = m_red(box(0.21, 0.28, 0.01) | rot(0, 0, 14) | move(-0.2, 0.02, 0.425)) | group("low-table")
+lt_mag_b = m_linen(box(0.21, 0.28, 0.01) | rot(0, 0, -20) | move(0.16, -0.03, 0.425)) | group("low-table")
+
+kn_body = m_white(b(-1.2, 1.2, -0.31, 0.26, 0.1, 0.88)) | group("kitchenette")
+kn_top = m_wood(b(-1.2, 1.2, -0.31, 0.31, 0.88, 0.92) | cut(b(0.35, 0.85, -0.16, 0.2, 0, 2))) | group("kitchenette")
+kn_sink = m_steel(b(0.35, 0.85, -0.16, 0.2, 0.89, 0.924) | cut(b(0.38, 0.82, -0.13, 0.17, 0.9, 1)) | add(tube([(0.6, 0.22, 0.92), (0.6, 0.22, 1.12), (0.6, 0.06, 1.14), (0.6, 0.04, 1.06)], r=0.013)) | add(cone(0.08, 0.06, 0.2) | align_z0(0.92) | move(-0.2, 0.05, 0))) | group("kitchenette")
+kn_dark = m_dark(b(-1.16, 1.16, -0.26, 0.2, 0, 0.1) | add(b(-1.05, -0.5, -0.25, 0.1, 0.92, 1.22)) | add(b(-0.602, -0.598, 0.258, 0.264, 0.12, 0.86) | array(3, (0.6, 0, 0)))) | group("kitchenette")
+kn_handles = m_chrome(b(-1, -0.8, 0.26, 0.28, 0.78, 0.795) | array(4, (0.6, 0, 0))) | group("kitchenette")
+kn_window = m_screen(b(-0.6, -0.52, 0.1, 0.104, 1.14, 1.18)) | group("kitchenette")
+kn_mugs = m_red(c(0.04, 0.05, 0.1, 0.92, 1.01) | add(c(0.04, 1.02, 0.08, 0.92, 1.01))) | group("kitchenette")
+
+# The cafe's counter: cakes behind glass, a coffee machine, a till.
+cf_body = m_wood(b(-1.55, 1.55, -0.35, 0.34, 0.08, 0.86)) | group("cafe-counter")
+cf_slats = m_wood_dark(b(-1.5, -1.44, 0.34, 0.36, 0.12, 0.82) | array(26, (0.118, 0, 0)) | add(b(-1.5, 1.5, -0.3, 0.28, 0, 0.08))) | group("cafe-counter")
+cf_top = m_white(b(-1.6, 1.6, -0.4, 0.4, 0.86, 0.91) | add(b(-1.45, 0.35, -0.2, 0.3, 1.18, 1.2)) | add(b(-1.45, 0.35, -0.18, 0.28, 1.03, 1.038))) | group("cafe-counter")
+cf_glass = m_glass(b(-1.45, 0.35, 0.29, 0.3, 0.91, 1.18) | add(b(-1.45, -1.44, -0.2, 0.29, 0.91, 1.18)) | add(b(0.34, 0.35, -0.2, 0.29, 0.91, 1.18))) | group("cafe-counter")
+_cf_cake = cyl(0.065, 0.06, segs=14) | array(6, (0.28, 0, 0))
+cf_cakes_a = m_red(_cf_cake | move(-1.25, -0.1, 0.94) | add(_cf_cake | scale(1, 1, 0.8) | move(-1.25, 0.04, 1.062))) | group("cafe-counter")
+cf_cakes_b = m_yellow(_cf_cake | move(-1.12, 0.06, 0.94) | add(_cf_cake | scale(1, 1, 0.8) | move(-1.12, -0.12, 1.062))) | group("cafe-counter")
+cf_machine = m_steel(b(0.55, 1.05, -0.3, 0.12, 0.91, 1.3) | cut(b(0.6, 1.0, -0.02, 0.3, 0.97, 1.16))) | group("cafe-counter")
+cf_dark = m_dark(b(0.6, 1, -0.02, -0.014, 0.97, 1.16) | add(cyl(0.02, 0.08, segs=10) | move(0.72, -0.05, 1.13)) | add(cyl(0.02, 0.08, segs=10) | move(0.88, -0.05, 1.13)) | add(box(0.3, 0.03, 0.24) | rot(20, 0, 0) | move(1.33, 0, 1.08)) | add(b(1.28, 1.38, -0.06, 0.04, 0.91, 1.0))) | group("cafe-counter")
+cf_till = m_screen(box(0.27, 0.004, 0.21) | rot(20, 0, 0) | move(1.33, 0.017, 1.09)) | group("cafe-counter")
+cf_cups = m_linen(cyl(0.035, 0.07, segs=12) | move(0.62, 0.1, 1.335) | array(5, (0.09, 0, 0))) | group("cafe-counter")
+
+cv_frame = m_wood(b(-1.6, -1.55, -0.21, 0.21, 0, 2.2) | add(b(1.55, 1.6, -0.21, 0.21, 0, 2.2)) | add(b(-0.02, 0.02, -0.21, 0.2, 0, 2.2)) | add(b(-1.6, 1.6, -0.21, -0.19, 0, 2.2)) | add(b(-1.58, 1.58, -0.2, 0.21, 0.02, 0.86)) | add(b(-1.58, 1.58, -0.2, 0.2, 1.24, 1.27)) | add(b(-1.58, 1.58, -0.2, 0.2, 1.64, 1.67)) | add(b(-1.6, 1.6, -0.21, 0.21, 2.17, 2.2))) | group("cafe-shelves")
+cv_light = m_lamp(b(-1.54, 1.54, -0.185, -0.165, 1.225, 1.24) | add(b(-1.54, 1.54, -0.185, -0.165, 1.625, 1.64)) | add(b(-1.54, 1.54, -0.185, -0.165, 2.15, 2.17))) | group("cafe-shelves")
+_cv_bottle = cyl(0.038, 0.2, segs=8) | add(cyl(0.014, 0.08, segs=6) | move(0, 0, 0.13)) | array(7, (0.21, 0, 0))
+cv_bottles_a = m_green(_cv_bottle | move(-1.42, -0.04, 1.37) | add(_cv_bottle | move(0.14, -0.04, 1.77))) | group("cafe-shelves")
+cv_bottles_b = m_red(_cv_bottle | move(-1.32, 0.02, 1.37) | add(_cv_bottle | move(-1.42, -0.02, 1.77))) | group("cafe-shelves")
+cv_cups = m_linen(cyl(0.04, 0.08, segs=8) | array(11, (0.135, 0, 0)) | move(0.12, -0.05, 0.9) | add(cyl(0.04, 0.08, segs=8) | array(11, (0.135, 0, 0)) | move(0.12, -0.05, 1.31)) | add(cyl(0.04, 0.08, segs=8) | array(11, (0.135, 0, 0)) | move(-1.46, -0.05, 0.9))) | group("cafe-shelves")
+cv_lines = m_dark(b(-0.8, -0.794, 0.208, 0.215, 0.06, 0.82) | add(b(0.794, 0.8, 0.208, 0.215, 0.06, 0.82))) | group("cafe-shelves")
+
+tb_top = m_wood(cyl(0.39, 0.035, segs=32) | move(0, 0, 0.732)) | group("cafe-table")
+tb_leg = m_dark(c(0.03, 0, 0, 0.02, 0.72) | add(cyl(0.24, 0.02, segs=24) | move(0, 0, 0.01)) | add(b(-0.05, 0.05, -0.03, 0.03, 0.75, 0.81))) | group("cafe-table")
+tb_cups = m_linen(c(0.035, -0.2, 0.1, 0.758, 0.83) | add(c(0.065, -0.2, 0.1, 0.75, 0.758)) | add(c(0.035, 0.18, -0.12, 0.758, 0.83)) | add(c(0.065, 0.18, -0.12, 0.75, 0.758))) | group("cafe-table")
+
+ch_seat = m_yellow(b(-0.21, 0.21, -0.2, 0.22, 0.43, 0.46) | add(box(0.4, 0.025, 0.26) | rot(-8, 0, 0) | move(0, 0.22, 0.71))) | group("cafe-chair")
+ch_legs = m_wood(b(-0.2, -0.17, 0.18, 0.21, 0, 0.43) | add(b(0.17, 0.2, 0.18, 0.21, 0, 0.43)) | add(b(-0.2, -0.17, -0.2, -0.17, 0, 0.62)) | add(b(0.17, 0.2, -0.2, -0.17, 0, 0.62))) | group("cafe-chair")
+
+# Soft mats to play on, and toys left about.
+_mt_tile = box(0.48, 0.38, 0.02)
+mt_yellow = m_yellow(_mt_tile | move(-0.75, -0.6, 0.012) | add(_mt_tile, at=[(0.25, -0.6, 0.012), (-0.25, -0.2, 0.012), (0.75, -0.2, 0.012), (-0.75, 0.2, 0.012), (0.25, 0.2, 0.012), (-0.25, 0.6, 0.012), (0.75, 0.6, 0.012)]) | add(blob(0.12) | move(0.55, 0.4, 0.14)) | add(cyl(0.09, 0.05, segs=20) | move(-0.55, 0.35, 0.1))) | group("play-mat")
+mt_mint = m_mint(_mt_tile | move(-0.25, -0.6, 0.012) | add(_mt_tile, at=[(0.75, -0.6, 0.012), (-0.75, -0.2, 0.012), (0.25, -0.2, 0.012), (-0.25, 0.2, 0.012), (0.75, 0.2, 0.012), (-0.75, 0.6, 0.012), (0.25, 0.6, 0.012)])) | group("play-mat")
+mt_red = m_red(box(0.12, 0.12, 0.12) | rot(0, 0, 20) | move(-0.1, -0.35, 0.082) | add(cyl(0.12, 0.05, segs=20) | move(-0.55, 0.35, 0.05)) | add(b(0.3, 0.56, 0.36, 0.5, 0.06, 0.13)) | add(b(0.36, 0.49, 0.37, 0.49, 0.13, 0.19))) | group("play-mat")
+mt_blue = m_blue(box(0.12, 0.12, 0.12) | rot(0, 0, -12) | move(0.06, -0.33, 0.082) | add(box(0.12, 0.12, 0.12) | rot(0, 0, 40) | move(-0.02, -0.34, 0.203)) | add(cyl(0.07, 0.05, segs=20) | move(-0.55, 0.35, 0.15)) | add(ball(0.045) | move(-0.55, 0.35, 0.21))) | group("play-mat")
+mt_wheels = m_dark(cyl(0.035, 0.16, segs=12, axis=y) | move(0.35, -0.43, 0.06) | add(cyl(0.035, 0.16, segs=12, axis=y) | move(0.51, -0.43, 0.06))) | group("play-mat")
+
+# A television on the wall (the browser draws its picture: 1.22 by 0.68, its middle 2.02 up).
+tv_case = m_dark(b(-0.65, 0.65, -0.01, 0.035, 1.64, 2.4) | add(b(-0.2, 0.2, -0.05, -0.01, 1.9, 2.15))) | group("television")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Outside.
+hg_box = m_white(b(-1.5, 1.5, -0.4, 0.4, 0, 0.45) | cut(b(-1.42, 1.42, -0.32, 0.32, 0.38, 1))) | group("hedge-box")
+hg_soil = m_soil(b(-1.43, 1.43, -0.33, 0.33, 0.3, 0.4)) | group("hedge-box")
+_hg_bush = blob(0.3) | scale(1.25, 0.95, 1) | move(0, 0, 0.68)
+hg_leaves = m_leaf(_hg_bush | move(-1.1, 0, 0) | array(4, (0.733, 0, 0)) | add(b(-1.38, 1.38, -0.22, 0.22, 0.4, 0.72))) | group("hedge-box")
+hg_flowers = m_red(ball(0.035) | move(-1.3, -0.27, 0.6) | array(6, (0.5, 0, 0.0)) | add(ball(0.035) | move(-1.1, -0.26, 0.78) | array(4, (0.733, 0, 0))) | add(ball(0.035) | move(-0.9, -0.22, 0.88) | array(3, (0.733, 0, 0)))) | group("hedge-box")
+hg_flowers_b = m_yellow(ball(0.035) | move(-1.2, -0.27, 0.68) | array(6, (0.46, 0, 0)) | add(ball(0.035) | move(-1, -0.18, 0.93) | array(4, (0.6, 0, 0)))) | group("hedge-box")
+
+gb_slats = m_wood(b(-0.9, 0.9, -0.2, -0.11, 0.42, 0.45) | array(4, (0, -0.125, 0)) | add(box(1.8, 0.03, 0.1) | rot(-10, 0, 0) | move(0, 0.25, 0.6)) | add(box(1.8, 0.03, 0.1) | rot(-10, 0, 0) | move(0, 0.275, 0.76))) | group("garden-bench")
+_gb_leg = b(-0.76, -0.7, -0.22, 0.28, 0.38, 0.42) | add(b(-0.76, -0.7, 0.22, 0.28, 0, 0.42)) | add(b(-0.76, -0.7, -0.28, -0.22, 0, 0.42)) | add(box(0.06, 0.04, 0.46) | rot(-10, 0, 0) | move(-0.73, 0.285, 0.62))
+gb_legs = m_dark(_gb_leg | add(_gb_leg | mirror(x))) | group("garden-bench")
+
+# The board with the Hospital's name by the road (the browser draws it: 1.14 by 2.5, its foot 0.75 up).
+tt_body = m_teal(b(-0.63, 0.63, -0.13, 0.13, 0.12, 3.4)) | group("totem")
+tt_foot = m_dark(b(-0.65, 0.65, -0.175, 0.175, 0, 0.12) | add(b(-0.59, 0.59, -0.14, 0.14, 0.72, 3.3))) | group("totem")
+
+fp_pole = m_chrome(cyl(0.045, 7.9, segs=14) | align_z0(0.05) | add(ball(0.07) | move(0, 0, 7.97))) | group("flagpole")
+fp_foot = m_white(cyl(0.22, 0.25, segs=24) | align_z0(0)) | group("flagpole")
+def flag(z0, z1) = extrude2d([(0.05, 0), (0.45, 0.07), (0.85, -0.03), (1.25, 0.05), (1.65, -0.02), (1.65, -0.035), (1.25, 0.035), (0.85, -0.045), (0.45, 0.055), (0.05, -0.015)], z0, z1)
+fp_flag = m_linen(flag(7.05, 7.55)) | group("flagpole")
+fp_bands = m_teal(flag(6.8, 7.05) | add(flag(7.55, 7.8))) | group("flagpole")
+fp_cross = m_red(flag(7.25, 7.35) | intersect(box(0.34, 1, 1) | move(0.85, 0, 7.3)) | add(flag(7.13, 7.47) | intersect(box(0.1, 1, 1) | move(0.85, 0, 7.3))) | scale(1, 1.15, 1) | move(0, 0.004, 0)) | group("flagpole")

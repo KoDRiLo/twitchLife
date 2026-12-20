@@ -4,9 +4,10 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CityLayout } from '../../game/district';
 import type { Box } from '../../game/geometry';
 import { SHOP, type ShopKind, type TownBuilding, type TownBuildingDesign } from '../../game/townBuildings';
-import { pick, seededRandom } from '../../game/random';
+import { seededRandom } from '../../game/random';
 import { bakedGeometry, boxGeometry, canvasTexture, glowMaterial, type SolidScenery } from './helpers';
 import { dimIndoors } from './home';
+import { litWindow, windowPanes } from './litWindows';
 import { PALETTE } from './palette';
 
 const COLOURS = PALETTE.townBuildings;
@@ -73,9 +74,9 @@ export function createTownBuildings(city: CityLayout, models: Record<TownBuildin
         const colour = paint[name as 'wall' | 'accent'];
         into(`${name}:${colour}`, () => painted(source, colour), geometry);
       } else if (name === WINDOWS) {
-        const { lit, dark } = windowPanes(geometry, random);
+        const { lit, dark } = windowPanes(geometry, random, LIT_WINDOWS, COLOURS.windowLight);
         if (dark) into(name, () => source.clone(), dark);
-        for (const [colour, panes] of lit) into(`${name}:lit:${colour}`, () => litWindow(source, colour), panes);
+        for (const [colour, panes] of lit) into(`${name}:lit:${colour}`, () => litWindow(source, colour, GLOW.window), panes);
       } else if (isNeon(name)) {
         into(name, () => glowMaterial(`#${source.color.getHexString()}`, GLOW.neon), geometry);
       } else if (name === LAMP) {
@@ -119,59 +120,6 @@ function painted(source: THREE.MeshStandardMaterial, colour: string) {
   const material = source.clone();
   material.color.set(colour);
   return material;
-}
-
-/** A window pane lit from inside after dark in `colour`: its light dims by day as the City's lights do. */
-function litWindow(source: THREE.MeshStandardMaterial, colour: string) {
-  const material = source.clone();
-  material.emissive.set(colour);
-  material.emissiveIntensity = GLOW.window;
-  material.userData.cityLight = { emissiveIntensity: GLOW.window };
-  return material;
-}
-
-/**
- * A building's glass split into its panes (each a piece of the mesh on its own): LIT_WINDOWS of them, as `random`
- * picks, lit after dark, by the colour of their light; the rest dark.
- */
-function windowPanes(geometry: THREE.BufferGeometry, random: () => number) {
-  const position = geometry.getAttribute('position');
-  const index = geometry.index!.array;
-  // Vertices at one spot are one, though the mesh splits them by face: then each pane's triangles join up.
-  const spots = new Map<string, number>();
-  const spotOf = Array.from({ length: position.count }, (_, i) => {
-    const key = `${Math.round(position.getX(i) * 200)},${Math.round(position.getY(i) * 200)},${Math.round(position.getZ(i) * 200)}`;
-    return spots.get(key) ?? spots.set(key, spots.size).get(key)!;
-  });
-  const parent = Array.from({ length: spots.size }, (_, i) => i);
-  const root = (i: number): number => {
-    while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!;
-    return i;
-  };
-  for (let t = 0; t < index.length; t += 3) {
-    const [a, b, c] = [root(spotOf[index[t]!]!), root(spotOf[index[t + 1]!]!), root(spotOf[index[t + 2]!]!)];
-    parent[b] = a;
-    parent[root(c)] = a;
-  }
-  const lightOf = new Map<number, string | null>();
-  const dark: number[] = [];
-  const litIndices = new Map<string, number[]>();
-  for (let t = 0; t < index.length; t += 3) {
-    const pane = root(spotOf[index[t]!]!);
-    if (!lightOf.has(pane)) lightOf.set(pane, random() < LIT_WINDOWS ? pick(random, COLOURS.windowLight) : null);
-    const colour = lightOf.get(pane)!;
-    const into = colour === null ? dark : (litIndices.get(colour) ?? litIndices.set(colour, []).get(colour)!);
-    into.push(index[t]!, index[t + 1]!, index[t + 2]!);
-  }
-  const withIndices = (indices: number[]) => {
-    const part = geometry.clone();
-    part.setIndex(indices);
-    return part;
-  };
-  return {
-    dark: dark.length > 0 ? withIndices(dark) : undefined,
-    lit: new Map([...litIndices].map(([colour, indices]) => [colour, withIndices(indices)])),
-  };
 }
 
 /**
