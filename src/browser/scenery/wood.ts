@@ -40,6 +40,83 @@ export function planksTexture(): THREE.Texture {
   });
 }
 
+/** How many metres of the promenade one repeat of its boards covers: its whole width, so that no board is cut lengthways. */
+export const BOARDWALK_METRES = 6;
+/** Its boards per repeat, one behind another (half a metre wide each), the gaps (px), grain streaks and nails. */
+const BOARDWALK = { pixels: 1024, rows: 12, gap: 5, streaks: 26, nail: 2.2, nailFrom: 14 };
+
+/**
+ * The promenade's big boards, laid across it: three metres long, their joints staggered row by row, each its own
+ * shade, with dark gaps, waving grain, a knot here and there and two nails at each end. The promenade runs along z
+ * with its edges at the middle of a repeat, so that a row starts and ends there with a whole board or a half.
+ */
+export function boardwalkTexture(): THREE.Texture {
+  const random = seededRandom(1984);
+  const { pixels, rows, gap, streaks, nail, nailFrom } = BOARDWALK;
+  const depth = pixels / rows;
+  const long = pixels / 2;
+  const texture = canvasTexture(pixels, pixels, (context) => {
+    context.fillStyle = PALETTE.wood.gap;
+    context.fillRect(0, 0, pixels, pixels);
+    let last = '';
+    /** One board from `x`, everything on it inside its edges. */
+    const board = (x: number, y: number, shade: string, seed: number) => {
+      const own = seededRandom(seed);
+      const [left, top, width, height] = [x + gap / 2, y + gap / 2, long - gap, depth - gap];
+      context.save();
+      context.beginPath();
+      context.rect(left, top, width, height);
+      context.clip();
+      context.fillStyle = shade;
+      context.fillRect(left, top, width, height);
+      for (let i = 0; i < streaks; i++) {
+        const [at, wave, bend] = [top + own() * height, own() * Math.PI * 2, 1 + own() * 2.5];
+        context.strokeStyle = own() < 0.7 ? `rgb(50 30 12 / ${0.08 + own() * 0.16})` : `rgb(255 232 195 / ${0.06 + own() * 0.12})`;
+        context.lineWidth = 0.8 + own() * 1.8;
+        context.beginPath();
+        for (let along = 0; along <= width; along += 16) context.lineTo(left + along, at + Math.sin((along / width) * 5 + wave) * bend);
+        context.stroke();
+      }
+      if (own() < 0.45) {
+        const [kx, ky] = [left + width * (0.2 + own() * 0.6), top + height * (0.3 + own() * 0.4)];
+        for (const [radius, alpha] of [[9, 0.2], [6, 0.35], [3, 0.5]] as const) {
+          context.fillStyle = `rgb(55 30 12 / ${alpha})`;
+          context.beginPath();
+          context.ellipse(kx, ky, radius * 1.8, radius, 0, 0, Math.PI * 2);
+          context.fill();
+        }
+      }
+      // Worn edges: a lighter one towards the light, a darker one away from it.
+      context.fillStyle = 'rgb(255 235 200 / 0.18)';
+      context.fillRect(left, top, width, 2);
+      context.fillStyle = 'rgb(40 24 10 / 0.25)';
+      context.fillRect(left, top + height - 3, width, 3);
+      context.fillStyle = 'rgb(45 38 36 / 0.85)';
+      for (const nx of [left + nailFrom, left + width - nailFrom]) {
+        for (const ny of [top + height * 0.25, top + height * 0.75]) {
+          context.beginPath();
+          context.arc(nx, ny, nail, 0, Math.PI * 2);
+          context.fill();
+        }
+      }
+      context.restore();
+    };
+    for (let row = 0; row < rows; row++) {
+      for (let i = 0; i < 2; i++) {
+        const shade = pick(random, PALETTE.wood.boards.filter((colour) => colour !== last));
+        last = shade;
+        const x = i * long + (row % 2) * (long / 2);
+        const seed = 1 + Math.floor(random() * 1e6);
+        board(x, row * depth, shade, seed);
+        // A board over the repeat's edge carries on at its other side.
+        if (x + long > pixels) board(x - pixels, row * depth, shade, seed);
+      }
+    }
+  });
+  texture.anisotropy = 8;
+  return texture;
+}
+
 /** How many metres of wood one repeat of the grain covers. */
 export const WOOD_METRES = 2.4;
 /** The grain per repeat: how many streaks run along it, and how many knots there are. */

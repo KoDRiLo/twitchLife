@@ -60,7 +60,7 @@ import { createHouses } from './scenery/houses';
 import { PAVING_METRES, pavingTexture } from './scenery/paving';
 import { GRANITE_METRES, graniteTexture, PLAZA_TILE_METRES, plazaTilesTexture } from './scenery/plazaTiles';
 import { SAND_METRES, sandTexture } from './scenery/sand';
-import { PLANK_METRES, planksTexture } from './scenery/wood';
+import { BOARDWALK_METRES, PLANK_METRES, boardwalkTexture, planksTexture } from './scenery/wood';
 import { GRASS_METRES, grassTexture } from './scenery/grass';
 import { CONCRETE_METRES, concreteTexture } from './scenery/concrete';
 import { createHangarYard } from './scenery/hangarYard';
@@ -121,9 +121,9 @@ const GROUND_COLOURS: Partial<Record<SolidKind, string>> = {
 
 /**
  * Ground with a texture, each repeat covering so many metres, tinted by its colour (white keeps the texture's own):
- * paving stones on the sidewalks, tiles on the plazas, light granite on a terrace's steps, sand on the beach and the shelf under the shallows, boards on the piers, grass on the parks and Fields, concrete in the Hangar Yard and on the quays (on top only: see TOP_ONLY).
+ * paving stones on the sidewalks, tiles on the plazas, light granite on a terrace's steps, sand on the beach and the shelf under the shallows, boards on the piers, big ones across the promenade, grass on the parks and Fields, concrete in the Hangar Yard and on the quays (on top only: see TOP_ONLY).
  */
-const TEXTURED_GROUND: Partial<Record<SolidKind, { texture: 'paving' | 'tiles' | 'granite' | 'sand' | 'planks' | 'grass' | 'concrete'; colour: string }>> = {
+const TEXTURED_GROUND: Partial<Record<SolidKind, { texture: 'paving' | 'tiles' | 'granite' | 'sand' | 'planks' | 'boardwalk' | 'grass' | 'concrete'; colour: string }>> = {
   sidewalk: { texture: 'paving', colour: '#ffffff' },
   plaza: { texture: 'tiles', colour: '#ffffff' },
   'terrace-steps': { texture: 'granite', colour: PALETTE.flowerBed.granite[0]! },
@@ -131,6 +131,7 @@ const TEXTURED_GROUND: Partial<Record<SolidKind, { texture: 'paving' | 'tiles' |
   beach: { texture: 'sand', colour: PALETTE.surfaces.beach },
   'shallow-water': { texture: 'sand', colour: PALETTE.surfaces['shallow-water'] },
   pier: { texture: 'planks', colour: '#ffffff' },
+  promenade: { texture: 'boardwalk', colour: '#ffffff' },
   park: { texture: 'grass', colour: PALETTE.surfaces.park },
   lawn: { texture: 'grass', colour: PALETTE.surfaces.lawn },
   pool: { texture: 'tiles', colour: PALETTE.surfaces.pool },
@@ -145,6 +146,7 @@ const TEXTURES = {
   granite: { make: graniteTexture, metres: GRANITE_METRES },
   sand: { make: sandTexture, metres: SAND_METRES },
   planks: { make: planksTexture, metres: PLANK_METRES },
+  boardwalk: { make: boardwalkTexture, metres: BOARDWALK_METRES },
   grass: { make: grassTexture, metres: GRASS_METRES },
   concrete: { make: concreteTexture, metres: CONCRETE_METRES },
 };
