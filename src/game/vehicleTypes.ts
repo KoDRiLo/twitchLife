@@ -85,7 +85,7 @@ const MODELS: Record<
     back: { x: 0.621, y: 0.279, z: -0.808, radius: 0.279 },
   },
   'hatchback-sports': {
-    body: { width: 1.458, bottom: 0.121, top: 0.859, back: -1.293, front: 1.275 },
+    body: { width: 1.458, bottom: 0.121, top: 0.859, back: -1.293, front: 1.281 },
     front: { x: 0.56, y: 0.197, z: 0.747, radius: 0.197 },
     back: { x: 0.56, y: 0.197, z: -0.741, radius: 0.197 },
   },

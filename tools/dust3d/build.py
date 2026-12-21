@@ -9,9 +9,12 @@ in it; a few opaque materials, the lamps' named headlight and taillight, and the
 usage: ../dust3D/.venv/bin/python tools/dust3d/build.py tools/dust3d/suv.py public/models/car/suv.glb
 """
 import runpy, sys
+from collections import defaultdict
 
 import bpy
 from mathutils import Matrix, Vector
+
+from flicker import LEVEL, overlaps
 
 # From metres to the models' scale: MODEL_SCALE in src/game/vehicleTypes.ts (its y and z are Blender's z and y).
 TO_TOY = Matrix.Diagonal((1 / 1385, 1 / 1647, 1 / 1647, 1))
@@ -79,6 +82,54 @@ for ob in [o for o in bpy.data.objects if o.type == 'MESH']:
         left = sum(v.co.x for v in mesh.vertices) > 0
         key = f"{wheel.replace('_', '-')}-{'left' if left else 'right'}"
     groups.setdefault(key, []).append(mesh)
+
+LIFT = 0.008  # m
+
+
+def part_level_faces(meshes):
+    """Where parts of different colours lie level, their colours would flicker: the one with less of itself in that
+    plane stands LIFT out of it."""
+    toy = TO_TOY.to_3x3() * 1000  # from metres
+    metres = toy.inverted()
+    for _ in range(8):
+        faces, owners = [], []
+        for n, mesh in enumerate(meshes):
+            mesh.calc_loop_triangles()
+            colours = mesh.color_attributes['Color'].data
+            for t in mesh.loop_triangles:
+                points = [metres @ mesh.vertices[v].co for v in t.vertices]
+                normal = (points[1] - points[0]).cross(points[2] - points[0])
+                if normal.length > 1e-7:
+                    faces.append((points, normal.normalized(), tuple(round(c, 3) for c in colours[t.loops[0]].color[:3])))
+                    owners.append(n)
+        lifts = {}
+        for i, j, _, at in overlaps(faces):
+            if owners[i] == owners[j]:
+                continue
+            normal = faces[i][1]
+            level = lambda p: abs((p - at).dot(normal)) <= LEVEL
+            size = defaultdict(float)
+            for (points, facing, _), n in zip(faces, owners):
+                if n in (owners[i], owners[j]) and facing.dot(normal) > 0.9999 and all(map(level, points)):
+                    size[n] += (points[1] - points[0]).cross(points[2] - points[0]).length
+            least = min((owners[i], owners[j]), key=lambda n: (round(size[n], 6), n))
+            for v in meshes[least].vertices:
+                if level(metres @ v.co):
+                    lifts[least, v.index] = lifts.get((least, v.index), []) + [normal]
+        if not lifts:
+            return
+        for (n, v), normals in lifts.items():
+            ways = []
+            for normal in normals:
+                if all(normal.dot(w) < 0.99 for w in ways):
+                    ways.append(normal)
+            meshes[n].vertices[v].co += toy @ (sum(ways, Vector()) * LIFT)
+
+
+for name in groups:
+    if name.startswith('wheel'):
+        part_level_faces(groups[name])
+part_level_faces(groups['body'] + groups.get('driver', []))
 
 for ob in list(bpy.data.objects):
     bpy.data.objects.remove(ob)

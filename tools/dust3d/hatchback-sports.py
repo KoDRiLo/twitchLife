@@ -39,7 +39,7 @@ s3d.assembly(
     block('bumper_strip', (1770, 196, 24), (0, -1990, 390), RED), block('bumper_strip', (1770, 196, 24), (0, 2010, 390), RED),
     *both(block('fog_lamp', (170, 30, 80), (560, -2085, 300), LAMP, kind='glossy_plastic')),
     disc('exhaust', 75, 150, (-480, 2130, 270), CHROME, 8, 'steel', rx=90),
-    block('plate', (380, 16, 100), (0, -2092, 330), PLATE), block('plate', (420, 16, 120), (0, 1986, 580), PLATE),
+    block('plate', (380, 16, 100), (0, -2102, 330), PLATE), block('plate', (420, 16, 120), (0, 1986, 580), PLATE),
     *mirrors(800, -480, 930, GREEN_LIGHT),
     *wheels(775, AXLE_F, AXLE_B, R, 220, rim='#c3c7c6', rim_part=0.7),
 )
