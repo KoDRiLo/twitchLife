@@ -411,6 +411,7 @@ export function createRenderer(
         vehicle.update(previous.vehicles[index]!, parked, alpha);
         vehicle.setCondition(parked.condition, seconds);
         vehicle.setLights(dark && parked.occupied);
+        vehicle.setDriver(parked.occupied);
         vehicle.setBeacons(parked.beacons, now / 1000);
         fires.show(vehicle.object, VEHICLE_TYPES[parked.kind], parked.condition);
       });
@@ -427,6 +428,7 @@ export function createRenderer(
         let model = traffic.get(key);
         if (!model) {
           model = createVehicleModel(assets[car.kind], VEHICLE_TYPES[car.kind]);
+          model.setDriver(true);
           scene.add(model.object);
           traffic.set(key, model);
         }

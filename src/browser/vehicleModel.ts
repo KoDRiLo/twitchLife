@@ -167,6 +167,10 @@ export function createVehicleModel(gltf: GLTF, type: VehicleType) {
     return { wheel, front: name.includes('front') };
   });
 
+  // An open Vehicle's driver (the kart's, the racing car's): the Player themselves is hidden while they drive.
+  const driver = body.getObjectByName('driver');
+  if (driver) driver.visible = false;
+
   const fromPosition = new THREE.Vector3();
   const toPosition = new THREE.Vector3();
   const from = new THREE.Quaternion();
@@ -190,6 +194,10 @@ export function createVehicleModel(gltf: GLTF, type: VehicleType) {
       if (lit === lightsOn) return;
       lightsOn = lit;
       for (const { material, intensity } of glows) material.emissiveIntensity = lit ? intensity : 0;
+    },
+    /** Shows or hides whoever sits at its wheel (a closed one's cannot be seen). */
+    setDriver(on: boolean) {
+      if (driver) driver.visible = on;
     },
     /**
      * As the Vehicle is, `seconds` on: burning, it chars; a Wreck, it is charred black, its lights and Beacons out;

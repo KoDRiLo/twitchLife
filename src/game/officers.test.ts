@@ -469,9 +469,9 @@ describe('Police Officers in the game', () => {
     // Struck down by a Blast at their feet (no Crime of the Player's: it is the same for any blow).
     game.blastAt(target!.position);
     const seen = until(game, 0.1, () => false);
-    const [fell] = ofType(seen, 'weapon-dropped');
+    // Theirs: the Blast may knock down another beside them too.
+    const fell = ofType(seen, 'weapon-dropped').find(({ at }) => ground(at, target!.position) < 0.5);
     expect(fell).toMatchObject({ weapon: 'pistol', rounds: 12 });
-    expect(ground(fell!.at, target!.position)).toBeLessThan(0.5);
     const lying = game.snapshot().pickups.find(({ id }) => id === fell!.pickup);
     expect(lying).toMatchObject({ kind: 'pistol', available: true, dropped: { rounds: 12 } });
     expect(lying!.dropped!.secondsLeft).toBeLessThanOrEqual(DROPPED.seconds);

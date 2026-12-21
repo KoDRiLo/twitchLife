@@ -1,8 +1,9 @@
-"""Builds a Vehicle's model for the game from a sand3d program (as dust3D writes them, see suv.py).
+"""Builds a Vehicle's model for the game from a sand3d program (as dust3D writes them, see suv.py; what they share is
+in parts.py).
 
 The program works in millimetres, nose towards -Y; its wheels are the groups named wheel_front and wheel_back. The GLB
 holds what the game wants (src/browser/vehicleModel.ts): the Car Kit's toy scale, one mesh `body`, and four wheels
-`wheel-front-left`... each round its own hub; plain opaque materials, the lamps' named headlight and taillight.
+`wheel-front-left`... each round its own hub (and `driver`, the group so named, whom an open car shows while someone is in it); plain opaque materials, the lamps' named headlight and taillight.
 
 usage: ../dust3D/.venv/bin/python tools/dust3d/build.py tools/dust3d/suv.py public/models/car/suv.glb
 """
@@ -41,10 +42,11 @@ def plain(name, source):
 
 groups = {}
 for ob in [o for o in bpy.data.objects if o.type == 'MESH']:
-    above, wheel = ob.parent, None
+    above, wheel, driver = ob.parent, None, False
     while above:
         name = above.name.split('.')[0]
         wheel = name if name in ('wheel_front', 'wheel_back') else wheel
+        driver = driver or name == 'driver'
         above = above.parent
     evaluated = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
     mesh = bpy.data.meshes.new_from_object(evaluated)
@@ -55,7 +57,7 @@ for ob in [o for o in bpy.data.objects if o.type == 'MESH']:
     part = ob.name.split('.')[0]
     for i, slot in enumerate(mesh.materials):
         mesh.materials[i] = plain(LAMPS.get(part, slot.name.split(' ')[0]), slot)
-    key = 'body'
+    key = 'driver' if driver else 'body'
     if wheel:
         left = sum(v.co.x for v in mesh.vertices) > 0
         key = f"{wheel.replace('_', '-')}-{'left' if left else 'right'}"
@@ -72,12 +74,12 @@ for name, meshes in sorted(groups.items()):
         bpy.ops.object.join()
     whole = parts[0]
     whole.name = name
-    if name != 'body':
+    if name.startswith('wheel'):
         corners = [Vector(c) for c in whole.bound_box]
         hub = sum(corners, Vector()) / 8
         whole.data.transform(Matrix.Translation(-hub))
         whole.location = hub
     print(name, 'triangles:', sum(len(p.vertices) - 2 for p in whole.data.polygons))
 
-assert set(groups) == {'body', *(f'wheel-{e}-{s}' for e in ('front', 'back') for s in ('left', 'right'))}, set(groups)
+assert set(groups) - {'driver'} == {'body', *(f'wheel-{e}-{s}' for e in ('front', 'back') for s in ('left', 'right'))}, set(groups)
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_yup=True)

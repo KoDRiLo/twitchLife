@@ -1,6 +1,6 @@
 """Measures the Kenney Car Kit's vehicle models for the simulation's Vehicle types (src/game/vehicleTypes.ts).
 
-For each model: the body's extent (all meshes but the wheels) and each wheel's centre and radius, in the model's own
+For each model: the body's extent (all meshes but the wheels and an open car's driver) and each wheel's centre and radius, in the model's own
 units (Y up, nose towards +Z). Prints JSON.
 
 usage: python3 -I tools/measure_vehicles.py MODELS_DIR NAME...
@@ -55,6 +55,8 @@ def measure(path):
         if name.startswith('wheel'):
             wheel = name
             wheels[wheel] = {'hub': [matrix[i][3] for i in range(3)], 'extent': [[1e9] * 3, [-1e9] * 3]}
+        if name == 'driver':
+            return
         if 'mesh' in node:
             for p in positions(doc, binary, node['mesh']):
                 world = [sum(matrix[i][k] * (list(p) + [1])[k] for k in range(4)) for i in range(3)]

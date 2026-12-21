@@ -18,11 +18,7 @@ export type VehicleKind =
   | 'firetruck'
   | 'garbage-truck'
   | 'hatchback-sports'
-  | 'kart-oobi'
-  | 'kart-oodi'
-  | 'kart-ooli'
-  | 'kart-oopi'
-  | 'kart-oozi'
+  | 'kart'
   | 'police'
   | 'race'
   | 'race-future'
@@ -72,9 +68,9 @@ const MODELS: Record<
     back: { x: 0.592, y: 0.2, z: -0.789, radius: 0.2 },
   },
   delivery: {
-    body: { width: 1.5, bottom: 0.15, top: 1.65, back: -1.65, front: 1.6 },
-    front: { x: 0.45, y: 0.3, z: 1.01, radius: 0.3 },
-    back: { x: 0.45, y: 0.3, z: -0.61, radius: 0.3 },
+    body: { width: 1.632, bottom: 0.231, top: 1.658, back: -1.636, front: 1.666 },
+    front: { x: 0.614, y: 0.267, z: 1.081, radius: 0.267 },
+    back: { x: 0.614, y: 0.267, z: -0.947, radius: 0.267 },
   },
   'delivery-flat': {
     body: { width: 1.5, bottom: 0.15, top: 1.35, back: -1.65, front: 1.6 },
@@ -82,44 +78,24 @@ const MODELS: Record<
     back: { x: 0.525, y: 0.3, z: -0.61, radius: 0.3 },
   },
   firetruck: {
-    body: { width: 1.5, bottom: 0.2, top: 1.7, back: -1.7, front: 1.7 },
-    front: { x: 0.55, y: 0.3, z: 0.96, radius: 0.3 },
-    back: { x: 0.55, y: 0.3, z: -0.66, radius: 0.3 },
+    body: { width: 1.704, bottom: 0.255, top: 1.769, back: -1.779, front: 1.794 },
+    front: { x: 0.635, y: 0.279, z: 1.105, radius: 0.279 },
+    back: { x: 0.635, y: 0.279, z: -0.911, radius: 0.279 },
   },
   'garbage-truck': {
-    body: { width: 1.6, bottom: 0.125, top: 1.6, back: -1.7, front: 1.75 },
-    front: { x: 0.45, y: 0.3, z: 1.11, radius: 0.3 },
-    back: { x: 0.45, y: 0.3, z: -0.51, radius: 0.3 },
+    body: { width: 1.646, bottom: 0.273, top: 1.554, back: -1.815, front: 1.751 },
+    front: { x: 0.621, y: 0.279, z: 1.123, radius: 0.279 },
+    back: { x: 0.621, y: 0.279, z: -0.808, radius: 0.279 },
   },
   'hatchback-sports': {
     body: { width: 1.3, bottom: 0.15, top: 1.1, back: -1.45, front: 1.4 },
     front: { x: 0.425, y: 0.3, z: 0.81, radius: 0.3 },
     back: { x: 0.425, y: 0.3, z: -0.81, radius: 0.3 },
   },
-  'kart-oobi': {
-    body: { width: 0.932, bottom: 0.081, top: 1.329, back: -0.602, front: 0.826 },
-    front: { x: 0.382, y: 0.21, z: 0.324, radius: 0.21 },
-    back: { x: 0.382, y: 0.21, z: -0.361, radius: 0.21 },
-  },
-  'kart-oodi': {
-    body: { width: 0.932, bottom: 0.081, top: 1.329, back: -0.602, front: 0.826 },
-    front: { x: 0.382, y: 0.21, z: 0.324, radius: 0.21 },
-    back: { x: 0.382, y: 0.21, z: -0.361, radius: 0.21 },
-  },
-  'kart-ooli': {
-    body: { width: 0.932, bottom: 0.081, top: 1.329, back: -0.602, front: 0.826 },
-    front: { x: 0.382, y: 0.21, z: 0.324, radius: 0.21 },
-    back: { x: 0.382, y: 0.21, z: -0.361, radius: 0.21 },
-  },
-  'kart-oopi': {
-    body: { width: 0.932, bottom: 0.081, top: 1.329, back: -0.602, front: 0.826 },
-    front: { x: 0.382, y: 0.21, z: 0.324, radius: 0.21 },
-    back: { x: 0.382, y: 0.21, z: -0.361, radius: 0.21 },
-  },
-  'kart-oozi': {
-    body: { width: 0.932, bottom: 0.081, top: 1.329, back: -0.602, front: 0.826 },
-    front: { x: 0.382, y: 0.21, z: 0.324, radius: 0.21 },
-    back: { x: 0.382, y: 0.21, z: -0.361, radius: 0.21 },
+  kart: {
+    body: { width: 0.971, bottom: 0.091, top: 0.608, back: -0.754, front: 0.673 },
+    front: { x: 0.432, y: 0.122, z: 0.398, radius: 0.122 },
+    back: { x: 0.465, y: 0.147, z: -0.559, radius: 0.147 },
   },
   police: {
     body: { width: 1.502, bottom: 0.194, top: 1.038, back: -1.571, front: 1.627 },
@@ -127,19 +103,19 @@ const MODELS: Record<
     back: { x: 0.563, y: 0.206, z: -0.85, radius: 0.206 },
   },
   race: {
-    body: { width: 1.2, bottom: 0.1, top: 0.733, back: -1.28, front: 1.28 },
-    front: { x: 0.5, y: 0.3, z: 0.64, radius: 0.3 },
-    back: { x: 0.5, y: 0.3, z: -0.88, radius: 0.3 },
+    body: { width: 1.316, bottom: 0.097, top: 0.748, back: -1.311, front: 1.421 },
+    front: { x: 0.549, y: 0.206, z: 0.741, radius: 0.206 },
+    back: { x: 0.542, y: 0.219, z: -0.801, radius: 0.219 },
   },
   'race-future': {
-    body: { width: 1.2, bottom: 0.2, top: 0.833, back: -1.33, front: 1.33 },
-    front: { x: 0.45, y: 0.3, z: 0.59, radius: 0.3 },
-    back: { x: 0.45, y: 0.3, z: -0.93, radius: 0.3 },
+    body: { width: 1.357, bottom: 0.103, top: 0.741, back: -1.348, front: 1.396 },
+    front: { x: 0.556, y: 0.213, z: 0.753, radius: 0.213 },
+    back: { x: 0.556, y: 0.213, z: -0.729, radius: 0.213 },
   },
   sedan: {
-    body: { width: 1.5, bottom: 0.15, top: 1.3, back: -1.3, front: 1.25 },
-    front: { x: 0.425, y: 0.3, z: 0.66, radius: 0.3 },
-    back: { x: 0.425, y: 0.3, z: -0.66, radius: 0.3 },
+    body: { width: 1.458, bottom: 0.121, top: 0.85, back: -1.318, front: 1.32 },
+    front: { x: 0.556, y: 0.194, z: 0.783, radius: 0.194 },
+    back: { x: 0.556, y: 0.194, z: -0.759, radius: 0.194 },
   },
   'sedan-classic': {
     body: { width: 1.372, bottom: 0.112, top: 0.85, back: -1.369, front: 1.361 },
@@ -157,9 +133,9 @@ const MODELS: Record<
     back: { x: 0.614, y: 0.304, z: -0.729, radius: 0.304 },
   },
   'suv-luxury': {
-    body: { width: 1.5, bottom: 0.125, top: 1.3, back: -1.4, front: 1.45 },
-    front: { x: 0.425, y: 0.3, z: 0.81, radius: 0.3 },
-    back: { x: 0.425, y: 0.3, z: -0.71, radius: 0.3 },
+    body: { width: 1.617, bottom: 0.182, top: 1.123, back: -1.448, front: 1.451 },
+    front: { x: 0.606, y: 0.243, z: 0.874, radius: 0.243 },
+    back: { x: 0.606, y: 0.243, z: -0.85, radius: 0.243 },
   },
   // The army's: a 4x4 truck with a canvas-covered bed; and the Tank, its body from its belly to its turret's roof (its
   // tracks reach down to the ground below that), its wheels hidden in its tracks.
@@ -184,9 +160,9 @@ const MODELS: Record<
     back: { x: 0.45, y: 0.3, z: -0.76, radius: 0.3 },
   },
   tractor: {
-    body: { width: 1.342, bottom: 0.188, top: 1.602, back: -0.882, front: 1.101 },
-    front: { x: 0.415, y: 0.326, z: 0.731, radius: 0.326 },
-    back: { x: 0.465, y: 0.526, z: -0.575, radius: 0.526 },
+    body: { width: 1.415, bottom: 0.219, top: 1.53, back: -1.02, front: 1.014 },
+    front: { x: 0.498, y: 0.267, z: 0.656, radius: 0.267 },
+    back: { x: 0.527, y: 0.498, z: -0.498, radius: 0.498 },
   },
   'tractor-police': {
     body: { width: 1.342, bottom: 0.188, top: 1.702, back: -0.882, front: 1.201 },
@@ -199,9 +175,9 @@ const MODELS: Record<
     back: { x: 0.659, y: 0.438, z: -0.686, radius: 0.438 },
   },
   truck: {
-    body: { width: 1.5, bottom: 0.15, top: 1.3, back: -1.5, front: 1.45 },
-    front: { x: 0.425, y: 0.3, z: 0.86, radius: 0.3 },
-    back: { x: 0.425, y: 0.3, z: -0.76, radius: 0.3 },
+    body: { width: 1.502, bottom: 0.2, top: 1.205, back: -1.515, front: 1.486 },
+    front: { x: 0.578, y: 0.249, z: 0.911, radius: 0.249 },
+    back: { x: 0.578, y: 0.249, z: -0.838, radius: 0.249 },
   },
   'truck-flat': {
     body: { width: 1.5, bottom: 0.15, top: 1.3, back: -1.373, front: 1.373 },
@@ -209,9 +185,9 @@ const MODELS: Record<
     back: { x: 0.45, y: 0.3, z: -0.637, radius: 0.3 },
   },
   van: {
-    body: { width: 1.5, bottom: 0.15, top: 1.35, back: -1.4, front: 1.35 },
-    front: { x: 0.425, y: 0.3, z: 0.76, radius: 0.3 },
-    back: { x: 0.425, y: 0.3, z: -0.76, radius: 0.3 },
+    body: { width: 1.603, bottom: 0.134, top: 1.283, back: -1.417, front: 1.441 },
+    front: { x: 0.585, y: 0.213, z: 0.899, radius: 0.213 },
+    back: { x: 0.585, y: 0.213, z: -0.808, radius: 0.213 },
   },
 };
 
@@ -252,11 +228,7 @@ const HANDLING: Record<VehicleKind, Handling> = {
   firetruck: TRUCK,
   'garbage-truck': { ...TRUCK, topSpeed: 18 },
   'hatchback-sports': SPORTS,
-  'kart-oobi': KART,
-  'kart-oodi': KART,
-  'kart-ooli': KART,
-  'kart-oopi': KART,
-  'kart-oozi': KART,
+  kart: KART,
   police: { ...CAR, topSpeed: 34, acceleration: 8.5 },
   race: RACING,
   'race-future': { ...RACING, topSpeed: 43 },
