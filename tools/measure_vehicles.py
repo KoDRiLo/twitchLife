@@ -1,4 +1,4 @@
-"""Measures the Kenney Car Kit's vehicle models for the simulation's Vehicle types (src/game/vehicleTypes.ts).
+"""Measures the vehicle models for the simulation's Vehicle types (src/game/vehicleTypes.ts).
 
 For each model: the body's extent (all meshes but the wheels and an open car's driver) and each wheel's centre and radius, in the model's own
 units (Y up, nose towards +Z). Prints JSON.

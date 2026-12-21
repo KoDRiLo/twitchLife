@@ -54,11 +54,6 @@ export function createVehicleModel(gltf: GLTF, type: VehicleType) {
   body.scale.set(VEHICLE_MODEL_SCALE.x, VEHICLE_MODEL_SCALE.y, VEHICLE_MODEL_SCALE.z);
   body.rotation.y = Math.PI; // the model's nose points along +Z
   body.position.set(type.modelOrigin.x, type.modelOrigin.y, type.modelOrigin.z);
-  body.traverse((node) => {
-    if (node instanceof THREE.Mesh && node.material instanceof THREE.MeshStandardMaterial && node.material.map) {
-      node.material.map.magFilter = THREE.NearestFilter; // crisp colour blocks
-    }
-  });
   car.add(body);
 
   // Its own copies of the lights' materials, so each Vehicle's lights go on and off by themselves.
