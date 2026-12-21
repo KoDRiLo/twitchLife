@@ -5,8 +5,9 @@ import type { Vec3 } from './geometry';
  * nineties sedan, made with Forma at the same scale (tools/forma/sedan-classic.forma), and the yellow sports coupe,
  * made in Blender (tools/blender/coupe-sports.py), the ambulance and the police car, made with Forma in place of the
  * Kit's (tools/forma/ambulance.forma, police.forma), the SWAT's armoured van and the army's truck and Tank, made with
- * Forma (swat-van.forma, army-truck.forma, tank.forma); the renderer draws them. Their sizes come from the models; how
- * each drives (weight, pace) is set here.
+ * Forma (swat-van.forma, army-truck.forma, tank.forma), and the jeep (suv), generated with dust3D in place of the Kit's
+ * (tools/dust3d/suv.py); the renderer draws them. Their sizes come from the models; how each drives (weight, pace) is
+ * set here.
  */
 export type VehicleKind =
   | 'ambulance'
@@ -151,9 +152,9 @@ const MODELS: Record<
     back: { x: 0.425, y: 0.3, z: -0.66, radius: 0.3 },
   },
   suv: {
-    body: { width: 1.5, bottom: 0.2, top: 1.3, back: -1.2, front: 1.35 },
-    front: { x: 0.425, y: 0.3, z: 0.76, radius: 0.3 },
-    back: { x: 0.425, y: 0.3, z: -0.56, radius: 0.3 },
+    body: { width: 1.545, bottom: 0.146, top: 1.129, back: -1.275, front: 1.354 },
+    front: { x: 0.614, y: 0.304, z: 0.844, radius: 0.304 },
+    back: { x: 0.614, y: 0.304, z: -0.729, radius: 0.304 },
   },
   'suv-luxury': {
     body: { width: 1.5, bottom: 0.125, top: 1.3, back: -1.4, front: 1.45 },
