@@ -47,6 +47,22 @@ export const ROCKY_SHORE = {
   step: 1,
 } as const;
 
+/**
+ * `rock` in stretches so far apart that no point off the shore of one is within reach of another's: each a shore of its
+ * own, of the same shape as if they were all one.
+ */
+export function stretchesOfRock(rock: Rect[]): Rect[][] {
+  const apart = 2 * (ROCKY_SHORE.coast[1] + ROCKY_SHORE.drop);
+  const near = (a: Rect, b: Rect) => Math.hypot(Math.max(a.x0 - b.x1, 0, b.x0 - a.x1), Math.max(a.z0 - b.z1, 0, b.z0 - a.z1)) <= apart;
+  const stretches: Rect[][] = [];
+  for (const rect of rock) {
+    const joined = stretches.filter((stretch) => stretch.some((other) => near(rect, other)));
+    for (const stretch of joined) stretches.splice(stretches.indexOf(stretch), 1);
+    stretches.push([...joined.flat(), rect]);
+  }
+  return stretches;
+}
+
 /** The shore over `rock`, out into `water`, calm by `land` and along `level`. */
 export function rockyShore(rock: Rect[], water: Rect[], land: Rect[], level: RockyShore['level']): RockyShore {
   // A whole number of steps, so the grid's lines fall on the tiles' edges and the surface meets the ground beside it.

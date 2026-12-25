@@ -8,6 +8,7 @@ import {
   BLAST,
   isFirearm,
   isSeated,
+  PLAYER_TANK_GUN,
   VEHICLE_TYPES,
   type GameEvent,
   type GameSnapshot,
@@ -40,6 +41,8 @@ import { createBuildings } from './scenery/buildings';
 import { createMalls } from './scenery/mall';
 import { createHomes } from './scenery/home';
 import { createMansions } from './scenery/mansion';
+import { createMilitaryBases } from './scenery/militaryBase';
+import { createGreatBridge } from './scenery/greatBridge';
 import { createGarageDoors } from './scenery/garageDoors';
 import { createDayAndNight } from './dayAndNight';
 import { lightEverythingIndoors } from './scenery/indoorLight';
@@ -123,7 +126,7 @@ const GROUND_COLOURS: Partial<Record<SolidKind, string>> = {
 
 /**
  * Ground with a texture, each repeat covering so many metres, tinted by its colour (white keeps the texture's own):
- * paving stones on the sidewalks, tiles on the plazas, light granite on a terrace's steps, sand on the beach and the shelf under the shallows, boards on the piers, big ones across the promenade, grass on the parks and Fields, concrete in the Hangar Yard and on the quays (on top only: see TOP_ONLY).
+ * paving stones on the sidewalks, tiles on the plazas, light granite on a terrace's steps, sand on the beach and the shelf under the shallows, boards on the piers, big ones across the promenade, grass on the parks and Fields, concrete in the Hangar Yard, on a Military Base's apron and on the quays (there on top only: see TOP_ONLY).
  */
 const TEXTURED_GROUND: Partial<Record<SolidKind, { texture: 'paving' | 'tiles' | 'granite' | 'sand' | 'planks' | 'boardwalk' | 'grass' | 'concrete'; colour: string }>> = {
   sidewalk: { texture: 'paving', colour: '#ffffff' },
@@ -138,6 +141,7 @@ const TEXTURED_GROUND: Partial<Record<SolidKind, { texture: 'paving' | 'tiles' |
   lawn: { texture: 'grass', colour: PALETTE.surfaces.lawn },
   pool: { texture: 'tiles', colour: PALETTE.surfaces.pool },
   concrete: { texture: 'concrete', colour: PALETTE.surfaces.concrete },
+  apron: { texture: 'concrete', colour: PALETTE.surfaces.apron },
   quay: { texture: 'concrete', colour: PALETTE.surfaces.quay },
   field: { texture: 'grass', colour: PALETTE.surfaces.field },
   cornfield: { texture: 'sand', colour: PALETTE.surfaces.cornfield },
@@ -248,7 +252,9 @@ export function createRenderer(
   const clubs = createClubs(city, assets.clubProps);
   const policeStations = createPoliceStations(city, { building: assets.policeStation, props: assets.policeStationProps });
   const townBuildings = createTownBuildings(city, assets);
-  scene.add(policeStations.group, townBuildings.group);
+  const militaryBases = createMilitaryBases(city, assets.militaryBase, assets.fighter);
+  const greatBridge = createGreatBridge(city, assets.greatBridge);
+  scene.add(policeStations.group, townBuildings.group, militaryBases.group, greatBridge.group);
   const parkingGarages = createParkingGarages(city);
   const streetDressing = createStreetDressing(city);
   scene.add(ground, buildings.group, ocean.object, streetDressing.group, createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, rockyShores.group, quaysides.group, boulders.group, seaRocks.group, ships.group, yard.group, checkpoints.group, hospitals.group, homes.group, clubs.group, malls.group, parkingGarages.group, createParkFurniture(city), createBeachLife(city), createCornfields(city));
@@ -312,6 +318,8 @@ export function createRenderer(
     ...clubs.obstacles,
     ...policeStations.obstacles,
     ...townBuildings.obstacles,
+    ...militaryBases.obstacles,
+    ...greatBridge.obstacles,
     ...parkingGarages.obstacles,
   ]);
 
@@ -420,6 +428,7 @@ export function createRenderer(
         vehicle.setLights(dark && parked.occupied);
         vehicle.setDriver(parked.occupied);
         vehicle.setBeacons(parked.beacons, now / 1000);
+        if (parked.turret !== undefined) vehicle.setTurret(lerpAngle(previous.vehicles[index]!.turret ?? parked.turret, parked.turret, alpha));
         fires.show(vehicle.object, VEHICLE_TYPES[parked.kind], parked.condition);
       });
       // The police cars hunting the Player flash their Beacons, as a parked one with its Beacons on does.
@@ -467,7 +476,12 @@ export function createRenderer(
       character.update(current.player, look.pitch, seconds, seated);
 
       let cameraDistance: number;
-      if (seated && driven) cameraDistance = thirdPerson.update(driven.object.position, look, framingFor(driven.length));
+      if (seated && driven) {
+        const framing = framingFor(driven.length);
+        // Driving a Tank, about the point its gun is aimed from: what is in the middle of the screen is what it fires at.
+        if (current.player.tankGun) framing.pivotHeight = PLAYER_TANK_GUN.sight;
+        cameraDistance = thirdPerson.update(driven.object.position, look, framing);
+      }
       else {
         // Between the usual orbit and the aiming view, whose centre is exactly the line shots fly along.
         onFootPivot.copy(player.position).y += ON_FOOT_FRAMING.pivotHeight;
@@ -497,6 +511,7 @@ export function createRenderer(
       island.update(sinceStart);
       clubs.update(sinceStart);
       malls.update(sinceStart);
+      militaryBases.update(sinceStart);
       const people = [player.position, ...current.officers.map(({ position }) => position), ...current.pedestrians.map(({ position }) => position)];
       hospitals.update(seconds, thirdPerson.camera.position, people);
       policeStations.update(seconds, thirdPerson.camera.position, people);

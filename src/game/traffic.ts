@@ -125,7 +125,7 @@ export interface Surroundings {
 /** The Traffic about the Player: Drivers driving Vehicles along the City's roads, appearing and going out of sight. */
 export function createTraffic(world: RAPIER.World, layout: WorldLayout, options: { appear?: boolean; graph?: RoadGraph } = {}) {
   const graph = options.graph ?? buildRoadGraph(layout);
-  const roadLanes = graph.lanes.filter((lane) => lane.junction === undefined);
+  const roadLanes = graph.lanes.filter((lane) => lane.junction === undefined && !lane.restricted);
   const random = seededRandom(SEED);
   const cars: Car[] = [];
   let nextId = 1;
@@ -138,11 +138,11 @@ export function createTraffic(world: RAPIER.World, layout: WorldLayout, options:
   const deadEnd = (l: RoadLane) => l.next.length > 0 && l.next.every((id) => lane(id).turn === 'back');
   /**
    * The way on from `from`: any but back the way it came, unless that is the only one (a dead end); and never into a
-   * dead end while there is another way.
+   * dead end, nor in at a Military Base's gate, while there is another way.
    */
   const choose = (from: RoadLane) => {
     const ways = from.next.filter((id) => lane(id).turn !== 'back');
-    const open = ways.filter((id) => lane(id).next.every((exit) => !deadEnd(lane(exit))));
+    const open = ways.filter((id) => lane(id).next.every((exit) => !deadEnd(lane(exit)) && !lane(exit).restricted));
     const choices = open.length > 0 ? open : ways.length > 0 ? ways : from.next;
     return choices[Math.floor(random() * choices.length)]!;
   };
@@ -237,7 +237,8 @@ export function createTraffic(world: RAPIER.World, layout: WorldLayout, options:
       const { point } = pointAlong(l, along);
       const distance = ground(point, onlooker.feet);
       if (distance < TRAFFIC.nearest || distance > TRAFFIC.radius) continue;
-      const spot = { x: point.x, y: onlooker.feet.y, z: point.z };
+      // Up on a Bridge, there.
+      const spot = { x: point.x, y: Math.max(onlooker.feet.y, roadHeight(point) ?? 0), z: point.z };
       if (!unseen(spot, onlooker)) continue;
       const vehicles = [...around.vehicles, ...cars.map(({ body }) => body)];
       if (vehicles.some((body) => ground(body.position(), point) < TRAFFIC.apart)) continue;

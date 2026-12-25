@@ -8,6 +8,7 @@ import { createOfficers } from './officers';
 import { outOfSight } from './pedestrians';
 import { createRoadblock, ROADBLOCK, type Driving, type RoadblockSpot } from './roadblock';
 import { buildRoadGraph, headingOf, pointAlong, type RoadLane } from './roads';
+import { longestRoad } from './testing';
 import { createVehicleBody } from './vehicle';
 import { VEHICLE_TYPES } from './vehicleTypes';
 import type { Vec3 } from './geometry';
@@ -92,7 +93,7 @@ function meets(world: RAPIER.World, spot: RoadblockSpot, side: number, height: n
 /** A long straight stretch of road, and a Roadblock set up on it, 60 m on from where it starts. */
 function onAStraightRoad() {
   const { world, roadblock } = setUp();
-  const lane = graph.lanes.filter((l) => l.junction === undefined).reduce((best, l) => (l.length > best.length ? l : best));
+  const lane = longestRoad(city, graph);
   const { point, direction } = pointAlong(lane, 75);
   const spot = { middle: { x: point.x + direction.z * 3, z: point.z - direction.x * 3 }, way: direction, ahead: 60 };
   const start = pointAlong(lane, 15);

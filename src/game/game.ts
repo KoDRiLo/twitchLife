@@ -32,7 +32,8 @@ import { BUSTED, createArrest } from './busted';
 import { createOfficers, OFFICER_PISTOL } from './officers';
 import { createAirStrike } from './airStrike';
 import { BLAST, createBlasts } from './blast';
-import { createTankGuns } from './tankGun';
+import { createTankGuns, PLAYER_TANK_GUN } from './tankGun';
+import { inArea } from './militaryBase';
 
 export * from './model';
 export { PLAYER_SHAPE, RUN_SPEED, WALK_SPEED } from './player';
@@ -56,6 +57,7 @@ export { BUSTED } from './busted';
 export {
   ARMED,
   OFFICER_PISTOL,
+  GARRISON,
   OFFICERS,
   officerAccuracy,
   SOLDIER_RIFLE,
@@ -71,7 +73,7 @@ export {
 export { BLAST, blastDamage, blastWear } from './blast';
 export { CRASH_WEAR, crashWear, VEHICLE_HEALTH } from './vehicleHealth';
 export { VEHICLE_HEALTHS } from './vehicleTypes';
-export { TANK_GUN, type ShellSnapshot } from './tankGun';
+export { PLAYER_TANK_GUN, TANK_GUN, type ShellSnapshot } from './tankGun';
 export { FIGHTER, type AirStrikeSnapshot, type FlyingSnapshot } from './airStrike';
 
 const PLAYER_MAX_HEALTH = 100;
@@ -97,7 +99,7 @@ const RAMMING_LOOKAHEAD_STEPS = 2;
 const RAMMING_MARGIN = 0.1;
 
 /** The kinds of Vehicle of those who hunt the Player: blowing one up is a Crime. */
-const HUNTERS_VEHICLES: readonly VehicleKind[] = ['police', 'swat-van', 'army-truck'];
+const HUNTERS_VEHICLES: readonly VehicleKind[] = ['police', 'swat-van', 'army-truck', 'army-jeep'];
 /** A Driver jumps out of their Burning Vehicle beside its door, this far (m) out from its side: theirs first, then the other. */
 const DRIVER_DOOR = { out: 0.6, ahead: -0.2 };
 
@@ -207,7 +209,9 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     const beacons: boolean = false;
     /** Nobody gets into one sunk, or blown up. */
     const usable = () => !sunk() && body.health.condition() !== 'wreck';
-    return { id: parking.name, body, sunk, usable, respawn: createVehicleRespawn(body, parking, sunk), beacons };
+    /** One of a Military Base's: its garrison does not let the Player have it. */
+    const guarded = layout.militaryBases.some(({ area }) => inArea(area, parking.position));
+    return { id: parking.name, guarded, body, sunk, usable, respawn: createVehicleRespawn(body, parking, sunk), beacons };
   });
   /** The Player starts looking the way they face. */
   const look: Look = { yaw: start.heading ?? 0, pitch: 0 };
@@ -295,6 +299,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   /** The highest the Player's feet have been since they last stood on the ground (where they stood, if higher). */
   let fallingFrom: number | undefined;
   let interactHeld = false;
+  let attackHeld = false;
   let beaconsHeld = false;
   let secondsSinceLook = 0;
   /** The Player is Drowning: out of their depth, losing Health until Death. */
@@ -319,7 +324,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   /** The Pickups, and the Dropped Weapons. */
   const pickups = createPickups(layout);
   /** The Police Officers out of the police cars: knocked down, their Firearm falls where they were. */
-  const officers = createOfficers(world, { disarmed: (weapon, at, rounds, now, emit) => pickups.drop(weapon, at, rounds, now, emit) });
+  const officers = createOfficers(world, { bases: layout.militaryBases, disarmed: (weapon, at, rounds, now, emit) => pickups.drop(weapon, at, rounds, now, emit) });
   /** What Fists, the Firearms and Ramming hit: the Targets, the Pedestrians and the Police Officers. */
   const struck = hittables(targets, pedestrians, officers);
   /** The Tanks' guns, and their shells in flight. */
@@ -338,6 +343,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         if (event.type === 'pedestrian-knocked-down' || event.type === 'officer-knocked-down') knockedDown = true;
         emit(event);
       });
+      if ('officer' in hit) officers.harmed(hit.officer);
       wanted.crime('pedestrian' in hit ? 'pedestrian' : 'hunter', knockedDown ? 'knocked-down' : 'hit', now, emit);
     },
   };
@@ -365,13 +371,24 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     health = Math.min(PLAYER_MAX_HEALTH, health + PICKUP.health);
     return true;
   };
+  /** The Tank the Player sits in, if they do: they aim and fire its gun. */
+  const tankDriven = () => (seat.seated() && seat.vehicle?.body.type.kind === 'tank' ? seat.vehicle : undefined);
+  /** The Player has got into a Vehicle: a Military Base's own, still on the base, is stolen, and alarms its garrison. */
+  const stealing = ({ id, body }: SeatVehicle) => {
+    const at = body.position();
+    if (officers.alarmed() || !vehicles.some((vehicle) => vehicle.id === id && vehicle.guarded)) return;
+    if (!layout.militaryBases.some(({ area }) => inArea(area, at))) return;
+    wanted.crime('hunter', 'stolen', tick + 1, emit);
+    officers.alarm(at);
+  };
   const updateLook = (input: InputFrame) => {
     look.yaw = angleBetween(0, look.yaw + input.look.yaw);
     look.pitch = clamp(look.pitch + input.look.pitch, PITCH_MIN, PITCH_MAX);
     const looked = input.look.yaw !== 0 || input.look.pitch !== 0;
     secondsSinceLook = looked ? 0 : secondsSinceLook + STEP_SECONDS;
     const driven = seat.vehicle;
-    if (driven && seat.seated() && secondsSinceLook >= LOOK_RECENTRE_DELAY) {
+    // Not in a Tank, whose gun follows the look.
+    if (driven && seat.seated() && !tankDriven() && secondsSinceLook >= LOOK_RECENTRE_DELAY) {
       const alpha = LOOK_RECENTRE_RATE * STEP_SECONDS;
       look.yaw = angleBetween(0, lerpAngle(look.yaw, driven.body.heading(), alpha));
       look.pitch += (VEHICLE_LOOK_PITCH - look.pitch) * alpha;
@@ -424,7 +441,10 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   let honking = false;
 
   /** The Player as a Blast finds them: on foot or in their seat, its Damage taken as a Blast's. */
-  const blastVictim = () => ({ feet: seat.seated() ? seat.seatPosition() : player.feet(), hurt: (damage: number) => takeDamage(damage, 'blast') });
+  const blastVictim = () => ({
+    feet: seat.seated() ? seat.seatPosition() : player.feet(),
+    hurt: (damage: number) => takeDamage(tankDriven() ? damage * PLAYER_TANK_GUN.blast : damage, 'blast'),
+  });
 
   /** Every Vehicle there is now: the parked ones, the Traffic, the Pursuit's and a Roadblock's. */
   const everyVehicle = () => [...vehicles.map(({ body }) => body), ...traffic.bodies(), ...police.bodies(), ...roadblock.bodies()];
@@ -447,7 +467,10 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     const at = body.position();
     const byPlayer = body.health.byPlayer();
     emit({ type: 'vehicle-blown-up', tick: tick + 1, kind: body.type.kind, at });
-    if (byPlayer && HUNTERS_VEHICLES.includes(body.type.kind)) wanted.crime('hunter', 'blown-up', tick + 1, emit);
+    if (byPlayer && HUNTERS_VEHICLES.includes(body.type.kind)) {
+      wanted.crime('hunter', 'blown-up', tick + 1, emit);
+      if (vehicles.some((vehicle) => vehicle.guarded && vehicle.body === body)) officers.alarm(at);
+    }
     if (seat.seated() && seat.vehicle?.body === body) takeDamage(Infinity, 'blown-up');
     blasts.burst(at, blastVictim(), tick + 1, emit, { byPlayer, size: BLAST.vehicle });
   };
@@ -489,7 +512,10 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
       if (beaconsPressed && atTheWheel?.body.type.beacons) atTheWheel.beacons = !atTheWheel.beacons;
       seat.step(tick + 1);
       // Just sat down: the look swings behind the Vehicle straight away.
-      if (seat.seated() && !wasSeated) secondsSinceLook = LOOK_RECENTRE_DELAY;
+      if (seat.seated() && !wasSeated) {
+        secondsSinceLook = LOOK_RECENTRE_DELAY;
+        if (seat.vehicle) stealing(seat.vehicle);
+      }
 
       // Fighting is for the Player on foot only: not while Drowning, Entering or in the Vehicle.
       combat.step(input, canFight(seat.mode, drowning ? 'drowning' : player.locomotion), look, tick + 1, emit);
@@ -506,7 +532,10 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
       for (const vehicle of vehicles) {
         vehicle.respawn.step(tick + 1, { inVehicle: seat.vehicle === vehicle, feet: player.feet() }, (event) => {
           // Back on its Landmark, it stands with its Beacons off.
-          if (event.type === 'respawn') vehicle.beacons = false;
+          if (event.type === 'respawn') {
+            vehicle.beacons = false;
+            guns.reset(vehicle.id);
+          }
           emit(event);
         });
       }
@@ -564,15 +593,19 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         onlooker,
         [...police.cars(), ...roadblock.cars()],
         passersBy,
-        (damage) => takeDamage(damage, 'bullet'),
+        // No bullet gets through a Tank's armour.
+        (damage) => tankDriven() || takeDamage(damage, 'bullet'),
         tick + 1,
         emit,
       );
       const victim = blastVictim();
+      const trigger = input.attack && !attackHeld && seat.mode === 'in-vehicle';
+      attackHeld = input.attack;
+      guns.drive(tankDriven(), look, trigger, tick + 1, emit);
       guns.step(
         police.tanks(),
         death || busted ? undefined : { chest, ...(!seat.seated() && { collider: player.collider }) },
-        (at) => blasts.burst(at, victim, tick + 1, emit),
+        (at, byPlayer) => blasts.burst(at, victim, tick + 1, emit, { byPlayer }),
         tick + 1,
         emit,
       );
@@ -663,6 +696,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
           wantedLevel: wanted.level(),
           crimePoints: wanted.points(),
           ...combat.snapshot(look),
+          ...(tankDriven() && { tankGun: { reloading: guns.reloading(seat.vehicle!.id) } }),
         },
         vehicles: vehicles.map((vehicle) => ({
           id: vehicle.id,
@@ -673,6 +707,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
           speed: vehicle.body.speed(),
           steering: vehicle.body.steering,
           wheelSpin: vehicle.body.wheelSpin(),
+          ...(vehicle.body.type.kind === 'tank' && { turret: guns.drivenTurret(vehicle.id) }),
           occupied: seat.vehicle === vehicle,
           flipped: vehicle.body.flipped(),
           horn: honking && seat.vehicle === vehicle,

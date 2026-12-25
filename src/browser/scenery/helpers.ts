@@ -92,6 +92,25 @@ export interface SolidScenery {
   obstacles: THREE.Object3D[];
 }
 
+/** How big a square of the City `bySquare` puts together (m). */
+const SQUARE = 120;
+
+/**
+ * `items` strewn all over the City, those of each square of it together, to be one mesh a square and not one for them
+ * all: a square out of sight is not drawn, and the camera's look for obstacles passes by those out of its reach.
+ */
+export function bySquare<T>(items: readonly T[], at: (item: T) => { x: number; z: number }): T[][] {
+  const squares = new Map<string, T[]>();
+  for (const item of items) {
+    const { x, z } = at(item);
+    const square = `${Math.floor(x / SQUARE)}:${Math.floor(z / SQUARE)}`;
+    const there = squares.get(square);
+    if (there) there.push(item);
+    else squares.set(square, [item]);
+  }
+  return [...squares.values()];
+}
+
 /** A repeating sRGB texture drawn on a canvas `width` × `height` pixels. */
 export function canvasTexture(width: number, height: number, paint: (context: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement('canvas');

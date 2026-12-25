@@ -11,12 +11,16 @@ export interface Hud {
 /** The key hint for what F would do now, if anything. */
 function interactHint({ player }: GameSnapshot): string {
   if (player.canEnterVehicle) return 'F — сісти';
-  if (player.mode === 'in-vehicle') return 'F — вийти';
+  if (player.mode === 'in-vehicle') return player.tankGun ? 'ЛКМ — постріл · F — вийти' : 'F — вийти';
   return '';
 }
 
-/** "magazine / reserve" for the Firearm in hand's Ammo, with the Reload's progress while reloading; nothing for Fists. */
+/** "magazine / reserve" for the Firearm in hand's Ammo, with the Reload's progress while reloading; the Tank's shell, driving one; nothing for Fists. */
 function ammoText({ player }: GameSnapshot): string {
+  if (player.tankGun) {
+    const { reloading } = player.tankGun;
+    return reloading === null ? 'снаряд' : `снаряд  ⟳ ${Math.round(reloading * 100)}%`;
+  }
   if (!isFirearm(player.weapon)) return '';
   const { magazine, reserve, reloading } = player.firearms[player.weapon];
   const ammo = `${magazine} / ${reserve}`;
@@ -91,8 +95,9 @@ export function createHud(elements: {
         shownAmmo = ammo;
         elements.ammo.textContent = ammo;
       }
-      if (snapshot.player.aiming !== shownAiming) {
-        shownAiming = snapshot.player.aiming;
+      const aiming = snapshot.player.aiming || snapshot.player.tankGun !== undefined;
+      if (aiming !== shownAiming) {
+        shownAiming = aiming;
         elements.crosshair.hidden = !shownAiming;
       }
       const { wantedLevel } = snapshot.player;

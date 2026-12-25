@@ -312,7 +312,7 @@ describe('District', () => {
         Math.floor((x + layout.width / 2) / layout.grid.tileSize)
       ];
     const onTheLot = vehicleParkings(layout).filter(({ position }) => tileKindAt(position) === 'parking-lot');
-    const theArmys = new Set<string>(['army-truck', 'tank']);
+    const theArmys = new Set<string>(['army-jeep', 'army-truck', 'tank']);
     expect(new Set(onTheLot.map(({ vehicle }) => vehicle))).toEqual(new Set(VEHICLE_KINDS.filter((kind) => kind !== 'sedan-classic' && !theArmys.has(kind))));
   });
 

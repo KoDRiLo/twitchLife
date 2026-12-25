@@ -1,0 +1,91 @@
+# The army jeep: a wide, low 4x4 utility vehicle of no real make, in the look of a PS1/PS2 game: few polygons, flat
+# shading, flat blocks of colour. Matte olive drab like the army truck: a broad flat bonnet sloping down to a slatted
+# upright nose with round headlights, a low cab of four doors under a slanting canvas back, an upright windscreen in two
+# flat panes, square wheel arches over big knobbly tyres, a bull bar with a winch, a spare wheel on the tailgate, two
+# jerrycans and a whip aerial; a tactical number in white on the doors. Headlights and tail lights (headlight,
+# taillight: lit after dark).
+#
+# Made like the other Vehicles' models, at their (toy) scale: the game scales every Vehicle model by
+# (1.385, 1.647, 1.647) back to metres, so it is drawn here in metres and shrunk by that at the end. Nose towards -Y,
+# left towards +X, standing on z = 0 (in the GLB: Y up, nose towards +Z). Four wheels, each its own part named as the
+# game looks for them (wheel-front-left ...), turning about its own centre.
+
+SX = 1/1.385
+SL = 1/1.647
+
+# Real size (m): 4.75 m long, 2.2 m wide, 1.95 m to the roof.
+HW = 1.08
+FRONT = -2.30
+BACK = 2.25
+AXLE_F = -1.50
+AXLE_B = 1.50
+TRACK = 0.90
+WHEEL_R = 0.47
+WHEEL_W = 0.34
+CAB_F = -0.72
+CAB_B = 1.30
+
+OLIVE = (0.29, 0.32, 0.19)
+OLIVE_DARK = (0.20, 0.22, 0.135)
+CANVAS_COLOUR = (0.36, 0.36, 0.25)
+STEEL = (0.07, 0.07, 0.065)
+WHITE = (0.90, 0.90, 0.86)
+
+# The body: its side profile (along, up) turned to run along X, the wheel arches cut out of it square: a flat bonnet, a
+# level waistline to the tail.
+_side = extrude2d([(FRONT, 0.62), (FRONT, 1.08), (FRONT + 0.12, 1.16), (CAB_F, 1.26), (BACK, 1.26), (BACK, 0.62), (AXLE_B + 0.66, 0.50), (AXLE_B + 0.60, 0.98), (AXLE_B + 0.36, 1.10), (AXLE_B - 0.36, 1.10), (AXLE_B - 0.62, 0.98), (AXLE_B - 0.70, 0.45), (AXLE_F + 0.70, 0.45), (AXLE_F + 0.62, 0.98), (AXLE_F + 0.36, 1.08), (AXLE_F - 0.36, 1.06), (AXLE_F - 0.60, 0.98), (AXLE_F - 0.66, 0.60)], -HW, HW) | rot(90, 0, 90)
+# Its middle, between the wheels, closed over the arches.
+_middle = box(1.16, BACK - FRONT - 0.06, 0.62, at=(0, (BACK + FRONT) / 2, 0.79))
+_scoop = box(0.70, 0.62, 0.07, at=(0, -1.35, 1.235))
+# The cab's roof on its pillars.
+_roof = box(1.86, 1.62, 0.07, at=(0, 0.20, 1.915))
+_pillar = box(0.08, 0.08, 0.68, at=(0.89, CAB_F + 0.17, 1.56)) | add(box(0.08, 0.10, 0.68, at=(0.89, 0.24, 1.56))) | add(box(0.08, 0.10, 0.68, at=(0.89, 0.93, 1.56)))
+_body = _side | add(_middle) | add(_scoop) | add(_roof) | add(_pillar) | add(_pillar | mirror(x)) | mat("paint", color=OLIVE, roughness=0.85)
+
+# The canvas back, sloping from the roof to the tail.
+_back = extrude2d([(1.00, 1.24), (1.00, 1.90), (1.12, 1.90), (2.12, 1.38), (2.12, 1.24)], -0.93, 0.93) | rot(90, 0, 90) | mat("canvas", color=CANVAS_COLOUR, roughness=0.95)
+
+# Dark steel: the bull bar and the winch, the back bumper, the sills, the grille's slats, the mirrors, the aerial's foot.
+_bar = box(2.0, 0.10, 0.16, at=(0, FRONT - 0.07, 0.66)) | add(box(0.09, 0.08, 0.56, at=(0.55, FRONT - 0.07, 0.92))) | add(box(0.09, 0.08, 0.56, at=(-0.55, FRONT - 0.07, 0.92))) | add(box(1.19, 0.08, 0.08, at=(0, FRONT - 0.07, 1.17)))
+_winch = cyl(0.09, 0.62, axis=x, segs=8, at=(0, FRONT - 0.09, 0.82))
+_rear = box(1.9, 0.12, 0.16, at=(0, BACK + 0.05, 0.62))
+_sill = box(0.10, 1.70, 0.08, at=(1.09, 0, 0.44))
+_slat = box(0.055, 0.03, 0.34, at=(-0.40, FRONT - 0.012, 0.92)) | array(9, (0.10, 0, 0))
+_mirror = box(0.05, 0.05, 0.22, at=(1.18, CAB_F + 0.12, 1.48)) | add(box(0.26, 0.03, 0.03, at=(1.04, CAB_F + 0.12, 1.40)))
+_aerial = cyl(0.014, 1.5, segs=4, at=(-0.95, 1.95, 2.0))
+_trim = _bar | add(_winch) | add(_rear) | add(_sill) | add(_sill | mirror(x)) | add(_slat) | add(_mirror) | add(_mirror | mirror(x)) | add(_aerial) | mat("trim", color=STEEL, roughness=0.8)
+
+# On the tailgate: the spare wheel; the jerrycans beside it.
+_spare = cyl(0.42, 0.24, axis=y, segs=12, at=(0.32, BACK + 0.13, 1.02)) | mat("tyre", color=(0.06, 0.06, 0.055), roughness=0.95)
+_spare_hub = cyl(0.21, 0.27, axis=y, segs=10, at=(0.32, BACK + 0.13, 1.02)) | add(box(0.20, 0.20, 0.42, at=(-0.42, BACK + 0.11, 0.98))) | add(box(0.20, 0.20, 0.42, at=(-0.68, BACK + 0.11, 0.98))) | mat("paint-dark", color=OLIVE_DARK, roughness=0.85)
+
+# Seams: the doors' edges and handles, the bonnet's shut line.
+_door = box(0.014, 0.022, 0.72, at=(HW + 0.001, CAB_F + 0.10, 0.88)) | add(box(0.014, 0.022, 0.72, at=(HW + 0.001, 0.24, 0.88))) | add(box(0.014, 0.022, 0.40, at=(HW + 0.001, 0.98, 1.05))) | add(box(0.03, 0.14, 0.04, at=(HW + 0.008, 0.08, 1.14))) | add(box(0.03, 0.14, 0.04, at=(HW + 0.008, 0.82, 1.14)))
+_seams = _door | add(_door | mirror(x)) | add(box(1.9, 0.02, 0.014, at=(0, CAB_F - 0.10, 1.253))) | mat("seam", color=(0.06, 0.065, 0.04), roughness=0.9)
+
+# The windows: two upright panes in front, two in each side.
+_glass = box(0.80, 0.03, 0.54, at=(0.43, CAB_F + 0.15, 1.57)) | add(box(0.80, 0.03, 0.54, at=(-0.43, CAB_F + 0.15, 1.57)))
+_pane = box(0.03, 0.66, 0.54, at=(0.885, -0.16, 1.57)) | add(box(0.03, 0.56, 0.54, at=(0.885, 0.585, 1.57)))
+_glass_all = _glass | add(_pane) | add(_pane | mirror(x))
+_mullion = box(0.05, 0.05, 0.60, at=(0, CAB_F + 0.15, 1.57)) | mat("paint", color=OLIVE, roughness=0.85)
+
+_headlight = cyl(0.12, 0.05, axis=y, segs=10, at=(0.76, FRONT - 0.015, 0.94)) | add(cyl(0.12, 0.05, axis=y, segs=10, at=(-0.76, FRONT - 0.015, 0.94))) | mat("headlight", color=(0.95, 0.95, 0.85))
+_tails = box(0.16, 0.03, 0.12, at=(0.94, BACK + 0.012, 1.08)) | add(box(0.16, 0.03, 0.12, at=(-0.94, BACK + 0.012, 1.08))) | mat("taillight", color=(0.75, 0.06, 0.06))
+_ambers = box(0.10, 0.03, 0.07, at=(0.98, FRONT - 0.012, 0.74)) | add(box(0.10, 0.03, 0.07, at=(-0.98, FRONT - 0.012, 0.74))) | mat("indicator", color=(0.95, 0.55, 0.1))
+
+_number = text3d("307", height=0.20, depth=0.008)
+_numbers = _number | rot(90, 0, 0) | rot(0, 0, 90) | move(HW + 0.002, -0.24, 0.84) | add(_number | rot(90, 0, 0) | rot(0, 0, -90) | move(-HW - 0.002, -0.24, 0.84)) | mat("lettering", color=WHITE, roughness=0.6)
+
+body = _body | add(_back) | add(_mullion) | add(_trim) | add(_spare) | add(_spare_hub) | add(_seams) | add(_headlight) | add(_tails) | add(_ambers) | add(_numbers) | flat() | scale(SX, SL, SL)
+
+glass = _glass_all | flat() | mat("glass", color=(0.05, 0.07, 0.08), alpha=0.9, metallic=0.3, roughness=0.1) | scale(SX, SL, SL)
+
+# A wheel: a fat knobbly tyre on an olive rim, a hub in its middle; twelve sides.
+_tyre = cyl(WHEEL_R - 0.03, WHEEL_W, axis=x, segs=12) | add(box(WHEEL_W - 0.04, 0.09, 0.06, at=(0, 0, WHEEL_R - 0.02)) | radial(12, axis=x)) | mat("tyre", color=(0.06, 0.06, 0.055), roughness=0.95)
+_rim = cyl(0.25, WHEEL_W + 0.01, axis=x, segs=12) | mat("rim", color=OLIVE_DARK, roughness=0.8)
+_hub = cyl(0.10, WHEEL_W + 0.04, axis=x, segs=8) | mat("hubcap", color=STEEL, metallic=0.4, roughness=0.6)
+_wheel = _tyre | add(_rim) | add(_hub) | flat() | scale(SX, SL, SL)
+wheel_fl = inst(_wheel, at=[(TRACK * SX, AXLE_F * SL, WHEEL_R * SL)], name="wheel-front-left")
+wheel_fr = inst(_wheel, at=[(-TRACK * SX, AXLE_F * SL, WHEEL_R * SL)], name="wheel-front-right")
+wheel_bl = inst(_wheel, at=[(TRACK * SX, AXLE_B * SL, WHEEL_R * SL)], name="wheel-back-left")
+wheel_br = inst(_wheel, at=[(-TRACK * SX, AXLE_B * SL, WHEEL_R * SL)], name="wheel-back-right")

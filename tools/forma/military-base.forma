@@ -1,0 +1,184 @@
+# What stands on the Military Base at Fort Heron, in the look of a PS1/PS2 game: few polygons, flat colours. Each design
+# is its own part, named after it (see BaseDesign in src/game/militaryBase.ts), drawn about the middle of its footprint
+# on the ground, its front towards -y (in the GLB +Z), in metres. They are laid out in rows here only to be seen; the
+# game takes each part's own shape and places it. The radar's dish is a part of its own, about its axis, for the game to
+# turn. Sizes match the solids in BASE_DESIGNS.
+#
+# Materials the game lights: glass (some panes lit after dark), lamp (after dark), beacon (red, after dark),
+# hangar-lamp (all day).
+
+SAND = (0.66, 0.63, 0.50)
+SAND_DARK = (0.50, 0.48, 0.37)
+OLIVE = (0.30, 0.33, 0.21)
+OLIVE_DARK = (0.21, 0.23, 0.15)
+CONCRETE = (0.62, 0.61, 0.60)
+STEEL = (0.45, 0.48, 0.50)
+DARK = (0.10, 0.11, 0.11)
+WHITE = (0.90, 0.90, 0.87)
+RED = (0.75, 0.13, 0.11)
+YELLOW = (0.93, 0.72, 0.12)
+
+def bx(x0, x1, y0, y1, z0, z1) = box(x1 - x0, y1 - y0, z1 - z0, at=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+def walls(m) = mat(m, "walls", color=SAND, roughness=0.9)
+def dark(m) = mat(m, "dark-steel", color=DARK, roughness=0.8)
+def steel(m) = mat(m, "steel", color=STEEL, metallic=0.4, roughness=0.5)
+def roofing(m) = mat(m, "roofing", color=OLIVE, roughness=0.85)
+def olive(m) = mat(m, "olive-dark", color=OLIVE_DARK, roughness=0.85)
+def concrete(m) = mat(m, "plinth", color=CONCRETE, roughness=0.95)
+def white(m) = mat(m, "white", color=WHITE, roughness=0.7)
+def red(m) = mat(m, "red", color=RED, roughness=0.6)
+def yellow(m) = mat(m, "yellow", color=YELLOW, roughness=0.6)
+def glazing(m) = mat(m, "glass", color=(0.10, 0.14, 0.17), metallic=0.3, roughness=0.15)
+def lamp(m) = mat(m, "lamp", color=(1.0, 0.92, 0.72), emissive=(1.0, 0.88, 0.6))
+def beacon(m) = mat(m, "beacon", color=(1.0, 0.12, 0.08), emissive=(1.0, 0.1, 0.05))
+
+# --- Barracks: a long hut, its gabled roof overhanging, a row of windows either side, the door in the middle.
+_b_walls = walls(bx(-11, 11, -4.5, 4.5, 0.25, 3.45) | add(extrude2d([(-4.5, 3.4), (4.5, 3.4), (0, 5.55)], -10.98, 10.98) | rot(90, 0, 90)))
+_b_base = concrete(bx(-11.06, 11.06, -4.56, 4.56, 0, 0.32) | add(bx(-1.1, 1.1, -5.4, -4.5, 0, 0.3)))
+_b_roof = roofing(extrude2d([(-5.1, 3.2), (-5.1, 3.36), (0, 5.8), (5.1, 3.36), (5.1, 3.2), (0, 5.62)], -11.4, 11.4) | rot(90, 0, 90))
+_b_frame = white(bx(-0.78, 0.78, -4.56, -4.4, 0.3, 2.75) | add(box(1.5, 9.12, 1.24, at=(-9.2, 0, 2.0)) | array(3, (2.7, 0, 0))) | add(box(1.5, 9.12, 1.24, at=(3.8, 0, 2.0)) | array(3, (2.7, 0, 0))))
+_b_glass = glazing(box(1.3, 9.18, 1.04, at=(-9.2, 0, 2.0)) | array(3, (2.7, 0, 0)) | add(box(1.3, 9.18, 1.04, at=(3.8, 0, 2.0)) | array(3, (2.7, 0, 0))))
+_b_door = olive(bx(-0.62, 0.62, -4.6, -4.45, 0.3, 2.6) | add(bx(-1.3, 1.3, -5.5, -4.4, 2.9, 3.02)))
+_b_pipe = dark(cyl(0.16, 1.5, segs=8, at=(7.5, 1.8, 5.4)) | add(cyl(0.16, 1.5, segs=8, at=(-7.5, 1.8, 5.4))) | add(bx(-0.52, -0.42, -4.66, -4.58, 1.3, 1.5)))
+_b_lamp = lamp(bx(-0.18, 0.18, -4.68, -4.54, 2.78, 2.88))
+_barracks = _b_walls | add(_b_base) | add(_b_roof) | add(_b_frame) | add(_b_glass) | add(_b_door) | add(_b_pipe) | add(_b_lamp) | flat()
+
+# --- Hangar: an arched steel shell on straight walls, ribs inside, its front open over a wide doorway, the doors slid
+# aside; lamps along its ceiling, workbenches and tool chests along its back wall.
+_h_shell = roofing(extrude2d([(-14, 0), (-14, 7.5), (-10.5, 8.86), (-7, 9.83), (-3.5, 10.41), (0, 10.6), (3.5, 10.41), (7, 9.83), (10.5, 8.86), (14, 7.5), (14, 0), (13.6, 0), (13.6, 7.25), (10.3, 8.52), (6.9, 9.48), (3.4, 10.07), (0, 10.26), (-3.4, 10.07), (-6.9, 9.48), (-10.3, 8.52), (-13.6, 7.25), (-13.6, 0)], -10.96, 10.96) | rot(90, 0, 0))
+_h_back = walls(extrude2d([(-13.62, 0), (-13.62, 7.27), (-10.32, 8.54), (-6.92, 9.50), (-3.42, 10.09), (0, 10.28), (3.42, 10.09), (6.92, 9.50), (10.32, 8.54), (13.62, 7.27), (13.62, 0)], -10.9, -10.6) | rot(90, 0, 0))
+_h_front = walls(extrude2d([(-13.62, 0), (-13.62, 7.27), (-10.32, 8.54), (-6.92, 9.50), (-3.42, 10.09), (0, 10.28), (3.42, 10.09), (6.92, 9.50), (10.32, 8.54), (13.62, 7.27), (13.62, 0), (10.5, 0), (10.5, 6.4), (-10.5, 6.4), (-10.5, 0)], 10.6, 10.9) | rot(90, 0, 0))
+_h_rib = extrude2d([(-13.62, 0), (-13.62, 7.23), (-10.31, 8.50), (-6.91, 9.46), (-3.41, 10.05), (0, 10.24), (3.41, 10.05), (6.91, 9.46), (10.31, 8.50), (13.62, 7.23), (13.62, 0), (13.3, 0), (13.3, 7.0), (10.1, 8.24), (6.8, 9.17), (3.35, 9.75), (0, 9.94), (-3.35, 9.75), (-6.8, 9.17), (-10.1, 8.24), (-13.3, 7.0), (-13.3, 0)], -0.12, 0.12) | rot(90, 0, 0)
+_h_ribs = steel(_h_rib | move(0, -7.5, 0) | array(4, (0, 5, 0)))
+_h_leaf = bx(-13.85, -10.62, -11.12, -10.98, 0.05, 6.5) | add(bx(-13.7, -10.75, -11.26, -11.14, 0.05, 6.5))
+_h_doors = olive(_h_leaf | add(_h_leaf | mirror(x)) | add(bx(-13.9, 13.9, -11.3, -10.95, 6.52, 6.8)))
+_h_posts = yellow(bx(-10.62, -10.44, -10.97, -10.5, 0, 6.38) | add(bx(10.44, 10.62, -10.97, -10.5, 0, 6.38)))
+_h_sign = white(box(5.0, 0.08, 1.3, at=(0, -10.95, 8.2)))
+_h_lamps = mat(box(0.5, 2.4, 0.12, at=(-6, -6, 8.95)) | array(4, (0, 4, 0)) | add(box(0.5, 2.4, 0.12, at=(6, -6, 8.95)) | array(4, (0, 4, 0))), "hangar-lamp", color=(1.0, 0.95, 0.82), emissive=(1.0, 0.93, 0.75))
+_h_flood = lamp(box(0.7, 0.25, 0.3, at=(-7, -11.2, 7.3)) | add(box(0.7, 0.25, 0.3, at=(7, -11.2, 7.3))))
+_h_bench = steel(bx(-12.6, -7.6, 9.7, 10.55, 0.86, 0.96) | add(bx(7.6, 10.4, 9.7, 10.55, 0.86, 0.96)))
+_h_legs = dark(bx(-12.5, -12.0, 9.8, 10.5, 0, 0.86) | add(bx(-8.2, -7.7, 9.8, 10.5, 0, 0.86)) | add(bx(7.7, 8.2, 9.8, 10.5, 0, 0.86)) | add(bx(9.8, 10.3, 9.8, 10.5, 0, 0.86)))
+_h_tools = red(bx(10.9, 12.5, 9.75, 10.5, 0, 1.5) | add(bx(-11.8, -11.1, 9.95, 10.4, 0.96, 1.25)))
+_h_panel = glazing(box(3.0, 0.06, 1.1, at=(-9, 10.93, 5.2)) | array(4, (6, 0, 0)))
+_hangar = _h_shell | add(_h_back) | add(_h_front) | add(_h_ribs) | add(_h_doors) | add(_h_posts) | add(_h_sign) | add(_h_lamps) | add(_h_flood) | add(_h_bench) | add(_h_legs) | add(_h_tools) | add(_h_panel) | flat()
+
+# --- Headquarters: two storeys under a flat roof with a parapet, bands of windows, glass doors under a canopy on two
+# columns, a long board over them for its name, aerials and a dish on the roof.
+_q_walls = walls(bx(-12, 12, -4.5, 5.5, 0.3, 8.2))
+_q_base = concrete(bx(-12.07, 12.07, -4.57, 5.57, 0, 0.5) | add(bx(-3, 3, -5.5, -4.5, 0, 0.3)) | add(bx(-12.12, 12.12, -4.62, 5.62, 4.02, 4.28)))
+_q_roof = olive(bx(-12.15, 12.15, -4.65, 5.65, 7.75, 8.25) | add(bx(-3.05, 3.05, -5.55, -4.4, 3.2, 3.6)))
+_q_frame = white(box(2.0, 10.14, 1.7, at=(-10.2, 0.5, 2.3)) | array(3, (2.7, 0, 0)) | add(box(2.0, 10.14, 1.7, at=(4.8, 0.5, 2.3)) | array(3, (2.7, 0, 0))) | add(box(2.0, 10.14, 1.7, at=(-10.2, 0.5, 6.1)) | array(3, (2.7, 0, 0))) | add(box(2.0, 10.14, 1.7, at=(4.8, 0.5, 6.1)) | array(3, (2.7, 0, 0))) | add(bx(-3.35, 3.35, -4.63, -4.4, 5.0, 6.3)) | add(cyl(0.18, 2.9, segs=8, at=(-2.6, -5.2, 1.75))) | add(cyl(0.18, 2.9, segs=8, at=(2.6, -5.2, 1.75))))
+_q_glass = glazing(box(1.8, 10.2, 1.5, at=(-10.2, 0.5, 2.3)) | array(3, (2.7, 0, 0)) | add(box(1.8, 10.2, 1.5, at=(4.8, 0.5, 2.3)) | array(3, (2.7, 0, 0))) | add(box(1.8, 10.2, 1.5, at=(-10.2, 0.5, 6.1)) | array(3, (2.7, 0, 0))) | add(box(1.8, 10.2, 1.5, at=(4.8, 0.5, 6.1)) | array(3, (2.7, 0, 0))) | add(bx(-1.5, -0.04, -4.58, -4.4, 0.36, 2.9)) | add(bx(0.04, 1.5, -4.58, -4.4, 0.36, 2.9)))
+_q_mast = dark(cyl(0.07, 6, segs=6, at=(8.5, 2, 11.2)) | add(box(1.6, 0.06, 0.06, at=(8.5, 2, 13))) | add(box(1.1, 0.06, 0.06, at=(8.5, 2, 13.6))) | add(cyl(0.05, 4, segs=6, at=(-8, 3, 10.2))) | add(bx(-4, -1.5, 1, 3, 8.2, 9.3)))
+_q_dish = white(cone(1.1, 0.25, 0.5, segs=12) | rot(125, 0, 25) | move(4.5, 1.8, 9.5)) | add(dark(cyl(0.09, 1.5, segs=6, at=(4.5, 1.9, 8.9))))
+_q_lamp = lamp(box(3.6, 0.3, 0.06, at=(0, -5.0, 3.18)))
+_q_beacon = beacon(sphere(0.16) | move(8.5, 2, 14.3))
+_headquarters = _q_walls | add(_q_base) | add(_q_roof) | add(_q_frame) | add(_q_glass) | add(_q_mast) | add(_q_dish) | add(_q_lamp) | add(_q_beacon) | flat()
+
+# --- Control tower: a low block, a white shaft with red bands, a glass cab leaning outwards under a flat roof.
+_t_block = walls(bx(-3.5, 3.5, -3.5, 3.5, 0.2, 3.4)) | add(concrete(bx(-3.57, 3.57, -3.57, 3.57, 0, 0.35))) | add(olive(bx(-3.65, 3.65, -3.65, 3.65, 3.25, 3.5) | add(bx(-0.6, 0.6, -3.56, -3.4, 0.35, 2.5))))
+_t_shaft = white(bx(-2, 2, -2, 2, 3.4, 13)) | add(red(bx(-2.05, 2.05, -2.05, 2.05, 6, 7.4) | add(bx(-2.05, 2.05, -2.05, 2.05, 9.6, 11))))
+_t_slit = glazing(box(0.7, 4.16, 1.0, at=(0, 0, 5)) | add(box(0.7, 4.16, 1.0, at=(0, 0, 8.5))) | add(bx(1.4, 2.8, -3.55, -3.4, 1.2, 2.4)) | add(bx(-2.8, -1.4, -3.55, -3.4, 1.2, 2.4)))
+_t_floor = olive(bx(-3.1, 3.1, -3.1, 3.1, 12.9, 13.5) | add(bx(-3.6, 3.6, -3.6, 3.6, 16.6, 17.1)))
+_t_sill = walls(loft([(13.5, [(-2.9, -2.9), (2.9, -2.9), (2.9, 2.9), (-2.9, 2.9)]), (14.4, [(-3.02, -3.02), (3.02, -3.02), (3.02, 3.02), (-3.02, 3.02)])]))
+_t_cab = glazing(loft([(14.4, [(-2.95, -2.95), (2.95, -2.95), (2.95, 2.95), (-2.95, 2.95)]), (16.6, [(-3.3, -3.3), (3.3, -3.3), (3.3, 3.3), (-3.3, 3.3)])]))
+_t_bar = loft([(14.4, [(-0.07, -3.03), (0.07, -3.03), (0.07, -2.9), (-0.07, -2.9)]), (16.6, [(-0.07, -3.38), (0.07, -3.38), (0.07, -3.25), (-0.07, -3.25)])])
+_t_corner = loft([(14.4, [(2.88, -3.02), (3.02, -3.02), (3.02, -2.88), (2.88, -2.88)]), (16.6, [(3.23, -3.37), (3.37, -3.37), (3.37, -3.23), (3.23, -3.23)])])
+_t_bars = white(_t_bar | move(-1.1, 0, 0) | add(_t_bar | move(1.1, 0, 0)) | add(_t_corner) | radial(4))
+_t_mast = dark(cyl(0.06, 4, segs=6, at=(0, 0, 19)) | add(cyl(0.05, 2.4, segs=6, at=(2, 1.6, 18.2))) | add(cyl(0.05, 2.4, segs=6, at=(-2, 1.6, 18.2)))) | add(beacon(sphere(0.18) | move(0, 0, 21.1)))
+_control_tower = _t_block | add(_t_shaft) | add(_t_slit) | add(_t_floor) | add(_t_sill) | add(_t_cab) | add(_t_bars) | add(_t_mast) | flat()
+
+# --- Guard tower: a cabin on four braced legs, open round its waist-high wall under a pointed roof, a ladder up to it,
+# a searchlight on its front.
+_g_leg = box(0.26, 0.26, 5, at=(1.45, 1.45, 2.5))
+_g_brace = box(3.6, 0.09, 0.12) | rot(0, 38, 0) | move(0, -1.45, 1.6)
+_g_brace2 = box(3.6, 0.09, 0.12) | rot(0, -38, 0) | move(0, -1.45, 3.9)
+_g_frame = olive(_g_leg | add(_g_leg | mirror(x)) | add(_g_leg | mirror(y)) | add(_g_leg | mirror(x) | mirror(y)) | add(bx(-1.75, 1.75, -1.75, 1.75, 5.0, 5.2)))
+_g_braces = dark(_g_brace | add(_g_brace2) | radial(4)) | add(dark(bx(-0.36, -0.29, 1.62, 1.7, 0, 5.0) | add(bx(0.29, 0.36, 1.62, 1.7, 0, 5.0)) | add(box(0.64, 0.05, 0.05, at=(0, 1.66, 0.4)) | array(12, (0, 0, 0.4)))))
+_g_wall = walls(bx(-1.7, 1.7, -1.7, 1.7, 5.2, 6.3) | cut(bx(-1.58, 1.58, -1.58, 1.58, 5.25, 6.5)))
+_g_post = box(0.14, 0.14, 1.8, at=(1.6, 1.6, 7.0))
+_g_posts = olive(_g_post | add(_g_post | mirror(x)) | add(_g_post | mirror(y)) | add(_g_post | mirror(x) | mirror(y)))
+_g_roof = roofing(loft([(7.8, [(-2.1, -2.1), (2.1, -2.1), (2.1, 2.1), (-2.1, 2.1)]), (8.0, [(-2.1, -2.1), (2.1, -2.1), (2.1, 2.1), (-2.1, 2.1)]), (8.9, [(-0.1, -0.1), (0.1, -0.1), (0.1, 0.1), (-0.1, 0.1)])]))
+_g_light = dark(cyl(0.26, 0.36, axis=y, segs=10, at=(0, -1.78, 6.55))) | add(lamp(cyl(0.22, 0.06, axis=y, segs=10, at=(0, -1.98, 6.55))))
+_guard_tower = _g_frame | add(_g_braces) | add(_g_wall) | add(_g_posts) | add(_g_roof) | add(_g_light) | flat()
+
+# --- Gatehouse: a booth with windows all round under a flat roof, and the barrier beside it, raised.
+_k_walls = walls(bx(-2.5, 1.7, -1.4, 1.8, 0.1, 3.1)) | add(concrete(bx(-2.56, 1.76, -1.46, 1.86, 0, 0.25)))
+_k_glass = glazing(bx(-2.0, 1.2, -1.45, 1.85, 1.2, 2.4) | add(bx(-2.55, 1.75, -0.9, 0.5, 1.2, 2.4)))
+_k_roof = olive(bx(-2.9, 2.1, -1.8, 2.2, 3.05, 3.35) | add(bx(-2.56, -2.44, 0.75, 1.6, 0.25, 2.4)))
+_k_post = red(bx(2.03, 2.37, -0.17, 0.17, 0, 1.1)) | add(dark(bx(2.0, 2.4, -0.42, -0.18, 0.7, 1.05)))
+_k_arm = white(box(0.12, 0.12, 6.4, at=(0, 0, 3.2))) | add(red(box(0.14, 0.14, 0.75, at=(0, 0, 0.9)) | array(4, (0, 0, 1.5)))) | rot(0, 8, 0) | move(2.2, 0, 1.12)
+_k_lamp = lamp(box(1.6, 0.2, 0.05, at=(-0.4, -1.62, 3.02)))
+_gatehouse = _k_walls | add(_k_glass) | add(_k_roof) | add(_k_post) | add(_k_arm) | add(_k_lamp) | flat()
+
+# --- Fuel tanks: two upright tanks inside a low wall, a walkway across their tops, pipes between them.
+_f_tank = cyl(2.3, 5.6, segs=16, at=(3.2, 0, 2.8)) | add(cone(2.3, 0.3, 0.5, segs=16) | move(3.2, 0, 5.8))
+_f_tanks = white(_f_tank | add(_f_tank | mirror(x)))
+_f_band = cyl(2.34, 0.5, segs=16, at=(3.2, 0, 4.4))
+_f_bands = red(_f_band | add(_f_band | mirror(x)))
+_f_bund = concrete(bx(-6.5, 6.5, -4.5, -4.2, 0, 0.7) | add(bx(-6.5, 6.5, 4.2, 4.5, 0, 0.7)) | add(bx(-6.5, -6.2, -4.25, 4.25, 0, 0.7)) | add(bx(6.2, 6.5, -4.25, 4.25, 0, 0.7)))
+_f_pipes = steel(cyl(0.12, 6.4, axis=x, segs=8, at=(0, -2.9, 0.5)) | add(cyl(0.12, 1.2, axis=y, segs=8, at=(3.2, -2.5, 0.5))) | add(cyl(0.12, 1.2, axis=y, segs=8, at=(-3.2, -2.5, 0.5))) | add(bx(-3.4, 3.4, -0.4, 0.4, 5.98, 6.10)))
+_fuel_tanks = _f_tanks | add(_f_bands) | add(_f_bund) | add(_f_pipes) | flat()
+
+# --- Radar: a cabin with a pedestal on it; its dish, turning about its own axis on top.
+_r_cabin = olive(bx(-2.2, 2.2, -2.2, 2.2, 0.15, 3.0)) | add(concrete(bx(-2.3, 2.3, -2.3, 2.3, 0, 0.3))) | add(white(bx(-0.5, 0.5, -2.26, -2.1, 0.3, 2.3))) | add(steel(cyl(0.45, 2.6, segs=10, at=(0, 0, 4.3))))
+_radar = _r_cabin | flat()
+_d_panel = box(0.9, 0.1, 2.2)
+def leaf(i) = _d_panel | move(0, -2.9, 0) | rot(0, 0, i * 17) | move(0, 2.4, 0)
+_d_dish = steel(leaf(-3) | add(leaf(-2)) | add(leaf(-1)) | add(leaf(0)) | add(leaf(1)) | add(leaf(2)) | add(leaf(3)) | move(0, -0.2, 1.3))
+_d_arm = dark(box(0.12, 1.7, 0.12, at=(0, 0.2, 0.6)) | add(box(0.5, 0.35, 0.5, at=(0, 1.1, 0.9))) | add(cyl(0.35, 0.5, segs=10, at=(0, 0, 0.2))) | add(box(0.2, 0.7, 0.2, at=(0, -0.4, 0.5))))
+_radar_dish = _d_dish | add(_d_arm) | flat()
+
+# --- Sandbags: a breast-high wall of them, its ends turned back.
+_s_bag = box(0.80, 0.52, 0.38) | subsurf(levels=1)
+_s_row = _s_bag | array(7, (0.64, 0, 0)) | move(-1.92, 0, 0)
+_s_row2 = _s_bag | array(6, (0.64, 0, 0)) | move(-1.6, 0, 0)
+_s_end = _s_bag | rot(0, 0, 90) | move(1.95, 0.5, 0)
+_s_ends = _s_end | add(_s_end | mirror(x))
+_sandbags = _s_row | move(0, 0, 0.15) | add(_s_row2 | move(0, 0, 0.42)) | add(_s_row | move(0, 0, 0.69)) | add(_s_row2 | move(0, 0, 0.94)) | add(_s_ends | move(0, 0, 0.15)) | add(_s_ends | move(0, 0, 0.69)) | mat("sandbag", color=(0.67, 0.58, 0.40), roughness=0.95)
+
+# --- Flagpole: on a stepped foot, the City's flag of teal, yellow and coral blowing out from it.
+_p_pole = white(cyl(0.08, 11.7, segs=8, at=(0, 0, 6.15))) | add(concrete(box(1.6, 1.6, 0.2, at=(0, 0, 0.1)) | add(box(1.1, 1.1, 0.22, at=(0, 0, 0.29))))) | add(yellow(sphere(0.14) | move(0, 0, 12.05)))
+def band(z0, z1) = extrude2d([(0.05, -0.025), (0.9, 0.12), (1.7, -0.06), (2.6, 0.14), (3.4, 0.0), (3.4, 0.05), (2.6, 0.19), (1.7, -0.01), (0.9, 0.17), (0.05, 0.025)], z0, z1)
+_p_flag = mat(band(10.864, 11.7), "flag-top", color=(0.06, 0.50, 0.55), roughness=0.8, double_sided=true) | add(yellow(band(10.464, 10.86))) | add(mat(band(9.62, 10.46), "flag-foot", color=(0.98, 0.45, 0.40), roughness=0.8, double_sided=true))
+_flagpole = _p_pole | add(_p_flag) | flat()
+
+# --- Windsock: orange and white, half filled.
+def ring(i, r0, r1) = cone(r0, r1, 0.62, segs=10) | rot(0, 90, 0) | move(0.32 + i * 0.62, 0, 0)
+_w_orange = mat(ring(0, 0.40, 0.355) | add(ring(2, 0.31, 0.265)) | add(ring(4, 0.22, 0.175)), "sock", color=(1.0, 0.42, 0.08), roughness=0.8)
+_w_white = white(ring(1, 0.355, 0.31) | add(ring(3, 0.265, 0.22)))
+_windsock = steel(cyl(0.07, 6.2, segs=8, at=(0, 0, 3.1))) | add(_w_orange | add(_w_white) | rot(0, 14, 0) | move(0, 0, 6.0)) | flat()
+
+# --- Floodlight: a mast, four lamps on its crossbar.
+_l_mast = steel(cone(0.13, 0.08, 10, segs=8) | move(0, 0, 5) | add(box(2.6, 0.12, 0.12, at=(0, 0, 9.9)))) | add(concrete(box(0.5, 0.5, 0.5, at=(0, 0, 0.25))))
+_l_head = box(0.5, 0.22, 0.4) | rot(35, 0, 0)
+_l_face = box(0.42, 0.04, 0.32, at=(0, -0.12, 0)) | rot(35, 0, 0)
+_l_heads = dark(_l_head | move(-1.05, -0.12, 9.75) | array(4, (0.7, 0, 0)))
+_l_faces = lamp(_l_face | move(-1.05, -0.12, 9.75) | array(4, (0.7, 0, 0)))
+_floodlight = _l_mast | add(_l_heads) | add(_l_faces) | flat()
+
+# --- A parked jet's undercarriage and the steps up to its cockpit (the jet itself is tools/forma/fighter.forma, 1.9 m up).
+_j_main = cyl(0.36, 0.26, axis=x, segs=10, at=(1.35, 1.4, 0.36))
+_j_nose = cyl(0.27, 0.2, axis=x, segs=10, at=(0, -4.4, 0.27))
+_j_wheels = mat(_j_main | add(_j_main | mirror(x)) | add(_j_nose), "tyre", color=(0.06, 0.06, 0.055), roughness=0.95)
+_j_strut = box(0.13, 0.13, 1.3, at=(1.13, 1.4, 0.95))
+_j_struts = steel(_j_strut | add(_j_strut | mirror(x)) | add(box(0.12, 0.12, 1.1, at=(0.17, -4.4, 0.82))) | add(box(0.07, 0.07, 0.09, at=(0.15, -4.4, 0.27))))
+_j_rail = box(0.07, 0.07, 2.35, at=(-1.0, -3.1, 1.15)) | add(box(0.07, 0.07, 2.35, at=(-1.0, -3.65, 1.15))) | add(box(0.05, 0.5, 0.06, at=(-1.0, -3.375, 0.35)) | array(6, (0, 0, 0.36)))
+_j_steps = yellow(_j_rail | rot(0, 10, 0))
+_jet = _j_wheels | add(_j_struts) | add(_j_steps) | flat()
+
+# Laid out to be seen, each under its name.
+hangar = inst(_hangar, at=[(0, 0, 0)], name="hangar")
+barracks = inst(_barracks, at=[(-30, 0, 0)], name="barracks")
+headquarters = inst(_headquarters, at=[(32, 0, 0)], name="headquarters")
+control_tower = inst(_control_tower, at=[(-30, -24, 0)], name="control-tower")
+guard_tower = inst(_guard_tower, at=[(-20, -24, 0)], name="guard-tower")
+gatehouse = inst(_gatehouse, at=[(-12, -24, 0)], name="gatehouse")
+fuel_tanks = inst(_fuel_tanks, at=[(0, -24, 0)], name="fuel-tanks")
+radar = inst(_radar, at=[(12, -24, 0)], name="radar")
+radar_dish = inst(_radar_dish, at=[(12, -24, 5.5)], name="radar-dish")
+sandbags = inst(_sandbags, at=[(19, -24, 0)], name="sandbags")
+flagpole = inst(_flagpole, at=[(25, -24, 0)], name="flagpole")
+windsock = inst(_windsock, at=[(31, -24, 0)], name="windsock")
+floodlight = inst(_floodlight, at=[(36, -24, 0)], name="floodlight")
+jet = inst(_jet, at=[(42, -24, 0)], name="jet")

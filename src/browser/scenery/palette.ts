@@ -156,6 +156,8 @@ export const PALETTE = {
     home: '#ffffff',
     mansion: '#fbf3e4',
     hedge: '#2f6b34',
+    militaryBase: '#5d6842',
+    pylon: '#d8d4dc',
     frame: '#ff2e88',
     glow: '#22e5ff',
     player: '#ffe14d',
@@ -268,6 +270,19 @@ export const PALETTE = {
    * lamp on it; the guard booth's walls, trim, roof, glass, the furniture and floor inside, the monitor, the light and
    * the sign.
    */
+  /**
+   * A Military Base: the light in its windows after dark; its hangars' lamps; the paint on its runway; the lights along
+   * the runway's edges and across its ends; the lettering on its signs, and their boards.
+   */
+  militaryBase: {
+    windowLight: ['#ffd98a', '#fff0c8'],
+    hangarLamps: '#fff1d6',
+    runwayPaint: '#e9e7e0',
+    runwayEdge: '#fff2c4',
+    runwayStart: '#3dff8a',
+    runwayEnd: '#ff4236',
+    signs: { board: '#2f3a22', letters: '#f2efe0', border: '#c9b458', number: '#2b2f22' },
+  },
   checkpoint: {
     steel: '#a7b0bc',
     mesh: '#c3cad3',
@@ -560,6 +575,9 @@ export const PALETTE = {
     cornfield: '#7a5638',
     quay: '#a9a2b0',
     concrete: '#b3b0b6',
+    /** A Military Base's apron, pale concrete slabs, and its runway's dark asphalt. */
+    apron: '#a9a69f',
+    runway: '#34323c',
     rocks: '#9b8f86',
     beach: '#f2d9a0',
     pier: '#9b7653',

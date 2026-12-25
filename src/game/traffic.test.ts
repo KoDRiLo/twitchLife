@@ -7,7 +7,7 @@ import { buildWorld, createGame, NO_INPUT, type GameEvent } from './game';
 import type { Look } from './model';
 import { outOfSight, type Onlooker } from './pedestrians';
 import { nearestOnLane, pointAlong, type RoadGraph } from './roads';
-import { startingIn } from './testing';
+import { longestRoad, startingIn } from './testing';
 import { createTraffic, DRIVING, TRAFFIC } from './traffic';
 import { STEP_SECONDS } from './model';
 
@@ -34,8 +34,7 @@ function setUp(options: { appear?: boolean } = {}) {
 }
 
 /** The longest straight road lane, and where a car on it starts (well back from its end). */
-const longest = (graph: RoadGraph) =>
-  graph.lanes.filter((lane) => lane.junction === undefined).reduce((best, lane) => (lane.length > best.length ? lane : best));
+const longest = (graph: RoadGraph) => longestRoad(city, graph);
 
 const onlookerAt = (feet: GroundPoint, look: Look = { yaw: 0, pitch: 0 }): Onlooker => ({ feet: { x: feet.x, y: 0.2, z: feet.z }, look });
 

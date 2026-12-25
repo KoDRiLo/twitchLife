@@ -37,6 +37,10 @@ const MODELS = {
   weapons: 'models/weapons/weapons.glb',
   /** The Fighter that comes at six stars, and its missile. */
   fighter: 'models/army/fighter.glb',
+  /** What stands on a Military Base, each its own part, named after its design; the radar's dish one more. */
+  militaryBase: 'models/army/military-base.glb',
+  /** A pylon of the Great Bridge, with its cables and its length of the deck's girders. */
+  greatBridge: 'models/bridge/great-bridge.glb',
   /** Each design of Town Building, named after it: the whole building, its Shop's furnishings with it. */
   ...Object.fromEntries(TOWN_BUILDING_DESIGNS.map((design) => [design, `models/buildings/${design}.glb`])),
   /** The Mall: the whole building, its Shops' furnishings, the escalators and the Showcase with it. */
@@ -61,6 +65,8 @@ const MODELS = {
   | 'armyGear'
   | 'weapons'
   | 'fighter'
+  | 'militaryBase'
+  | 'greatBridge'
   | 'mall'
   | 'hospital'
   | 'hospitalProps'

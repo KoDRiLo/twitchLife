@@ -1,6 +1,7 @@
-import type { CityDefinition, DistrictDefinition, DistrictLayout, GroundPoint, LandmarkDefinition, PropKind, SolidKind } from './district';
+import { tileKindAt, type CityDefinition, type CityLayout, type DistrictDefinition, type DistrictLayout, type GroundPoint, type LandmarkDefinition, type PropKind, type SolidKind } from './district';
 import type { Box, Vec3 } from './geometry';
 import type { Fixture } from './fixtures';
+import { pointAlong, type RoadGraph } from './roads';
 import type { VehicleKind } from './vehicleTypes';
 import { NO_INPUT, STEP_SECONDS, type Game, type InputFrame, type PickupKind } from './game';
 
@@ -67,6 +68,8 @@ export function flatLayout(options: {
     mansions: [],
     policeStations: [],
     townBuildings: [],
+    militaryBases: [],
+    pylons: [],
     parkingGarages: [],
     parkingBays: [],
     landmarks: [
@@ -172,3 +175,9 @@ export const tilePoint = (layout: DistrictLayout, col: number, row: number): Gro
   x: layout.centre.x - layout.width / 2 + col * layout.grid.tileSize,
   z: layout.centre.z - layout.depth / 2 + row * layout.grid.tileSize,
 });
+
+/** The longest straight road lane of `city` that Traffic drives along level ground: over no Bridge. */
+export const longestRoad = (city: Pick<CityLayout, 'districts'>, { lanes }: RoadGraph) =>
+  lanes
+    .filter((lane) => lane.junction === undefined && !lane.restricted && tileKindAt(city, pointAlong(lane, lane.length / 2).point) === 'road')
+    .reduce((best, lane) => (lane.length > best.length ? lane : best));

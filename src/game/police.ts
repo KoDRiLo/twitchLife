@@ -599,7 +599,8 @@ export function createPolice(world: RAPIER.World, layout: WorldLayout, options: 
       const { point } = pointAlong(l, along);
       const distance = ground(point, onlooker.feet);
       if (distance < nearest || distance > radius) continue;
-      if (!outOfSight(world, { x: point.x, y: onlooker.feet.y, z: point.z }, onlooker, 1.2)) continue;
+      // Up on a Bridge, there.
+      if (!outOfSight(world, { x: point.x, y: Math.max(onlooker.feet.y, roadHeight(point) ?? 0), z: point.z }, onlooker, 1.2)) continue;
       const bodies = [...around.vehicles, ...cars.map(({ body }) => body)];
       if (bodies.some((body) => ground(body.position(), point) < POLICE.apart)) continue;
       if (around.people.some((person) => ground(person, point) < POLICE.clear)) continue;

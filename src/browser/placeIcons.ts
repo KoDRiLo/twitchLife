@@ -26,7 +26,9 @@ export type PlaceIcon =
   | 'warehouse'
   | 'containers'
   | 'crane'
-  | 'field';
+  | 'field'
+  | 'military-base'
+  | 'airfield';
 
 /** Which icon each named place in Coral Bay has. */
 const ICONS: Record<LandmarkName, PlaceIcon> = {
@@ -57,6 +59,9 @@ const ICONS: Record<LandmarkName, PlaceIcon> = {
   'docks-terminal': 'containers',
   'docks-cranes': 'crane',
   'docks-field': 'field',
+  'great-bridge': 'bridge',
+  'fort-gate': 'military-base',
+  'fort-airfield': 'airfield',
 };
 
 /** The icon of the named place `name`, if it has one. */
@@ -113,6 +118,18 @@ export function drawPlaceIcon(
 
 /** Each glyph in a square from -1 to 1, drawn in lines and fills of the glyph's colour (and the badge's, `under`). */
 const GLYPHS: Record<PlaceIcon, (c: CanvasRenderingContext2D, under: string) => void> = {
+  'military-base'(c) {
+    // A sergeant's chevrons.
+    for (const y of [-0.55, 0, 0.55]) path(c, [[-0.7, y + 0.35], [0, y - 0.15], [0.7, y + 0.35]]);
+  },
+  airfield(c) {
+    // An aeroplane from above, its nose up.
+    c.beginPath();
+    for (const [x, y] of [[0, -0.95], [0.14, -0.7], [0.14, -0.25], [0.95, 0.2], [0.95, 0.4], [0.14, 0.2], [0.1, 0.65], [0.4, 0.85], [0.4, 1], [0, 0.9]] as const) c.lineTo(x, y);
+    for (const [x, y] of [[-0.4, 1], [-0.4, 0.85], [-0.1, 0.65], [-0.14, 0.2], [-0.95, 0.4], [-0.95, 0.2], [-0.14, -0.25], [-0.14, -0.7]] as const) c.lineTo(x, y);
+    c.closePath();
+    c.fill();
+  },
   club(c) {
     // A cocktail glass, a cherry on its rim.
     c.beginPath();

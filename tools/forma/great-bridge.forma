@@ -1,0 +1,40 @@
+# One pylon of the Great Bridge, the cable-stayed bridge over the sea to Fort Heron, in the look of a PS1/PS2 game: few
+# polygons, flat colours. The bridge runs along x; the origin is at sea level's zero under the middle of its deck, whose
+# top is 8 m up and whose edges are 12 m either side. Two tall legs stand in the sea outside the deck, tapering up to
+# 48 m, joined by a beam under the deck and two over it; from each leg a fan of cables comes down either way to a steel
+# girder along the deck's edge, 45 m to each side: two pylons 90 m apart hold the whole deck. Down the legs' faces
+# strips of neon (material neon-cyan, lit after dark), a red lamp on each top (material beacon).
+#
+# The legs' solids: PYLON in src/game/militaryBase.ts. No face lies level with the deck's own.
+
+CONCRETE = (0.80, 0.77, 0.80)
+CONCRETE_DARK = (0.60, 0.57, 0.62)
+STEEL = (0.86, 0.85, 0.90)
+
+# A leg: from the seabed up, tapering over the deck.
+_leg = loft([(-4, [(-1.6, -1.1), (1.6, -1.1), (1.6, 1.1), (-1.6, 1.1)]), (10, [(-1.6, -1.1), (1.6, -1.1), (1.6, 1.1), (-1.6, 1.1)]), (48, [(-1.0, -0.8), (1.0, -0.8), (1.0, 0.8), (-1.0, 0.8)])])
+_foot = cyl(3.4, 5.6, segs=8, at=(0, 14, -1.2)) | add(cyl(3.4, 5.6, segs=8, at=(0, -14, -1.2))) | mat("concrete-dark", color=CONCRETE_DARK, roughness=0.95)
+_legs = _leg | move(0, 14, 0) | add(_leg | move(0, -14, 0))
+_beams = box(2.2, 26.6, 1.4, at=(0, 0, 6.05)) | add(box(1.5, 26.8, 1.8, at=(0, 0, 31))) | add(box(1.3, 27.0, 1.5, at=(0, 0, 44.6)))
+_concrete = _legs | add(_beams) | mat("concrete", color=CONCRETE, roughness=0.9)
+_caps = box(2.3, 1.9, 0.5, at=(0, 14, 48.2)) | add(box(2.3, 1.9, 0.5, at=(0, -14, 48.2))) | mat("concrete-dark", color=CONCRETE_DARK, roughness=0.95)
+
+# The girders along the deck's edges, and the cables' sockets on them.
+_girder = box(89.98, 0.5, 1.3, at=(0, 12.32, 7.35)) | add(box(89.98, 0.5, 1.3, at=(0, -12.32, 7.35)))
+_socket = box(0.5, 0.4, 0.5, at=(-44, 12.32, 8.2)) | array(7, (6, 0, 0))
+_sockets = _socket | add(_socket | mirror(x))
+_steel = _girder | add(_sockets) | add(_sockets | mirror(y)) | mat("bridge-steel", color=STEEL, metallic=0.4, roughness=0.45)
+
+# The cables: thin square rods, the outermost from the top.
+def cable(i) = tube([(0.3, 13.75, 22.5 + i * 3.8), (8 + i * 6, 12.32, 8.35)], r=0.075, segs=6)
+_fan = cable(0) | add(cable(1)) | add(cable(2)) | add(cable(3)) | add(cable(4)) | add(cable(5)) | add(cable(6))
+_half = _fan | add(_fan | mirror(x))
+_cables = _half | add(_half | mirror(y)) | mat("cable", color=(0.93, 0.92, 0.96), roughness=0.4)
+
+# Neon down both faces of each leg that look along the bridge, following their taper; the lamps on top.
+def strip(s, side) = loft([(11, [(s * 1.56, side * 14 - 0.12), (s * 1.64, side * 14 - 0.12), (s * 1.64, side * 14 + 0.12), (s * 1.56, side * 14 + 0.12)]), (47, [(s * 0.99, side * 14 - 0.12), (s * 1.07, side * 14 - 0.12), (s * 1.07, side * 14 + 0.12), (s * 0.99, side * 14 + 0.12)])])
+_neon_right = strip(1, 1) | add(strip(1, -1))
+_neon = _neon_right | add(_neon_right | mirror(x)) | mat("neon-cyan", color=(0.13, 0.90, 1.0), emissive=(0.13, 0.90, 1.0))
+_lamps = cyl(0.22, 0.6, segs=8, at=(0, 14, 48.7)) | add(cyl(0.22, 0.6, segs=8, at=(0, -14, 48.7))) | mat("beacon", color=(1.0, 0.12, 0.08), emissive=(1.0, 0.1, 0.05))
+
+pylon = _concrete | add(_foot) | add(_caps) | add(_steel) | add(_cables) | add(_neon) | add(_lamps) | flat()

@@ -1,3 +1,4 @@
+import { inArea } from './militaryBase';
 import type { CityLayout, DistrictLayout, GroundPoint, WorldLayout } from './district';
 
 /**
@@ -24,6 +25,8 @@ export interface RoadLane {
   junction?: number;
   turn?: Turn;
   conflicts: number[];
+  /** On a Military Base, inside its fence, or leading in at its gate: the City's Traffic keeps off it. */
+  restricted?: true;
 }
 
 /** Where roads meet (three or four ways), turn a corner, or end. */
@@ -338,6 +341,8 @@ export function buildRoadGraph(layout: WorldLayout): RoadGraph {
       }
     }
   }
+  // Through a Military Base's gate, and inside.
+  for (const lane of lanes) if (layout.militaryBases.some(({ area }) => lane.points.some((point) => inArea(area, point)))) lane.restricted = true;
   return { lanes, junctions };
 }
 

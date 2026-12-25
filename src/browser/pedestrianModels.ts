@@ -807,7 +807,7 @@ const ON_DUTY: Pick<Cast<OfficerSnapshot>, 'cuts' | 'doing' | 'flinches' | 'fire
     { sex: 'female', legs: 'trousers' },
   ],
   doing: ({ state }) =>
-    state === 'down' ? 'down' : state === 'running' || state === 'returning' ? 'run' : state === 'aiming' ? 'aim' : 'stand',
+    state === 'down' ? 'down' : state === 'running' || state === 'returning' ? 'run' : state === 'aiming' ? 'aim' : state === 'patrolling' ? 'walk' : 'stand',
   flinches: (event) => (event.type === 'officer-hit' ? event.officer : undefined),
   fires: (event) => (event.type === 'officer-shot' ? event.officer : undefined),
 };

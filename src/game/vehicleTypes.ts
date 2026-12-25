@@ -2,12 +2,13 @@ import type { Vec3 } from './geometry';
 
 /**
  * Every kind of Vehicle in the City, one per model: most made with dust3D (tools/dust3d); the Player's own nineties
- * sedan, the ambulance, the police car, the SWAT's armoured van and the army's truck and Tank with Forma (tools/forma);
+ * sedan, the ambulance, the police car, the SWAT's armoured van and the army's jeep, truck and Tank with Forma (tools/forma);
  * the yellow sports coupe in Blender (tools/blender/coupe-sports.py). The renderer draws them. Their sizes come from the
  * models, all at one toy scale; how each drives (weight, pace) is set here.
  */
 export type VehicleKind =
   | 'ambulance'
+  | 'army-jeep'
   | 'army-truck'
   | 'coupe-sports'
   | 'delivery'
@@ -136,6 +137,11 @@ const MODELS: Record<
   },
   // The army's: a 4x4 truck with a canvas-covered bed; and the Tank, its body from its belly to its turret's roof (its
   // tracks reach down to the ground below that), its wheels hidden in its tracks.
+  'army-jeep': {
+    body: { width: 1.56, bottom: 0.243, top: 1.198, back: -1.506, front: 1.527 },
+    front: { x: 0.65, y: 0.285, z: 0.911, radius: 0.285 },
+    back: { x: 0.65, y: 0.285, z: -0.911, radius: 0.285 },
+  },
   'army-truck': {
     body: { width: 2.072, bottom: 0.348, top: 1.8, back: -1.992, front: 2.162 },
     front: { x: 0.708, y: 0.334, z: 1.366, radius: 0.334 },
@@ -236,6 +242,8 @@ const HANDLING: Record<VehicleKind, Handling> = {
   'suv-luxury': { ...SUV, topSpeed: 30 },
   // Armoured: heavier than a van, but quick enough to keep up with a chase.
   'swat-van': { mass: 3500, topSpeed: 27, acceleration: 6 },
+  // Heavier than a civilian jeep, and slower to pull away.
+  'army-jeep': { ...SUV, mass: 2400, acceleration: 6 },
   'army-truck': { ...TRUCK, mass: 6000 },
   // Very heavy: it shoves cars aside; slow (15 m/s at most).
   tank: { mass: 20000, topSpeed: 11, acceleration: 3 },
