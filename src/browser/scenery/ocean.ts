@@ -14,10 +14,13 @@ const OCEAN_TILE = 80;
 const WAVE_HEIGHT = 0.08;
 /**
  * Over the shallows the sea shows the sand under it: up to this deep (m) it turns from clear turquoise at the water's
- * edge, this see-through, to the open sea's own colour and opacity. Where nothing says, the sea is this deep (m).
+ * edge, this see-through, to the open sea's own colour and opacity. Out past the Districts, and between them, the sea is
+ * this deep (m).
  */
 const SHALLOWS = { depth: 2.4, opacity: 0.35 };
 const OPEN_SEA_DEPTH = 10;
+/** No seabed in a District lies deeper than this (m; see SURFACE_TOP's deep water). */
+const SEABED_DEPTH = 2.95;
 
 export interface Ocean {
   object: THREE.Object3D;
@@ -28,7 +31,7 @@ export interface Ocean {
  * One big animated sea plane at water level, out to the horizon; land simply stands above it.
  * Centred on the City, it surrounds it on every side, so its edges look out to sea rather than into a void.
  */
-export function createOcean(waterLevel: number, bounds: Bounds, seabedAt: (point: GroundPoint) => number | undefined): Ocean {
+export function createOcean(waterLevel: number, bounds: Bounds, seabedAt: (point: GroundPoint) => number | undefined, inDistrict: (point: GroundPoint) => boolean): Ocean {
   const uniforms = { uTime: { value: 0 } };
   const material = new THREE.MeshStandardMaterial({
     color: PALETTE.sea,
@@ -81,7 +84,9 @@ export function createOcean(waterLevel: number, bounds: Bounds, seabedAt: (point
         /* glsl */ `#include <color_fragment>
         float open = smoothstep(0.0, ${SHALLOWS.depth.toFixed(2)}, vDepth);
         diffuseColor.rgb = mix(vec3(${shallowColour}), diffuseColor.rgb, open);
-        diffuseColor.a = mix(${SHALLOWS.opacity.toFixed(2)}, diffuseColor.a, open);`,
+        diffuseColor.a = mix(${SHALLOWS.opacity.toFixed(2)}, diffuseColor.a, open);
+        // Out where there is no seabed to see, nothing shows through it.
+        diffuseColor.a = mix(diffuseColor.a, 1.0, smoothstep(${SEABED_DEPTH.toFixed(2)}, ${(SEABED_DEPTH + 0.6).toFixed(2)}, vDepth));`,
       );
   };
 
@@ -97,10 +102,15 @@ export function createOcean(waterLevel: number, bounds: Bounds, seabedAt: (point
    * so that colour carries smoothly up to the shore: shallow by a beach, deep by a river's wall.
    */
   const depthAt = (point: GroundPoint) => {
-    const inside = point.x > bounds.west && point.x < bounds.east && point.z > bounds.north && point.z < bounds.south;
-    if (!inside) return OPEN_SEA_DEPTH;
-    const seabed = seabedAt(point);
-    if (seabed !== undefined) return waterLevel - seabed;
+    const depthOver = (at: GroundPoint) => {
+      if (!inDistrict(at)) return OPEN_SEA_DEPTH;
+      const seabed = seabedAt(at);
+      return seabed === undefined ? undefined : waterLevel - seabed;
+    };
+    const depth = depthOver(point);
+    // Deep at a District's edge, it is the open sea already: no line shows where the seabed ends.
+    const atEdge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([x, z]) => !inDistrict({ x: point.x + x! * OCEAN_SEGMENT, z: point.z + z! * OCEAN_SEGMENT }));
+    if (depth !== undefined) return atEdge && depth > SHALLOWS.depth ? OPEN_SEA_DEPTH : depth;
     const step = OCEAN_SEGMENT / 2;
     const beside = [
       { x: point.x + step, z: point.z },
@@ -108,8 +118,8 @@ export function createOcean(waterLevel: number, bounds: Bounds, seabedAt: (point
       { x: point.x, z: point.z + step },
       { x: point.x, z: point.z - step },
     ].flatMap((near) => {
-      const below = seabedAt(near);
-      return below === undefined ? [] : [waterLevel - below];
+      const below = depthOver(near);
+      return below === undefined ? [] : [below];
     });
     return beside.length > 0 ? Math.min(...beside) : 0;
   };

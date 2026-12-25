@@ -43,6 +43,8 @@ const MODELS = {
   greatBridge: 'models/bridge/great-bridge.glb',
   /** What stands at the Speedway, each its own part, named after its design; a length of its Barriers and fences, a spectator. */
   speedway: 'models/speedway/speedway.glb',
+  /** What stands in Palm Grove, each its own part, named after its design: the House Lots, the greens' furniture, the boats. */
+  palmGrove: 'models/buildings/palm-grove.glb',
   /** Each design of Town Building, named after it: the whole building, its Shop's furnishings with it. */
   ...Object.fromEntries(TOWN_BUILDING_DESIGNS.map((design) => [design, `models/buildings/${design}.glb`])),
   /** The Mall: the whole building, its Shops' furnishings, the escalators and the Showcase with it. */
@@ -70,6 +72,7 @@ const MODELS = {
   | 'militaryBase'
   | 'greatBridge'
   | 'speedway'
+  | 'palmGrove'
   | 'mall'
   | 'hospital'
   | 'hospitalProps'

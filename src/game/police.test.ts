@@ -172,7 +172,7 @@ describe('Police', () => {
     // Somewhere on a road as near, with something solid in the way.
     const roof = { x: at.x, y: 1.5, z: at.z };
     const hidden = police.graph.lanes
-      .flatMap((other) => other.points)
+      .flatMap((other) => Array.from({ length: Math.ceil(other.length / 3) }, (_, i) => pointAlong(other, i * 3).point))
       .find((point) => {
         const d = { x: point.x - roof.x, y: 1.7 - roof.y, z: point.z - roof.z };
         const length = Math.hypot(d.x, d.y, d.z);
@@ -232,9 +232,10 @@ describe('Police', () => {
   it('a police car Burning hunts no more: another comes in its place; blown up, its Wreck goes once the Player cannot see it', () => {
     const { police, run } = setUp();
     const lane = longest(police.graph);
-    const first = police.place(lane.id, 20)!;
-    const watcher = pointAlong(lane, 45).point;
-    const car = pointAlong(lane, 20).point;
+    // The watcher nearer the road's end, where others come from: none of them stops between the two.
+    const first = police.place(lane.id, 45)!;
+    const watcher = pointAlong(lane, 20).point;
+    const car = pointAlong(lane, 45).point;
     const looking = onlookerAt(watcher, { yaw: Math.atan2(-(car.x - watcher.x), -(car.z - watcher.z)), pitch: 0 });
     run(1, { position: looking.feet }, looking, 0.2);
     const body = police.bodies()[0]!;

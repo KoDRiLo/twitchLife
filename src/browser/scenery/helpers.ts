@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Solid } from '../../game/district';
+import { childNamed } from '../assets';
 
 /**
  * Unlit material bright enough to bloom: neon tubes, lamp globes, lit windows. Unless `cityLight` is false (a muzzle
@@ -73,20 +75,39 @@ export function addTo<K, V>(map: Map<K, V[]>, key: K, item: V) {
   else map.set(key, [item]);
 }
 
-/** A part of the scenery: what to add to the scene, and which of its meshes the camera must not look through. */
-/** A copy of a model's geometry moved by `matrix`: its positions and normals only, indexed, so that all of them merge. */
+/** A copy of a model's geometry moved by `matrix` (mirrored too, if that is): its positions and normals only, indexed, so that all of them merge. */
 export function bakedGeometry(source: THREE.BufferGeometry, matrix: THREE.Matrix4) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', source.getAttribute('position').clone());
   const normal = source.getAttribute('normal');
   if (normal) geometry.setAttribute('normal', normal.clone());
   const count = geometry.getAttribute('position').count;
-  geometry.setIndex(source.index ? Array.from(source.index.array) : Array.from({ length: count }, (_, i) => i));
+  const index = source.index ? Array.from(source.index.array) : Array.from({ length: count }, (_, i) => i);
+  // Mirrored, each triangle is gone round the other way, for its front to stay its front.
+  if (matrix.determinant() < 0) for (let i = 0; i < index.length; i += 3) [index[i], index[i + 1]] = [index[i + 1]!, index[i]!];
+  geometry.setIndex(index);
   geometry.applyMatrix4(matrix);
   if (!normal) geometry.computeVertexNormals();
   return geometry;
 }
 
+/**
+ * Each mesh of the part called `name` of `model` (from `file`), its shape moved by `placed` from the part's own frame (it
+ * is laid out in the model to be seen: its pieces, if it has several, each on its own).
+ */
+export function bakedParts(model: GLTF, file: string, name: string, placed: THREE.Matrix4) {
+  const part = childNamed(model.scene, name, file);
+  model.scene.updateMatrixWorld(true);
+  const { x, y, z } = part.position.lengthSq() === 0 && part.children[0] ? part.children[0].position : part.position;
+  const own = placed.clone().multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z));
+  const found: { source: THREE.MeshStandardMaterial; geometry: THREE.BufferGeometry }[] = [];
+  part.traverse((node) => {
+    if (node instanceof THREE.Mesh) found.push({ source: node.material as THREE.MeshStandardMaterial, geometry: bakedGeometry(node.geometry, own.clone().multiply(node.matrixWorld)) });
+  });
+  return found;
+}
+
+/** A part of the scenery: what to add to the scene, and which of its meshes the camera must not look through. */
 export interface SolidScenery {
   group: THREE.Group;
   obstacles: THREE.Object3D[];

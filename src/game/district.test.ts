@@ -210,12 +210,6 @@ describe('District', () => {
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(tiny.tileSize * 0.6);
   });
 
-  it('h and n are houses of one and two storeys, with a yard of park between them', () => {
-    const layout = buildDistrict(withRows(['-----ssW', '-hpn-ssW', '-55--ssW', '.......W', '-----ssW']));
-    const houses = layout.solids.filter(({ kind }) => kind === 'house').map(({ box }) => box.halfExtents.y * 2);
-    expect(houses).toEqual([3.5, 7]);
-  });
-
   it("the Bridge's deck stands about 4 m over the river, and ramps lead up to it", () => {
     const layout = buildDistrict({
       ...tiny,

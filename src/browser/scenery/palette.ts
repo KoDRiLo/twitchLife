@@ -561,12 +561,19 @@ export const PALETTE = {
   rope: { rope: '#d9c08a', net: '#c9ae78' },
   /** The low wooden fence between the promenade and the beach: weathered planks and darker posts. */
   beachFence: { rail: '#b8875a', post: '#86603f' },
-  /** Palm Grove's houses: pastel walls, roofs, the shutters by their windows, and a lamp lit inside. */
-  houses: {
-    walls: ['#ffd1dc', '#bde0fe', '#caffbf', '#fdffb6', '#ffc6ff', '#a0e7e5', '#ffdab9'],
-    roofs: ['#d9705a', '#c56b8a', '#7a6d9a', '#3d8bbf', '#e0a458'],
-    shutter: '#7aa6c2',
-    light: '#ffcf87',
+  /** Palm Grove's houses, each in one of these: its walls, its tiled roof, its doors, shutters and trim; the lamps lit inside. */
+  groveHouses: {
+    paints: [
+      { wall: '#f4b8c1', roof: '#c4573f', accent: '#1f8f94' },
+      { wall: '#a9dcd6', roof: '#8a4b3c', accent: '#f0566f' },
+      { wall: '#f7dfa0', roof: '#c9693f', accent: '#2f6fae' },
+      { wall: '#c9c0ec', roof: '#6d5a86', accent: '#e0567e' },
+      { wall: '#f6c39a', roof: '#a8443a', accent: '#157a78' },
+      { wall: '#a8cdef', roof: '#54677f', accent: '#e8833a' },
+      { wall: '#bfe3b4', roof: '#9c5a3c', accent: '#7a4fa0' },
+      { wall: '#f3efe4', roof: '#cf6a48', accent: '#17a0a6' },
+    ],
+    windowLight: ['#ffcf87', '#ffdfa8', '#ffb56b'],
   },
   /**
    * The harbour: warehouses' corrugated walls and roofs, containers in their colours, the cranes' steel, dark parts

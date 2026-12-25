@@ -45,8 +45,8 @@ describe('Cornfields', () => {
 
   it('the Player cannot get in, walking and jumping at the fence', async () => {
     const fence = fences[0]!;
-    // On the road between two blocks, heading north up it to the fence.
-    const game = await createGame(buildCity(startingIn(coralBay, palmGroveDefinition, { col: 7, row: fence.to.row + 4 })));
+    // On the green between the House Lots, heading north over it to the fence.
+    const game = await createGame(buildCity(startingIn(coralBay, palmGroveDefinition, { col: 11, row: fence.to.row + 4 })));
     hold(game, NO_INPUT, 1);
     let furthest = -Infinity;
     travel(game, NORTH, { ...walking, jump: true }, () => false, 5, ({ z }) => {

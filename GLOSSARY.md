@@ -13,8 +13,12 @@ A self-contained part of the City (blocks, streets, beach, waterfront) that can 
 _Avoid_: Zone, area, chunk
 
 **Palm Grove**:
-The City's quiet homes, north of Coral Heights across a canal: low pastel houses with yards of palms, and a little canal of its own with a short Bridge; beyond its streets to the north, at the City's north end, a Cornfield.
+The City's quiet homes, north of Coral Heights across a canal: houses painted in pastels, each on its House Lot among palms, round a lagoon with docks and boats that a short Bridge crosses, and along a shore of its own to the west; two greens, one with a playground by the sea; beyond its streets to the north, at the City's north end, a Cornfield.
 _Avoid_: Suburb, residential zone
+
+**House Lot**:
+A house in Palm Grove with all of its own ground: the house, its drive to the street (a Vehicle parked on some), its path, mailbox and garden with palms, behind a hedge, a fence or a low wall. Five designs: bungalow, cottage, deco house, villa and modern house, the last two on the water with a swimming pool behind them, which the Player wades in as in the Mansion's. Nobody goes into the houses.
+_Avoid_: Plot, yard (that is only its lawn), estate
 
 **Sunset Hills**:
 New land west of the north end of Palm Grove, where the Mansion stands in its grounds; one street past its gates carries on Palm Grove's road west, with park south of it down to the canal's bank.
@@ -424,7 +428,7 @@ The police catching the Player, at up to three stars only (from four they only s
 _Avoid_: Arrested, caught, jailed
 
 **Star Pickup**:
-The Pickup that takes one star off the Player's Wanted Level: one in each District, somewhere out of the way (on the Lighthouse Island's top, at the end of the pier, in a yard between houses, between stacks of containers, deep in the hedge maze). It does nothing at six stars.
+The Pickup that takes one star off the Player's Wanted Level: one in each District, somewhere out of the way (on the Lighthouse Island's top, at the end of the pier, at the end of a villa's dock, between stacks of containers, deep in the hedge maze). It does nothing at six stars.
 _Avoid_: Bribe, badge
 
 **Police Officer**:

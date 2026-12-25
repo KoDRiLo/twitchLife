@@ -77,15 +77,14 @@ function drive(
   return { at, time: seconds };
 }
 
-/** Which of the world's bodies a ray along the road at `side` (m right of the road's middle) meets first. */
+/** Which of the world's bodies a ray along the road at `side` (m right of the road's middle), `height` over it, meets first; the road may rise there, onto a bridge. */
 function meets(world: RAPIER.World, spot: RoadblockSpot, side: number, height: number) {
   const right = { x: -spot.way.z, z: spot.way.x };
-  const from = {
-    x: spot.middle.x - spot.way.x * 12 + right.x * side,
-    y: groundAt(world, spot.middle) + height,
-    z: spot.middle.z - spot.way.z * 12 + right.z * side,
-  };
-  const hit = world.castRay(new RAPIER.Ray(from, { x: spot.way.x, y: 0, z: spot.way.z }), 24, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, PAST_LIMBS);
+  const back = 3;
+  const start = { x: spot.middle.x - spot.way.x * back + right.x * side, z: spot.middle.z - spot.way.z * back + right.z * side };
+  const y = groundAt(world, start);
+  const rise = (groundAt(world, spot.middle) - y) / back;
+  const hit = world.castRay(new RAPIER.Ray({ ...start, y: y + height }, { x: spot.way.x, y: rise, z: spot.way.z }), 2 * back, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, PAST_LIMBS);
   return hit?.collider.parent()?.handle;
 }
 

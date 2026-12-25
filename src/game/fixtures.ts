@@ -1,5 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { isSurface, SURFACE_TOP, tileAt, tileCentre, type DistrictLayout, type GroundPoint, type TileKind, type WorldLayout } from './district';
+import { inArea } from './designs';
+import { groveFootprint, isHouseLot } from './groveHouses';
 import { rotate, type Quat, type Vec3 } from './geometry';
 import { seededRandom } from './random';
 import { rockyShoreHeight } from './rockyShore';
@@ -118,6 +120,12 @@ const SEAFRONT_PALMS: [PalmKind, number][] = [
   ['royal-palm', 0.75],
   ['fan-palm', 1],
 ];
+/** The palms in the House Lots' gardens: tall ones, their crowns over the roofs. */
+const GARDEN_PALMS: [PalmKind, number][] = [
+  ['royal-palm', 0.45],
+  ['coconut-palm', 0.75],
+  ['fan-palm', 1],
+];
 /** Which palms grow elsewhere, tile by tile, the same way. */
 const PALMS_ON: Partial<Record<TileKind, [PalmKind, number][]>> = {
   beach: [
@@ -138,9 +146,9 @@ const PALMS_ON: Partial<Record<TileKind, [PalmKind, number][]>> = {
 
 /**
  * How likely a tile is to have a palm: most of the sand beside the promenade, half the parks, the sidewalks beside a
- * yard (a park beside a house) and less of the rest.
+ * yard (a House Lot's) and less of the rest.
  */
-const PALM_CHANCE = { seafront: 0.9, besideYard: 0.5 } as const;
+const PALM_CHANCE = { seafront: 0.9, besideYard: 0.9 } as const;
 const PALM_CHANCE_ON: Partial<Record<TileKind, number>> = { park: 0.5, beach: 0.15, field: 0.06 };
 /** A palm on a sidewalk stands this far (m) in from the yard's edge, leaving the rest of the sidewalk clear. */
 const YARD_PALM_INSET = 0.9;
@@ -215,9 +223,9 @@ export function placeFixtures(layout: Omit<DistrictLayout, 'fixtures'>): Fixture
         Math.hypot(position.x - x, position.z - z) >= (kind === 'vehicle-parking' ? PARKING_CLEARANCE : CLEARANCE),
     );
 
-  // A yard is a house's: park beside a building. Other parks (on a plaza, say) keep their palms off the sidewalks.
-  const isYard = (row: number, col: number) =>
-    kindAt(row, col) === 'park' && NEIGHBOURS.some(([dr, dc]) => kindAt(row + dr, col + dc) === 'building');
+  // A yard is a House Lot's lawn. Parks, and other lawns, keep their palms off the sidewalks.
+  const lots = layout.groveBuildings.filter(isHouseLot).map(groveFootprint);
+  const isYard = (row: number, col: number) => kindAt(row, col) === 'lawn' && lots.some((lot) => inArea(lot, tileCentre(layout, row, col)));
   const fixtures: Fixture[] = [];
   grid.kinds.forEach((row, r) =>
     row.forEach((kind, c) => {
@@ -376,6 +384,12 @@ function clearOfRopeBridges(foot: GroundPoint, bridges: RopeBridge[], reach: num
 }
 
 /** A palm of `kind` at `foot`, turned, leaning and sized at random. */
+/** A palm in a House Lot's garden, which kind and how it grows by where it stands, the same every time. */
+export function gardenPalm(foot: Vec3): Fixture {
+  const random = seededRandom(Math.round(foot.x * 37 + foot.z * 101) >>> 0);
+  return palmAt(pickPalm(GARDEN_PALMS, random()), foot, random);
+}
+
 function palmAt(kind: PalmKind, foot: Vec3, random: () => number): Fixture {
   return {
     kind,

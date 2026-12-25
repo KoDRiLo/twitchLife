@@ -1,0 +1,204 @@
+# What stands in Palm Grove, in the look of a PS1/PS2 game: few polygons, flat colours. Five House Lots, each the whole
+# of its ground: the house, its drive, its path, its fence or hedge, its mailbox, its garden; what stands on the greens
+# (a gazebo, a playground); and the boats in the lagoon. Each design is its own part, named after it (see
+# GROVE_DESIGNS in src/game/groveHouses.ts, whose sizes match), drawn about the middle of its footprint on the ground,
+# its front towards -y (in the GLB +Z), in metres. They are laid out in rows here only to be seen; the game takes each
+# part's own shape and places it, mirrored if asked.
+#
+# Materials the game knows: wall, siding (boards), roof (tiles) and accent are painted for each house in turn; glass
+# (some panes lit after dark), lamp and neon-pink, neon-cyan (after dark), hedge (leaves), water (a pool's).
+
+WHITE = (0.93, 0.92, 0.89)
+
+def bx(x0, x1, y0, y1, z0, z1) = box(x1 - x0, y1 - y0, z1 - z0, at=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+def wall(m) = mat(m, "wall", color=(0.98, 0.78, 0.76), roughness=0.85)
+def siding(m) = mat(m, "siding", color=(0.70, 0.87, 0.86), roughness=0.85)
+def tiles(m) = mat(m, "roof", color=(0.78, 0.40, 0.30), roughness=0.85)
+def accent(m) = mat(m, "accent", color=(0.16, 0.58, 0.60), roughness=0.7)
+def white(m) = mat(m, "white", color=WHITE, roughness=0.7)
+def stone(m) = mat(m, "stone", color=(0.70, 0.66, 0.62), roughness=0.95)
+def drive(m) = mat(m, "drive", color=(0.62, 0.60, 0.60), roughness=0.95)
+def paving(m) = mat(m, "paving", color=(0.80, 0.70, 0.60), roughness=0.95)
+def wood(m) = mat(m, "wood", color=(0.55, 0.38, 0.25), roughness=0.9)
+def deck(m) = mat(m, "deck", color=(0.68, 0.52, 0.36), roughness=0.9)
+def dark(m) = mat(m, "dark", color=(0.12, 0.12, 0.15), roughness=0.8)
+def steel(m) = mat(m, "steel", color=(0.64, 0.66, 0.70), roughness=0.5)
+def leaves(m) = mat(m, "hedge", color=(0.24, 0.48, 0.22), roughness=1)
+def pinkish(m) = mat(m, "flowers", color=(0.95, 0.30, 0.50), roughness=0.9)
+def yellow(m) = mat(m, "yellow", color=(0.96, 0.78, 0.25), roughness=0.7)
+def red(m) = mat(m, "red", color=(0.85, 0.22, 0.20), roughness=0.7)
+def blue(m) = mat(m, "blue", color=(0.18, 0.42, 0.72), roughness=0.7)
+def pooltile(m) = mat(m, "pool-tile", color=(0.55, 0.84, 0.90), roughness=0.6)
+def water(m) = mat(m, "water", color=(0.21, 0.78, 0.88), roughness=0.05)
+def glazing(m) = mat(m, "glass", color=(0.14, 0.24, 0.32), metallic=0.3, roughness=0.1)
+def lamp(m) = mat(m, "lamp", color=(1.0, 0.94, 0.80), emissive=(1.0, 0.92, 0.72))
+def pink(m) = mat(m, "neon-pink", color=(1.0, 0.18, 0.53), emissive=(1.0, 0.18, 0.53))
+def cyan(m) = mat(m, "neon-cyan", color=(0.13, 0.90, 1.0), emissive=(0.13, 0.90, 1.0))
+
+# A window (and a glass door) w wide and h high, on a wall at y=0 that looks towards -y, its foot at z=0; the same with
+# shutters; a front door; a garage's door; put on a wall by turning it: front as it is, right, left, back.
+def pane(w, h) = glazing(bx(-w / 2 - 0.02, w / 2 + 0.02, -0.05, 0.05, -0.02, h + 0.02))
+def ring(w, h) = bx(-w / 2 - 0.1, w / 2 + 0.1, -0.11, 0.05, -0.1, h + 0.1) | cut(bx(-w / 2, w / 2, -1, 1, 0, h))
+def window(w, h) = white(ring(w, h) | add(bx(-0.035, 0.035, -0.09, 0.05, -0.05, h + 0.05)) | add(bx(-w / 2 - 0.05, w / 2 + 0.05, -0.085, 0.045, h * 0.55 - 0.03, h * 0.55 + 0.03))) | add(pane(w, h))
+def wide(w, h) = white(ring(w, h) | add(bx(-w / 6 - 0.035, -w / 6 + 0.035, -0.09, 0.05, -0.05, h + 0.05)) | add(bx(w / 6 - 0.035, w / 6 + 0.035, -0.09, 0.05, -0.05, h + 0.05))) | add(pane(w, h))
+def shuttered(w, h) = window(w, h) | add(accent(bx(-w / 2 - 0.55, -w / 2 - 0.14, -0.07, 0.05, -0.05, h + 0.05) | add(bx(w / 2 + 0.14, w / 2 + 0.55, -0.07, 0.05, -0.05, h + 0.05))))
+def door(w, h) = white(ring(w, h)) | add(accent(bx(-w / 2 - 0.02, w / 2 + 0.02, -0.05, 0.05, -0.02, h + 0.02))) | add(yellow(box(0.08, 0.08, 0.08, at=(w / 2 - 0.12, -0.08, h * 0.47))))
+def garage(w, h) = white(ring(w, h)) | add(steel(bx(-w / 2 - 0.02, w / 2 + 0.02, -0.04, 0.05, -0.02, h + 0.02))) | add(stone(bx(-w / 2 + 0.05, w / 2 - 0.05, -0.07, 0.03, h * 0.25 - 0.02, h * 0.25 + 0.02) | array(3, (0, 0, h * 0.25))))
+def front(m, px, py, pz) = m | move(px, py, pz)
+def right(m, px, py, pz) = m | rot(0, 0, 90) | move(px, py, pz)
+def left(m, px, py, pz) = m | rot(0, 0, -90) | move(px, py, pz)
+def back(m, px, py, pz) = m | rot(0, 0, 180) | move(px, py, pz)
+
+# A hipped roof over the walls (x0..x1, y0..y1) from height z, its eaves `e` out past them, its ridge `r` over them and
+# `i` in from its ends along x (or along y); the white board under its eaves.
+def rect(x0, x1, y0, y1) = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+def side_view(points, x0, x1) = extrude2d(points, x0, x1) | rot(90, 0, 90)
+def front_view(points, y0, y1) = extrude2d(points, -y1, -y0) | rot(90, 0, 0)
+def hip(x0, x1, y0, y1, z, r, i, j) = tiles(side_view([(y0, z), (y1, z), (y1 - j, z + r), (y0 + j, z + r)], x0, x1) | intersect(front_view([(x0, z), (x1, z), (x1 - i, z + r), (x0 + i, z + r)], y0, y1)))
+def eaves(x0, x1, y0, y1, z, e) = white(bx(x0 - e + 0.05, x1 + e - 0.05, y0 - e + 0.05, y1 + e - 0.05, z - 0.08, z + 0.16))
+def hip_x(x0, x1, y0, y1, z, r, e, i) = hip(x0 - e, x1 + e, y0 - e, y1 + e, z + 0.14, r - 0.14, i, (y1 - y0) / 2 + e - 0.05) | add(eaves(x0, x1, y0, y1, z, e))
+def hip_y(x0, x1, y0, y1, z, r, e, i) = hip(x0 - e, x1 + e, y0 - e, y1 + e, z + 0.14, r - 0.14, (x1 - x0) / 2 + e - 0.05, i) | add(eaves(x0, x1, y0, y1, z, e))
+
+# Small things: a mailbox on its post, its flag up; a lantern on a wall; a lounger, its head towards +y; a parasol; a
+# round bush, one in flower; a pink flamingo for the lawn; an air conditioner.
+_mailbox = wood(bx(-0.05, 0.05, -0.05, 0.05, 0, 1.0)) | add(accent(bx(-0.12, 0.12, -0.25, 0.25, 0.98, 1.24))) | add(red(bx(0.12, 0.15, 0.05, 0.12, 1.05, 1.45)))
+_lantern = dark(bx(-0.09, 0.09, -0.2, 0.02, 0.28, 0.34)) | add(lamp(bx(-0.07, 0.07, -0.18, -0.04, 0.0, 0.28)))
+_lounger = white(bx(-0.35, 0.35, -0.95, 0.4, 0.26, 0.36) | add(bx(-0.35, 0.35, 0.36, 0.44, 0.28, 0.95) | rot(-20, 0, 0) | move(0, 0.1, 0.02)) | add(bx(-0.32, -0.24, -0.9, -0.8, 0, 0.3)) | add(bx(0.24, 0.32, -0.9, -0.8, 0, 0.3)) | add(bx(-0.32, -0.24, 0.25, 0.35, 0, 0.3)) | add(bx(0.24, 0.32, 0.25, 0.35, 0, 0.3))) | add(accent(bx(-0.3, 0.3, -0.9, 0.35, 0.33, 0.42)))
+_parasol = white(cyl(0.04, 2.5, segs=6, at=(0, 0, 1.25))) | add(accent(cone(1.4, 0.08, 0.55, segs=8, at=(0, 0, 2.5)))) | add(white(cyl(0.45, 0.45, segs=10, at=(0, 0, 0.52)) | cut(cyl(0.38, 0.5, segs=10, at=(0, 0, 0.2)))))
+_bush = leaves(box(1.0, 1.0, 0.9) | subsurf(levels=1) | move(0, 0, 0.38))
+_flower = pinkish(box(0.2, 0.2, 0.16) | add(box(0.2, 0.2, 0.16), at=[(0.35, 0.2, -0.08), (-0.3, 0.25, -0.02), (0.15, -0.36, -0.12), (-0.33, -0.2, -0.14)]) | move(0, 0, 0.83))
+_bloom = _bush | add(_flower)
+_flamingo = steel(bx(-0.05, -0.02, -0.02, 0.02, 0, 0.55) | add(bx(0.03, 0.06, -0.02, 0.02, 0, 0.55))) | add(pinkish(box(0.24, 0.5, 0.26, at=(0, 0.05, 0.64)) | add(bx(-0.05, 0.05, -0.3, -0.2, 0.62, 1.12)) | add(bx(-0.06, 0.06, -0.42, -0.2, 1.05, 1.17)))) | add(dark(bx(-0.03, 0.03, -0.5, -0.41, 1.02, 1.1)))
+_aircon = white(bx(-0.5, 0.5, -0.4, 0.4, 0, 0.8)) | add(dark(cyl(0.3, 0.04, segs=10, at=(0, 0, 0.81))))
+# A pool, in the ground's own hole 6 m square between y 6 and 12 behind a house: a strip of deck along its far end, its
+# lining, a coping round it, steps down into it at its left, a ladder on its right, its water.
+_p_deck = paving(bx(-3, 3, 11.1, 12.0, -1.38, 0.05))
+_p_lining = pooltile(bx(-3, 3, 11.0, 11.12, -1.38, -0.02))
+_p_coping = white(bx(-3.4, 3.4, 5.6, 11.4, -0.02, 0.09) | cut(bx(-2.85, 2.85, 6.15, 10.95, -1, 1)))
+_p_steps = white(bx(-3, -1.2, 6.0, 6.75, -1.38, -0.3) | add(bx(-3, -1.2, 6.7, 7.35, -1.38, -0.6)) | add(bx(-3, -1.2, 7.3, 7.95, -1.38, -0.9)) | add(bx(-3, -1.2, 7.9, 8.5, -1.38, -1.15)))
+_p_ladder = steel(bx(2.75, 2.8, 9.2, 9.26, -1.2, 0.8) | add(bx(2.75, 2.8, 9.8, 9.86, -1.2, 0.8)) | add(bx(2.75, 3.2, 9.2, 9.26, 0.75, 0.81)) | add(bx(2.75, 3.2, 9.8, 9.86, 0.75, 0.81)) | add(bx(3.15, 3.2, 9.2, 9.26, 0, 0.8)) | add(bx(3.15, 3.2, 9.8, 9.86, 0, 0.8)))
+_p_water = water(bx(-2.99, 2.99, 6.01, 11.02, -0.17, -0.15))
+_pool = _p_deck | add(_p_lining) | add(_p_coping) | add(_p_steps) | add(_p_ladder) | add(_p_water)
+
+# --- Bungalow: a long low house under a hipped tiled roof, a bedroom wing out to the front, a porch in the crook of it,
+# a carport on its right; a hedge along the front, a board fence behind, a flamingo on the lawn.
+_b_walls = wall(bx(-8, 3.6, -2, 6.4, 0, 3.0) | add(bx(-8, -3.4, -4.4, -1.9, 0, 3.0)))
+_b_base = stone(bx(-8.06, 3.66, -2.06, 6.46, 0, 0.3) | add(bx(-8.06, -3.34, -4.46, -1.9, 0, 0.3)))
+_b_roof = hip_x(-8, 3.6, -2, 6.4, 3.0, 2.0, 0.55, 3.6) | add(hip_y(-8, -3.4, -4.4, 2.2, 3.02, 1.55, 0.5, 1.9))
+_b_porch = stone(bx(-3.4, 3.6, -4.4, -2, 0, 0.16)) | add(white(bx(-3.3, 3.9, -4.7, -2, 2.6, 2.76))) | add(accent(bx(-3.3, 3.95, -4.78, -4.68, 2.5, 2.82))) | add(white(bx(3.3, 3.46, -4.4, -4.24, 0.16, 2.6) | add(bx(0.4, 0.56, -4.4, -4.24, 0.16, 2.6))))
+_b_carport = white(bx(3.62, 8.5, -2.4, 6.4, 2.52, 2.7)) | add(accent(bx(3.62, 8.58, -2.5, -2.38, 2.44, 2.78) | add(bx(8.48, 8.58, -2.4, 6.4, 2.44, 2.78)))) | add(white(bx(8.2, 8.36, -2.2, -2.04, 0, 2.52) | add(bx(8.2, 8.36, 1.4, 1.56, 0, 2.52)))) | add(wall(bx(3.6, 8.4, 4.9, 6.35, 0, 2.52)))
+_b_windows = front(shuttered(1.7, 1.35), -5.7, -4.4, 0.95) | add(front(wide(2.4, 1.6), 1.9, -2, 0.75)) | add(front(door(1.0, 2.15), -1.5, -2, 0.16)) | add(left(shuttered(1.3, 1.25), -8, -0.6, 1.0)) | add(left(shuttered(1.3, 1.25), -8, 3.8, 1.0)) | add(back(window(1.5, 1.25), -5.6, 6.4, 1.0)) | add(back(wide(2.6, 2.1), -1.0, 6.4, 0.1)) | add(front(door(0.9, 2.05), 5.0, 4.9, 0.02))
+_b_ground = drive(bx(4.0, 8.0, -8.98, 4.9, -0.1, 0.05)) | add(paving(bx(-2.2, -0.8, -8.98, -4.4, -0.1, 0.05) | add(bx(-3.4, 2.6, 6.4, 8.4, -0.1, 0.05))))
+_b_hedge = leaves(bx(-8.8, -2.7, -8.75, -8.05, 0, 0.95) | add(bx(-0.3, 3.4, -8.75, -8.05, 0, 0.95)))
+_b_fence = wood(bx(-8.95, 8.95, 8.8, 8.88, 0, 1.6) | add(bx(-8.95, -8.87, 6.4, 8.8, 0, 1.6)) | add(bx(8.87, 8.95, 6.4, 8.8, 0, 1.6)))
+_b_bits = front(_mailbox, 3.7, -8.8, 0) | add(front(_lantern, -0.6, -2, 1.75)) | add(front(_flamingo, 1.7, -6.6, 0)) | add(front(_flamingo | rot(0, 0, 50), 2.6, -6.1, 0)) | add(front(_bloom, -7.4, -5.2, 0)) | add(front(_bloom, -4.2, -5.1, 0)) | add(front(_bush, 2.8, -5.3, 0)) | add(front(_aircon, -8.5, 5.6, 0)) | add(steel(bx(-1.02, -0.98, 2.4, 2.44, 4.6, 6.6) | add(bx(-1.7, -0.3, 2.4, 2.44, 6.4, 6.44)) | add(bx(-1.45, -0.55, 2.4, 2.44, 6.0, 6.04)))) | add(front(_lounger, 4.6, 7.9, 0))
+_bungalow = _b_walls | add(_b_base) | add(_b_roof) | add(_b_porch) | add(_b_carport) | add(_b_windows) | add(_b_ground) | add(_b_hedge) | add(_b_fence) | add(_b_bits) | flat()
+
+# --- Cottage: a wooden house raised on short posts, its gable to the street, a deep porch with a rail across its front,
+# a dormer; a white picket fence, a drive on its right, a surfboard by the porch.
+_c_walls = siding(bx(-6.4, 2.6, -2.6, 6.4, 0.6, 3.6)) | add(siding(extrude2d([(-6.4, 3.58), (2.6, 3.58), (-1.9, 6.5)], -6.38, 2.58) | rot(90, 0, 0)))
+_c_piers = stone(box(0.5, 0.5, 0.62, at=(-6.1, -2.3, 0.31)) | array(4, (2.8, 0, 0)) | array(4, (0, 2.8, 0)) | add(box(0.4, 0.4, 0.42, at=(-6.1, -5.0, 0.21)) | array(4, (2.8, 0, 0)))) | add(dark(bx(-5.7, 1.9, -1.9, 5.9, 0, 0.58)))
+_c_slope = extrude2d([(-7.05, 3.24), (-7.05, 3.44), (-1.9, 6.8), (3.25, 3.44), (3.25, 3.24), (-1.9, 6.58)], -6.95, 3.2) | rot(90, 0, 0)
+_c_roof = tiles(_c_slope) | add(white(extrude2d([(-7.1, 3.16), (-7.1, 3.46), (-1.9, 6.86), (3.3, 3.46), (3.3, 3.16), (-1.9, 6.54)], 3.18, 3.28) | rot(90, 0, 0))) | add(white(extrude2d([(-3.5, 5.52), (-3.5, 5.62), (-0.3, 5.62), (-0.3, 5.52)], 2.7, 3.2) | rot(90, 0, 0)))
+_c_porch = deck(bx(-6.4, 2.6, -5.3, -2.6, 0.42, 0.62)) | add(tiles(loft([(2.98, rect(-6.9, 3.1, -5.8, -2.5)), (3.5, rect(-6.9, 3.1, -2.66, -2.5))]))) | add(white(bx(-6.8, 3.0, -5.7, -2.55, 2.84, 3.0)))
+_c_posts = white(box(0.16, 0.16, 2.3, at=(-6.3, -5.2, 1.74)) | add(box(0.16, 0.16, 2.3), at=[(-3.0, -5.2, 1.74), (-0.8, -5.2, 1.74), (2.5, -5.2, 1.74)]) | add(bx(-6.3, -3.0, -5.24, -5.16, 1.42, 1.5)) | add(bx(-0.8, 2.5, -5.24, -5.16, 1.42, 1.5)) | add(bx(-6.34, -6.26, -5.2, -2.6, 1.42, 1.5)) | add(bx(2.46, 2.54, -5.2, -2.6, 1.42, 1.5)) | add(box(0.05, 0.05, 0.84, at=(-5.95, -5.2, 1.02)) | array(9, (0.35, 0, 0))) | add(box(0.05, 0.05, 0.84, at=(-0.45, -5.2, 1.02)) | array(9, (0.35, 0, 0))))
+_c_steps = deck(bx(-2.8, -1.0, -5.62, -5.28, 0, 0.42) | add(bx(-2.8, -1.0, -5.94, -5.6, 0, 0.22)))
+_c_windows = front(shuttered(1.2, 1.5), -4.8, -2.6, 1.3) | add(front(shuttered(1.2, 1.5), 1.0, -2.6, 1.3)) | add(front(door(1.0, 2.15), -1.9, -2.6, 0.63)) | add(front(window(0.9, 0.9), -1.9, -2.58, 4.3)) | add(left(shuttered(1.1, 1.4), -6.4, 0, 1.4)) | add(left(shuttered(1.1, 1.4), -6.4, 4.0, 1.4)) | add(right(shuttered(1.1, 1.4), 2.6, 0, 1.4)) | add(right(shuttered(1.1, 1.4), 2.6, 4.0, 1.4)) | add(back(window(1.2, 1.4), -4.4, 6.4, 1.4)) | add(back(window(1.2, 1.4), 0.6, 6.4, 1.4)) | add(back(window(0.9, 0.9), -1.9, 6.38, 4.3))
+_c_ground = drive(bx(4.4, 8.2, -8.98, 3.2, -0.1, 0.05)) | add(paving(bx(-2.6, -1.2, -8.98, -5.9, -0.1, 0.05) | add(bx(-1.2, 4.4, -6.9, -6.1, -0.1, 0.045))))
+_c_picket = box(0.12, 0.05, 0.9, at=(0, 0, 0.47))
+_c_picket_x = _c_picket | array(20, (0.3, 0, 0)) | add(bx(-0.05, 5.75, 0.02, 0.07, 0.25, 0.33)) | add(bx(-0.05, 5.75, 0.02, 0.07, 0.66, 0.74))
+_c_picket_s = _c_picket | array(20, (0.3, 0, 0)) | add(bx(-0.05, 5.75, 0.02, 0.07, 0.25, 0.33)) | add(bx(-0.05, 5.75, 0.02, 0.07, 0.66, 0.74))
+_c_fence = white(front(_c_picket_x, -8.8, -8.8, 0) | add(front(_c_picket | array(17, (0.3, 0, 0)) | add(bx(-0.05, 4.85, 0.02, 0.07, 0.25, 0.33)) | add(bx(-0.05, 4.85, 0.02, 0.07, 0.66, 0.74)), -0.8, -8.8, 0)) | add(left(_c_picket_s, -8.85, -2.85, 0)) | add(left(_c_picket_s, -8.85, 3.15, 0)))
+_c_bits = front(_mailbox, 4.15, -8.6, 0) | add(front(_lantern, -1.1, -2.6, 1.95)) | add(front(_bloom, -5.6, -6.0, 0)) | add(front(_bloom, -4.2, -6.1, 0)) | add(front(_bloom, 1.4, -6.0, 0) | move(0, 0.1, 0)) | add(yellow(box(0.55, 0.09, 2.5, at=(0, 0, 1.25)) | rot(-14, 0, 0) | move(3.0, -2.9, 0)) | add(red(box(0.1, 0.1, 2.4, at=(0, 0, 1.25)) | rot(-14, 0, 0) | move(3.0, -2.905, 0)))) | add(wood(bx(-8.6, 8.8, 8.8, 8.88, 0, 1.3))) | add(front(_bush, 6.4, 5.0, 0)) | add(front(_bush, 7.6, 5.4, 0)) | add(white(cyl(0.04, 2.0, segs=6, at=(5.0, 7.2, 1.0)) | add(cyl(0.04, 2.0, segs=6, at=(8.2, 7.2, 1.0))) | add(bx(5.0, 8.2, 7.18, 7.22, 1.9, 1.94)))) | add(accent(bx(5.4, 6.2, 7.19, 7.21, 1.1, 1.89))) | add(yellow(bx(6.4, 6.9, 7.19, 7.21, 1.3, 1.89))) | add(red(bx(7.1, 7.8, 7.19, 7.21, 1.0, 1.89)))
+_cottage = _c_walls | add(_c_piers) | add(_c_roof) | add(_c_porch) | add(_c_posts) | add(_c_steps) | add(_c_windows) | add(_c_ground) | add(_c_fence) | add(_c_bits) | flat()
+
+# --- Deco house: two storeys under a flat roof, its front corner round, ledges over its windows running round it, a
+# strip of glass blocks over the door, portholes, neon along its top; the garage beside it, a terrace on its roof; a low
+# wall along the front.
+_d_block = extrude2d([(-7.4, -0.8), (-7.2023, -1.795), (-6.6385, -2.6385), (-5.795, -3.2023), (-4.8, -3.4), (2.6, -3.4), (2.6, 6), (-7.4, 6)], 0, 6.5)
+_d_walls = wall(_d_block) | add(wall(bx(2.55, 8.2, -2.4, 6, 0, 3.0)))
+_d_ledge = extrude2d([(-7.85, -0.8), (-7.618, -1.967), (-6.957, -2.957), (-5.967, -3.618), (-4.8, -3.85), (2.75, -3.85), (2.75, -2.6), (-7.0, -2.0), (-7.0, 3.2), (-7.85, 3.2)], 0, 0.16)
+_d_ledges = accent(_d_ledge | move(0, 0, 2.55)) | add(accent(_d_ledge | move(0, 0, 5.45)))
+_d_cap = white(extrude2d([(-7.55, -0.8), (-7.341, -1.852), (-6.745, -2.745), (-5.852, -3.341), (-4.8, -3.55), (2.75, -3.55), (2.75, 6.15), (-7.55, 6.15)], 6.42, 6.7)) | add(white(bx(2.6, 8.35, -2.55, 6.15, 2.92, 3.14)))
+_d_neon = pink(extrude2d([(-7.62, -0.8), (-7.405, -1.879), (-6.794, -2.794), (-5.879, -3.405), (-4.8, -3.62), (2.6, -3.62), (2.6, -3.5), (-4.75, -3.5), (-6.7, -2.7), (-7.5, -0.75)], 6.5, 6.6))
+_d_fin = accent(bx(2.2, 2.75, -4.2, -2.0, 0, 7.8)) | add(cyan(bx(2.42, 2.53, -4.27, -4.19, 0.8, 7.5)))
+_d_blocks = glazing(bx(0.95, 1.85, -3.5, -3.3, 2.95, 6.1)) | add(white(bx(0.85, 1.95, -3.53, -3.3, 3.25, 3.3) | array(8, (0, 0, 0.36))))
+_d_round = glazing(cyl(0.42, 0.2, segs=16, axis=y)) | add(white(cyl(0.54, 0.16, segs=16, axis=y) | cut(cyl(0.42, 1, segs=16, axis=y))))
+_d_windows = front(wide(2.6, 1.5), -3.0, -3.4, 0.95) | add(front(wide(2.6, 1.5), -3.0, -3.4, 3.85)) | add(left(wide(2.2, 1.5), -7.4, 1.4, 0.95)) | add(left(wide(2.2, 1.5), -7.4, 1.4, 3.85)) | add(front(door(1.1, 2.2), 1.3, -3.4, 0.12)) | add(back(window(1.4, 1.4), -5.4, 6, 3.8)) | add(back(window(1.4, 1.4), -0.6, 6, 3.8)) | add(back(wide(3.0, 2.2), -3.0, 6, 0.1)) | add(back(window(1.2, 1.2), 5.4, 6, 1.1)) | add(right(_d_round, 2.62, 1.2, 4.7)) | add(right(_d_round, 2.62, 3.4, 4.7)) | add(front(garage(3.4, 2.3), 5.6, -2.4, 0.03))
+_d_terrace = steel(bx(2.8, 8.2, -2.4, -2.34, 4.02, 4.1) | add(bx(8.14, 8.2, -2.4, 6, 4.02, 4.1)) | add(bx(2.8, 8.2, -2.4, -2.34, 3.6, 3.64)) | add(bx(8.14, 8.2, -2.4, 6, 3.6, 3.64)) | add(box(0.06, 0.06, 1.0, at=(2.9, -2.37, 3.6)) | array(5, (1.32, 0, 0))) | add(box(0.06, 0.06, 1.0, at=(8.17, -1.0, 3.6)) | array(6, (0, 1.38, 0)))) | add(front(_parasol, 5.6, 2.0, 3.12)) | add(front(_lounger, 4.0, 1.6, 3.12))
+_d_ground = drive(bx(3.8, 7.6, -8.98, -2.4, -0.1, 0.05)) | add(paving(bx(0.6, 2.0, -8.98, -3.4, -0.1, 0.05) | add(bx(-6.0, 0.4, 6, 8.3, -0.1, 0.05)))) | add(stone(bx(0.4, 2.15, -4.6, -3.4, 0, 0.12)))
+_d_wall = white(bx(-8.85, 0.2, -8.85, -8.6, 0, 0.75) | add(bx(2.4, 3.4, -8.85, -8.6, 0, 0.75)) | add(bx(-8.85, -8.6, -8.7, 8.85, 0, 0.75)) | add(bx(-8.7, 8.85, 8.6, 8.85, 0, 1.5)) | add(bx(8.6, 8.85, -2.0, 8.7, 0, 0.75))) | add(accent(bx(-8.9, 0.25, -8.9, -8.55, 0.73, 0.83) | add(bx(2.35, 3.45, -8.9, -8.55, 0.73, 0.83))))
+_d_bits = front(_mailbox, 3.55, -8.3, 0) | add(front(_lantern, 0.45, -3.4, 1.8)) | add(stone(bx(-6.4, -0.6, -4.9, -4.2, 0, 0.4))) | add(front(_bloom, -5.8, -4.55, 0.1)) | add(front(_bloom, -4.5, -4.55, 0.1)) | add(front(_bloom, -3.2, -4.55, 0.1)) | add(front(_bloom, -1.9, -4.55, 0.1)) | add(front(_aircon, -5.6, 4.6, 6.68)) | add(front(_lounger, -4.4, 7.4, 0.04)) | add(front(_lounger, -3.0, 7.4, 0.04))
+_deco_house = _d_walls | add(_d_ledges) | add(_d_cap) | add(_d_neon) | add(_d_fin) | add(_d_blocks) | add(_d_windows) | add(_d_terrace) | add(_d_ground) | add(_d_wall) | add(_d_bits) | flat()
+
+# --- Villa, on a deeper lot with a pool behind it: two storeys of stucco under tiled roofs, an arcade across the front
+# with a balcony on it, a round-topped front door in a little tower, the garage beside; walls down both sides of its garden.
+def arch(w, h, y0, y1) = bx(-w / 2, w / 2, y0, y1, -0.1, h - w / 2) | add(cyl(w / 2, y1 - y0, segs=20, axis=y, at=(0, (y0 + y1) / 2, h - w / 2)))
+_v_body = wall(bx(-7.6, 2.4, -5.0, 3.4, 0, 6.2) | add(bx(-1.2, 2.2, -6.4, -4.9, 0, 7.0)) | add(bx(2.35, 8.0, -4.4, 2.6, 0, 3.0)))
+_v_arcade = wall(bx(-7.6, -1.15, -7.2, -4.95, 0, 3.3) | cut(bx(-7.2, -1.5, -6.9, -5.0, -1, 2.95)) | cut(arch(1.4, 2.6, -8, -6.5) | move(-6.3, 0, 0)) | cut(arch(1.4, 2.6, -8, -6.5) | move(-4.4, 0, 0)) | cut(arch(1.4, 2.6, -8, -6.5) | move(-2.5, 0, 0)) | cut(arch(1.3, 2.6, -0.7, 0.7) | rot(0, 0, 90) | move(-7.5, -5.95, 0)))
+_v_balcony = white(bx(-7.75, -1.15, -7.35, -4.95, 3.22, 3.42) | add(bx(-7.65, -1.2, -7.25, -7.05, 4.2, 4.32)) | add(bx(-7.65, -7.45, -7.25, -5.0, 4.2, 4.32)) | add(cyl(0.09, 0.84, segs=8, at=(-7.55, -7.15, 3.8)) | array(12, (0.55, 0, 0))) | add(cyl(0.09, 0.84, segs=8, at=(-7.55, -6.6, 3.8)) | array(3, (0, 0.55, 0))))
+_v_roofs = hip_x(-7.6, 2.4, -5.0, 3.4, 6.2, 1.9, 0.6, 3.5) | add(hip_x(-1.2, 2.2, -6.4, -3.0, 7.0, 1.3, 0.4, 1.6)) | add(hip_y(2.35, 8.0, -4.4, 2.6, 3.0, 1.4, 0.5, 2.5))
+_v_door = stone(arch(1.9, 3.05, -6.5, -6.3) | cut(arch(1.3, 2.6, -8, -4)) | move(0.5, 0, 0)) | add(wood(arch(1.36, 2.62, -6.44, -6.3) | move(0.5, 0, 0.1) | cut(bx(-2, 3, -8, 0, -1, 0.13)))) | add(yellow(box(0.08, 0.08, 0.08, at=(0.95, -6.47, 1.15))))
+_v_windows = front(window(1.3, 1.9), 0.5, -6.4, 4.0) | add(front(wide(1.6, 2.2), -5.9, -5.0, 3.45)) | add(front(shuttered(1.1, 1.4), -2.9, -5.0, 4.1)) | add(front(wide(3.2, 1.8), -4.4, -5.0, 0.6)) | add(left(shuttered(1.1, 1.5), -7.6, -2.6, 4.0)) | add(left(shuttered(1.1, 1.5), -7.6, 1.2, 4.0)) | add(left(shuttered(1.1, 1.5), -7.6, -2.6, 1.0)) | add(left(shuttered(1.1, 1.5), -7.6, 1.2, 1.0)) | add(right(window(1.1, 1.4), 2.4, -1.4, 4.45)) | add(back(wide(3.0, 2.3), -5.2, 3.4, 0.1)) | add(back(wide(3.0, 2.3), -0.6, 3.4, 0.1)) | add(back(shuttered(1.1, 1.5), -5.2, 3.4, 4.0)) | add(back(shuttered(1.1, 1.5), -0.6, 3.4, 4.0)) | add(back(window(1.2, 1.2), 5.2, 2.6, 1.1)) | add(front(garage(3.4, 2.3), 5.3, -4.4, 0.03))
+_v_ground = drive(bx(3.4, 7.2, -11.98, -4.4, -0.1, 0.05)) | add(paving(bx(-0.3, 1.3, -11.98, -6.4, -0.1, 0.05) | add(bx(-7.4, 2.4, 3.4, 5.7, -0.1, 0.05)) | add(bx(-5.6, -3.3, 5.6, 11.98, -0.1, 0.05)) | add(bx(3.3, 5.4, 4.0, 11.98, -0.1, 0.05)) | add(bx(2.3, 5.4, 3.0, 5.7, -0.1, 0.045)))) | add(stone(bx(-7.5, -1.2, -7.1, -5, 0, 0.12)))
+_v_walls = wall(bx(-8.88, -8.64, -11.8, 11.9, 0, 1.5) | add(bx(8.64, 8.88, -11.8, 11.9, 0, 1.5)) | add(bx(-8.7, -0.9, -11.84, -11.6, 0, 0.9)) | add(bx(1.9, 3.0, -11.84, -11.6, 0, 0.9)) | add(bx(7.6, 8.7, -11.84, -11.6, 0, 0.9))) | add(tiles(bx(-8.98, -8.54, -11.95, 11.95, 1.5, 1.62) | add(bx(8.54, 8.98, -11.95, 11.95, 1.5, 1.62)))) | add(white(bx(-1.3, -0.85, -11.92, -11.5, 0, 1.35) | add(bx(1.85, 2.3, -11.92, -11.5, 0, 1.35)))) | add(lamp(box(0.28, 0.28, 0.32, at=(-1.07, -11.71, 1.51)) | add(box(0.28, 0.28, 0.32, at=(2.07, -11.71, 1.51)))))
+_v_bits = front(_mailbox, 2.75, -11.2, 0) | add(front(_lantern, -0.6, -6.4, 2.0)) | add(front(_lantern, 1.6, -6.4, 2.0)) | add(leaves(bx(-8.6, -8.0, -11.4, 3.0, 0, 1.2))) | add(front(_bloom, -6.9, -8.3, 0)) | add(front(_bloom, -5.4, -8.2, 0)) | add(front(_bloom, -3.5, -8.2, 0)) | add(front(_bloom, -1.9, -7.5, 0)) | add(front(_bloom, 2.6, -7.2, 0)) | add(front(_lounger, -4.4, 7.4, 0.04) ) | add(front(_lounger, -4.4, 9.9, 0.04)) | add(front(_parasol, 6.9, 7.2, 0)) | add(front(_lounger, 6.6, 9.8, 0)) | add(front(_lounger, 7.7, 9.8, 0))
+_villa = _v_body | add(_v_arcade) | add(_v_balcony) | add(_v_roofs) | add(_v_door) | add(_v_windows) | add(_v_ground) | add(_v_walls) | add(_v_bits) | add(_pool) | flat()
+
+# --- Modern house, on a deeper lot with a pool: a white ground floor, a storey over it slid out over the drive on two
+# round columns, walls of glass, a coloured fin through both, a rail round the roof terrace.
+_m_low = white(bx(-7.8, 2.2, -4.4, 3.2, 0, 3.0))
+_m_high = wall(bx(-3.6, 8.2, -6.2, 1.8, 3.0, 6.1))
+_m_bands = accent(bx(-3.7, 8.3, -6.3, 1.9, 2.94, 3.14) | add(bx(-3.7, 8.3, -6.3, 1.9, 6.02, 6.24))) | add(white(bx(-7.9, 2.3, -4.5, 3.3, 2.9, 3.1)))
+_m_fin = accent(bx(-3.95, -3.6, -7.6, 2.6, 0, 7.4))
+_m_columns = white(cyl(0.2, 3.0, segs=14, at=(7.7, -5.7, 1.5)) | add(cyl(0.2, 3.0, segs=14, at=(7.7, 1.3, 1.5))))
+_m_round = glazing(cyl(0.75, 0.2, segs=20, axis=y)) | add(accent(cyl(0.9, 0.16, segs=20, axis=y) | cut(cyl(0.75, 1, segs=20, axis=y))))
+_m_glass = front(wide(3.0, 2.2), -5.8, -4.4, 0.25) | add(front(door(1.2, 2.3), 0.9, -4.4, 0.1)) | add(front(window(1.2, 2.3), -0.9, -4.4, 0.1)) | add(front(wide(5.6, 1.9), 0.4, -6.2, 3.6)) | add(front(_m_round, 5.9, -6.22, 4.6)) | add(right(wide(3.6, 1.9), 8.2, -2.2, 3.6)) | add(left(wide(3.6, 1.4), -7.8, -0.6, 1.1)) | add(back(wide(4.2, 2.4), -5.2, 3.2, 0.1)) | add(back(wide(3.4, 2.4), 0.0, 3.2, 0.1)) | add(back(wide(4.6, 1.9), 0.4, 1.8, 3.6)) | add(back(wide(2.4, 1.9), 6.0, 1.8, 3.6))
+_m_terrace = steel(bx(-7.75, -7.69, -4.3, 3.1, 3.95, 4.02) | add(bx(-7.75, -3.9, -4.36, -4.3, 3.95, 4.02)) | add(bx(-7.75, 2.1, 3.06, 3.12, 3.95, 4.02)) | add(bx(-7.75, -7.69, -4.3, 3.1, 3.5, 3.54)) | add(bx(-7.75, -3.9, -4.36, -4.3, 3.5, 3.54)) | add(bx(-7.75, 2.1, 3.06, 3.12, 3.5, 3.54)) | add(box(0.06, 0.06, 0.95, at=(-7.72, -4.33, 3.5)) | array(6, (0, 1.48, 0))) | add(box(0.06, 0.06, 0.95, at=(-6.4, -4.33, 3.5)) | array(2, (1.3, 0, 0))) | add(box(0.06, 0.06, 0.95, at=(-6.3, 3.09, 3.5)) | array(6, (1.4, 0, 0)))) | add(front(_parasol, -5.8, 0.6, 3.1))
+_m_neon = cyan(bx(-3.72, 8.32, -6.4, -6.3, 2.98, 3.08)) | add(pink(bx(-3.84, -3.72, -7.68, -7.59, 0.5, 7.2)))
+_m_ground = drive(bx(3.4, 7.2, -11.98, 1.6, -0.1, 0.05)) | add(paving(bx(-0.2, 2.0, -11.98, -4.4, -0.1, 0.05) | add(bx(-7.8, 5.4, 3.2, 5.7, -0.1, 0.05)) | add(bx(-5.6, -3.3, 5.6, 11.98, -0.1, 0.05)) | add(bx(3.3, 5.4, 5.6, 11.98, -0.1, 0.05))))
+_m_walls = white(bx(-8.88, -8.64, -11.8, 11.9, 0, 1.3) | add(bx(-8.7, -1.0, -11.84, -11.6, 0, 1.0)) | add(bx(8.64, 8.88, 2.0, 11.9, 0, 1.3))) | add(leaves(bx(8.3, 8.86, -11.8, 1.95, 0, 1.0) | add(bx(-8.6, -8.1, -11.55, -5.2, 0, 0.8))))
+_m_bits = front(_mailbox, 2.6, -11.5, 0) | add(front(_bloom, -7.2, -5.4, 0)) | add(front(_bloom, -5.8, -5.5, 0)) | add(front(_bush, -4.8, -8.4, 0)) | add(front(_lounger, -4.4, 7.4, 0.04)) | add(front(_lounger, -4.4, 9.9, 0.04)) | add(front(_parasol, 6.8, 5.0, 0)) | add(front(_lounger, 6.8, 8.6, 0)) | add(front(_aircon, 5.6, -0.4, 6.22)) | add(lamp(box(0.5, 0.5, 0.05, at=(5.3, -4.0, 2.93)) | add(box(0.5, 0.5, 0.05, at=(5.3, -0.6, 2.93)))))
+_modern_house = _m_low | add(_m_high) | add(_m_bands) | add(_m_fin) | add(_m_columns) | add(_m_glass) | add(_m_terrace) | add(_m_neon) | add(_m_ground) | add(_m_walls) | add(_m_bits) | add(_pool) | flat()
+
+# --- A gazebo: eight sides, a step up to it, white posts and rails, a tiled roof with a lantern in it.
+_g_floor = stone(cyl(2.9, 0.2, segs=8, at=(0, 0, 0.1))) | add(paving(cyl(2.6, 0.18, segs=8, at=(0, 0, 0.27))))
+_g_post = box(0.16, 0.16, 2.6, at=(2.3, 0, 1.6)) | radial(8)
+_g_rail = box(0.07, 1.7, 0.08, at=(2.13, 0, 1.2)) | add(box(0.06, 1.7, 0.06, at=(2.13, 0, 0.6))) | add(box(0.05, 0.05, 0.64, at=(2.13, -0.6, 0.88)) | array(5, (0, 0.3, 0)))
+_g_rails = _g_rail | rot(0, 0, 22.5) | add(_g_rail | rot(0, 0, 67.5)) | add(_g_rail | rot(0, 0, 112.5)) | add(_g_rail | rot(0, 0, 157.5)) | add(_g_rail | rot(0, 0, 202.5)) | add(_g_rail | rot(0, 0, 292.5)) | add(_g_rail | rot(0, 0, 337.5))
+_g_roof = tiles(cone(3.0, 0.5, 1.3, segs=8, at=(0, 0, 3.6)) | add(cone(0.75, 0.05, 0.6, segs=8, at=(0, 0, 4.95)))) | add(white(cyl(2.75, 0.18, segs=8, at=(0, 0, 2.92)) | add(cyl(0.5, 0.45, segs=8, at=(0, 0, 4.43)))))
+_g_lamp = lamp(box(0.3, 0.3, 0.3, at=(0, 0, 2.7)))
+# Turned so that the side left open looks to the front.
+_gazebo = _g_floor | add(white(_g_post)) | add(white(_g_rails)) | add(_g_roof) | add(_g_lamp) | rot(0, 0, 22.5) | flat()
+
+# --- A playground on a square of sand: a pair of swings, a tower with a slide and a ladder, a climbing arch.
+_y_sand = mat(bx(-5.8, 5.8, -2.9, 2.9, -0.1, 0.05), "sand", color=(0.93, 0.83, 0.62), roughness=1) | add(wood(bx(-5.95, 5.95, -3.0, 3.0, -0.1, 0.16) | cut(bx(-5.8, 5.8, -2.85, 2.85, -1, 1))))
+_y_leg = box(0.1, 0.1, 2.9, at=(0, 0, 1.4))
+_y_swings = red(_y_leg | rot(18, 0, 0) | move(-5.2, 0.86, 0) | add(_y_leg | rot(-18, 0, 0) | move(-5.2, -0.86, 0)) | add(_y_leg | rot(18, 0, 0) | move(-1.6, 0.86, 0)) | add(_y_leg | rot(-18, 0, 0) | move(-1.6, -0.86, 0)) | add(bx(-5.3, -1.5, -0.06, 0.06, 2.66, 2.8)))
+_y_seat = steel(bx(-0.26, -0.24, -0.01, 0.01, 0.5, 2.7) | add(bx(0.24, 0.26, -0.01, 0.01, 0.5, 2.7))) | add(blue(bx(-0.32, 0.32, -0.14, 0.14, 0.46, 0.52)))
+_y_seats = front(_y_seat, -4.2, 0, 0) | add(front(_y_seat, -2.6, 0, 0))
+_y_tower = blue(box(0.12, 0.12, 2.9, at=(1.4, -0.7, 1.45)) | add(box(0.12, 0.12, 2.9), at=[(2.8, -0.7, 1.45), (1.4, 0.7, 1.45), (2.8, 0.7, 1.45)]) | add(bx(1.3, 2.9, 0.68, 0.74, 1.6, 2.2)) | add(bx(1.3, 2.9, -0.74, -0.68, 1.6, 2.2))) | add(yellow(bx(1.3, 2.9, -0.8, 0.8, 1.3, 1.42))) | add(red(cone(1.25, 0.05, 0.7, segs=4, at=(0, 0, 0)) | rot(0, 0, 45) | move(2.1, 0, 3.2)))
+_y_slide = yellow(extrude2d([(2.85, 1.4), (5.0, 0.3), (5.6, 0.25), (5.6, 0.17), (4.95, 0.2), (2.85, 1.28)], -0.4, 0.4) | rot(90, 0, 0)) | add(yellow(extrude2d([(2.85, 1.62), (5.0, 0.52), (5.6, 0.47), (5.6, 0.17), (4.95, 0.2), (2.85, 1.28)], 0.38, 0.45) | rot(90, 0, 0) | add(extrude2d([(2.85, 1.62), (5.0, 0.52), (5.6, 0.47), (5.6, 0.17), (4.95, 0.2), (2.85, 1.28)], -0.45, -0.38) | rot(90, 0, 0))))
+_y_ladder = steel(bx(0.7, 1.36, -0.32, 0.32, 0.3, 0.36) | add(bx(0.9, 1.36, -0.32, 0.32, 0.65, 0.71)) | add(bx(1.1, 1.4, -0.32, 0.32, 1.0, 1.06)))
+_playground = _y_sand | add(_y_swings) | add(_y_seats) | add(_y_tower) | add(_y_slide) | add(_y_ladder) | flat()
+
+# --- Boats, on the water (z=0): a motorboat with a cabin, its bow towards -y; a sailing boat, her sails furled.
+def hull(m, l) = loft([(-0.35, [(-0.35 * m, 0.42 * l), (0.35 * m, 0.42 * l), (0.3 * m, -0.1 * l), (0, -0.3 * l), (-0.3 * m, -0.1 * l)]), (0.75, [(-0.5 * m, 0.5 * l), (0.5 * m, 0.5 * l), (0.5 * m, -0.12 * l), (0, -0.5 * l), (-0.5 * m, -0.12 * l)])])
+_o_hull = white(hull(2.5, 7)) | add(accent(loft([(0.42, [(-1.21, 3.39), (1.21, 3.39), (1.19, -0.83), (0, -3.2), (-1.19, -0.83)]), (0.6, [(-1.26, 3.46), (1.26, 3.46), (1.26, -0.85), (0, -3.42), (-1.26, -0.85)])])))
+_o_deck = deck(bx(-1.0, 1.0, 0.9, 3.3, 0.74, 0.79)) | add(white(loft([(0.74, [(-0.95, 0.8), (0.95, 0.8), (0.95, -0.9), (0.4, -1.9), (-0.4, -1.9), (-0.95, -0.9)]), (1.3, [(-0.85, 0.8), (0.85, 0.8), (0.8, -0.7), (0.3, -1.4), (-0.3, -1.4), (-0.8, -0.7)])]))) | add(dark(bx(-0.86, 0.86, 0.25, 0.32, 1.2, 1.75))) | add(accent(bx(-0.9, -0.2, 1.4, 2.0, 0.78, 1.2) | add(bx(0.2, 0.9, 1.4, 2.0, 0.78, 1.2)))) | add(dark(bx(-0.25, 0.25, 3.4, 3.8, 0.1, 1.15))) | add(steel(bx(-0.9, -0.84, 0.9, 0.96, 0.75, 2.2) | add(bx(0.84, 0.9, 0.9, 0.96, 0.75, 2.2)) | add(bx(-0.9, -0.84, 2.4, 2.46, 0.75, 2.2)) | add(bx(0.84, 0.9, 2.4, 2.46, 0.75, 2.2)))) | add(accent(bx(-1.0, 1.0, 0.7, 2.6, 2.18, 2.26)))
+_motorboat = _o_hull | add(_o_deck) | flat()
+_l_hull = blue(hull(2.5, 8.4)) | add(white(loft([(0.74, [(-1.15, 4.1), (1.15, 4.1), (1.15, -1.0), (0, -3.95), (-1.15, -1.0)]), (0.84, [(-1.15, 4.1), (1.15, 4.1), (1.15, -1.0), (0, -3.95), (-1.15, -1.0)])])))
+_l_cabin = white(bx(-0.75, 0.75, -1.4, 1.2, 0.83, 1.35)) | add(dark(bx(-0.77, 0.77, -0.9, 0.7, 1.0, 1.2))) | add(deck(bx(-0.8, 0.8, 1.7, 3.6, 0.83, 0.9)))
+_l_mast = steel(cyl(0.07, 9.5, segs=8, at=(0, -1.0, 5.5)) | add(bx(-0.05, 0.05, -1.0, 3.3, 2.15, 2.25)) | add(bx(-0.8, 0.8, -1.03, -0.97, 6.0, 6.06))) | add(white(bx(-0.13, 0.13, -0.8, 3.1, 2.24, 2.5)))
+_sailboat = _l_hull | add(_l_cabin) | add(_l_mast) | flat()
+
+# Laid out to be seen, each under its name.
+bungalow = inst(_bungalow, at=[(0, 0, 0)], name="bungalow")
+cottage = inst(_cottage, at=[(20, 0, 0)], name="cottage")
+deco_house = inst(_deco_house, at=[(40, 0, 0)], name="deco-house")
+villa = inst(_villa, at=[(0, 30, 0)], name="villa")
+modern_house = inst(_modern_house, at=[(20, 30, 0)], name="modern-house")
+gazebo = inst(_gazebo, at=[(40, 24, 0)], name="gazebo")
+playground = inst(_playground, at=[(40, 34, 0)], name="playground")
+motorboat = inst(_motorboat, at=[(54, 24, 0)], name="motorboat")
+sailboat = inst(_sailboat, at=[(54, 36, 0)], name="sailboat")
