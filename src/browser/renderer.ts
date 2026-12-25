@@ -360,8 +360,7 @@ export function createRenderer(
         }
         if (event.type === 'tank-fired') shaking = Math.max(shaking, CAMERA_SHAKE.gun * Math.max(0, 1 - player.position.distanceTo(toVector(event.from)) / CAMERA_SHAKE.reach));
         if (event.type === 'street-lamp-knocked-down') {
-          streetDressing.knockDown(event.lamp);
-          props.shatter('lamp-post', event.position, event.push);
+          streetDressing.knockDown(event.lamp, event.push, (at, by, glass) => props.shards(at, by, glass, 10));
         }
         if (event.type === 'respawn' && event.subject === 'street-lamp') streetDressing.standUp(event.landmark);
       }
@@ -390,6 +389,7 @@ export function createRenderer(
       swat.update(previous.officers.filter(inArmour), current.officers.filter(inArmour), alpha, seconds);
       soldiers.update(previous.officers.filter(inCamouflage), current.officers.filter(inCamouflage), alpha, seconds);
       props.update(current.props, seconds);
+      streetDressing.update(seconds);
       pickups.update(current.pickups, seconds);
       garageDoors.update(current.garageDoors);
       effects.update(seconds);

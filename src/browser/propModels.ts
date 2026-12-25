@@ -119,13 +119,20 @@ export function createPropModels(initial: PropSnapshot[]) {
   const pieceGeometry = new THREE.BoxGeometry(1, 1, 1);
 
   const burst = ({ prop, spot }: PropView, push: THREE.Vector3) => {
-    const { height } = PROP_SHAPES[prop];
     const { debris: materials, longPieces } = PROP_LOOKS[prop];
-    for (let i = 0; i < PIECES; i++) {
+    scatter(spot, PROP_SHAPES[prop].height, push, materials, PIECES, longPieces);
+  };
+
+  /**
+   * `count` pieces of `materials` (the first `longPieces` of them long) flying off along `push` from between a fifth and
+   * four fifths of `height` above `spot`, which they fall back to; `size` scales the small ones.
+   */
+  const scatter = (spot: THREE.Vector3, height: number, push: THREE.Vector3, materials: THREE.Material[], count: number, longPieces = 0, size = 1) => {
+    for (let i = 0; i < count; i++) {
       if (pieces.length >= MAX_PIECES) group.remove(pieces.shift()!.mesh);
       const long = i < longPieces;
       const mesh = new THREE.Mesh(pieceGeometry, materials[i % materials.length]);
-      mesh.scale.set(long ? 0.18 : 0.12 + Math.random() * 0.2, long ? 1.4 : 0.1 + Math.random() * 0.15, 0.12 + Math.random() * 0.25);
+      mesh.scale.set(long ? 0.18 : (0.12 + Math.random() * 0.2) * size, long ? 1.4 : (0.1 + Math.random() * 0.15) * size, (0.12 + Math.random() * 0.25) * size);
       mesh.position.set(spot.x, spot.y + height * (0.2 + 0.6 * Math.random()), spot.z);
       const velocity = push.clone().multiplyScalar(PUSH_SHARE);
       velocity.x += (Math.random() - 0.5) * 2 * SCATTER;
@@ -143,9 +150,9 @@ export function createPropModels(initial: PropSnapshot[]) {
   return {
     object: group,
 
-    /** Bursts a `prop` standing at `spot` into pieces (a street lamp knocked down looks as a lamp post does). */
-    shatter(prop: PropKind, spot: THREE.Vector3Like, by: THREE.Vector3Like) {
-      burst({ model: group, prop, spot: new THREE.Vector3().copy(spot), risen: 1 }, push.copy(by));
+    /** Shards of `material` bursting from `spot` (a street lamp's globe smashing on the ground), pushed along `by`. */
+    shards(spot: THREE.Vector3Like, by: THREE.Vector3Like, material: THREE.Material, count: number) {
+      scatter(new THREE.Vector3().copy(spot), 0, push.copy(by), [material], count, 0, 0.6);
     },
 
     handle(events: GameEvent[]) {

@@ -16,6 +16,19 @@ const PAINT_LIFT = 0.012;
 /** Parking bays on an open parking lot: painted lines either side of each parked Vehicle, and across its back. */
 const BAY = { ...PARKING_BAY, line: 0.14 };
 const LAMP_HEIGHT = FIXTURE_SHAPES['street-lamp'].height;
+const GLOBE = { radius: 0.28, above: 0.1 };
+/**
+ * A knocked-down street lamp topples about its foot the way it was hit, as a rod does: a kick of `kick` rad/s per m/s of
+ * the blow (at least `minKick`, at most `maxKick`), then gravity. It hits the ground, its globe smashing, bounces back up
+ * `bounce` of the way, lies `lie` seconds and shrinks away over `fade`. Its foot slides on along the blow, `slide` of
+ * its speed, slowing by `friction` m/s².
+ */
+const FALL = { kick: 0.08, minKick: 0.6, maxKick: 2.4, bounce: 0.25, lie: 5, fade: 0.5, slide: 0.15, friction: 8 };
+const GRAVITY = 9.81;
+/** How fast (rad/s²) the pole topples, per unit of the sine of its lean. */
+const TOPPLE = (3 * GRAVITY) / (2 * LAMP_HEIGHT);
+/** The thickest the pole is: lying, its axis is this far above the ground. */
+const POLE_RADIUS = 0.1;
 
 interface Placement {
   x: number;
@@ -105,10 +118,11 @@ export function createStreetDressing(city: CityLayout) {
   const { centre: bridgeDashes, edges: bridgeEdges } = bridgeMarkings(city);
   dashes.push(...bridgeDashes);
 
-  const lampParts = [
-    instanced(lampPole(), new THREE.MeshStandardMaterial({ color: PALETTE.lampPole, roughness: 0.5 }), lamps),
-    instanced(new THREE.SphereGeometry(0.28, 10, 8).translate(0, LAMP_HEIGHT + 0.1, 0), glowMaterial(PALETTE.lampGlobe, 2.2), lamps),
-  ];
+  const poleGeometry = lampPole();
+  const poleMaterial = new THREE.MeshStandardMaterial({ color: PALETTE.lampPole, roughness: 0.5 });
+  const globeGeometry = new THREE.SphereGeometry(GLOBE.radius, 10, 8).translate(0, LAMP_HEIGHT + GLOBE.above, 0);
+  const globeMaterial = glowMaterial(PALETTE.lampGlobe, 2.2);
+  const lampParts = [instanced(poleGeometry, poleMaterial, lamps), instanced(globeGeometry, globeMaterial, lamps)];
   /** Shows the lamp `id` standing, or not at all. */
   const show = (id: string, standing: boolean) => {
     const index = lampIds.indexOf(id);
@@ -145,13 +159,103 @@ export function createStreetDressing(city: CityLayout) {
       bayEnds,
     ),
   );
+  /** The street lamps falling or lying where they fell, by id. */
+  const falling = new Map<string, Falling>();
+  const drop = (id: string) => {
+    const fallen = falling.get(id);
+    if (fallen) dressing.remove(fallen.lamp);
+    falling.delete(id);
+  };
   return {
     group: dressing,
-    /** The street lamp `id`, knocked down by a Vehicle: gone. */
-    knockDown: (id: string) => show(id, false),
+    /**
+     * The street lamp `id`, knocked down by a Vehicle along `push` (m/s): it topples that way, and `smashed` is told
+     * where its globe smashes on the ground, how fast it was going and what it was made of.
+     */
+    knockDown(id: string, push: Vec3, smashed: (at: THREE.Vector3, by: THREE.Vector3, glass: THREE.Material) => void) {
+      const index = lampIds.indexOf(id);
+      if (index < 0) return;
+      show(id, false);
+      drop(id);
+      const lamp = new THREE.Group().add(new THREE.Mesh(poleGeometry, poleMaterial), new THREE.Mesh(globeGeometry, globeMaterial));
+      const foot = new THREE.Vector3().setFromMatrixPosition(lamps[index]!);
+      lamp.position.copy(foot);
+      dressing.add(lamp);
+      const speed = Math.hypot(push.x, push.z);
+      const towards = speed > 0.01 ? new THREE.Vector3(push.x / speed, 0, push.z / speed) : new THREE.Vector3(0, 0, 1);
+      falling.set(id, {
+        lamp,
+        foot,
+        ground: foot.y,
+        towards,
+        axis: new THREE.Vector3(towards.z, 0, -towards.x),
+        lean: 0,
+        spin: Math.min(FALL.maxKick, Math.max(FALL.minKick, FALL.kick * speed)),
+        sliding: towards.clone().multiplyScalar(FALL.slide * speed),
+        lying: undefined,
+        smashed: () => {
+          lamp.remove(lamp.children[1]!);
+          const at = new THREE.Vector3(0, LAMP_HEIGHT + GLOBE.above, 0).applyQuaternion(lamp.quaternion).add(lamp.position);
+          smashed(at, towards.clone().multiplyScalar(Math.max(2, speed * 0.3)), globeMaterial);
+        },
+      });
+    },
     /** The street lamp `id` standing again. */
-    standUp: (id: string) => show(id, true),
+    standUp(id: string) {
+      drop(id);
+      show(id, true);
+    },
+    /** Moves the falling street lamps on by `seconds`. */
+    update(seconds: number) {
+      for (const [id, fallen] of falling) {
+        if (fallen.lying === undefined) {
+          fallen.spin += TOPPLE * Math.sin(fallen.lean) * seconds;
+          fallen.lean += fallen.spin * seconds;
+          if (fallen.lean >= Math.PI / 2) {
+            fallen.lean = Math.PI / 2;
+            if (fallen.lamp.children.length > 1) fallen.smashed();
+            fallen.spin = -fallen.spin * FALL.bounce;
+            // Too slow to bounce again: down for good.
+            if (-fallen.spin < 0.4) fallen.lying = 0;
+          }
+        } else {
+          fallen.lying += seconds;
+          if (fallen.lying > FALL.lie + FALL.fade) {
+            drop(id);
+            continue;
+          }
+        }
+        const left = Math.max(0, fallen.sliding.length() - FALL.friction * seconds);
+        fallen.sliding.setLength(left);
+        fallen.foot.addScaledVector(fallen.sliding, seconds);
+        // Its foot rises as it tips, so that lying it rests on the ground and not half in it.
+        fallen.lamp.position.set(fallen.foot.x, fallen.ground + POLE_RADIUS * Math.sin(fallen.lean), fallen.foot.z);
+        fallen.lamp.quaternion.setFromAxisAngle(fallen.axis, fallen.lean);
+        const fading = fallen.lying === undefined ? 1 : Math.min(1, (FALL.lie + FALL.fade - fallen.lying) / FALL.fade);
+        fallen.lamp.scale.setScalar(fading);
+      }
+    },
   };
+}
+
+/** A street lamp knocked down: toppling, then lying where it fell (see FALL). */
+interface Falling {
+  lamp: THREE.Group;
+  foot: THREE.Vector3;
+  /** The height of its foot as it stood. */
+  ground: number;
+  /** Which way it falls, along the ground; it turns about `axis`. */
+  towards: THREE.Vector3;
+  axis: THREE.Vector3;
+  /** How far it leans from upright (rad), and how fast. */
+  lean: number;
+  spin: number;
+  /** How fast its foot slides along the ground. */
+  sliding: THREE.Vector3;
+  /** How long it has lain on the ground; undefined while it falls. */
+  lying: number | undefined;
+  /** Its globe smashing on the ground. */
+  smashed: () => void;
 }
 
 /** An instance shrunk to nothing: not drawn. */
