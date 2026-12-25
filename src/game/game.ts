@@ -228,6 +228,10 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
   let busted: { secondsLeft: number } | undefined;
   /** The Player's Wanted Level, from their Crimes. */
   const wanted = createWanted();
+  /** A Crime of the Player's; dead or Busted they do none, whatever of their doing goes on without them (a Blast, say). */
+  const crime: typeof wanted.crime = (...args) => {
+    if (!death && !busted) wanted.crime(...args);
+  };
   /** How long the Player has been held still with the police by them. */
   const arrest = createArrest();
   /** Where the Player's feet were the step before: how fast they go on foot. */
@@ -287,6 +291,8 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     busted = undefined;
     fallingFrom = undefined;
     lastFeet = spot.position;
+    // What they did before is behind them: a Vehicle they had set Burning blows up as no Crime of theirs.
+    for (const body of everyVehicle()) body.health.forgive();
     // Time has passed while they were away: the Time of Day jumps on.
     timeOfDay.jump(TIME_OF_DAY.afterDeath);
     awayFromDestination = false;
@@ -338,7 +344,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         if (event.type === 'pedestrian-knocked-down' || event.type === 'officer-knocked-down') knockedDown = true;
         emit(event);
       });
-      wanted.crime('pedestrian' in hit ? 'pedestrian' : 'hunter', knockedDown ? 'knocked-down' : 'hit', now, emit);
+      crime('pedestrian' in hit ? 'pedestrian' : 'hunter', knockedDown ? 'knocked-down' : 'hit', now, emit);
     },
   };
   /**
@@ -447,7 +453,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
     const at = body.position();
     const byPlayer = body.health.byPlayer();
     emit({ type: 'vehicle-blown-up', tick: tick + 1, kind: body.type.kind, at });
-    if (byPlayer && HUNTERS_VEHICLES.includes(body.type.kind)) wanted.crime('hunter', 'blown-up', tick + 1, emit);
+    if (byPlayer && HUNTERS_VEHICLES.includes(body.type.kind)) crime('hunter', 'blown-up', tick + 1, emit);
     if (seat.seated() && seat.vehicle?.body === body) takeDamage(Infinity, 'blown-up');
     blasts.burst(at, blastVictim(), tick + 1, emit, { byPlayer, size: BLAST.vehicle });
   };

@@ -75,6 +75,11 @@ export function createVehicleHealth(most: number) {
       byPlayer = player;
     },
 
+    /** What the Player did to it is theirs no more (after their Death, or Busted). */
+    forgive() {
+      byPlayer = false;
+    },
+
     /** One step, `state` as the Vehicle is: what became of it, if anything. */
     step({ flipped, sunk }: VehicleState): HealthChange | undefined {
       if (unharmed || wreck || out) return undefined;

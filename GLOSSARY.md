@@ -354,7 +354,7 @@ _Avoid_: Destructible, object
 ## Police
 
 **Wanted Level**:
-How hard the police are after the Player, from none up to six stars shown in the HUD: each star brings more and harder police, then the army, up to the sixth, the last, at which a Fighter's missile kills the Player and nothing can save them. Crimes raise it; below six it falls a star at a time while no police see the Player, and a Star Pickup takes a star off; Death or Busted clears it.
+How hard the police are after the Player, from none up to six stars shown in the HUD: each star brings more and harder police, then the army, up to the sixth, the last, at which a Fighter's missile kills the Player and nothing can save them. Crimes raise it; below six it falls a star at a time while no police see the Player, and a Star Pickup takes a star off; Death or Busted clears it, and nothing the Player did before (a Vehicle they set Burning that blows up only then) brings it back.
 _Avoid_: Heat, stars, notoriety, wanted (on its own)
 
 **Crime**:
