@@ -9,6 +9,7 @@ import {
   isFirearm,
   isSeated,
   PLAYER_TANK_GUN,
+  VEHICLE_KINDS,
   VEHICLE_TYPES,
   type GameEvent,
   type GameSnapshot,
@@ -26,6 +27,8 @@ import { createVehicleFires } from './vehicleFire';
 import { createVehicleModel } from './vehicleModel';
 import { LIVERIES, painted } from './livery';
 import { setHeadlights, type Headlight } from './headlights';
+import { createSharedLights } from './sharedLights';
+import { warmUp } from './warmUp';
 import { createPlayerModel } from './playerModel';
 import type { Assets } from './assets';
 import { createDummyModels } from './dummyModels';
@@ -113,8 +116,12 @@ const framingFor = (length: number): Framing => ({
 
 const FOG_NEAR = 70;
 const FOG_FAR = 380;
+/** How near the camera Pickups are drawn (m). */
+const PICKUPS_WITHIN = 170;
 
 export interface Renderer {
+  /** Readies all that may ever be drawn, so that nothing holds play up as it first comes into sight; `onProgress` gets 0..1. */
+  prepare(onProgress: (fraction: number) => void): Promise<void>;
   render(view: FrameView): void;
   /** Starts the visual reactions to what just happened (hits, knock-downs, Respawns). */
   handle(events: GameEvent[]): void;
@@ -224,6 +231,8 @@ export function createRenderer(
   // The composer renders into its own targets, so the canvas's own antialiasing would only cost time.
   const webgl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   webgl.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  // Asking after each shader's faults waits for the card to be done with it: over a second as the game loads.
+  webgl.debug.checkShaderErrors = import.meta.env.DEV;
   webgl.toneMapping = THREE.ACESFilmicToneMapping;
   webgl.toneMappingExposure = 1.05;
 
@@ -233,6 +242,7 @@ export function createRenderer(
   // The sky, its light and the City's lights, all as the Time of Day has them.
   lightEverythingIndoors(); // before anything is drawn: Vehicles and people indoors are lit by the lamps there
   const dayAndNight = createDayAndNight(scene, webgl, fog);
+  const shareLights = createSharedLights(webgl);
 
   const ground = createGround(city);
   const buildings = createBuildings(city);
@@ -294,9 +304,13 @@ export function createRenderer(
   const airStrike = createAirStrikeEffects(assets.fighter, (at) => blasts.trail(at));
   const fires = createVehicleFires();
   scene.add(dummies.object, props.object, effects.object, shots.object, blasts.object, airStrike.object, fires.object);
-  const beyondFog = createBeyondFog([...scenery, props.object], FOG_FAR);
+  const beyondFog = createBeyondFog(scenery, FOG_FAR);
+  /** How far off `point` is (m) from the camera, where it was last frame. */
+  const fromCamera = (point: { x: number; z: number }) => Math.hypot(point.x - thirdPerson.camera.position.x, point.z - thirdPerson.camera.position.z);
   /** Whether what stands at `point` is near enough to the camera (where it was last frame) to show through the fog. */
-  const showing = (point: { x: number; z: number }) => Math.hypot(point.x - thirdPerson.camera.position.x, point.z - thirdPerson.camera.position.z) < FOG_FAR + 10;
+  const showing = (point: { x: number; z: number }) => fromCamera(point) < FOG_FAR + 10;
+  /** A Pickup is too small to be made out from further off. */
+  const pickupShowing = (point: { x: number; z: number }) => fromCamera(point) < PICKUPS_WITHIN;
   /** How hard the camera shakes now (m), from a Blast or the Tank's gun near the Player; it dies away. */
   let shaking = 0;
   const shake = new THREE.Vector3();
@@ -308,6 +322,8 @@ export function createRenderer(
   const traffic = new Map<string, ReturnType<typeof createVehicleModel>>();
   /** The GT racer in each Rival's livery. */
   const rivalCars = city.speedway ? LIVERIES.map((livery) => painted(assets['race-gt'], livery)) : [];
+  /** One of everything that comes only in play (see warmUp), kept for as long as the game runs. */
+  const samples: THREE.Object3D[] = [];
   const headlights: Headlight[] = [];
   dayAndNight.collectCityLights();
   dayAndNight.update(initial.timeOfDay, new THREE.Vector3());
@@ -368,6 +384,21 @@ export function createRenderer(
   const aimPivot = new THREE.Vector3();
 
   return {
+    async prepare(onProgress) {
+      const cars = [...VEHICLE_KINDS.map((kind) => createVehicleModel(assets[kind], VEHICLE_TYPES[kind])), ...rivalCars.map((car) => createVehicleModel(car, VEHICLE_TYPES['race-gt']))];
+      samples.push(
+        ...cars.map(({ object }) => object),
+        ...[pedestrians, officers, swat, soldiers].flatMap((crowd) => crowd.samples()),
+        // The smoke of Blasts and fires, and a shot's streak.
+        new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false })),
+        new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 1, 0)]), new THREE.LineBasicMaterial({ transparent: true })),
+      );
+      shareLights();
+      await warmUp(webgl, scene, thirdPerson.camera, composer.renderTarget1, samples, onProgress);
+      // And once as every frame is, with the glow over it.
+      composer.render();
+    },
+
     handle(events) {
       character.handle(events);
       dummies.handle(events);
@@ -418,7 +449,7 @@ export function createRenderer(
       soldiers.update(previous.officers.filter(inCamouflage), current.officers.filter(inCamouflage), alpha, seconds);
       props.update(current.props, seconds);
       streetDressing.update(previous.fallenLamps, current.fallenLamps, alpha);
-      pickups.update(current.pickups, seconds, showing);
+      pickups.update(current.pickups, seconds, pickupShowing);
       garageDoors.update(current.garageDoors);
       effects.update(seconds);
       shots.update(seconds);
@@ -445,6 +476,7 @@ export function createRenderer(
         vehicle.setDriver(parked.occupied);
         vehicle.setBeacons(parked.beacons, now / 1000);
         if (parked.turret !== undefined) vehicle.setTurret(lerpAngle(previous.vehicles[index]!.turret ?? parked.turret, parked.turret, alpha));
+        vehicle.seenFrom(fromCamera(vehicle.object.position));
         fires.show(vehicle.object, VEHICLE_TYPES[parked.kind], parked.condition);
       });
       // The police cars hunting the Player flash their Beacons, as a parked one with its Beacons on does.
@@ -471,6 +503,7 @@ export function createRenderer(
         model.setCondition(car.condition, seconds);
         model.setLights(dark);
         model.setBeacons(beacons, now / 1000);
+        model.seenFrom(fromCamera(model.object.position));
         fires.show(model.object, VEHICLE_TYPES[car.kind], car.condition);
         // A Tank's turret turns to the Player.
         if ('turret' in car && car.turret !== undefined) model.setTurret(lerpAngle(('turret' in before && before.turret) || car.turret, car.turret, alpha));
@@ -528,7 +561,7 @@ export function createRenderer(
       const sinceStart = (performance.now() - startTime) / 1000;
       ocean.update(sinceStart);
       island.update(sinceStart);
-      clubs.update(sinceStart);
+      clubs.update(sinceStart, thirdPerson.camera.position);
       malls.update(sinceStart);
       militaryBases.update(sinceStart);
       speedway.update(current.race, sinceStart, thirdPerson.camera.position);
@@ -539,6 +572,7 @@ export function createRenderer(
         const before = previous.dockWork[index] ?? clock;
         return before + (clock - before) * alpha;
       }));
+      shareLights();
       composer.render();
     },
   };

@@ -4,6 +4,7 @@ import { lerpAngle } from '../game/angles';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { childNamed } from './assets';
 import type { Headlight } from './headlights';
+import { isPlain, joinedGeometry, JoinedMaterial, type Part } from './joined';
 import { PALETTE } from './scenery/palette';
 
 /** The four road wheels every model has (some have a spare too, which stays put). */
@@ -35,22 +36,83 @@ const BEACON_INTENSITY = 3;
  */
 const CHAR = { seconds: 5, colour: new THREE.Color(PALETTE.vehicleFire.charred), roughness: 1, sag: 0.12 };
 
+/** Seen from further off than this (m), a Vehicle is drawn in one piece, its wheels not turning. */
+const ONE_PIECE_FROM = 85;
+/** What moves or shows by itself in a Vehicle's model, by name: all the rest of it is its body. */
+const MOVING_PARTS: ReadonlySet<string> = new Set([...WHEELS, 'driver', 'turret']);
+const IN_ONE_PIECE = 'in-one-piece';
+/** What draws all the Vehicles' plain parts. */
+const JOINED = new JoinedMaterial();
+
+const joinedModels = new WeakMap<THREE.Object3D, THREE.Object3D>();
+
+/**
+ * The Vehicle's model `scene` with its plain parts joined (see joined.ts): one mesh for its body and one for each part
+ * that moves, its lights, its Beacons and its glass by themselves; and one more, IN_ONE_PIECE, of its body, its wheels
+ * and its lamps (out) together, to be seen from afar. Made once for each model: its copies share its geometries.
+ */
+function joinedModel(scene: THREE.Object3D): THREE.Object3D {
+  const known = joinedModels.get(scene);
+  if (known) return known;
+  scene.updateMatrixWorld(true);
+  const toScene = scene.matrixWorld.clone().invert();
+  const joined = new THREE.Group();
+  const wheels: ReadonlySet<string> = new Set(WHEELS);
+  const whole: Part[] = [];
+  const parts = new Map<THREE.Object3D, { into: THREE.Object3D; plain: Part[] }>();
+  scene.traverse((node) => {
+    if (!(node instanceof THREE.Mesh)) return;
+    let part: THREE.Object3D = node;
+    while (part !== scene && !MOVING_PARTS.has(part.name)) part = part.parent!;
+    const inScene = toScene.clone().multiply(node.matrixWorld);
+    let its = parts.get(part);
+    if (!its) {
+      its = { into: joined, plain: [] };
+      if (part !== scene) {
+        its.into = new THREE.Group();
+        its.into.name = part.name;
+        toScene.clone().multiply(part.matrixWorld).decompose(its.into.position, its.into.quaternion, its.into.scale);
+        joined.add(its.into);
+      }
+      parts.set(part, its);
+    }
+    const inPart = part === scene ? inScene : part.matrixWorld.clone().invert().multiply(node.matrixWorld);
+    const { geometry, material } = node as { geometry: THREE.BufferGeometry; material: THREE.Material | THREE.Material[] };
+    const lamp = !Array.isArray(material) && (material.name in LIGHTS || material.name in BEACONS);
+    if (isPlain(material) && (part === scene || wheels.has(part.name))) whole.push({ geometry, matrix: inScene, material });
+    if (isPlain(material) && !lamp) its.plain.push({ geometry, matrix: inPart, material });
+    else {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = node.name;
+      inPart.decompose(mesh.position, mesh.quaternion, mesh.scale);
+      its.into.add(mesh);
+    }
+  });
+  for (const { into, plain } of parts.values()) if (plain.length > 0) into.add(new THREE.Mesh(joinedGeometry(plain), JOINED));
+  const onePiece = new THREE.Mesh(joinedGeometry(whole), JOINED);
+  onePiece.name = IN_ONE_PIECE;
+  onePiece.visible = false;
+  joined.add(onePiece);
+  joinedModels.set(scene, joined);
+  return joined;
+}
+
 /** Whether a Beacon lighting in half `half` (0 or 1) of the flashing is lit `seconds` in: twice in its half. */
 function beaconLit(half: 0 | 1, seconds: number) {
   const phase = ((seconds / BEACON_PERIOD) % 1) * 2 - half;
   return phase >= 0 && phase < 1 && phase % 0.5 < 0.32;
 }
 
+/** What a Vehicle's model follows: a parked one's snapshot, or one in Traffic. */
+type Moving = Pick<VehicleSnapshot, 'position' | 'rotation' | 'steering' | 'wheelSpin'>;
+
 /**
  * A Vehicle: its low-poly model (CC0, see CREDITS.md) drawn from the simulation's snapshots of it. The model is brought
  * to the Vehicle's size (the simulation's sizes come from the same model) and stands where its chassis does.
  */
-/** What a Vehicle's model follows: a parked one's snapshot, or one in Traffic. */
-type Moving = Pick<VehicleSnapshot, 'position' | 'rotation' | 'steering' | 'wheelSpin'>;
-
 export function createVehicleModel(gltf: GLTF, type: VehicleType) {
   const car = new THREE.Group();
-  const body = gltf.scene.clone();
+  const body = joinedModel(gltf.scene).clone();
   body.scale.set(VEHICLE_MODEL_SCALE.x, VEHICLE_MODEL_SCALE.y, VEHICLE_MODEL_SCALE.z);
   body.rotation.y = Math.PI; // the model's nose points along +Z
   body.position.set(type.modelOrigin.x, type.modelOrigin.y, type.modelOrigin.z);
@@ -166,6 +228,19 @@ export function createVehicleModel(gltf: GLTF, type: VehicleType) {
   const driver = body.getObjectByName('driver');
   if (driver) driver.visible = false;
 
+  // From afar it is drawn in one piece, in place of its body, its wheels and its lamps that are out.
+  const onePiece = childNamed(body, IN_ONE_PIECE, `The ${type.kind} model`);
+  const bodyMeshes = body.children.filter((child): child is THREE.Mesh => child instanceof THREE.Mesh && child !== onePiece);
+  const inPieces = bodyMeshes.filter(({ material }) => material === JOINED);
+  const lamps = bodyMeshes.flatMap((mesh) => {
+    const lamp = [...glows, ...beacons].find(({ material }) => material === mesh.material);
+    return lamp ? [{ mesh, material: lamp.material }] : [];
+  });
+  let far = false;
+  const showLamps = () => {
+    for (const { mesh, material } of lamps) mesh.visible = !far || material.emissiveIntensity > 0;
+  };
+
   const fromPosition = new THREE.Vector3();
   const toPosition = new THREE.Vector3();
   const from = new THREE.Quaternion();
@@ -189,6 +264,17 @@ export function createVehicleModel(gltf: GLTF, type: VehicleType) {
       if (lit === lightsOn) return;
       lightsOn = lit;
       for (const { material, intensity } of glows) material.emissiveIntensity = lit ? intensity : 0;
+    },
+    /** Draws it as it is seen `metres` off. */
+    seenFrom(metres: number) {
+      const now = metres > ONE_PIECE_FROM;
+      if (now !== far) {
+        far = now;
+        onePiece.visible = far;
+        for (const mesh of inPieces) mesh.visible = !far;
+        for (const { wheel } of wheels) wheel.visible = !far;
+      }
+      showLamps();
     },
     /** Shows or hides whoever sits at its wheel (a closed one's cannot be seen). */
     setDriver(on: boolean) {

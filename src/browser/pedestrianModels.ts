@@ -502,6 +502,10 @@ function createCrowd<S extends PersonSnapshot>(models: Record<Sex, GLTF>, moves:
     const { clips, stride } = fittedClips(moves, figure);
     cast.kit?.(figure, body, clips);
     figure.updateMatrixWorld(true);
+    // How far each part reaches, vertex by vertex: worked out here once, or it holds play up at everyone who appears.
+    figure.traverse((node) => {
+      if (node instanceof THREE.SkinnedMesh) node.computeBoundingSphere();
+    });
     const rest = new Map(LIMP_BONES.map(({ bone }) => [bone, childNamed(figure, bone, cast.name).getWorldQuaternion(new THREE.Quaternion())]));
     templates.set(`${sex} ${legs}`, { figure, clips, stride, rest });
   }
@@ -694,6 +698,21 @@ function createCrowd<S extends PersonSnapshot>(models: Record<Sex, GLTF>, moves:
 
   return {
     object: group,
+
+    /** One person of every cut, not in the crowd: to ready what they are drawn with before any of them comes. */
+    samples(): THREE.Object3D[] {
+      const objects: THREE.Object3D[] = [];
+      const cuts = new Set<Template>();
+      for (let id = 0; cuts.size < templates.size && id < 200; id++) {
+        const { template, object, mixer } = create(id);
+        mixer.stopAllAction();
+        group.remove(object);
+        if (cuts.has(template)) continue;
+        cuts.add(template);
+        objects.push(object);
+      }
+      return objects;
+    },
 
     /**
      * A hit makes a person flinch, over its walk or stand (knocked down, it falls or lies limp: see `update`); a shot

@@ -1,7 +1,10 @@
 import { NO_INPUT, STEP_SECONDS, type Game, type GameEvent, type GameSnapshot, type InputFrame } from '../game/game';
 
-/** Longest real-time gap simulated in one frame; longer stalls (tab switch, breakpoint) are dropped. */
-const MAX_FRAME_SECONDS = 0.25;
+/**
+ * Longest real-time gap simulated in one frame; what is over it of a longer stall (a tab switch, a breakpoint, a frame
+ * held up) is dropped: many steps to catch up in one frame would hold the next one up too.
+ */
+const MAX_FRAME_SECONDS = 0.1;
 
 export interface FrameView {
   previous: GameSnapshot;

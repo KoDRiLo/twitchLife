@@ -7,6 +7,7 @@ import { childNamed } from '../assets';
 import { createClubPosters } from './clubPosters';
 import { boxGeometry, canvasTexture, glowMaterial, type SolidScenery } from './helpers';
 import { dimIndoors, wallAround, type Opening } from './home';
+import { joinAlike } from '../joined';
 import { PALETTE } from './palette';
 
 const COLOURS = PALETTE.club;
@@ -34,21 +35,24 @@ const BEAM = { inset: 1.2, radius: 1, opacity: 0.03, pace: 0.7 };
 /** Each karaoke room's own neon colour, from west to east. */
 const KARAOKE_NEON = [COLOURS.pink, COLOURS.cyan, COLOURS.violet, '#ffe14d'];
 
+/** The Club's inside is drawn with the camera this near its middle (m): from further off nothing in it is seen through the door. */
+const INSIDE_WITHIN = 75;
+
 /** The way a prop's model is turned to face `side` (its front looks +Z). */
 const TURN: Record<ClubSide, number> = { south: 0, west: -Math.PI / 2, north: Math.PI, east: Math.PI / 2 };
 
 /** The Clubs, and what moves in them: the dance floor's lights, the disco ball, the beams, the karaoke words. */
-export function createClubs(city: CityLayout, props: GLTF): SolidScenery & { update(seconds: number): void } {
+export function createClubs(city: CityLayout, props: GLTF): SolidScenery & { update(seconds: number, camera: THREE.Vector3): void } {
   const group = new THREE.Group();
   const obstacles: THREE.Object3D[] = [];
-  const updates: ((seconds: number) => void)[] = [];
+  const updates: ((seconds: number, camera: THREE.Vector3) => void)[] = [];
   for (const club of city.clubs) {
     const built = createClub(club, props);
     group.add(built.group);
     obstacles.push(...built.obstacles);
     updates.push(built.update);
   }
-  return { group, obstacles, update: (seconds) => updates.forEach((update) => update(seconds)) };
+  return { group, obstacles, update: (seconds, camera) => updates.forEach((update) => update(seconds, camera)) };
 }
 
 /**
@@ -212,8 +216,9 @@ function createClub(club: Club, models: GLTF) {
   signMesh(karaokeSignTexture(), KARAOKE_SIGN.width, KARAOKE_SIGN.height, upstairs + 1.6);
 
   // The furnishings, each its model fitted to its box and turned to face its way.
-  for (const { kind, box, facing } of club.props) group.add(fitted(childNamed(models.scene, kind, 'club-props.glb'), box, facing));
-  group.add(createClubPosters(club));
+  const inside = new THREE.Group();
+  for (const { kind, box, facing } of club.props) inside.add(fitted(childNamed(models.scene, kind, 'club-props.glb'), box, facing));
+  inside.add(createClubPosters(club));
 
   // The words on each karaoke screen, a line lighting up as it is sung.
   const screens = club.props.filter(({ kind }) => kind === 'karaoke-screen').map(({ box: { center: c, halfExtents: h } }, i) => {
@@ -224,7 +229,7 @@ function createClub(club: Club, models: GLTF) {
     // On the screen's glass, facing north into the room.
     words.rotation.y = Math.PI;
     words.position.set(c.x, c.y - h.y + 2 * h.y * 0.66, c.z - h.z + 0.27);
-    group.add(words);
+    inside.add(words);
     return { lyrics, texture, offset: i * 2.3 };
   });
   let sungLine = -1;
@@ -274,7 +279,7 @@ function createClub(club: Club, models: GLTF) {
     tiles.instanceColor!.needsUpdate = true;
   };
   lightTiles(0);
-  group.add(tiles, ring);
+  inside.add(tiles, ring);
 
   // The disco ball, over the middle of the dance floor, hanging from the hall's high ceiling, its mirrors glinting.
   const disco = childNamed(models.scene, 'disco-ball', 'club-props.glb').clone();
@@ -289,7 +294,7 @@ function createClub(club: Club, models: GLTF) {
   });
   disco.scale.setScalar(DISCO.scale);
   disco.position.set(danceFloor.x, ceiling - new THREE.Box3().setFromObject(disco).max.y, danceFloor.z);
-  group.add(disco);
+  inside.add(disco);
 
   // The spotlights' beams, from the hall's ceiling down on the dance floor, swaying: from its back corners, and from
   // over the gallery's corners.
@@ -311,7 +316,7 @@ function createClub(club: Club, models: GLTF) {
       }),
     );
     cone.position.copy(from);
-    group.add(cone);
+    inside.add(cone);
     return { cone, phase: index * 1.7 };
   });
   const target = new THREE.Vector3();
@@ -323,6 +328,12 @@ function createClub(club: Club, models: GLTF) {
     }
   };
   sway(0);
+
+  // The furnishings of like materials as one, all but the disco ball, which turns.
+  const inDisco = new Set<THREE.Object3D>();
+  disco.traverse((node) => inDisco.add(node));
+  const furnished = joinAlike(inside, (mesh) => inDisco.has(mesh));
+  group.add(furnished);
 
   // Indoors, all its rooms: lit dim and violet; the neon in the furnishings still glows.
   const rooms = [{ west: west + wall / 2, east: east - wall / 2, bottom: floor - 1, top: ceiling - 0.001, north: north + wall / 2, south: south - wall / 2 }];
@@ -337,7 +348,9 @@ function createClub(club: Club, models: GLTF) {
     group,
     // The camera stays on the Player's side of the walls, the walls between the rooms and the upper floor.
     obstacles: [shell, inner],
-    update(seconds: number) {
+    update(seconds: number, camera: THREE.Vector3) {
+      furnished.visible = Math.hypot(camera.x - building.center.x, camera.z - building.center.z) < INSIDE_WITHIN;
+      if (!furnished.visible) return;
       lightTiles(seconds);
       disco.rotation.y = seconds * DISCO.spin;
       sway(seconds);

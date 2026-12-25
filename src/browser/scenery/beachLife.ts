@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { tileCentre, type CityLayout } from '../../game/district';
 import { pick, seededRandom } from '../../game/random';
 import { seabedHeight } from '../../game/water';
+import { bySquare } from './helpers';
 import { PALETTE } from './palette';
 
 /**
@@ -19,7 +20,7 @@ const CLEAR_OF_FIXTURES = 0.7;
 
 /**
  * Shells, starfish and seaweed on the City's beaches and in the shallows: nothing solid, only something to see,
- * each kind one instanced mesh in its own colours.
+ * each kind one instanced mesh a square of the City (see bySquare), in its own colours.
  */
 export function createBeachLife(city: CityLayout): THREE.Group {
   const random = seededRandom(2024);
@@ -81,20 +82,22 @@ export function createBeachLife(city: CityLayout): THREE.Group {
   for (const { geometry, colours, placed } of Object.values(kinds)) {
     if (placed.length === 0) continue;
     const material = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide });
-    const mesh = new THREE.InstancedMesh(geometry, material, placed.length);
     const colour = new THREE.Color();
-    placed.forEach(({ x, y, z, size, random: turn }, i) => {
-      mesh.setMatrixAt(
-        i,
-        new THREE.Matrix4().compose(
-          new THREE.Vector3(x, y, z),
-          new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn * Math.PI * 2),
-          new THREE.Vector3(size, size, size),
-        ),
-      );
-      mesh.setColorAt(i, colour.set(pick(random, colours)));
-    });
-    group.add(mesh);
+    for (const together of bySquare(placed, (at) => at)) {
+      const mesh = new THREE.InstancedMesh(geometry, material, together.length);
+      together.forEach(({ x, y, z, size, random: turn }, i) => {
+        mesh.setMatrixAt(
+          i,
+          new THREE.Matrix4().compose(
+            new THREE.Vector3(x, y, z),
+            new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn * Math.PI * 2),
+            new THREE.Vector3(size, size, size),
+          ),
+        );
+        mesh.setColorAt(i, colour.set(pick(random, colours)));
+      });
+      group.add(mesh);
+    }
   }
   return group;
 }

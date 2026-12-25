@@ -18,10 +18,11 @@ describe('Cloth with a print on it', () => {
     printOn(printed, new THREE.Texture(), 0.5);
 
     const shader = shaderOf(printed);
-    const { indoorRoomLamps } = shaderOf(new THREE.MeshStandardMaterial()).uniforms;
-    expect(indoorRoomLamps).toBeDefined();
-    expect(shader.uniforms.indoorRoomLamps).toBe(indoorRoomLamps);
-    expect(shader.fragmentShader).toContain('diffuseColor.rgb * indoorRoomLamps[i]');
+    // The lamps are told to all the shaders at once, and each lights its material by them.
+    for (const { fragmentShader } of [shader, shaderOf(new THREE.MeshStandardMaterial())]) {
+      expect(fragmentShader).toContain('uniform SharedLights');
+      expect(fragmentShader).toContain('diffuseColor.rgb * indoorRoomLamps[i]');
+    }
     // And it keeps its print.
     expect(shader.uniforms.printScale).toEqual({ value: 2 });
     expect(shader.fragmentShader).toContain('texture2D(map, at.zy)');

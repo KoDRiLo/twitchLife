@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PROP_SHAPES, type GameEvent, type LandmarkName, type PropKind, type PropShape, type PropSnapshot } from '../game/game';
 import { PALETTE } from './scenery/palette';
-import { glowMaterial } from './scenery/helpers';
+import { addTo, bakedGeometry, glowMaterial } from './scenery/helpers';
 
 const RISE_SECONDS = 0.35;
 const DEBRIS_SECONDS = 2.5;
@@ -24,11 +25,14 @@ const TUMBLE = 0.6;
 const FADE_SECONDS = 0.5;
 
 interface PropView {
-  model: THREE.Group;
   prop: PropKind;
   spot: THREE.Vector3;
   /** 0 just reappeared … 1 fully there. */
   risen: number;
+  /** As big as it is drawn now (0: destroyed). */
+  size: number;
+  /** Which of its kind's instances it is. */
+  index: number;
 }
 
 interface Piece {
@@ -54,7 +58,7 @@ const across = (shape: PropShape) => (shape.form === 'box' ? shape.halfWidth * 2
  * How each kind of Prop looks: its parts, built around the origin at its base, and the materials its pieces are made of
  * (and how many of the pieces are long ones, like a lamp post's pole).
  */
-const PROP_LOOKS: Record<PropKind, { parts(shape: PropShape): THREE.Object3D[]; debris: THREE.Material[]; longPieces: number }> = {
+const PROP_LOOKS: Record<PropKind, { parts(shape: PropShape): THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]; debris: THREE.Material[]; longPieces: number }> = {
   crate: {
     parts: (shape) => {
       const size = across(shape);
@@ -104,16 +108,45 @@ const PROP_LOOKS: Record<PropKind, { parts(shape: PropShape): THREE.Object3D[]; 
   },
 };
 
+/** The `parts` of a Prop, those of one material joined into one shape. */
+function partsAlike(parts: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) {
+  const alike = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  for (const part of parts) {
+    part.updateMatrix();
+    addTo(alike, part.material, bakedGeometry(part.geometry, part.matrix));
+  }
+  return [...alike].map(([material, geometries]) => ({ material, geometry: mergeGeometries(geometries) }));
+}
+
 /** Breakable Props: they burst into pieces when destroyed and pop back up on Respawn. Pieces are only for show. */
 export function createPropModels(initial: PropSnapshot[]) {
   const group = new THREE.Group();
   const views = new Map<LandmarkName, PropView>();
-  for (const prop of initial) {
-    const model = new THREE.Group().add(...PROP_LOOKS[prop.prop].parts(PROP_SHAPES[prop.prop]));
-    model.position.set(prop.position.x, prop.position.y, prop.position.z);
-    group.add(model);
-    views.set(prop.id, { model, prop: prop.prop, spot: model.position.clone(), risen: 1 });
+  const matrix = new THREE.Matrix4();
+  // Every kind's parts are drawn for all of them at once: there are hundreds about the City.
+  const kinds = new Map<PropKind, THREE.InstancedMesh[]>();
+  for (const kind of new Set(initial.map(({ prop }) => prop))) {
+    const ofKind = initial.filter(({ prop }) => prop === kind);
+    ofKind.forEach((prop, index) => views.set(prop.id, { prop: kind, spot: new THREE.Vector3().copy(prop.position), risen: 1, size: 1, index }));
+    const meshes = partsAlike(PROP_LOOKS[kind].parts(PROP_SHAPES[kind])).map(({ geometry, material }) => {
+      const mesh = new THREE.InstancedMesh(geometry, material, ofKind.length);
+      ofKind.forEach(({ position }, index) => mesh.setMatrixAt(index, matrix.makeTranslation(position.x, position.y, position.z)));
+      mesh.computeBoundingSphere();
+      return mesh;
+    });
+    kinds.set(kind, meshes);
+    group.add(...meshes);
   }
+  /** Draws a Prop `size` times as big as it is, from its foot up. */
+  const resize = (view: PropView, size: number) => {
+    if (view.size === size) return;
+    view.size = size;
+    matrix.makeScale(size, size, size).setPosition(view.spot);
+    for (const mesh of kinds.get(view.prop)!) {
+      mesh.setMatrixAt(view.index, matrix);
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  };
 
   const pieces: Piece[] = [];
   const pieceGeometry = new THREE.BoxGeometry(1, 1, 1);
@@ -183,9 +216,8 @@ export function createPropModels(initial: PropSnapshot[]) {
       for (const prop of props) {
         const view = views.get(prop.id);
         if (!view) continue;
-        view.model.visible = prop.state === 'intact';
         view.risen = Math.min(1, view.risen + seconds / RISE_SECONDS);
-        view.model.scale.setScalar(0.2 + 0.8 * (1 - (1 - view.risen) ** 2));
+        resize(view, prop.state === 'intact' ? 0.2 + 0.8 * (1 - (1 - view.risen) ** 2) : 0);
       }
       for (let i = pieces.length - 1; i >= 0; i--) {
         const piece = pieces[i]!;
