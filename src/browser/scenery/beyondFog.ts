@@ -9,18 +9,24 @@ const LOOK_EVERY = 10;
  * sky, while the sky low over the horizon is of that colour too.
  */
 const LOW = 14;
+/**
+ * And whatever is small is drawn only so many times its own size (its radius) off: further, it is some three pixels on
+ * the screen, and costs as much to draw as something big.
+ */
+const TIMES_ITS_SIZE = 260;
 
 interface Hidden {
   mesh: THREE.Object3D;
   /** The layers it is on while drawn. */
   layers: number;
   centre: THREE.Vector3;
-  radius: number;
+  /** From how far off its middle it is drawn (m). */
+  within: number;
 }
 
 /**
  * Leaves out of the picture whatever low of `scenery` (which never moves) lies beyond the fog, `fogFar` m off, where it
- * could not be told from the fog itself: the City is far bigger than what is seen of it at once. Done by the meshes'
+ * could not be told from the fog itself, and whatever is too small to be made out from where the camera is: the City is far bigger than what is seen of it at once. Done by the meshes'
  * layers, so that whoever shows and hides them for reasons of their own (`visible`) is not in its way.
  */
 export function createBeyondFog(scenery: readonly THREE.Object3D[], fogFar: number) {
@@ -42,9 +48,11 @@ export function createBeyondFog(scenery: readonly THREE.Object3D[], fogFar: numb
         box.copy(geometry.boundingBox!);
       }
       box.applyMatrix4(mesh.matrixWorld);
-      if (box.isEmpty() || box.max.y > LOW) return;
+      if (box.isEmpty()) return;
       const { center, radius } = box.getBoundingSphere(new THREE.Sphere());
-      low.push({ mesh, layers: mesh.layers.mask, centre: center, radius });
+      const beyond = box.max.y > LOW ? Infinity : fogFar + MARGIN + radius;
+      const within = Math.min(beyond, radius * TIMES_ITS_SIZE);
+      if (within < Infinity) low.push({ mesh, layers: mesh.layers.mask, centre: center, within });
     });
   }
   const lookedFrom = new THREE.Vector3(Infinity, 0, 0);
@@ -52,8 +60,8 @@ export function createBeyondFog(scenery: readonly THREE.Object3D[], fogFar: numb
     update(camera: THREE.Vector3) {
       if (lookedFrom.distanceTo(camera) < LOOK_EVERY) return;
       lookedFrom.copy(camera);
-      for (const { mesh, layers, centre, radius } of low) {
-        mesh.layers.mask = centre.distanceTo(camera) - radius > fogFar + MARGIN ? 0 : layers;
+      for (const { mesh, layers, centre, within } of low) {
+        mesh.layers.mask = centre.distanceTo(camera) > within ? 0 : layers;
       }
     },
   };

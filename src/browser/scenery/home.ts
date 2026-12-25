@@ -376,8 +376,9 @@ export function dimIndoors(
   material.customProgramCacheKey = () => `indoors:${boxes.length}:${keepsGlow}`;
   material.onBeforeCompile = (shader) => {
     addHeadlightsTo(shader);
-    shader.uniforms.roomMin = { value: boxes.map(({ min }) => min) };
-    shader.uniforms.roomMax = { value: boxes.map(({ max }) => max) };
+    // Flat already, as the card takes them: a list of vectors would be flattened again for every mesh drawn.
+    shader.uniforms.roomMin = { value: new Float32Array(boxes.flatMap(({ min }) => min.toArray())) };
+    shader.uniforms.roomMax = { value: new Float32Array(boxes.flatMap(({ max }) => max.toArray())) };
     shader.uniforms.indoorLamps = lamps;
     shader.uniforms.lampColour = { value: new THREE.Color(lampColour) };
     shader.vertexShader = shader.vertexShader

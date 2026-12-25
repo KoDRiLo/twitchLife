@@ -147,13 +147,17 @@ export function racingLine(track: Track, { corner, braking, aside }: { corner: n
     return { x: x + dz * left[n]!, z: z - dx * left[n]! };
   };
   // Pulled taut like a string between the track's edges: it cuts across the corners, and so bends less.
+  // (Where the line is at each point is kept, and moved with it: this goes round hundreds of times before play.)
+  const [lineX, lineZ] = [Float64Array.from(points, ({ x }) => x), Float64Array.from(points, ({ z }) => z)];
   for (const reach of [16, 8, 4, 2]) {
     for (let pass = 0; pass < 120; pass++) {
       for (let i = 0; i < count; i++) {
-        const [a, b] = [at(i - reach), at(i + reach)];
+        const [a, b] = [(i - reach + count) % count, (i + reach) % count];
         const { x, z, dx, dz } = points[i]!;
-        const pulled = ((a.x + b.x) / 2 - x) * dz - ((a.z + b.z) / 2 - z) * dx;
+        const pulled = ((lineX[a]! + lineX[b]!) / 2 - x) * dz - ((lineZ[a]! + lineZ[b]!) / 2 - z) * dx;
         left[i] = clamp(left[i]! + (pulled - left[i]!) * 0.5, -most, most);
+        lineX[i] = x + dz * left[i]!;
+        lineZ[i] = z - dx * left[i]!;
       }
     }
   }

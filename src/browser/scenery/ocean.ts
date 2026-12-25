@@ -92,11 +92,8 @@ export function createOcean(waterLevel: number, bounds: Bounds, seabedAt: (point
 
   const size = Math.max(bounds.east - bounds.west, bounds.south - bounds.north) + 2 * OCEAN_MARGIN;
   const segments = Math.ceil(size / OCEAN_SEGMENT);
-  const geometry = new THREE.PlaneGeometry(size, size, segments, segments);
+  const segment = size / segments;
   const centre = boundsCentre(bounds);
-  // How deep the sea is at each vertex (the plane lies turned flat: its y runs north, against the world's z).
-  const position = geometry.getAttribute('position');
-  const depths = new Float32Array(position.count);
   /**
    * How deep the sea is at `point`. Under land (where the sea is hidden) it takes the depth of the water just beside,
    * so that colour carries smoothly up to the shore: shallow by a beach, deep by a river's wall.
@@ -123,31 +120,39 @@ export function createOcean(waterLevel: number, bounds: Bounds, seabedAt: (point
     });
     return beside.length > 0 ? Math.min(...beside) : 0;
   };
-  for (let i = 0; i < position.count; i++) {
-    depths[i] = depthAt({ x: centre.x + position.getX(i), z: centre.z - position.getY(i) });
-  }
-  geometry.setAttribute('aDepth', new THREE.BufferAttribute(depths, 1));
-  // Cut into tiles, each a piece of the one plane, so that those out of sight are not drawn.
+  // Cut into tiles, so that those out of sight are not drawn. Each lies turned flat: its y runs north, against the world's z.
   const ocean = new THREE.Group();
-  const index = geometry.getIndex()!;
   const across = Math.ceil(segments / OCEAN_TILE);
   for (let row = 0; row < across; row++) {
     for (let column = 0; column < across; column++) {
-      const corners: number[] = [];
-      for (let r = row * OCEAN_TILE; r < Math.min(segments, (row + 1) * OCEAN_TILE); r++) {
-        for (let c = column * OCEAN_TILE; c < Math.min(segments, (column + 1) * OCEAN_TILE); c++) {
-          // PlaneGeometry's squares run row by row, six corners each.
-          for (let n = 0; n < 6; n++) corners.push(index.getX((r * segments + c) * 6 + n));
+      const [first, rows] = [row * OCEAN_TILE, Math.min(segments - row * OCEAN_TILE, OCEAN_TILE)];
+      const [left, columns] = [column * OCEAN_TILE, Math.min(segments - column * OCEAN_TILE, OCEAN_TILE)];
+      const count = (rows + 1) * (columns + 1);
+      const [positions, normals, depths] = [new Float32Array(count * 3), new Float32Array(count * 3), new Float32Array(count)];
+      for (let r = 0, i = 0; r <= rows; r++) {
+        for (let c = 0; c <= columns; c++, i++) {
+          const [x, y] = [(left + c) * segment - size / 2, size / 2 - (first + r) * segment];
+          positions[i * 3] = x;
+          positions[i * 3 + 1] = y;
+          normals[i * 3 + 2] = 1;
+          depths[i] = depthAt({ x: centre.x + x, z: centre.z - y });
+        }
+      }
+      const corners = new Uint16Array(rows * columns * 6);
+      for (let r = 0, n = 0; r < rows; r++) {
+        for (let c = 0; c < columns; c++) {
+          const [a, b] = [r * (columns + 1) + c, (r + 1) * (columns + 1) + c];
+          for (const corner of [a, b, a + 1, b, b + 1, a + 1]) corners[n++] = corner;
         }
       }
       const tile = new THREE.BufferGeometry();
-      for (const [name, attribute] of Object.entries(geometry.attributes)) tile.setAttribute(name, attribute);
-      tile.setIndex(corners);
-      const bounds = new THREE.Box3();
-      const at = new THREE.Vector3();
-      for (const corner of corners) bounds.expandByPoint(at.fromBufferAttribute(position, corner));
-      tile.boundingBox = bounds.expandByScalar(WAVE_HEIGHT);
-      tile.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere());
+      tile.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      tile.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+      tile.setAttribute('aDepth', new THREE.BufferAttribute(depths, 1));
+      tile.setIndex(new THREE.BufferAttribute(corners, 1));
+      tile.computeBoundingBox();
+      tile.boundingBox!.expandByScalar(WAVE_HEIGHT);
+      tile.boundingSphere = tile.boundingBox!.getBoundingSphere(new THREE.Sphere());
       ocean.add(new THREE.Mesh(tile, material));
     }
   }
