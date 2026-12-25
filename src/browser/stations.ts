@@ -1,14 +1,14 @@
 /**
  * The Stations the Radio plays: the five most listened-to in Ukraine (weekly reach, 18-65, towns of 50,000 and more:
- * Kantar Ukraine, Radio Research 2026, first wave), live from their own streams, and the game's own synthwave track.
+ * Kantar Ukraine, Radio Research 2026, first wave), live from their own streams.
  */
 export interface Station {
   id: string;
   name: string;
   /** Its neon. */
   colour: string;
-  /** Where it streams live (MP3 or AAC); the game's own has none (see radio.ts). */
-  stream?: string;
+  /** Where it streams live (MP3 or AAC). */
+  stream: string;
 }
 
 export const STATIONS: readonly Station[] = [
@@ -17,7 +17,6 @@ export const STATIONS: readonly Station[] = [
   { id: 'radio-roks', name: 'Radio ROKS', colour: '#ff3b30', stream: 'https://online.radioroks.ua/RadioROKS' },
   { id: 'nashe-radio', name: 'Наше Радіо', colour: '#ffb020', stream: 'https://online.nasheradio.ua/NasheRadio' },
   { id: 'radio-relax', name: 'Радіо Relax', colour: '#2ee6a6', stream: 'https://online.radiorelax.ua/RadioRelax' },
-  { id: 'coral-bay', name: 'Coral Bay FM', colour: '#25d9e6' },
 ];
 
 /** What the dial stands at with the Radio off: past the last Station, before the first. */

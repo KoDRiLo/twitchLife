@@ -271,7 +271,7 @@ What plays in any Vehicle while the Player is in it: one Station, or nothing, sw
 _Avoid_: Music, soundtrack
 
 **Station**:
-One of what the Radio can be tuned to: the five most listened-to radio stations of Ukraine (Хіт FM, Люкс FM, Radio ROKS, Наше Радіо, Радіо Relax), live over the internet, and Coral Bay FM, the game's own, one synthwave track going round and round.
+One of what the Radio can be tuned to: the five most listened-to radio stations of Ukraine (Хіт FM, Люкс FM, Radio ROKS, Наше Радіо, Радіо Relax), live over the internet.
 _Avoid_: Channel
 
 **Driver**:
