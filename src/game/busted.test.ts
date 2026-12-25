@@ -95,10 +95,15 @@ describe('Where the Player is brought after Busted', () => {
       return false;
     });
     expect(inside).toBe(false);
-    // A few steps from the doors: the building's front is just south of them.
+    // A few steps from the doors: the building's front is just south of them, either side of the doorway they face...
+    for (const aside of [-1.8, 1.8]) {
+      const front = new RAPIER.Ray({ x: position.x + aside, y: position.y + 1, z: position.z }, { x: 0, y: 0, z: 1 });
+      expect(world.castRay(front, 6, true)?.timeOfImpact).toBeGreaterThan(3);
+      expect(world.castRay(front, 6, true)?.timeOfImpact).toBeLessThan(4);
+    }
+    // ...and the way in straight ahead, through the doorway into the lobby.
     const doors = new RAPIER.Ray({ x: position.x, y: position.y + 1, z: position.z }, { x: 0, y: 0, z: 1 });
-    expect(world.castRay(doors, 6, true)?.timeOfImpact).toBeGreaterThan(3);
-    expect(world.castRay(doors, 6, true)?.timeOfImpact).toBeLessThan(4);
+    expect(world.castRay(doors, 8, true)).toBeNull();
   });
 });
 

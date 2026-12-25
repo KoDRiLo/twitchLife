@@ -308,11 +308,37 @@ export const PALETTE = {
     violet: '#b04dff',
     danceFloor: ['#ff2e88', '#22e5ff', '#b04dff', '#ffe14d', '#3dff9a'],
   },
-  /** The Police Station (its building is a model): its sign's blue; its yard's paving and asphalt. */
+  /** The Police Station (its building is a model): its sign's blue; its yard's paving and asphalt; the light inside; its signs. */
   policeStation: {
     band: '#1a479f',
     paving: '#c9c4bb',
     asphalt: '#3a3d44',
+    /** The light of its lamps inside, a cool white. */
+    lamps: '#f4f7ff',
+    /**
+     * Its signs: the boards, the police blue, white letters and the paler ones; the exits' green; paper and ink; red;
+     * gold; cork, the notes pinned on it and the photographs; screens; the corridors and the rooms on the plans.
+     */
+    signs: {
+      board: '#0f2349',
+      blue: '#1a479f',
+      letters: '#ffffff',
+      faint: '#a9bde3',
+      exit: '#0b8f45',
+      paper: '#f4f1e8',
+      ink: '#1b2433',
+      grey: '#8a93a3',
+      red: '#c62828',
+      gold: '#f2c230',
+      cork: '#b88a5a',
+      note: '#fff07a',
+      photo: '#d8d2c4',
+      screen: '#0b1a2c',
+      feed: '#2c4a52',
+      floor: '#e7eaee',
+      room: '#c9d6ea',
+      skin: '#e8b48a',
+    },
   },
   /** The Mansion: its walls and their trim, window frames and glass, floors, stairs, the roof terraces' stone, the pool, the Hedge. */
   mansion: {

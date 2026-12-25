@@ -1,0 +1,405 @@
+# What stands about the Police Station (src/game/policeStation.ts, POLICE_STATION_PROPS): each kind once, a group named
+# after it, in the middle of the ground it takes up, standing on z=0, its front towards -y (the GLB's +Z); the browser
+# puts one wherever the game has one (src/browser/scenery/policeStation.ts). Metres, Z-up.
+#
+# b(...) takes the game's numbers: from left to right as one faces the front, from the back (-) to the front (+), from
+# bottom to top. What is solid in the game is within a kind's size; small things standing on it (a screen, a cup, a
+# lamp) rise a little over it. Materials named as in police-station.forma are the same there. What is on the boards, the
+# screens of the cameras, the briefing's slide and the television the browser draws (policeStationSigns.ts, FACES).
+# Look at them side by side in the viewer: «частини в ряд».
+def b(x0, x1, z0, z1, y0, y1) = box(x1 - x0, z1 - z0, y1 - y0) | move((x0 + x1) / 2, -(z0 + z1) / 2, (y0 + y1) / 2)
+# Round: standing (c), lying along x (cx) or from back to front (cz).
+def c(r, x, z, y0, y1) = cyl(r, y1 - y0, segs=18) | move(x, -z, (y0 + y1) / 2)
+def cx(r, x0, x1, e, h) = cyl(r, x1 - x0, segs=10, axis=x) | move((x0 + x1) / 2, -e, h)
+def cz(r, a, z0, z1, h) = cyl(r, z1 - z0, segs=10, axis=y) | move(a, -(z0 + z1) / 2, h)
+# Small round things, few triangles in them: a ball r across its half (sized to look it), a rounder one.
+def ball(r) = box(r * 2, r * 2, r * 2) | subsurf(levels=1)
+def blob(r) = box(r * 2.27, r * 2.27, r * 2.27) | subsurf(levels=2)
+# Four legs, w square, their middles at (±a, ±e), from y0 to y1.
+def legs(a, e, w, y0, y1) = b(-a - w / 2, -a + w / 2, -e - w / 2, -e + w / 2, y0, y1) | add(b(a - w / 2, a + w / 2, -e - w / 2, -e + w / 2, y0, y1)) | add(b(-a - w / 2, -a + w / 2, e - w / 2, e + w / 2, y0, y1)) | add(b(a - w / 2, a + w / 2, e - w / 2, e + w / 2, y0, y1))
+# A board on the wall, w by h, its foot f up: its frame, t wide, out to the board's front; its panel, short of that.
+def frame(w, h, f, t) = b(-w / 2 - t, w / 2 + t, -0.025, 0.025, f - t, f + h + t) | cut(b(-w / 2, w / 2, -1, 1, f, f + h))
+def panel(w, h, f) = b(-w / 2, w / 2, -0.025, 0.012, f, f + h)
+
+def m_white(p) = p | mat("white", color=(0.84, 0.85, 0.84), roughness=0.5)
+def m_plastic(p) = p | mat("plastic", color=(0.62, 0.65, 0.67), roughness=0.5)
+def m_metal(p) = p | mat("metal", color=(0.5, 0.54, 0.58), metallic=0.3, roughness=0.45)
+def m_locker(p) = p | mat("locker", color=(0.34, 0.44, 0.55), metallic=0.3, roughness=0.45)
+def m_dark(p) = p | mat("dark", color=(0.05, 0.055, 0.065), roughness=0.6)
+def m_chrome(p) = p | mat("chrome", color=(0.66, 0.68, 0.71), metallic=0.5, roughness=0.3)
+def m_steel(p) = p | mat("steel", color=(0.8, 0.82, 0.85), metallic=0.9, roughness=0.25)
+def m_wood(p) = p | mat("wood", color=(0.5, 0.34, 0.21), roughness=0.6)
+def m_wood_dark(p) = p | mat("wood-dark", color=(0.3, 0.19, 0.12), roughness=0.6)
+def m_blue(p) = p | mat("police-blue", color=(0.1, 0.28, 0.64), roughness=0.45)
+def m_navy(p) = p | mat("navy", color=(0.07, 0.1, 0.18), roughness=0.85)
+def m_cushion(p) = p | mat("cushion", color=(0.16, 0.2, 0.3), roughness=0.8)
+def m_leather(p) = p | mat("leather", color=(0.13, 0.08, 0.06), roughness=0.45)
+def m_red(p) = p | mat("red", color=(0.72, 0.04, 0.03), roughness=0.45)
+def m_yellow(p) = p | mat("yellow", color=(0.85, 0.6, 0.05), roughness=0.6)
+def m_green(p) = p | mat("green", color=(0.06, 0.32, 0.16), roughness=0.5)
+def m_gold(p) = p | mat("gold", color=(0.83, 0.62, 0.2), metallic=0.8, roughness=0.3)
+def m_cork(p) = p | mat("cork", color=(0.6, 0.43, 0.27), roughness=0.95)
+def m_board(p) = p | mat("board", color=(0.12, 0.16, 0.24), roughness=0.7)
+def m_glass(p) = p | mat("glass", color=(0.7, 0.85, 0.92), alpha=0.2, metallic=0.2, roughness=0.05, double_sided=true)
+def m_water(p) = p | mat("water", color=(0.45, 0.75, 0.95), alpha=0.5, roughness=0.1)
+def m_lamp(p) = p | mat("lamp", color=(1, 0.97, 0.9), emissive=(1, 0.97, 0.9))
+def m_screen(p) = p | mat("screen", color=(0.3, 0.6, 0.85), emissive=(0.3, 0.6, 0.85))
+def m_neon_red(p) = p | mat("neon-red", color=(1, 0.1, 0.08), emissive=(1, 0.1, 0.08))
+def m_neon_green(p) = p | mat("neon-green", color=(0.15, 1, 0.3), emissive=(0.15, 1, 0.3))
+def m_leaf(p) = p | mat("leaf", color=(0.16, 0.42, 0.14), roughness=0.7, double_sided=true)
+def m_soil(p) = p | mat("soil", color=(0.12, 0.08, 0.05), roughness=1)
+def m_linen(p) = p | mat("linen", color=(0.8, 0.82, 0.83), roughness=0.9)
+def m_mattress(p) = p | mat("mattress", color=(0.24, 0.32, 0.4), roughness=0.6)
+def m_blanket(p) = p | mat("blanket", color=(0.3, 0.3, 0.28), roughness=1)
+def m_gun(p) = p | mat("gun", color=(0.08, 0.085, 0.09), metallic=0.5, roughness=0.5)
+def m_cardboard(p) = p | mat("cardboard", color=(0.6, 0.46, 0.3), roughness=0.9)
+def m_kraft(p) = p | mat("kraft", color=(0.72, 0.6, 0.42), roughness=0.9)
+def m_concrete(p) = p | mat("concrete", color=(0.5, 0.5, 0.49), roughness=0.95)
+def m_partition(p) = p | mat("partition", color=(0.55, 0.62, 0.7), roughness=0.5)
+def m_mirror(p) = p | mat("mirror", color=(0.62, 0.68, 0.72), metallic=0.8, roughness=0.1)
+def m_flag_blue(p) = p | mat("flag-blue", color=(0.1, 0.28, 0.64), roughness=0.8, double_sided=true)
+def m_cloth(p) = p | mat("cloth", color=(0.84, 0.85, 0.86), roughness=0.8, double_sided=true)
+def m_pink(p) = p | mat("pink", color=(0.95, 0.45, 0.62), roughness=0.5)
+def m_dough(p) = p | mat("dough", color=(0.72, 0.48, 0.24), roughness=0.8)
+
+# A screen on a stand at the back of a desk, w wide, its foot y up, its middle at x: the dark case, stand and foot.
+def screen_case(x, w, y) = b(x - w / 2, x + w / 2, -0.16, -0.13, y + 0.14, y + 0.46) | add(b(x - 0.03, x + 0.03, -0.2, -0.16, y, y + 0.19)) | add(b(x - 0.12, x + 0.12, -0.24, -0.08, y, y + 0.012))
+def screen_face(x, w, y) = b(x - w / 2 + 0.02, x + w / 2 - 0.02, -0.13, -0.126, y + 0.16, y + 0.44)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The lobby and the corridors.
+# The counter under the duty room's glass: grey, a blue band along its front, a wooden top; forms, a pen pot and a bell
+# on it.
+cn_body = m_plastic(b(-1.48, 1.48, -0.17, 0.15, 0.1, 1.0)) | group("counter")
+cn_band = m_blue(b(-1.48, 1.48, 0.15, 0.162, 0.6, 0.8)) | group("counter")
+cn_top = m_wood(b(-1.5, 1.5, -0.175, 0.175, 1.0, 1.05)) | group("counter")
+cn_dark = m_dark(b(-1.45, 1.45, -0.15, 0.12, 0, 0.1) | add(c(0.03, -0.55, 0.05, 1.05, 1.15))) | group("counter")
+cn_forms = m_linen(b(-1.2, -0.9, -0.02, 0.12, 1.05, 1.07) | add(b(0.75, 1.05, -0.02, 0.12, 1.05, 1.062))) | group("counter")
+cn_bell = m_chrome(cone(0.045, 0.012, 0.04) | align_z0(1.05) | move(0.4, -0.06, 0)) | group("counter")
+
+# A bench of three steel seats in police blue on one beam.
+_bh_seat = box(0.56, 0.44, 0.03) | rot(4, 0, 0) | move(0, -0.03, 0.44) | add(box(0.56, 0.03, 0.38) | rot(-12, 0, 0) | move(0, 0.21, 0.66))
+bh_seats = m_blue(_bh_seat | move(-0.6, 0, 0) | array(3, (0.6, 0, 0))) | group("bench")
+bh_frame = m_chrome(b(-0.88, 0.88, -0.05, 0.03, 0.36, 0.41) | add(b(-0.73, -0.67, -0.04, 0.02, 0.03, 0.36)) | add(b(0.67, 0.73, -0.04, 0.02, 0.03, 0.36)) | add(b(-0.75, -0.65, -0.25, 0.25, 0, 0.03)) | add(b(0.65, 0.75, -0.25, 0.25, 0, 0.03))
+  | add(b(-0.9, -0.87, -0.2, 0.22, 0.6, 0.625)) | add(b(0.87, 0.9, -0.2, 0.22, 0.6, 0.625)) | add(b(-0.895, -0.875, -0.02, 0.02, 0.41, 0.6)) | add(b(0.875, 0.895, -0.02, 0.02, 0.41, 0.6))) | group("bench")
+
+# The board of the wanted (the browser draws it: 1.5 by 1.1, its foot 0.9 up), in an aluminium frame.
+wb_frame = m_chrome(frame(1.5, 1.1, 0.9, 0.04)) | group("wanted-board")
+wb_panel = m_board(panel(1.5, 1.1, 0.9)) | group("wanted-board")
+# A cork board of notices (drawn: 1.1 by 0.8, its foot 1.1 up), in a wooden frame.
+nb_frame = m_wood(frame(1.1, 0.8, 1.1, 0.04)) | group("notice-board")
+nb_panel = m_cork(panel(1.1, 0.8, 1.1)) | group("notice-board")
+
+# A plant in a dark pot.
+_leaf = extrude2d([(0.035, -0.012), (0.3, -0.07), (0.6, 0), (0.3, 0.07), (0.035, 0.012)], -0.004, 0.004)
+pl_pot = m_dark(cone(0.25, 0.33, 0.5, segs=24) | align_z0(0) | cut(cyl(0.29, 0.1, segs=24) | move(0, 0, 0.49))) | group("planter")
+pl_soil = m_soil(cyl(0.295, 0.02, segs=18) | move(0, 0, 0.45)) | group("planter")
+pl_trunks = m_wood_dark(cyl(0.02, 0.5, segs=8) | move(0.05, 0.03, 0.68) | add(cyl(0.018, 0.75, segs=8) | move(-0.05, -0.02, 0.8))) | group("planter")
+pl_leaves = m_leaf(_leaf | scale(1.15, 1.1, 1) | rot(0, -63, 0) | radial(8) | move(0, 0, 0.48) | add(_leaf | scale(0.95, 1.1, 1) | rot(0, -57, 0) | radial(8) | rot(0, 0, 20) | move(0.04, 0.03, 0.86)) | add(_leaf | scale(1.08, 1, 1) | rot(0, -64, 0) | radial(7) | rot(0, 0, 8) | move(-0.05, -0.02, 1.12))) | group("planter")
+
+# Water: a bottle upside down on a white stand, two taps.
+wc_body = m_white(b(-0.16, 0.16, -0.17, 0.15, 0, 0.92) | cut(b(-0.12, 0.12, 0.06, 0.3, 0.58, 0.82))) | group("water-cooler")
+wc_bottle = m_water(cyl(0.135, 0.25, segs=18) | move(0, 0.01, 1.11) | add(cone(0.05, 0.135, 0.06) | move(0, 0.01, 0.955))) | group("water-cooler")
+wc_taps = m_red(b(-0.08, -0.04, 0.08, 0.14, 0.74, 0.78)) | group("water-cooler")
+wc_tap_cold = m_blue(b(0.04, 0.08, 0.08, 0.14, 0.74, 0.78)) | group("water-cooler")
+wc_tray = m_dark(b(-0.12, 0.12, 0.06, 0.16, 0.56, 0.585)) | group("water-cooler")
+
+bn_body = m_steel(c(0.165, 0, 0, 0.03, 0.6) | add(b(-0.04, 0.04, 0.14, 0.18, 0.01, 0.035))) | group("bin")
+bn_lid = m_dark(c(0.17, 0, 0, 0.6, 0.64) | add(c(0.12, 0, 0, 0.64, 0.67)) | add(c(0.17, 0, 0, 0, 0.03))) | group("bin")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The duty room, the statements room, the offices upstairs.
+# The duty officers' desk under the glass, its front the side they sit at: two screens, keyboards, a telephone, the
+# radio's base with its aerial, papers.
+dd_top = m_wood(b(-1.5, 1.5, -0.4, 0.4, 0.72, 0.76)) | group("duty-desk")
+dd_body = m_plastic(b(-1.48, -1.06, -0.37, 0.37, 0.04, 0.72) | add(b(1.06, 1.48, -0.37, 0.37, 0.04, 0.72)) | add(b(-1.06, 1.06, -0.37, -0.34, 0.25, 0.72))) | group("duty-desk")
+dd_dark = m_dark(b(-1.46, -1.08, -0.35, 0.35, 0, 0.04) | add(b(1.08, 1.46, -0.35, 0.35, 0, 0.04)) | add(b(-1.46, -1.08, 0.37, 0.376, 0.4, 0.405)) | add(b(1.08, 1.46, 0.37, 0.376, 0.4, 0.405))
+  | add(screen_case(-0.55, 0.56, 0.76)) | add(screen_case(0.55, 0.56, 0.76)) | add(b(-0.75, -0.35, 0.08, 0.22, 0.76, 0.78)) | add(b(0.35, 0.75, 0.08, 0.22, 0.76, 0.78)) | add(b(0.82, 0.88, 0.12, 0.2, 0.76, 0.775))
+  | add(b(-1.32, -1.08, -0.15, 0.1, 0.76, 0.82)) | add(b(1.05, 1.38, -0.34, -0.12, 0.76, 0.9)) | add(c(0.006, 1.32, -0.3, 0.9, 1.25))) | group("duty-desk")
+dd_faces = m_screen(screen_face(-0.55, 0.56, 0.76) | add(screen_face(0.55, 0.56, 0.76))) | group("duty-desk")
+dd_lights = m_neon_green(b(1.1, 1.13, -0.12, -0.116, 0.84, 0.86) | add(b(1.16, 1.19, -0.12, -0.116, 0.84, 0.86))) | group("duty-desk")
+dd_papers = m_linen(b(-0.25, 0.1, -0.05, 0.25, 0.76, 0.765) | add(b(-1.0, -0.8, 0.0, 0.3, 0.76, 0.775))) | group("duty-desk")
+dd_handles = m_chrome(b(-1.35, -1.19, 0.37, 0.385, 0.55, 0.565) | add(b(1.19, 1.35, 0.37, 0.385, 0.55, 0.565))) | group("duty-desk")
+
+# The wall of screens showing the cameras (the browser draws them: 2.3 by 1.2, their foot 0.92 up) over a cabinet; a
+# keyboard and a stick to turn the cameras by on it.
+mw_cabinet = m_plastic(b(-1.2, 1.2, -0.25, 0.24, 0.06, 0.74)) | group("monitor-wall")
+mw_top = m_wood(b(-1.2, 1.2, -0.25, 0.25, 0.74, 0.77)) | group("monitor-wall")
+mw_dark = m_dark(b(-1.18, 1.18, -0.23, 0.22, 0, 0.06) | add(b(-1.2, 1.2, -0.25, -0.12, 0.77, 2.2)) | add(b(-1.17, 1.17, -0.12, -0.002, 0.88, 2.16)) | add(b(-0.003, 0.003, 0.24, 0.246, 0.1, 0.7) | array(3, (0.6, 0, 0)) | move(-0.6, 0, 0))
+  | add(b(-0.35, 0.25, 0.02, 0.18, 0.77, 0.79)) | add(c(0.035, 0.5, 0.1, 0.77, 0.8)) | add(c(0.012, 0.5, 0.1, 0.8, 0.9))) | group("monitor-wall")
+mw_handles = m_chrome(b(-0.66, -0.64, 0.24, 0.26, 0.5, 0.6) | array(4, (0.6, 0, 0)) | move(-0.03, 0, 0)) | group("monitor-wall")
+mw_lights = m_neon_green(b(1.0, 1.03, -0.002, 0.002, 0.895, 0.905) | add(b(1.06, 1.09, -0.002, 0.002, 0.895, 0.905))) | group("monitor-wall")
+
+# A grey steel cabinet: two doors, their handles, vents.
+sc_body = m_metal(b(-0.45, 0.45, -0.225, 0.215, 0.06, 1.9)) | group("steel-cabinet")
+sc_dark = m_dark(b(-0.43, 0.43, -0.2, 0.2, 0, 0.06) | add(b(-0.003, 0.003, 0.215, 0.221, 0.1, 1.86)) | add(b(-0.36, -0.1, 0.215, 0.219, 1.7, 1.705) | array(4, (0, 0, 0.03))) | add(b(0.1, 0.36, 0.215, 0.219, 1.7, 1.705) | array(4, (0, 0, 0.03)))) | group("steel-cabinet")
+sc_handles = m_chrome(b(-0.07, -0.05, 0.215, 0.24, 0.9, 1.1) | add(b(0.05, 0.07, 0.215, 0.24, 0.9, 1.1))) | group("steel-cabinet")
+
+# Files in four drawers.
+fc_body = m_metal(b(-0.25, 0.25, -0.3, 0.29, 0, 1.3)) | group("filing-cabinet")
+fc_dark = m_dark(b(-0.24, 0.24, 0.29, 0.296, 0.32, 0.326) | array(3, (0, 0, 0.32))) | group("filing-cabinet")
+fc_handles = m_chrome(b(-0.08, 0.08, 0.29, 0.315, 0.22, 0.245) | array(4, (0, 0, 0.32))) | group("filing-cabinet")
+fc_labels = m_white(b(-0.05, 0.05, 0.29, 0.295, 0.27, 0.3) | array(4, (0, 0, 0.32))) | group("filing-cabinet")
+
+# A desk, its front the side one sits at: a screen, a keyboard, papers, a folder, a mug.
+dk_top = m_wood(b(-0.7, 0.7, -0.35, 0.35, 0.72, 0.76)) | group("desk")
+dk_body = m_plastic(b(0.3, 0.68, -0.31, 0.31, 0.05, 0.72) | add(b(-0.68, -0.64, -0.31, 0.31, 0, 0.72)) | add(b(-0.64, 0.3, -0.31, -0.29, 0.25, 0.72))) | group("desk")
+dk_dark = m_dark(screen_case(0, 0.6, 0.76) | add(b(-0.2, 0.2, 0.06, 0.18, 0.76, 0.78)) | add(b(0.27, 0.32, 0.08, 0.16, 0.76, 0.775)) | add(b(0.31, 0.67, 0.31, 0.32, 0.47, 0.48)) | add(b(0.31, 0.67, 0.31, 0.32, 0.27, 0.28)) | add(b(0.3, 0.68, -0.3, 0.3, 0, 0.05))) | group("desk")
+dk_face = m_screen(screen_face(0, 0.6, 0.76)) | group("desk")
+dk_handles = m_chrome(b(0.43, 0.55, 0.31, 0.33, 0.6, 0.615) | array(3, (0, 0, -0.2))) | group("desk")
+dk_papers = m_linen(b(-0.62, -0.35, -0.05, 0.25, 0.76, 0.768) | add(b(0.38, 0.62, -0.28, -0.05, 0.76, 0.772))) | group("desk")
+dk_folder = m_blue(b(0.4, 0.6, -0.26, -0.07, 0.772, 0.79)) | group("desk")
+dk_mug = m_red(c(0.04, -0.5, -0.2, 0.76, 0.85)) | group("desk")
+
+oc_base = m_dark(box(0.26, 0.04, 0.035) | move(0.13, 0, 0.09) | radial(5) | add(cyl(0.028, 0.03, segs=8, axis=y) | move(0.25, 0, 0.03) | radial(5)) | add(c(0.025, 0, 0, 0.09, 0.45)) | add(b(-0.27, -0.22, -0.12, 0.14, 0.66, 0.69)) | add(b(0.22, 0.27, -0.12, 0.14, 0.66, 0.69)) | add(b(-0.26, -0.235, -0.02, 0.02, 0.46, 0.67)) | add(b(0.235, 0.26, -0.02, 0.02, 0.46, 0.67)) | add(b(-0.03, 0.03, -0.27, -0.24, 0.45, 0.75))) | group("office-chair")
+oc_seat = m_cushion(b(-0.24, 0.24, -0.22, 0.25, 0.45, 0.53) | add(box(0.42, 0.06, 0.42) | rot(-8, 0, 0) | move(0, 0.24, 0.79))) | group("office-chair")
+
+vc_frame = m_chrome(b(-0.23, -0.205, 0.2, 0.225, 0, 0.45) | add(b(0.205, 0.23, 0.2, 0.225, 0, 0.45)) | add(b(-0.23, -0.205, -0.25, -0.225, 0, 0.86)) | add(b(0.205, 0.23, -0.25, -0.225, 0, 0.86)) | add(b(-0.23, 0.23, -0.25, 0.225, 0.42, 0.44))) | group("visitor-chair")
+vc_seat = m_cushion(b(-0.24, 0.24, -0.23, 0.26, 0.44, 0.5) | add(b(-0.21, 0.21, -0.265, -0.22, 0.58, 0.9))) | group("visitor-chair")
+
+# A copier: paper drawers, the scanner's lid, its panel; printed sheets where they come out.
+pr_body = m_white(b(-0.3, 0.3, -0.27, 0.27, 0.06, 0.62) | add(b(-0.28, 0.28, -0.25, 0.25, 0.62, 0.92) | cut(b(-0.25, 0.1, -0.05, 0.3, 0.68, 0.84)))) | group("printer")
+pr_dark = m_dark(b(-0.28, 0.28, -0.25, 0.25, 0, 0.06) | add(b(-0.29, 0.29, 0.27, 0.276, 0.34, 0.345)) | add(b(-0.29, 0.29, -0.26, 0.24, 0.92, 0.96)) | add(b(0.04, 0.28, 0.14, 0.26, 0.96, 0.99))) | group("printer")
+pr_handles = m_plastic(b(-0.12, 0.12, 0.27, 0.285, 0.5, 0.52) | add(b(-0.12, 0.12, 0.27, 0.285, 0.22, 0.24))) | group("printer")
+pr_panel = m_screen(b(0.08, 0.2, 0.17, 0.23, 0.99, 0.992)) | group("printer")
+pr_paper = m_linen(b(-0.22, 0.06, -0.03, 0.22, 0.68, 0.7)) | group("printer")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The cells, the interrogation room and the room it is watched from.
+# A bunk in a cell: a concrete plinth along the wall, a thin mattress on it, a blanket folded at its foot.
+cb_plinth = m_concrete(b(-0.975, 0.975, -0.375, 0.36, 0, 0.36)) | group("cell-bunk")
+cb_mattress = m_mattress(b(-0.95, 0.95, -0.35, 0.33, 0.36, 0.43) | add(b(-0.93, -0.62, -0.33, 0.31, 0.43, 0.48))) | group("cell-bunk")
+cb_blanket = m_blanket(b(0.45, 0.88, -0.3, 0.26, 0.43, 0.5)) | group("cell-bunk")
+
+# A steel toilet, a basin over its back, as cells have them.
+ct_steel = m_steel(b(-0.25, 0.25, -0.3, -0.04, 0, 0.92) | cut(b(-0.18, 0.18, -0.26, -0.08, 0.86, 1.2)) | add(c(0.18, 0, 0.12, 0.04, 0.42) | cut(c(0.14, 0, 0.12, 0.3, 0.5))) | add(b(-0.12, 0.12, -0.05, 0.18, 0, 0.3))) | group("cell-toilet")
+ct_dark = m_dark(c(0.03, 0, -0.17, 0.86, 0.864) | add(c(0.13, 0, 0.12, 0.3, 0.304))) | group("cell-toilet")
+ct_tap = m_chrome(b(-0.02, 0.02, -0.29, -0.24, 0.92, 0.99) | add(b(-0.02, 0.02, -0.24, -0.18, 0.96, 0.99)) | add(c(0.025, 0.15, -0.26, 0.92, 0.95))) | group("cell-toilet")
+
+# A steel table with a ring to fasten handcuffs to on the side the questioned sits; on the other the recorder and a
+# folder; a cup of water.
+it_top = m_steel(b(-0.7, 0.7, -0.4, 0.4, 0.71, 0.75)) | group("interrogation-table")
+it_legs = m_dark(legs(0.64, 0.34, 0.05, 0, 0.71) | add(b(-0.64, 0.64, -0.36, -0.32, 0.55, 0.6)) | add(b(0.3, 0.5, -0.32, -0.18, 0.75, 0.79))) | group("interrogation-table")
+it_ring = m_chrome(cyl(0.045, 0.012, segs=16) | cut(cyl(0.032, 1, segs=16)) | move(0, -0.22, 0.756) | add(b(-0.015, 0.015, 0.205, 0.235, 0.75, 0.762))) | group("interrogation-table")
+it_light = m_neon_red(b(0.45, 0.48, -0.18, -0.176, 0.77, 0.78)) | group("interrogation-table")
+it_folder = m_yellow(b(-0.5, -0.2, -0.32, -0.08, 0.75, 0.765)) | group("interrogation-table")
+it_cup = m_glass(c(0.035, 0.5, 0.15, 0.75, 0.85)) | group("interrogation-table")
+
+# The desk behind the one-way mirror, low, so as not to hide it: a laptop, the recorder of what is said, a microphone.
+od_top = m_plastic(b(-1.1, 1.1, -0.275, 0.275, 0.72, 0.76)) | group("observation-desk")
+od_dark = m_dark(legs(1.04, 0.22, 0.05, 0, 0.72) | add(b(-1.04, 1.04, -0.26, -0.24, 0.3, 0.72)) | add(b(-0.55, -0.2, -0.05, 0.2, 0.76, 0.775)) | add(box(0.35, 0.01, 0.23) | rot(-15, 0, 0) | move(-0.375, 0.08, 0.89))
+  | add(b(0.15, 0.6, -0.22, 0.0, 0.76, 0.84)) | add(c(0.035, 0.85, -0.15, 0.76, 0.775)) | add(c(0.008, 0.85, -0.15, 0.775, 0.95)) | add(ball(0.025) | move(0.85, 0.15, 0.97))) | group("observation-desk")
+od_face = m_screen(box(0.32, 0.002, 0.2) | move(0, -0.006, 0) | rot(-15, 0, 0) | move(-0.375, 0.08, 0.89)) | group("observation-desk")
+od_lights = m_neon_red(b(0.5, 0.54, 0.0, 0.004, 0.8, 0.815)) | group("observation-desk")
+od_pad = m_linen(b(-0.95, -0.7, 0.0, 0.2, 0.76, 0.766)) | group("observation-desk")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The armoury.
+# Rifles standing in a rack, a steel bar locked across them.
+_rifle = b(-0.022, 0.022, -0.12, 0.04, 0.1, 0.45) | add(b(-0.018, 0.018, -0.07, 0.02, 0.45, 0.62)) | add(b(-0.022, 0.022, -0.09, 0.02, 0.62, 1.0)) | add(b(-0.016, 0.016, 0.02, 0.1, 0.72, 0.88)) | add(b(-0.02, 0.02, -0.08, 0.0, 1.0, 1.25)) | add(c(0.009, 0, -0.04, 1.25, 1.55)) | add(b(-0.006, 0.006, -0.07, -0.03, 1.0, 1.05))
+gr_frame = m_metal(b(-0.8, 0.8, -0.225, -0.2, 0, 1.9) | add(b(-0.8, -0.77, -0.2, 0.225, 0, 1.9)) | add(b(0.77, 0.8, -0.2, 0.225, 0, 1.9)) | add(b(-0.77, 0.77, -0.2, 0.225, 1.87, 1.9)) | add(b(-0.77, 0.77, -0.2, 0.225, 0, 0.1)) | add(b(-0.77, 0.77, -0.2, -0.07, 1.3, 1.33))) | group("gun-rack")
+gr_rifles = m_gun(_rifle | move(-0.6, 0, 0) | array(6, (0.24, 0, 0))) | group("gun-rack")
+gr_bar = m_chrome(b(-0.78, 0.78, 0.11, 0.15, 0.95, 0.99) | add(b(0.6, 0.62, 0.11, 0.13, 0.99, 1.03))) | group("gun-rack")
+gr_lock = m_dark(b(0.56, 0.66, 0.13, 0.17, 0.88, 0.99)) | group("gun-rack")
+
+# Body armour hung on a board, helmets on a shelf over it; radios charging on a shelf under it.
+_vest = b(-0.2, 0.2, -0.21, -0.11, 0.98, 1.58) | cut(b(-0.09, 0.09, -0.5, 0.5, 1.48, 1.7))
+_helmet = blob(0.13) | scale(1, 1.15, 0.8) | cut(box(1, 1, 1) | move(0, 0, -0.5)) | add(b(-0.14, 0.14, -0.16, 0.16, 0, 0.015))
+vr_board = m_metal(b(-0.78, 0.78, -0.25, -0.22, 0.3, 1.86) | add(b(-0.8, 0.8, -0.25, 0.12, 1.86, 1.89)) | add(b(-0.78, 0.78, -0.22, 0.2, 0.3, 0.33)) | add(b(-0.8, -0.78, -0.25, 0.2, 0, 1.86)) | add(b(0.78, 0.8, -0.25, 0.2, 0, 1.86))) | group("vest-rack")
+vr_vests = m_navy(_vest | move(-0.5, 0, 0) | array(3, (0.5, 0, 0)) | add(_helmet, at=[(-0.5, 0.05, 1.89), (0, 0.05, 1.89), (0.5, 0.05, 1.89)])) | group("vest-rack")
+vr_bands = m_yellow(b(-0.205, 0.205, -0.115, -0.105, 1.12, 1.17) | move(-0.5, 0, 0) | array(3, (0.5, 0, 0))) | group("vest-rack")
+vr_radios = m_dark(b(-0.6, 0.2, -0.2, 0.05, 0.33, 0.4) | add(b(-0.03, 0.03, -0.12, -0.06, 0.4, 0.58) | add(c(0.006, 0.015, -0.09, 0.58, 0.68)) | move(-0.5, 0, 0) | array(5, (0.15, 0, 0)))) | group("vest-rack")
+vr_lights = m_neon_green(b(-0.01, 0.01, 0.05, 0.054, 0.37, 0.38) | move(-0.5, 0, 0) | array(5, (0.15, 0, 0))) | group("vest-rack")
+
+# The armourer's bench: a wooden top on steel legs, a vice, a rifle lying on a mat to be cleaned, oil; a toolbox under it.
+wk_top = m_wood(b(-0.9, 0.9, -0.35, 0.35, 0.86, 0.92)) | group("workbench")
+wk_frame = m_metal(legs(0.85, 0.3, 0.05, 0, 0.86) | add(b(-0.86, 0.86, -0.32, 0.32, 0.15, 0.18))) | group("workbench")
+wk_toolbox = m_red(b(-0.55, -0.1, -0.15, 0.13, 0.18, 0.42)) | group("workbench")
+wk_vice = m_dark(b(0.55, 0.78, -0.32, -0.14, 0.92, 1.03) | add(b(0.6, 0.73, -0.14, -0.08, 0.95, 1.02))) | group("workbench")
+wk_chrome = m_chrome(cx(0.008, 0.5, 0.83, -0.05, 0.985) | add(b(-0.4, -0.25, -0.13, 0.12, 0.42, 0.44))) | group("workbench")
+wk_mat = m_green(b(-0.7, 0.35, -0.12, 0.2, 0.92, 0.924)) | group("workbench")
+wk_rifle = m_gun(b(-0.6, -0.25, 0.0, 0.08, 0.924, 0.97) | add(b(-0.25, 0.1, 0.01, 0.07, 0.924, 0.975)) | add(b(-0.1, -0.03, 0.08, 0.16, 0.924, 0.945)) | add(cx(0.009, 0.1, 0.42, 0.04, 0.95))) | group("workbench")
+wk_oil = m_yellow(c(0.025, 0.25, -0.2, 0.92, 1.05)) | group("workbench")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The WC.
+# A toilet between its two walls, its door standing open inwards.
+tc_walls = m_partition(b(-0.55, -0.51, -0.75, 0.75, 0.12, 2.1) | add(b(0.51, 0.55, -0.75, 0.75, 0.12, 2.1)) | add(b(-0.5, -0.475, 0.08, 0.7, 0.15, 2.02))) | group("toilet-cubicle")
+tc_rail = m_chrome(b(-0.53, 0.53, 0.705, 0.745, 2.055, 2.095) | add(b(-0.54, -0.52, 0.7, 0.74, 0, 0.12)) | add(b(0.52, 0.54, 0.7, 0.74, 0, 0.12)) | add(b(-0.54, -0.52, -0.7, -0.66, 0, 0.12)) | add(b(0.52, 0.54, -0.7, -0.66, 0, 0.12)) | add(c(0.02, 0, -0.64, 0.8, 0.82)) | add(b(-0.475, -0.45, 0.1, 0.16, 1.0, 1.04))) | group("toilet-cubicle")
+tc_bowl = m_white(b(-0.19, 0.19, -0.74, -0.56, 0.4, 0.8) | add(cyl(0.185, 0.06, segs=24) | scale(1, 1.25, 1) | move(0, 0.34, 0.4)) | add(cone(0.1, 0.17, 0.38) | align_z0(0) | scale(1, 1.2, 1) | move(0, 0.36, 0)) | add(b(-0.1, 0.1, -0.7, -0.4, 0, 0.4)) | add(cyl(0.05, 0.1, segs=14, axis=x) | move(0.45, 0.2, 0.75))) | group("toilet-cubicle")
+tc_seat = m_dark(cyl(0.12, 0.01, segs=20) | scale(1, 1.25, 1) | move(0, 0.34, 0.431)) | group("toilet-cubicle")
+
+# A basin on the wall, a mirror over it.
+wb_basin = m_white(b(-0.29, 0.29, -0.25, 0.25, 0.76, 0.9) | cut(b(-0.23, 0.23, -0.1, 0.2, 0.8, 1)) | add(b(-0.09, 0.09, -0.24, -0.02, 0, 0.78))) | group("washbasin")
+wb_tap = m_chrome(c(0.018, 0, -0.17, 0.9, 1.04) | add(cz(0.014, 0, -0.17, 0, 1.03)) | add(b(-0.02, 0.02, -0.19, -0.15, 1.04, 1.06)) | add(c(0.025, 0.2, -0.17, 0.9, 1.02))) | group("washbasin")
+wb_mirror = m_mirror(b(-0.25, 0.25, -0.25, -0.24, 1.15, 1.75)) | group("washbasin")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The hall upstairs, the chief's office.
+# The board of honour (the browser draws it: 1.9 by 1.3, its foot 0.8 up): a dark wooden frame, gilt edges.
+hb_frame = m_wood_dark(frame(1.9, 1.3, 0.8, 0.06)) | group("honour-board")
+hb_panel = m_board(panel(1.9, 1.3, 0.8)) | group("honour-board")
+hb_gilt = m_gold(b(-0.96, 0.96, 0.015, 0.03, 0.775, 0.79) | add(b(-0.96, 0.96, 0.015, 0.03, 2.11, 2.125))) | group("honour-board")
+
+# The station's cups and shields behind glass, lit inside; doors under them.
+_cup = b(-0.045, 0.045, -0.045, 0.045, 0, 0.04) | add(cyl(0.012, 0.08, segs=8) | move(0, 0, 0.08)) | add(cone(0.03, 0.065, 0.1, segs=16) | align_z0(0.12))
+tr_body = m_wood_dark(b(-0.8, 0.8, -0.225, 0.2, 0, 1.9) | cut(b(-0.76, 0.76, -0.19, 0.4, 0.78, 1.86))) | group("trophy-cabinet")
+tr_glass = m_glass(b(-0.76, 0.76, -0.19, 0.16, 1.14, 1.155) | add(b(-0.76, 0.76, -0.19, 0.16, 1.5, 1.515)) | add(b(-0.76, 0.76, 0.175, 0.18, 0.78, 1.86))) | group("trophy-cabinet")
+tr_doors = m_wood(b(-0.76, -0.005, 0.2, 0.215, 0.06, 0.74) | add(b(0.005, 0.76, 0.2, 0.215, 0.06, 0.74))) | group("trophy-cabinet")
+tr_lamp = m_lamp(b(-0.7, 0.7, -0.12, -0.04, 1.845, 1.86)) | group("trophy-cabinet")
+tr_gold = m_gold(_cup | move(-0.55, 0.05, 0.78) | add(_cup, at=[(-0.15, 0.05, 0.78), (0.3, 0.05, 0.78), (0.5, 0.05, 1.515)]) | add(_cup | scale(0.8, 0.8, 0.8), at=[(-0.4, 0.05, 1.155), (0.45, 0.05, 1.155), (-0.05, 0.05, 1.515)])
+  | add(b(-0.05, -0.02, 0.215, 0.23, 0.36, 0.46)) | add(b(0.02, 0.05, 0.215, 0.23, 0.36, 0.46))) | group("trophy-cabinet")
+tr_shields = m_blue(b(0.05, 0.3, -0.18, -0.16, 0.78, 1.08) | add(b(-0.72, -0.47, -0.18, -0.16, 1.155, 1.42)) | add(b(0.15, 0.38, -0.18, -0.16, 1.515, 1.78))) | group("trophy-cabinet")
+
+# A flag on a pole in a stand, hanging in folds: police blue, a white band; a gilt finial.
+def drape(z0, z1) = extrude2d([(0.03, 0.006), (0.08, 0.046), (0.13, -0.014), (0.18, 0.036), (0.23, 0.006), (0.23, -0.006), (0.18, 0.024), (0.13, -0.026), (0.08, 0.034), (0.03, -0.006)], z0, z1)
+fs_base = m_dark(c(0.2, 0, 0, 0, 0.05) | add(c(0.05, 0, 0, 0.05, 0.12))) | group("flag-stand")
+fs_pole = m_chrome(c(0.018, 0, 0, 0.12, 2.3)) | group("flag-stand")
+fs_finial = m_gold(ball(0.04) | move(0, 0, 2.33) | add(cone(0.02, 0.002, 0.08) | align_z0(2.36))) | group("flag-stand")
+fs_blue = m_flag_blue(drape(1.35, 1.65) | add(drape(1.95, 2.25))) | group("flag-stand")
+fs_white = m_cloth(drape(1.65, 1.95)) | group("flag-stand")
+
+# A sofa in black leather.
+so_body = m_leather(b(-0.95, 0.95, -0.42, 0.38, 0.1, 0.3) | add(b(-1, -0.82, -0.42, 0.42, 0.1, 0.58)) | add(b(0.82, 1, -0.42, 0.42, 0.1, 0.58)) | add(b(-0.82, -0.005, -0.2, 0.42, 0.3, 0.44)) | add(b(0.005, 0.82, -0.2, 0.42, 0.3, 0.44)) | add(b(-0.82, -0.005, -0.42, -0.18, 0.3, 0.8)) | add(b(0.005, 0.82, -0.42, -0.18, 0.3, 0.8))) | group("sofa")
+so_feet = m_chrome(b(-0.92, -0.84, -0.36, -0.28, 0, 0.1) | add(b(0.84, 0.92, -0.36, -0.28, 0, 0.1)) | add(b(-0.92, -0.84, 0.28, 0.36, 0, 0.1)) | add(b(0.84, 0.92, 0.28, 0.36, 0, 0.1))) | group("sofa")
+
+# A low table: magazines, a newspaper.
+lt_top = m_wood(b(-0.5, 0.5, -0.3, 0.3, 0.38, 0.42) | add(b(-0.44, 0.44, -0.24, 0.24, 0.14, 0.16))) | group("low-table")
+lt_legs = m_dark(legs(0.45, 0.25, 0.04, 0, 0.38)) | group("low-table")
+lt_mag = m_blue(box(0.21, 0.28, 0.01) | rot(0, 0, 14) | move(-0.2, 0.02, 0.425)) | group("low-table")
+lt_paper = m_linen(box(0.3, 0.4, 0.012) | rot(0, 0, -20) | move(0.18, -0.03, 0.426)) | group("low-table")
+
+# The board of the case the detectives are on (the browser draws it: 2.3 by 1.25, its foot 0.85 up): cork in a wooden
+# frame, a tray for the markers under it.
+cs_frame = m_wood(frame(2.3, 1.25, 0.85, 0.05)) | group("case-board")
+cs_panel = m_cork(panel(2.3, 1.25, 0.85)) | group("case-board")
+cs_tray = m_chrome(b(-1.0, 1.0, 0.0, 0.07, 0.78, 0.8)) | group("case-board")
+
+# The coffee: a cabinet, the machine on it with a cup under its spout, paper cups, a kettle, sugar.
+cf_body = m_white(b(-0.5, 0.5, -0.275, 0.26, 0.06, 0.86)) | group("coffee-station")
+cf_top = m_wood(b(-0.5, 0.5, -0.275, 0.275, 0.86, 0.9)) | group("coffee-station")
+cf_dark = m_dark(b(-0.48, 0.48, -0.25, 0.24, 0, 0.06) | add(b(-0.003, 0.003, 0.26, 0.266, 0.1, 0.82)) | add(b(-0.42, -0.05, -0.25, 0.05, 0.9, 1.3) | cut(b(-0.35, -0.12, -0.1, 0.2, 0.95, 1.12))) | add(c(0.012, -0.235, 0.0, 1.1, 1.14))) | group("coffee-station")
+cf_chrome = m_chrome(b(-0.4, -0.07, 0.05, 0.054, 1.15, 1.28) | add(b(-0.34, -0.13, -0.05, 0.05, 0.95, 0.96)) | add(b(-0.1, -0.04, 0.26, 0.275, 0.7, 0.715)) | add(b(0.04, 0.1, 0.26, 0.275, 0.7, 0.715))) | group("coffee-station")
+cf_cups = m_linen(c(0.035, -0.235, 0.0, 0.96, 1.04) | add(c(0.04, 0.12, 0.0, 0.9, 1.1))) | group("coffee-station")
+cf_kettle = m_steel(cone(0.08, 0.06, 0.2) | align_z0(0.9) | move(0.25, 0.12, 0)) | group("coffee-station")
+cf_jar = m_glass(c(0.05, 0.38, 0.05, 0.9, 1.04)) | group("coffee-station")
+
+# The chief's desk: dark wood, green leather on its top; a screen, a banker's lamp, a telephone, papers; the name in
+# brass towards those who come.
+cd_top = m_wood_dark(b(-1, 1, -0.475, 0.475, 0.74, 0.78)) | group("chief-desk")
+cd_body = m_wood_dark(b(-0.98, 0.98, -0.46, -0.42, 0.06, 0.74) | add(b(-0.98, -0.56, -0.42, 0.44, 0.06, 0.74)) | add(b(0.56, 0.98, -0.42, 0.44, 0.06, 0.74))) | group("chief-desk")
+cd_drawers = m_wood(b(-0.95, -0.59, 0.44, 0.452, 0.1, 0.36) | add(b(-0.95, -0.59, 0.44, 0.452, 0.4, 0.7)) | add(b(0.59, 0.95, 0.44, 0.452, 0.1, 0.36)) | add(b(0.59, 0.95, 0.44, 0.452, 0.4, 0.7))) | group("chief-desk")
+cd_green = m_green(b(-0.8, 0.8, -0.3, 0.38, 0.78, 0.784) | add(b(0.56, 0.84, -0.34, -0.2, 1.02, 1.09))) | group("chief-desk")
+cd_brass = m_gold(b(-0.82, -0.72, 0.452, 0.466, 0.22, 0.24) | add(b(-0.82, -0.72, 0.452, 0.466, 0.54, 0.56)) | add(b(0.72, 0.82, 0.452, 0.466, 0.22, 0.24)) | add(b(0.72, 0.82, 0.452, 0.466, 0.54, 0.56))
+  | add(b(-0.15, 0.15, -0.44, -0.4, 0.78, 0.83)) | add(c(0.07, 0.7, -0.27, 0.78, 0.8)) | add(c(0.01, 0.7, -0.27, 0.8, 1.02))) | group("chief-desk")
+cd_lamp = m_lamp(b(0.58, 0.82, -0.32, -0.22, 1.015, 1.02)) | group("chief-desk")
+cd_dark = m_dark(screen_case(-0.6, 0.5, 0.784) | add(b(0.15, 0.4, -0.38, -0.2, 0.78, 0.84)) | add(c(0.035, 0.0, 0.0, 0.784, 0.88))) | group("chief-desk")
+cd_face = m_screen(screen_face(-0.6, 0.5, 0.784)) | group("chief-desk")
+cd_papers = m_linen(b(-0.3, 0.1, 0.05, 0.3, 0.784, 0.79) | add(b(0.25, 0.5, 0.0, 0.3, 0.784, 0.8))) | group("chief-desk")
+
+# The chief's chair: high-backed, black leather, on five castors.
+ec_base = m_dark(box(0.3, 0.045, 0.04) | move(0.15, 0, 0.09) | radial(5) | add(cyl(0.03, 0.035, segs=8, axis=y) | move(0.29, 0, 0.03) | radial(5)) | add(c(0.03, 0, 0, 0.09, 0.47)) | add(b(-0.33, -0.28, -0.15, 0.18, 0.68, 0.72)) | add(b(0.28, 0.33, -0.15, 0.18, 0.68, 0.72)) | add(b(-0.315, -0.295, -0.02, 0.02, 0.5, 0.68)) | add(b(0.295, 0.315, -0.02, 0.02, 0.5, 0.68))) | group("executive-chair")
+ec_seat = m_leather(b(-0.28, 0.28, -0.24, 0.3, 0.47, 0.58) | add(box(0.52, 0.1, 0.66) | rot(-8, 0, 0) | move(0, 0.29, 0.92))) | group("executive-chair")
+
+# Shelves of books and files.
+bk_body = m_wood_dark(b(-0.5, 0.5, -0.18, 0.18, 0, 1.95) | cut(b(-0.47, 0.47, -0.15, 0.3, 0.06, 0.41)) | cut(b(-0.47, 0.47, -0.15, 0.3, 0.44, 0.79)) | cut(b(-0.47, 0.47, -0.15, 0.3, 0.82, 1.17)) | cut(b(-0.47, 0.47, -0.15, 0.3, 1.2, 1.55)) | cut(b(-0.47, 0.47, -0.15, 0.3, 1.58, 1.92))) | group("bookcase")
+_bk_book = b(-0.45, -0.4, -0.13, 0.13, 0, 0.27) | array(5, (0.18, 0, 0))
+bk_red = m_red(_bk_book | move(0, 0, 0.06) | add(_bk_book | move(0.06, 0, 0.82)) | add(_bk_book | scale(1, 1, 0.85) | move(0.12, 0, 1.2))) | group("bookcase")
+bk_blue = m_blue(_bk_book | scale(1, 1, 1.1) | move(0.06, 0, 0.06) | add(_bk_book | move(0.12, 0, 0.44)) | add(_bk_book | move(0, 0, 1.2)) | add(_bk_book | scale(1, 1, 0.9) | move(0.06, 0, 1.58))) | group("bookcase")
+bk_green = m_green(_bk_book | scale(1, 1, 0.9) | move(0.12, 0, 0.06) | add(_bk_book | move(0, 0, 0.44)) | add(_bk_book | scale(1, 1, 1.1) | move(0, 0, 0.82))) | group("bookcase")
+bk_white = m_linen(_bk_book | scale(1, 1, 1.1) | move(0.06, 0, 0.44) | add(_bk_book | move(0.12, 0, 0.82)) | add(_bk_book | move(0.06, 0, 1.2)) | add(_bk_book | move(0, 0, 1.58))) | group("bookcase")
+
+# The meeting table: wood on two dark feet; a carafe of water, glasses, folders, a pad.
+mt_top = m_wood(b(-1.2, 1.2, -0.55, 0.55, 0.72, 0.76)) | group("meeting-table")
+mt_feet = m_dark(b(-0.85, -0.75, -0.3, 0.3, 0.04, 0.72) | add(b(0.75, 0.85, -0.3, 0.3, 0.04, 0.72)) | add(b(-0.9, -0.7, -0.45, 0.45, 0, 0.04)) | add(b(0.7, 0.9, -0.45, 0.45, 0, 0.04)) | add(b(-0.75, 0.75, -0.05, 0.05, 0.6, 0.66))) | group("meeting-table")
+mt_glass = m_glass(c(0.06, 0, 0, 0.76, 1.0) | add(c(0.03, 0.25, 0.15, 0.76, 0.86)) | add(c(0.03, -0.3, -0.2, 0.76, 0.86)) | add(c(0.03, 0.55, -0.15, 0.76, 0.86))) | group("meeting-table")
+mt_water = m_water(c(0.055, 0, 0, 0.77, 0.92)) | group("meeting-table")
+mt_folders = m_blue(b(-0.9, -0.6, 0.15, 0.45, 0.76, 0.775) | add(b(0.6, 0.9, -0.45, -0.15, 0.76, 0.775))) | group("meeting-table")
+mt_pad = m_linen(b(-0.25, 0.05, 0.2, 0.45, 0.76, 0.765)) | group("meeting-table")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The briefing room, the locker room, the break room, the evidence room.
+# A screen on the wall the briefing is shown on (the browser draws it: 2.3 by 1.4, its foot 1.0 up).
+ps_case = m_white(b(-1.22, 1.22, -0.04, 0.04, 2.48, 2.6)) | group("projector-screen")
+ps_screen = m_linen(b(-1.15, 1.15, -0.04, 0.0, 0.95, 2.48)) | group("projector-screen")
+ps_bar = m_dark(b(-1.16, 1.16, -0.035, 0.012, 0.92, 0.95)) | group("projector-screen")
+
+# The lectern: dark wood, the police star in gold on its blue front; a microphone on a stalk.
+_star = extrude2d([(0, 0.09), (-0.0212, 0.0291), (-0.0856, 0.0278), (-0.0342, -0.0111), (-0.0529, -0.0728), (0, -0.036), (0.0529, -0.0728), (0.0342, -0.0111), (0.0856, 0.0278), (0.0212, 0.0291)], 0, 0.006) | rot(90, 0, 0)
+lc_body = m_wood_dark(b(-0.28, 0.28, -0.2, 0.22, 0.06, 1.02) | add(box(0.6, 0.5, 0.13) | rot(-14, 0, 0) | move(0, 0, 1.025))) | group("lectern")
+lc_dark = m_dark(b(-0.3, 0.3, -0.25, 0.25, 0, 0.06) | add(tube([(0.15, -0.15, 1.12), (0.15, -0.06, 1.25), (0.15, 0.04, 1.31)], r=0.008)) | add(ball(0.02) | move(0.15, 0.06, 1.32))) | group("lectern")
+lc_front = m_blue(b(-0.2, 0.2, 0.22, 0.23, 0.35, 0.85)) | group("lectern")
+lc_star = m_gold(_star | move(0, -0.23, 0.62)) | group("lectern")
+
+# A chair with a board to write on at its sitter's right.
+bc_frame = m_chrome(legs(0.2, 0.2, 0.025, 0, 0.44) | add(b(-0.21, -0.19, -0.25, -0.21, 0.44, 0.84)) | add(b(0.19, 0.21, -0.25, -0.21, 0.44, 0.84)) | add(b(-0.24, -0.22, -0.05, 0.0, 0.44, 0.68))) | group("briefing-chair")
+bc_seat = m_blue(b(-0.23, 0.23, -0.21, 0.24, 0.44, 0.48) | add(box(0.44, 0.03, 0.3) | rot(-8, 0, 0) | move(0, 0.24, 0.66))) | group("briefing-chair")
+bc_tablet = m_wood(b(-0.3, -0.08, -0.12, 0.28, 0.68, 0.7)) | group("briefing-chair")
+
+# A row of six lockers.
+lk_body = m_locker(b(-0.9, 0.9, -0.25, 0.23, 0.08, 1.9)) | group("lockers")
+_lk_vent = b(-0.83, -0.67, 0.228, 0.236, 1.72, 1.73) | array(4, (0, 0, -0.035))
+lk_dark = m_dark(b(-0.88, 0.88, -0.22, 0.2, 0, 0.08) | add(b(-0.603, -0.597, 0.226, 0.234, 0.1, 1.88) | array(5, (0.3, 0, 0))) | add(_lk_vent | array(6, (0.3, 0, 0)))) | group("lockers")
+lk_handles = m_chrome(b(-0.66, -0.64, 0.23, 0.25, 0.95, 1.1) | array(6, (0.3, 0, 0))) | group("lockers")
+lk_labels = m_white(b(-0.82, -0.68, 0.23, 0.235, 1.5, 1.56) | array(6, (0.3, 0, 0))) | group("lockers")
+
+# A bench to change on: wooden slats on two steel legs.
+lb_slats = m_wood(b(-0.9, 0.9, -0.2, -0.09, 0.42, 0.45) | add(b(-0.9, 0.9, -0.055, 0.055, 0.42, 0.45)) | add(b(-0.9, 0.9, 0.09, 0.2, 0.42, 0.45))) | group("locker-bench")
+lb_legs = m_metal(b(-0.78, -0.72, -0.17, 0.17, 0, 0.42) | add(b(0.72, 0.78, -0.17, 0.17, 0, 0.42))) | group("locker-bench")
+
+# The kitchenette: cupboards under a wooden top, a sink, a kettle, a microwave, mugs.
+kn_body = m_white(b(-1.2, 1.2, -0.31, 0.26, 0.1, 0.88)) | group("kitchenette")
+kn_top = m_wood(b(-1.2, 1.2, -0.31, 0.31, 0.88, 0.92) | cut(b(0.35, 0.85, -0.16, 0.2, 0, 2))) | group("kitchenette")
+kn_sink = m_steel(b(0.35, 0.85, -0.16, 0.2, 0.89, 0.924) | cut(b(0.38, 0.82, -0.13, 0.17, 0.9, 1)) | add(tube([(0.6, 0.22, 0.92), (0.6, 0.22, 1.12), (0.6, 0.06, 1.14), (0.6, 0.04, 1.06)], r=0.013)) | add(cone(0.08, 0.06, 0.2) | align_z0(0.92) | move(-0.2, 0.05, 0))) | group("kitchenette")
+kn_dark = m_dark(b(-1.16, 1.16, -0.26, 0.2, 0, 0.1) | add(b(-1.05, -0.5, -0.25, 0.1, 0.92, 1.22)) | add(b(-0.602, -0.598, 0.258, 0.264, 0.12, 0.86) | array(3, (0.6, 0, 0)))) | group("kitchenette")
+kn_handles = m_chrome(b(-1, -0.8, 0.26, 0.28, 0.78, 0.795) | array(4, (0.6, 0, 0))) | group("kitchenette")
+kn_window = m_screen(b(-0.6, -0.52, 0.1, 0.104, 1.14, 1.18)) | group("kitchenette")
+kn_mugs = m_red(c(0.04, 0.05, 0.1, 0.92, 1.01) | add(c(0.04, 1.02, 0.08, 0.92, 1.01))) | group("kitchenette")
+
+# A fridge: its two doors, handles, things stuck to it.
+fr_body = m_white(b(-0.35, 0.35, -0.35, 0.32, 0.03, 1.85)) | group("fridge")
+fr_dark = m_dark(b(-0.33, 0.33, -0.33, 0.3, 0, 0.03) | add(b(-0.35, 0.35, 0.32, 0.326, 1.24, 1.25))) | group("fridge")
+fr_handles = m_chrome(b(0.26, 0.28, 0.32, 0.36, 0.7, 1.15) | add(b(0.26, 0.28, 0.32, 0.36, 1.35, 1.6))) | group("fridge")
+fr_notes = m_linen(b(-0.25, -0.05, 0.32, 0.324, 0.95, 1.2) | add(b(-0.1, 0.1, 0.32, 0.324, 1.45, 1.6))) | group("fridge")
+fr_magnets = m_red(cz(0.015, -0.15, 0.32, 0.335, 1.2) | add(b(-0.03, 0.01, 0.32, 0.33, 1.58, 1.62))) | group("fridge")
+
+# The break room's table: mugs, a newspaper, a box of doughnuts, two of them gone.
+_donut = cyl(0.045, 0.028, segs=12) | cut(cyl(0.016, 1, segs=8))
+_icing = cyl(0.042, 0.006, segs=12) | cut(cyl(0.02, 1, segs=8))
+bt_top = m_wood(b(-0.6, 0.6, -0.4, 0.4, 0.71, 0.75)) | group("break-table")
+bt_legs = m_chrome(legs(0.54, 0.34, 0.04, 0, 0.71)) | group("break-table")
+bt_box = m_white(b(-0.2, 0.2, -0.25, 0.05, 0.75, 0.8) | cut(b(-0.19, 0.19, -0.24, 0.04, 0.76, 0.9)) | add(box(0.4, 0.3, 0.008) | rot(75, 0, 0) | move(0, 0.289, 0.945))) | group("break-table")
+bt_donuts = m_dough(_donut | move(-0.12, 0.17, 0.774) | add(_donut, at=[(0.0, 0.17, 0.774), (-0.12, 0.05, 0.774), (0.12, 0.05, 0.774)])) | group("break-table")
+bt_icing = m_pink(_icing | move(-0.12, 0.17, 0.79) | add(_icing, at=[(0.0, 0.17, 0.79), (-0.12, 0.05, 0.79), (0.12, 0.05, 0.79)])) | group("break-table")
+bt_mugs = m_blue(c(0.04, 0.4, 0.15, 0.75, 0.84) | add(c(0.04, -0.42, 0.2, 0.75, 0.84))) | group("break-table")
+bt_paper = m_linen(box(0.3, 0.4, 0.012) | rot(0, 0, 12) | move(0.4, 0.12, 0.756)) | group("break-table")
+
+# A television on the wall (the browser draws its picture: 1.22 by 0.68, its foot 1.47 up).
+tv_case = m_dark(b(-0.65, 0.65, -0.01, 0.035, 1.44, 2.18) | add(b(-0.2, 0.2, -0.05, -0.01, 1.7, 1.95))) | group("television")
+
+# A machine selling snacks and drinks: rows of them behind its glass, a lit sign over it.
+_vm_body = b(-0.475, 0.475, -0.4, 0.38, 0.06, 1.9) | cut(b(-0.42, 0.2, -0.1, 0.5, 0.56, 1.58)) | cut(b(-0.42, 0.2, 0.2, 0.5, 0.2, 0.42))
+vm_body = m_blue(_vm_body) | group("vending-machine")
+vm_dark = m_dark(b(-0.44, 0.44, -0.36, 0.34, 0, 0.06) | add(b(0.25, 0.44, 0.38, 0.395, 0.72, 1.5)) | add(b(-0.42, 0.2, 0.18, 0.21, 0.2, 0.42)) | add(b(-0.42, 0.2, -0.095, -0.085, 0.56, 1.58))) | group("vending-machine")
+vm_sign = m_screen(b(-0.43, 0.43, 0.38, 0.4, 1.64, 1.84) | add(b(0.28, 0.41, 0.395, 0.4, 1.32, 1.42))) | group("vending-machine")
+vm_shelves = m_white(b(-0.42, 0.2, -0.09, 0.22, 0.56, 0.58) | array(5, (0, 0, 0.2))) | group("vending-machine")
+_vm_row = b(-0.4, -0.33, 0.02, 0.18, 0.58, 0.72) | array(3, (0.2, 0, 0)) | array(5, (0, 0, 0.2))
+vm_goods_red = m_red(_vm_row) | group("vending-machine")
+vm_goods_yellow = m_yellow(_vm_row | move(0.1, 0, 0)) | group("vending-machine")
+vm_lamp = m_lamp(b(-0.42, 0.2, 0.2, 0.24, 1.55, 1.575)) | group("vending-machine")
+vm_keys = m_chrome(b(0.3, 0.33, 0.395, 0.402, 1.0, 1.03) | array(3, (0.045, 0, 0)) | array(4, (0, 0, 0.05)) | add(b(0.31, 0.39, 0.395, 0.4, 0.82, 0.88))) | group("vending-machine")
+vm_glass = m_glass(b(-0.43, 0.21, 0.36, 0.37, 0.55, 1.59)) | group("vending-machine")
+
+# Steel shelves of evidence: boxes with labels, bags sealed with red tape, a bat too long for either.
+_es_box = b(-0.2, 0.2, -0.2, 0.18, 0, 0.28)
+_es_label = b(-0.09, 0.09, 0.18, 0.185, 0.1, 0.2)
+_es_at = [(-0.22, 0, 0.13), (0.62, 0, 0.13), (-0.68, 0, 0.645), (0.1, 0, 0.645), (0.55, 0, 0.645), (-0.4, 0, 1.16), (0.35, 0, 1.16), (-0.7, 0, 1.675), (-0.2, 0, 1.675), (0.65, 0, 1.675)]
+_es_bag = b(-0.1, 0.1, -0.12, 0.12, 0, 0.3)
+_es_tape = b(-0.102, 0.102, 0.12, 0.124, 0.2, 0.23)
+_es_bags = [(-0.05, 0, 1.16), (0.75, 0, 1.16), (-0.85, 0, 1.16)]
+es_frame = m_metal(b(-1.0, -0.97, -0.3, -0.27, 0, 2.2) | add(b(0.97, 1.0, -0.3, -0.27, 0, 2.2)) | add(b(-1.0, -0.97, 0.27, 0.3, 0, 2.2)) | add(b(0.97, 1.0, 0.27, 0.3, 0, 2.2)) | add(b(-0.97, 0.97, -0.3, 0.3, 0.1, 0.13) | array(5, (0, 0, 0.515)))) | group("evidence-shelf")
+es_boxes = m_cardboard(_es_box | move(-0.7, 0, 0.13) | add(_es_box, at=_es_at)) | group("evidence-shelf")
+es_labels = m_linen(_es_label | move(-0.7, 0, 0.13) | add(_es_label, at=_es_at)) | group("evidence-shelf")
+es_bags = m_kraft(_es_bag | move(0.2, 0, 0.13) | add(_es_bag, at=_es_bags)) | group("evidence-shelf")
+es_tape = m_red(_es_tape | move(0.2, 0, 0.13) | add(_es_tape, at=_es_bags)) | group("evidence-shelf")
+es_bat = m_wood(cx(0.025, -0.8, -0.1, 0.0, 2.215) | add(cx(0.04, -0.1, 0.35, 0.0, 2.23))) | group("evidence-shelf")

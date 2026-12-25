@@ -936,10 +936,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     solids.push(...[...hedge, ...maze].map((box): Solid => ({ kind: 'hedge', box })));
   }
   const policeStations = definition.policeStation ? [placeDistrictPoliceStation(definition.policeStation, tiles, { toX, toZ }, fail)] : [];
-  for (const station of policeStations) {
-    const { building, fence } = policeStationParts(station);
-    solids.push(...building.map((box): Solid => ({ kind: 'police-station', box })), ...fence.map((box): Solid => ({ kind: 'metal-fence', box })));
-  }
+  solids.push(...policeStations.flatMap(policeStationSolids));
   const townBuildings = (definition.townBuildings ?? []).map((town, index) => placeDistrictTownBuilding(town, index, tiles, { toX, toZ }, fail));
   solids.push(...townBuildings.flatMap(townBuildingSolids).map((box): Solid => ({ kind: 'town-building', box })));
   const parkingGarages = definition.parkingGarage ? [placeDistrictParkingGarage(definition.parkingGarage, tiles, { toX, toZ }, fail)] : [];
@@ -1432,6 +1429,12 @@ export function parkingGarageSolids(garage: ParkingGarage): Solid[] {
     ...Object.values(boxes).flat().map((box): Solid => ({ kind: 'parking-garage', box })),
     ...[...ramps, ...railings].map(({ box, rotation }): Solid => ({ kind: 'parking-garage', box, rotation })),
   ];
+}
+
+/** A Police Station's solids: the building with all in it and before it (see policeStationParts), the Metal Fence round its grounds. */
+function policeStationSolids(station: PoliceStation): Solid[] {
+  const { fence, ...building } = policeStationParts(station);
+  return [...Object.values(building).flat().map((box): Solid => ({ kind: 'police-station', box })), ...fence.map((box): Solid => ({ kind: 'metal-fence', box }))];
 }
 
 /** All a hospital's solids (see hospitalParts): the canopy over its main entrance and the roof over its passage apart. */

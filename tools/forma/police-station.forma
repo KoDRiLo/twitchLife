@@ -1,74 +1,437 @@
-# The Police Station's building, at the size of its solid in the game (src/game/policeStation.ts, POLICE_STATION):
-# 24 wide (x), 13 deep (y), two storeys of 3.6 to the top of its walls; standing on z=0, centred on x and y, its front
-# towards -y (the GLB comes out Y-up, the front towards +Z). Metres, Z-up.
-# The side wings stand 0.4 back from the front; the entrance block between them comes forward to it, rising over the
-# roof, its canopy on two columns reaching 2.4 out. «ПОЛІЦІЯ» goes on its blue panel at the top (drawn in the game).
+# The Police Station (src/game/policeStation.ts, POLICE_STATION): two white storeys with blue bands, the entrance block in
+# the middle of the front rising over the roof, its glass doors under a canopy on two columns, three flagpoles before the
+# east wing. The Player goes about both storeys: their walls, floors, ceilings, stairs and the cells' bars are built here
+# too; what stands in the rooms is in police-station-props.forma.
+#
+# Metres, Z-up, in the Police Station's own frame: x from the middle of its footprint eastwards, y northwards, z up from
+# the ground (the GLB comes out Y-up). b(...) takes the game's numbers as they are in policeStation.ts: from west to east,
+# from north to south (z there is -y here), from bottom to top. Walls, floors, the stairs, the bars and the canopy stand
+# where the game has them solid (policeStationParts); trim, frames, sills and the like stand out of them a little.
+#
+# The browser (src/browser/scenery/policeStation.ts) goes by the materials' names: "lamp" burns all day, "street-lamp"
+# and "sign-*" after dark; "screen" glows; "glass" and "tint" are clear; "one-way" is the mirror between the interrogation
+# room and the room it is watched from, seen from the interrogation room's side only. Parts called "door-*" are the main
+# entrance's sliding leaves, drawn shut: it slides them open.
+G = 0.06
+C0 = 3.2
+F1 = 3.6
+C1 = 6.8
+RISE = (F1 - G) / 20
+HALF = G + RISE * 10
+# What lies on a floor lies over it in layers this much apart (nearer, they would flicker into each other from afar).
+LAID = 0.004
+LAID_2 = 0.008
 
-# The body: a stone plinth, white walls, a blue band between the storeys and one under the cornice, the parapet.
-plinth = box(24.3, 12.9, 0.5) | align_z0(0) | move(0, 0.2, 0) | mat("stone", color=(0.55, 0.56, 0.6), roughness=0.9)
-walls = box(24, 12.6, 7.2) | align_z0(0) | move(0, 0.2, 0) | mat("wall", color=(0.94, 0.95, 0.96), roughness=0.85)
-bands = box(24.14, 12.74, 0.4) | align_z0(3.4) | move(0, 0.2, 0) | add(box(24.14, 12.74, 0.35) | align_z0(6.5) | move(0, 0.2, 0)) | mat("police-blue", color=(0.1, 0.28, 0.64), roughness=0.45)
-cornice = box(24.5, 13.1, 0.22) | align_z0(7.2) | move(0, 0.2, 0) | bevel(sharp, 0.04) | mat("trim", color=(0.82, 0.84, 0.87), roughness=0.7)
-_parapet_hole = box(23.4, 12, 2) | align_z0(7) | move(0, 0.2, 0)
-parapet = box(24.2, 12.8, 0.55) | align_z0(7.42) | move(0, 0.2, 0) | cut(_parapet_hole) | mat("wall", color=(0.94, 0.95, 0.96), roughness=0.85)
-roof = box(23.4, 12, 0.06) | align_z0(7.42) | move(0, 0.2, 0) | mat("roofing", color=(0.3, 0.31, 0.34), roughness=0.95)
-# Grey pilasters up each corner.
-_pilaster = box(0.55, 0.55, 7.2) | align_z0(0) | mat("trim", color=(0.82, 0.84, 0.87), roughness=0.7)
-inst(_pilaster, at=[(-11.85, -6.0, 0), (11.85, -6.0, 0), (-11.85, 6.35, 0), (11.85, 6.35, 0)], group="building", name="pilasters")
+def b(x0, x1, z0, z1, y0, y1) = box(x1 - x0, z1 - z0, y1 - y0) | move((x0 + x1) / 2, -(z0 + z1) / 2, (y0 + y1) / 2)
+# A band round the inside of a rectangle, t thick.
+def ring(x0, x1, z0, z1, y0, y1, t) = b(x0, x1, z0, z1, y0, y1) | cut(b(x0 + t, x1 - t, z0 + t, z1 - t, y0 - 1, y1 + 1))
 
-# A window, facing -y from the wall it sits on: a grey surround, dark blue glass, a white cross of frames, a sill.
-_win_surround = box(1.7, 0.1, 1.9) | mat("trim", color=(0.82, 0.84, 0.87), roughness=0.7)
-_win_glass = box(1.4, 0.06, 1.6) | move(0, -0.04, 0) | mat("glass", color=(0.2, 0.33, 0.48), metallic=0.4, roughness=0.12)
-_win_frame = box(0.07, 0.05, 1.6) | move(0, -0.08, 0) | add(box(1.4, 0.05, 0.07) | move(0, -0.08, 0.3)) | mat("frame", color=(0.97, 0.97, 0.98), roughness=0.5)
-_win_sill = box(1.9, 0.24, 0.08) | move(0, -0.08, -0.99) | mat("stone", color=(0.55, 0.56, 0.6), roughness=0.9)
-# Where they are: the wings' front (three a storey each side of the entrance), the back, the ends.
-_spots = [(-10.2, -6.1, 1.75), (-7.6, -6.1, 1.75), (-5, -6.1, 1.75), (5, -6.1, 1.75), (7.6, -6.1, 1.75), (10.2, -6.1, 1.75), (-10.2, -6.1, 5.25), (-7.6, -6.1, 5.25), (-5, -6.1, 5.25), (5, -6.1, 5.25), (7.6, -6.1, 5.25), (10.2, -6.1, 5.25), (-10.2, 6.5, 1.75), (-7.65, 6.5, 1.75), (-5.1, 6.5, 1.75), (-2.55, 6.5, 1.75), (0, 6.5, 1.75), (2.55, 6.5, 1.75), (5.1, 6.5, 1.75), (7.65, 6.5, 1.75), (10.2, 6.5, 1.75), (-10.2, 6.5, 5.25), (-7.65, 6.5, 5.25), (-5.1, 6.5, 5.25), (-2.55, 6.5, 5.25), (0, 6.5, 5.25), (2.55, 6.5, 5.25), (5.1, 6.5, 5.25), (7.65, 6.5, 5.25), (10.2, 6.5, 5.25), (-12, -3.4, 1.75), (-12, -1, 1.75), (-12, 1.4, 1.75), (-12, 3.8, 1.75), (-12, -3.4, 5.25), (-12, -1, 5.25), (-12, 1.4, 5.25), (-12, 3.8, 5.25), (12, -3.4, 1.75), (12, -1, 1.75), (12, 1.4, 1.75), (12, 3.8, 1.75), (12, -3.4, 5.25), (12, -1, 5.25), (12, 1.4, 5.25), (12, 3.8, 5.25)]
-_turns = [(0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 180), (0, 0, 180), (0, 0, 180), (0, 0, 180), (0, 0, 180), (0, 0, 180), (0, 0, 180), (0, 0, 180), (0, 0, 180), (0, 0, 180), (0, 0, 180), (0, 0, 180), (0, 0, 180), (0, 0, 180), (0, 0, 180), (0, 0, 180), (0, 0, 180), (0, 0, 180), (0, 0, -90), (0, 0, -90), (0, 0, -90), (0, 0, -90), (0, 0, -90), (0, 0, -90), (0, 0, -90), (0, 0, -90), (0, 0, 90), (0, 0, 90), (0, 0, 90), (0, 0, 90), (0, 0, 90), (0, 0, 90), (0, 0, 90), (0, 0, 90)]
-inst(_win_surround, at=_spots, rot=_turns, group="windows", name="window_surrounds")
-inst(_win_glass, at=_spots, rot=_turns, group="windows", name="window_glass")
-inst(_win_frame, at=_spots, rot=_turns, group="windows", name="window_frames")
-inst(_win_sill, at=_spots, rot=_turns, group="windows", name="window_sills")
+# Materials, outside.
+def m_render(p) = p | mat("render", color=(0.94, 0.95, 0.96), roughness=0.85)
+def m_stone(p) = p | mat("stone", color=(0.55, 0.56, 0.6), roughness=0.9)
+def m_blue(p) = p | mat("police-blue", color=(0.1, 0.28, 0.64), roughness=0.45)
+def m_trim(p) = p | mat("trim", color=(0.82, 0.84, 0.87), roughness=0.7)
+def m_frame(p) = p | mat("frame", color=(0.86, 0.87, 0.89), roughness=0.5)
+def m_dark_frame(p) = p | mat("dark-frame", color=(0.17, 0.2, 0.25), metallic=0.6, roughness=0.35)
+def m_glass(p) = p | mat("glass", color=(0.7, 0.85, 0.92), alpha=0.2, metallic=0.2, roughness=0.05, double_sided=true)
+def m_steel(p) = p | mat("steel", color=(0.8, 0.82, 0.85), metallic=0.9, roughness=0.25)
+def m_granite(p) = p | mat("granite", color=(0.36, 0.37, 0.4), roughness=0.4)
+def m_roofing(p) = p | mat("roofing", color=(0.3, 0.31, 0.34), roughness=0.95)
+def m_ac(p) = p | mat("ac", color=(0.78, 0.8, 0.82), metallic=0.3, roughness=0.5)
+def m_fan(p) = p | mat("fan", color=(0.15, 0.16, 0.18), roughness=0.6)
+def m_street_lamp(p) = p | mat("street-lamp", color=(1, 0.95, 0.8), emissive=(1, 0.88, 0.6))
+def m_mast_light(p) = p | mat("sign-red", color=(1, 0.1, 0.1), emissive=(1, 0.08, 0.05))
+def m_flag_blue(p) = p | mat("flag-blue", color=(0.1, 0.28, 0.64), roughness=0.8, double_sided=true)
+def m_flag_white(p) = p | mat("flag-white", color=(0.96, 0.96, 0.97), roughness=0.8, double_sided=true)
 
-# The entrance block: 7 wide, forward to the front line, rising to 8.8; a glass wall over the canopy in a grid of
-# frames; the blue panel for the sign at its top.
-entrance_block = box(7, 1.2, 8.8) | align_z0(0) | move(0, -5.9, 0) | mat("wall", color=(0.94, 0.95, 0.96), roughness=0.85)
-entrance_cap = box(7.3, 1.5, 0.2) | align_z0(8.8) | move(0, -5.9, 0) | mat("trim", color=(0.82, 0.84, 0.87), roughness=0.7)
-sign_panel = box(6.4, 0.12, 1.1) | align_z0(7.5) | move(0, -6.52, 0) | mat("police-blue", color=(0.1, 0.28, 0.64), roughness=0.45)
-curtain_glass = box(4.8, 0.08, 3.6) | align_z0(3.6) | move(0, -6.52, 0) | mat("glass", color=(0.2, 0.33, 0.48), metallic=0.4, roughness=0.12)
-curtain_frames = box(4.9, 0.1, 0.1) | align_z0(3.55) | move(0, -6.56, 0) | add(box(4.9, 0.1, 0.1) | align_z0(5.35) | move(0, -6.56, 0)) | add(box(4.9, 0.1, 0.1) | align_z0(7.15) | move(0, -6.56, 0)) | mat("dark-frame", color=(0.17, 0.2, 0.25), metallic=0.6, roughness=0.35)
-inst(box(0.1, 0.1, 3.7) | align_z0(3.55) | mat("dark-frame", color=(0.17, 0.2, 0.25), metallic=0.6, roughness=0.35), at=[(-2.4 + i * 1.2, -6.56, 0) for i in range(5)], group="entrance", name="curtain_mullions")
+# ---------------------------------------------------------------------------------------------------------------------
+# The windows: through the walls, clear glass in a white frame with a mullion and a transom, a grey surround outside, a
+# stone sill under it, a board inside. Each 1.4 by 1.6, its middle 1.75 over the ground downstairs and 5.25 upstairs;
+# given as the middle of its hole, in the middle of the wall. The prototypes face north (+y) and are turned for the rest.
+_n_spots = [(-10.2, 5.95, 1.75), (-7.6, 5.95, 1.75), (-5, 5.95, 1.75), (5, 5.95, 1.75), (7.6, 5.95, 1.75), (10.2, 5.95, 1.75), (-10.2, 5.95, 5.25), (-7.6, 5.95, 5.25), (-5, 5.95, 5.25), (5, 5.95, 5.25), (7.6, 5.95, 5.25), (10.2, 5.95, 5.25)]
+_s_spots = [(-9.95, -6.35, 5.25), (-6.45, -6.35, 5.25), (-2.35, -6.35, 5.25), (1.15, -6.35, 5.25), (3.45, -6.35, 5.25)]
+_w_spots = [(-11.85, 4.55, 1.75), (-11.85, 2.05, 1.75), (-11.85, -0.4, 1.75), (-11.85, 4.55, 5.25), (-11.85, 2.05, 5.25), (-11.85, -0.4, 5.25)]
+_e_spots = [(11.85, 4.55, 1.75), (11.85, 2.05, 1.75), (11.85, -0.4, 1.75), (11.85, 4.55, 5.25), (11.85, 2.05, 5.25), (11.85, -0.4, 5.25)]
+_hole_ns = box(1.42, 1.2, 1.62)
+_hole_ew = box(1.2, 1.42, 1.62)
+# The cells' windows, small and high, barred; the stairwell's, over its landing.
+_cell_spots = [(-10.6, -6.35, 2.55), (-8.2, -6.35, 2.55), (-5.8, -6.35, 2.55)]
+_hole_cell = box(0.92, 1.2, 0.47)
+_hole_stairs = b(9.85, 10.85, 6.05, 6.65, 2, 3.2)
 
-# The doors: double glass doors (shut) with a glass light either side, all in a dark frame; a lamp either side.
-door_frame = box(4.8, 0.12, 2.95) | align_z0(0) | move(0, -6.52, 0) | mat("dark-frame", color=(0.17, 0.2, 0.25), metallic=0.6, roughness=0.35)
-door_glass = box(1.15, 0.06, 2.6) | align_z0(0.05) | move(-0.6, -6.6, 0) | add(box(1.15, 0.06, 2.6) | align_z0(0.05) | move(0.6, -6.6, 0)) | add(box(1, 0.06, 2.6) | align_z0(0.05) | move(-1.8, -6.6, 0)) | add(box(1, 0.06, 2.6) | align_z0(0.05) | move(1.8, -6.6, 0)) | mat("door-glass", color=(0.45, 0.62, 0.78), metallic=0.3, roughness=0.08)
-door_handles = box(0.04, 0.08, 0.9) | align_z0(0.7) | move(-0.12, -6.66, 0) | add(box(0.04, 0.08, 0.9) | align_z0(0.7) | move(0.12, -6.66, 0)) | mat("steel", color=(0.8, 0.82, 0.85), metallic=0.9, roughness=0.25)
-wall_lamps = box(0.22, 0.18, 0.4) | align_z0(2.1) | move(-2.75, -6.62, 0) | add(box(0.22, 0.18, 0.4) | align_z0(2.1) | move(2.75, -6.62, 0)) | mat("lamp", color=(1, 0.95, 0.8), emissive=(1, 0.88, 0.6))
+_surround = box(1.72, 0.06, 1.92) | cut(box(1.42, 1, 1.62)) | move(0, 0.16, 0)
+_frame = box(1.42, 0.07, 1.62) | cut(box(1.3, 1, 1.5)) | add(box(0.05, 0.06, 1.5)) | add(box(1.3, 0.06, 0.05) | move(0, 0, 0.3))
+_pane = box(1.3, 0.012, 1.5) | move(0, 0.04, 0)
+_sill = box(1.86, 0.22, 0.055) | move(0, 0.2, -0.8275)
+_board = box(1.56, 0.13, 0.035) | move(0, -0.195, -0.7925)
+inst(m_trim(_surround), at=_n_spots, name="surrounds-n", group="windows")
+inst(m_trim(_surround), at=_s_spots, rot=(0, 0, 180), name="surrounds-s", group="windows")
+inst(m_trim(_surround), at=_w_spots, rot=(0, 0, 90), name="surrounds-w", group="windows")
+inst(m_trim(_surround), at=_e_spots, rot=(0, 0, -90), name="surrounds-e", group="windows")
+inst(m_frame(_frame), at=_n_spots, name="frames-n", group="windows")
+inst(m_frame(_frame), at=_s_spots, rot=(0, 0, 180), name="frames-s", group="windows")
+inst(m_frame(_frame), at=_w_spots, rot=(0, 0, 90), name="frames-w", group="windows")
+inst(m_frame(_frame), at=_e_spots, rot=(0, 0, -90), name="frames-e", group="windows")
+inst(m_glass(_pane), at=_n_spots, name="panes-n", group="windows")
+inst(m_glass(_pane), at=_s_spots, rot=(0, 0, 180), name="panes-s", group="windows")
+inst(m_glass(_pane), at=_w_spots, rot=(0, 0, 90), name="panes-w", group="windows")
+inst(m_glass(_pane), at=_e_spots, rot=(0, 0, -90), name="panes-e", group="windows")
+inst(m_stone(_sill), at=_n_spots, name="sills-n", group="windows")
+inst(m_stone(_sill), at=_s_spots, rot=(0, 0, 180), name="sills-s", group="windows")
+inst(m_stone(_sill), at=_w_spots, rot=(0, 0, 90), name="sills-w", group="windows")
+inst(m_stone(_sill), at=_e_spots, rot=(0, 0, -90), name="sills-e", group="windows")
+inst(m_frame(_board), at=_n_spots, name="boards-n", group="windows")
+inst(m_frame(_board), at=_s_spots, rot=(0, 0, 180), name="boards-s", group="windows")
+inst(m_frame(_board), at=_w_spots, rot=(0, 0, 90), name="boards-w", group="windows")
+inst(m_frame(_board), at=_e_spots, rot=(0, 0, -90), name="boards-e", group="windows")
+_cell_frame = box(0.92, 0.07, 0.47) | cut(box(0.82, 1, 0.37)) | add(box(1.12, 0.06, 0.67) | cut(box(0.92, 1, 0.47)) | move(0, 0.16, 0))
+_cell_bars = cyl(0.012, 0.4, segs=6) | move(-0.3, -0.05, 0) | array(5, (0.15, 0, 0))
+inst(m_trim(_cell_frame), at=_cell_spots, rot=(0, 0, 180), name="cell-windows", group="windows")
+inst(m_glass(box(0.82, 0.012, 0.37) | move(0, 0.04, 0)), at=_cell_spots, rot=(0, 0, 180), name="cell-panes", group="windows")
+inst(m_dark_frame(_cell_bars), at=_cell_spots, rot=(0, 0, 180), name="cell-bars", group="windows")
+stairs_window = m_frame(b(9.85, 10.85, 6.32, 6.39, 2, 3.2) | cut(b(9.91, 10.79, 6, 7, 2.06, 3.14)) | add(b(9.83, 10.87, 6.32, 6.39, 2.58, 2.63))) | group("windows")
+stairs_window_glass = m_glass(b(9.91, 10.79, 6.31, 6.32, 2.06, 3.14)) | group("windows")
+stairs_window_trim = m_trim(b(9.7, 11, 6.49, 6.55, 1.85, 3.35) | cut(b(9.85, 10.85, 6, 7, 2, 3.2))) | group("windows")
 
-# The canopy over the doors: a white slab with a blue fascia, on two round steel columns; a granite porch under it.
-canopy = box(7.6, 2.6, 0.3) | align_z0(3.0) | move(0, -7.7, 0) | mat("trim", color=(0.82, 0.84, 0.87), roughness=0.7)
-canopy_fascia = box(7.7, 0.1, 0.36) | align_z0(2.97) | move(0, -9.02, 0) | add(box(0.1, 2.6, 0.36) | align_z0(2.97) | move(-3.82, -7.7, 0)) | add(box(0.1, 2.6, 0.36) | align_z0(2.97) | move(3.82, -7.7, 0)) | mat("police-blue", color=(0.1, 0.28, 0.64), roughness=0.45)
-canopy_lights = box(6.8, 0.12, 0.03) | align_z0(2.98) | move(0, -8.4, 0) | mat("lamp", color=(1, 0.95, 0.8), emissive=(1, 0.88, 0.6))
-inst(cyl(0.16, 3.0, segs=24) | align_z0(0) | mat("steel", color=(0.8, 0.82, 0.85), metallic=0.9, roughness=0.25), at=[(-3.3, -8.6, 0), (3.3, -8.6, 0)], group="entrance", name="columns")
-porch = box(7.8, 2.8, 0.06) | align_z0(0) | move(0, -7.9, 0) | mat("granite", color=(0.36, 0.37, 0.4), roughness=0.4)
+# ---------------------------------------------------------------------------------------------------------------------
+# Outside: the body. A skin of white render round the wings and the entrance block, the roof's slab over them; the windows,
+# the doors and the glass over the canopy cut through it.
+_door_hole = b(-2.4, 2.4, -6.6, -6.1, G - 0.03, 2.95)
+_curtain_hole = b(-2.4, 2.4, -6.6, -6.1, F1 + 0.05, C1 - 0.05)
+_outline = b(-12, 12, -6.1, 6.5, 0, C1) | add(b(-3.5, 3.5, -6.5, -6.1, 0, C1))
+_inline = b(-11.98, 11.98, -6.08, 6.48, -1, C1 + 1) | add(b(-3.48, 3.48, -6.48, -6, -1, C1 + 1))
+_skin = _outline | cut(_inline) | add(b(-12, 12, -6.1, 6.5, C1, 7.2)) | add(b(-3.5, 3.5, -6.5, -5.3, C1, 8.8))
+  | cut(_hole_ns, at=_n_spots) | cut(_hole_ns, at=_s_spots) | cut(_hole_ew, at=_w_spots) | cut(_hole_ew, at=_e_spots) | cut(_hole_cell, at=_cell_spots) | cut(_hole_stairs)
+  | cut(_door_hole) | cut(_curtain_hole)
+skin = m_render(_skin) | group("building")
 
-# On the roof: a stair housing, air conditioners, a radio mast with its dish.
-stair_house = box(3.2, 2.6, 2.4) | align_z0(7.42) | move(6.5, 3.2, 0) | mat("wall", color=(0.94, 0.95, 0.96), roughness=0.85)
-stair_house_trim = box(3.4, 2.8, 0.15) | align_z0(9.82) | move(6.5, 3.2, 0) | add(box(1.0, 0.06, 2.0) | align_z0(7.48) | move(6.5, 1.88, 0)) | mat("dark-frame", color=(0.17, 0.2, 0.25), metallic=0.6, roughness=0.35)
-_ac = box(1.3, 1.0, 0.85) | align_z0(7.48) | bevel(vertical, 0.04) | mat("ac", color=(0.78, 0.8, 0.82), metallic=0.3, roughness=0.5)
-inst(_ac, at=[(-8.5, 2.5, 0), (-6.6, 2.5, 0), (-4.7, 2.5, 0), (-8.5, -2.0, 0)], group="roof", name="air_conditioners")
-_fan = cyl(0.36, 0.04, segs=24) | align_z0(8.33) | mat("fan", color=(0.15, 0.16, 0.18), roughness=0.6)
-inst(_fan, at=[(-8.5, 2.5, 0), (-6.6, 2.5, 0), (-4.7, 2.5, 0), (-8.5, -2.0, 0)], group="roof", name="ac_fans")
-mast = cyl(0.06, 5.2, segs=12) | align_z0(7.48) | move(9.5, 4.6, 0) | add(box(1.2, 0.05, 0.05) | align_z0(11.2) | move(9.5, 4.6, 0)) | add(box(0.9, 0.05, 0.05) | align_z0(12.0) | move(9.5, 4.6, 0)) | add(cyl(0.02, 0.8, segs=8) | align_z0(12.68) | move(9.5, 4.6, 0)) | mat("steel", color=(0.8, 0.82, 0.85), metallic=0.9, roughness=0.25)
-mast_dish = cone(0.05, 0.55, 0.3, segs=24) | rot(-90, 0, 0) | move(9.5, 4.25, 10.3) | mat("ac", color=(0.78, 0.8, 0.82), metallic=0.3, roughness=0.5)
-mast_light = sphere(0.1) | move(9.5, 4.6, 13.5) | mat("mast-red", color=(1, 0.1, 0.1), emissive=(1, 0.08, 0.05))
+# A stone plinth round the foot (broken at the doors), a blue band between the storeys and one under the cornice, the
+# cornice, the parapet round the roof; grey pilasters up the corners.
+_plinth = ring(-12.15, 12.15, -6.25, 6.65, 0, 0.5, 0.25) | add(ring(-3.65, 3.65, -6.65, -5.9, 0, 0.5, 0.25)) | cut(b(-3.4, 3.4, -6.4, -5.5, -1, 1)) | cut(b(-2.45, 2.45, -7, -6, -1, 1))
+plinth = m_stone(_plinth) | group("building")
+_band = ring(-12.07, 12.07, -6.17, 6.57, 0, 0.4, 0.17) | cut(b(-3.5, 3.5, -7, -5.9, -1, 2))
+bands = m_blue(_band | move(0, 0, 3.4) | add(_band | scale(1, 1, 0.875) | move(0, 0, 6.5))) | group("building")
+cornice = m_trim(b(-12.25, 12.25, -6.35, 6.75, 7.2, 7.42) | bevel(sharp, 0.04)) | group("building")
+parapet = m_render(ring(-12.1, 12.1, -6.2, 6.6, 7.42, 7.97, 0.4)) | group("building")
+roof = m_roofing(b(-11.7, 11.7, -5.8, 6.2, 7.42, 7.48)) | group("building")
+_pilaster = b(11.6, 12.12, -6.22, -6.05, 0.5, 7.2) | add(b(11.95, 12.12, -6.22, -5.6, 0.5, 7.2))
+pilasters = m_trim(_pilaster | add(_pilaster | mirror(x)) | add(_pilaster | mirror(y) | move(0, -0.4, 0)) | add(_pilaster | mirror(x) | mirror(y) | move(0, -0.4, 0))) | group("building")
+
+# The entrance block: forward to the front line, up to 8.8 with a cap; the blue panel for the sign at its top (the
+# browser writes «ПОЛІЦІЯ» on it); the glass over the canopy, the upper hall behind it, in a grid of dark frames.
+entrance_cap = m_trim(b(-3.65, 3.65, -6.65, -5.15, 8.8, 9)) | group("entrance")
+sign_panel = m_blue(b(-3.2, 3.2, -6.58, -6.46, 7.5, 8.6)) | group("entrance")
+curtain_frames = m_dark_frame(b(-2.4, 2.4, -6.41, -6.29, F1 + 0.05, C1 - 0.05) | cut(b(-2.34, 2.34, -7, -6, F1 + 0.11, C1 - 0.11))
+  | add(b(-1.23, -1.17, -6.4, -6.3, F1 + 0.05, C1 - 0.05)) | add(b(-0.03, 0.03, -6.4, -6.3, F1 + 0.05, C1 - 0.05)) | add(b(1.17, 1.23, -6.4, -6.3, F1 + 0.05, C1 - 0.05))
+  | add(b(-2.34, 2.34, -6.4, -6.3, 5.17, 5.23))) | group("entrance")
+curtain_glass = m_glass(b(-2.34, 2.34, -6.355, -6.345, F1 + 0.11, C1 - 0.11)) | group("entrance")
+
+# The doors: two sliding leaves of glass between fixed lights, in a dark frame, glass over them; lamps either side.
+door_frame = m_dark_frame(b(-2.4, -2.32, -6.42, -6.28, G, 2.95) | add(b(2.32, 2.4, -6.42, -6.28, G, 2.95)) | add(b(-2.4, 2.4, -6.42, -6.28, 2.87, 2.95))
+  | add(b(-2.32, 2.32, -6.42, -6.28, 2.6, 2.68)) | add(b(-1.26, -1.2, -6.42, -6.28, G, 2.6)) | add(b(1.2, 1.26, -6.42, -6.28, G, 2.6))
+  | add(b(-2.32, -1.26, -6.42, -6.28, G, G + 0.1)) | add(b(1.26, 2.32, -6.42, -6.28, G, G + 0.1)) | add(b(-2.4, 2.4, -6.28, -6.18, 2.6, 2.7))) | group("entrance")
+door_lights = m_glass(b(-2.32, -1.26, -6.355, -6.345, G + 0.1, 2.6) | add(b(1.26, 2.32, -6.355, -6.345, G + 0.1, 2.6)) | add(b(-2.32, 2.32, -6.355, -6.345, 2.68, 2.87))) | group("entrance")
+door_sill = m_granite(b(-1.2, 1.2, -6.5, -6.2, G - 0.03, G + LAID)) | group("entrance")
+door_main_w_frame = m_dark_frame(b(-1.2, 0, -6.26, -6.22, G + 0.01, 2.58) | cut(b(-1.14, -0.06, -7, -6, G + 0.08, 2.52)))
+door_main_w_glass = m_glass(b(-1.14, -0.06, -6.245, -6.235, G + 0.08, 2.52))
+door_main_w_mark = m_blue(b(-1.14, -0.06, -6.252, -6.228, 1.42, 1.48))
+door_main_w = group("door-main-w", ["door_main_w_frame", "door_main_w_glass", "door_main_w_mark"])
+door_main_e_frame = m_dark_frame(b(0, 1.2, -6.26, -6.22, G + 0.01, 2.58) | cut(b(0.06, 1.14, -7, -6, G + 0.08, 2.52)))
+door_main_e_glass = m_glass(b(0.06, 1.14, -6.245, -6.235, G + 0.08, 2.52))
+door_main_e_mark = m_blue(b(0.06, 1.14, -6.252, -6.228, 1.42, 1.48))
+door_main_e = group("door-main-e", ["door_main_e_frame", "door_main_e_glass", "door_main_e_mark"])
+wall_lamps = m_street_lamp(b(-2.86, -2.64, -6.68, -6.5, 2.1, 2.5) | add(b(2.64, 2.86, -6.68, -6.5, 2.1, 2.5))) | group("entrance")
+
+# The canopy over the doors: a white slab with a blue fascia, on two round steel columns; lights under it; the granite
+# porch under it, flush with the floor inside.
+canopy = m_trim(b(-3.8, 3.8, -9, -6.5, 3, 3.3)) | group("canopy")
+canopy_fascia = m_blue(b(-3.85, 3.85, -9.05, -8.95, 2.97, 3.33) | add(b(-3.85, -3.75, -8.95, -6.5, 2.97, 3.33)) | add(b(3.75, 3.85, -8.95, -6.5, 2.97, 3.33))) | group("canopy")
+canopy_lights = m_street_lamp(b(-3.4, 3.4, -8.46, -8.34, 2.98, 3.01) | add(b(-3.4, 3.4, -7.26, -7.14, 2.98, 3.01))) | group("canopy")
+inst(m_steel(cyl(0.16, 3 - G, segs=24) | align_z0(G)), at=[(-3.3, 8.6, 0), (3.3, 8.6, 0)], name="columns", group="canopy")
+porch = m_granite(b(-3.9, 3.9, -9.3, -6.5, 0, G)) | group("canopy")
+porch_mat = m_dark_frame(b(-1.3, 1.3, -7.7, -6.6, G - 0.01, G + LAID)) | group("canopy")
+
+# On the roof: the stairs' housing over the stairwell, air conditioners, a radio mast with its dish.
+stair_house = m_render(b(8.6, 11.4, 2.5, 5.5, 7.42, 9.82)) | group("roof")
+stair_house_trim = m_dark_frame(b(8.5, 11.5, 2.4, 5.6, 9.82, 9.97) | add(b(9.5, 10.5, 2.44, 2.5, 7.48, 9.48))) | group("roof")
+_ac = box(1.3, 1.0, 0.85) | align_z0(7.48) | bevel(vertical, 0.04)
+inst(m_ac(_ac), at=[(2.2, -3.8, 0), (4.1, -3.8, 0), (6, -3.8, 0), (6, 2.6, 0)], name="air-conditioners", group="roof")
+inst(m_fan(cyl(0.36, 0.04, segs=24) | align_z0(8.33)), at=[(2.2, -3.8, 0), (4.1, -3.8, 0), (6, -3.8, 0), (6, 2.6, 0)], name="ac-fans", group="roof")
+mast = m_steel(cyl(0.06, 5.2, segs=12) | align_z0(7.48) | move(-9.5, -4.6, 0) | add(box(1.2, 0.05, 0.05) | align_z0(11.2) | move(-9.5, -4.6, 0))
+  | add(box(0.9, 0.05, 0.05) | align_z0(12) | move(-9.5, -4.6, 0)) | add(cyl(0.02, 0.8, segs=8) | align_z0(12.68) | move(-9.5, -4.6, 0))) | group("roof")
+mast_dish = m_ac(cone(0.05, 0.55, 0.3, segs=24) | rot(90, 0, 0) | move(-9.5, -4.25, 10.3)) | group("roof")
+mast_light = m_mast_light(box(0.2, 0.2, 0.2) | subsurf(levels=1) | move(-9.5, -4.6, 13.5)) | group("roof")
 
 # Three flagpoles before the east wing, their flags out: police blue, white, police blue.
-inst(cyl(0.06, 8, segs=12) | align_z0(0) | add(sphere(0.1) | move(0, 0, 8.05)) | mat("steel", color=(0.8, 0.82, 0.85), metallic=0.9, roughness=0.25), at=[(-6, -9.5, 0), (-7.5, -9.5, 0), (-9, -9.5, 0)], group="flags", name="flagpoles")
-flag_blue = box(1.3, 0.02, 0.85) | move(-6.7, -9.5, 7.4) | add(box(1.3, 0.02, 0.85) | move(-9.7, -9.5, 7.4)) | mat("flag-blue", color=(0.1, 0.28, 0.64), roughness=0.8, double_sided=true)
-flag_white = box(1.3, 0.02, 0.85) | move(-8.2, -9.5, 7.4) | mat("flag-white", color=(0.96, 0.96, 0.97), roughness=0.8, double_sided=true)
-flag_bases = box(0.5, 0.5, 0.2) | align_z0(0) | move(-6, -9.5, 0) | add(box(0.5, 0.5, 0.2) | align_z0(0) | move(-7.5, -9.5, 0)) | add(box(0.5, 0.5, 0.2) | align_z0(0) | move(-9, -9.5, 0)) | mat("granite", color=(0.36, 0.37, 0.4), roughness=0.4)
+inst(m_steel(cyl(0.06, 8, segs=12) | align_z0(0) | add(box(0.2, 0.2, 0.2) | subsurf(levels=1) | move(0, 0, 8.05))), at=[(6, 9.5, 0), (7.5, 9.5, 0), (9, 9.5, 0)], name="flagpoles", group="flags")
+flag_blue = m_flag_blue(box(1.3, 0.02, 0.85) | move(6.7, 9.5, 7.4) | add(box(1.3, 0.02, 0.85) | move(9.7, 9.5, 7.4))) | group("flags")
+flag_white = m_flag_white(box(1.3, 0.02, 0.85) | move(8.2, 9.5, 7.4)) | group("flags")
+flag_bases = m_granite(box(0.5, 0.5, 0.2) | align_z0(0) | move(6, 9.5, 0) | add(box(0.5, 0.5, 0.2) | align_z0(0), at=[(7.5, 9.5, 0), (9, 9.5, 0)])) | group("flags")
 
-building = group("building", ["plinth", "walls", "bands", "cornice", "parapet", "roof"])
-entrance = group("entrance", ["entrance_block", "entrance_cap", "sign_panel", "curtain_glass", "curtain_frames", "door_frame", "door_glass", "door_handles", "wall_lamps", "canopy", "canopy_fascia", "canopy_lights", "porch"])
-rooftop = group("roof", ["stair_house", "stair_house_trim", "mast", "mast_dish", "mast_light"])
-flags = group("flags", ["flag_blue", "flag_white", "flag_bases"])
+# ---------------------------------------------------------------------------------------------------------------------
+# Inside: the walls, storey by storey, out of which the rooms, the doorways and the windows are cut (ROOMS and DOORWAYS in
+# policeStation.ts, number for number), the upper floor's slab with them, the stairs' well cut out of it. Floors,
+# ceilings, the walls' painted lower part, skirting and frames are thin pieces on top.
+def m_wall(p) = p | mat("wall", color=(0.74, 0.76, 0.78), roughness=0.9)
+def m_ceiling(p) = p | mat("ceiling", color=(0.8, 0.81, 0.82), roughness=0.95)
+def m_grid(p) = p | mat("ceiling-grid", color=(0.55, 0.57, 0.6), roughness=0.9)
+def m_lamp(p) = p | mat("lamp", color=(1, 0.97, 0.9), emissive=(1, 0.97, 0.9))
+def m_floor_stone(p) = p | mat("floor-stone", color=(0.56, 0.57, 0.59), roughness=0.5)
+def m_joint(p) = p | mat("joint", color=(0.4, 0.41, 0.43), roughness=0.5)
+def m_lino(p) = p | mat("lino", color=(0.42, 0.47, 0.53), roughness=0.65)
+def m_lino_dark(p) = p | mat("lino-dark", color=(0.2, 0.25, 0.32), roughness=0.65)
+def m_carpet(p) = p | mat("carpet", color=(0.3, 0.33, 0.4), roughness=1)
+def m_carpet_blue(p) = p | mat("carpet-blue", color=(0.16, 0.24, 0.42), roughness=1)
+def m_parquet(p) = p | mat("parquet", color=(0.5, 0.34, 0.2), roughness=0.55)
+def m_parquet_line(p) = p | mat("parquet-line", color=(0.36, 0.24, 0.14), roughness=0.6)
+def m_vinyl(p) = p | mat("vinyl", color=(0.46, 0.47, 0.48), roughness=0.6)
+def m_vinyl_wood(p) = p | mat("vinyl-wood", color=(0.62, 0.5, 0.36), roughness=0.55)
+def m_concrete(p) = p | mat("concrete", color=(0.5, 0.5, 0.49), roughness=0.95)
+def m_epoxy(p) = p | mat("epoxy", color=(0.3, 0.32, 0.34), roughness=0.4)
+def m_tile(p) = p | mat("tile", color=(0.76, 0.8, 0.82), roughness=0.35)
+def m_tile_floor(p) = p | mat("tile-floor", color=(0.38, 0.43, 0.48), roughness=0.5)
+def m_dado(p) = p | mat("dado", color=(0.34, 0.44, 0.58), roughness=0.7)
+def m_skirting(p) = p | mat("skirting", color=(0.16, 0.2, 0.26), roughness=0.6)
+def m_wood(p) = p | mat("wood", color=(0.5, 0.34, 0.21), roughness=0.6)
+def m_door(p) = p | mat("door", color=(0.58, 0.42, 0.28), roughness=0.55)
+def m_door_steel(p) = p | mat("door-steel", color=(0.45, 0.49, 0.54), metallic=0.4, roughness=0.45)
+def m_door_frame(p) = p | mat("door-frame", color=(0.1, 0.2, 0.38), roughness=0.5)
+def m_bars(p) = p | mat("bars", color=(0.3, 0.32, 0.35), metallic=0.6, roughness=0.4)
+def m_chrome(p) = p | mat("chrome", color=(0.66, 0.68, 0.71), metallic=0.5, roughness=0.3)
+def m_dark(p) = p | mat("dark", color=(0.05, 0.055, 0.065), roughness=0.6)
+def m_red(p) = p | mat("red", color=(0.72, 0.04, 0.03), roughness=0.45)
+def m_yellow(p) = p | mat("yellow", color=(0.85, 0.6, 0.05), roughness=0.6)
+def m_foam(p) = p | mat("foam", color=(0.2, 0.21, 0.24), roughness=1)
+def m_mirror(p) = p | mat("one-way", color=(0.42, 0.5, 0.56), metallic=0.7, roughness=0.08)
+def m_tint(p) = p | mat("tint", color=(0.05, 0.06, 0.08), alpha=0.3, roughness=0.05, double_sided=true)
+def m_stair(p) = p | mat("stair", color=(0.62, 0.63, 0.64), roughness=0.55)
+
+# The rooms, down through their floor finish and up out of their storey.
+def r0(x0, x1, z0, z1) = b(x0, x1, z0, z1, G - 0.03, 9)
+def r1(x0, x1, z0, z1) = b(x0, x1, z0, z1, F1 - 0.03, 9)
+_rooms_0 = r0(-3.2, 3.2, -6.2, -0.8) | add(r0(3.4, 11.7, -5.8, -0.8)) | add(r0(-11.7, -3.4, -5.8, -0.8)) | add(r0(-11.7, 11.7, -0.6, 1.4)) | add(r0(-11.7, -4.7, 1.6, 6.2))
+  | add(r0(-4.5, 0, 1.6, 6.2)) | add(r0(0.2, 2.8, 1.6, 6.2)) | add(r0(3, 6.6, 1.6, 6.2)) | add(r0(6.8, 8.8, 1.6, 6.2)) | add(r0(9, 11.7, 1.6, 6.2))
+_rooms_1 = r1(-3.2, 3.2, -6.2, -0.8) | add(r1(-11.7, -3.4, -5.8, -0.8)) | add(r1(3.4, 11.7, -5.8, -0.8)) | add(r1(-11.7, 11.7, -0.6, 1.4)) | add(r1(-11.7, -4.7, 1.6, 6.2))
+  | add(r1(-4.5, -0.2, 1.6, 6.2)) | add(r1(0, 4.6, 1.6, 6.2)) | add(r1(4.8, 8.8, 1.6, 6.2)) | add(r1(9, 11.7, 1.6, 6.2))
+# The holes of the doorways: through a wall along x (dx) or along z (dz), m wider and higher, from d under the floor.
+def dx(x0, x1, z, y, h, m, d) = b(x0 - m, x1 + m, z - 0.4, z + 0.4, y - d, y + h + m)
+def dz(z0, z1, x, y, h, m, d) = b(x - 0.4, x + 0.4, z0 - m, z1 + m, y - d, y + h + m)
+def doors_0(m, d) = dx(-1, 1, -0.7, G, 2.4, m, d) | add(dz(-2.4, -1.4, -3.3, G, 2.2, m, d)) | add(dx(9.4, 10.4, -0.7, G, 2.2, m, d)) | add(dx(-6.6, -5.4, 1.5, G, 2.2, m, d))
+  | add(dx(-1.6, -0.6, 1.5, G, 2.2, m, d)) | add(dx(1.5, 2.5, 1.5, G, 2.2, m, d)) | add(dx(4.3, 5.3, 1.5, G, 2.2, m, d)) | add(dx(7.3, 8.3, 1.5, G, 2.2, m, d)) | add(dx(9.2, 11.5, 1.5, G, 2.3, m, d))
+def doors_1(m, d) = dx(-1, 1, -0.7, F1, 2.4, m, d) | add(dz(-3, -1.6, -3.3, F1, 2.3, m, d)) | add(dx(-5.6, -4.6, -0.7, F1, 2.2, m, d)) | add(dz(-3, -1.6, 3.3, F1, 2.3, m, d))
+  | add(dx(-6.6, -5.2, 1.5, F1, 2.3, m, d)) | add(dx(-1.6, -0.6, 1.5, F1, 2.2, m, d)) | add(dx(1.5, 2.5, 1.5, F1, 2.2, m, d)) | add(dx(5.6, 6.6, 1.5, F1, 2.2, m, d)) | add(dx(9.2, 11.5, 1.5, F1, 2.3, m, d))
+# The same, a little wider and down through the floor: out of what is on the walls.
+_wide_0 = doors_0(0.07, 1) | add(_door_hole)
+_wide_1 = doors_1(0.07, 1) | add(_curtain_hole)
+# The duty room's glass to the lobby, over the counter; the one-way mirror between the interrogation room and the room it
+# is watched from.
+_counter_hole = b(3.1, 3.5, -5, -2, G + 1.05, G + 2.25)
+_mirror_hole = b(-0.1, 0.3, 2.6, 5.2, G + 0.95, G + 2.1)
+_body = b(-11.99, 11.99, -6.09, 6.49, 0, 9) | add(b(-3.49, 3.49, -6.49, -6, 0, 9))
+_holes = _hole_ns | move(0, 0, -100) | add(_hole_ns, at=_n_spots) | add(_hole_ns, at=_s_spots) | add(_hole_ew, at=_w_spots) | add(_hole_ew, at=_e_spots) | add(_hole_cell, at=_cell_spots) | add(_hole_stairs)
+walls_0 = m_wall(_body | intersect(b(-13, 13, -7, 7, 0, C0)) | cut(_rooms_0) | cut(doors_0(0, 0.03)) | cut(_holes) | cut(_door_hole) | cut(_counter_hole) | cut(_mirror_hole)) | group("inside")
+walls_1 = m_wall(_body | intersect(b(-13, 13, -7, 7, C0, C1)) | cut(b(9, 11.7, 2.6, 6.2, 0, 9)) | cut(_rooms_1) | cut(doors_1(0, 0.03)) | cut(_holes) | cut(_curtain_hole)) | group("inside")
+
+# The floors: stone in the lobby, the hall and the stairwell, its joints; linoleum in the corridors, dark along the walls;
+# carpet in the offices and the briefing room, parquet in the chief's; concrete in the cells; tiles in the WC.
+def fl(x0, x1, z0, z1) = b(x0, x1, z0, z1, G - 0.03, G)
+def fu(x0, x1, z0, z1) = b(x0, x1, z0, z1, F1 - 0.03, F1)
+floor_stone = m_floor_stone(fl(-3.2, 3.2, -6.2, -0.8) | add(fu(-3.2, 3.2, -6.2, -0.8)) | add(fl(9, 11.7, 1.6, 2.6)) | add(fu(9, 11.7, 1.6, 2.6))) | group("floors")
+_joints_x = b(-3.2, 3.2, -0.006, 0.006, G - 0.01, G + LAID) | move(0, 5.6, 0) | array(8, (0, -0.6, 0))
+_joints_z = b(-0.006, 0.006, -6.2, -0.8, G - 0.01, G + LAID) | move(-2.4, 0, 0) | array(9, (0.6, 0, 0))
+floor_joints = m_joint(_joints_x | add(_joints_z) | add(_joints_x | move(0, 0, F1 - G)) | add(_joints_z | move(0, 0, F1 - G))) | group("floors")
+floor_halls = m_lino(fl(-11.7, 11.7, -0.6, 1.4) | add(fu(-11.7, 11.7, -0.6, 1.4))) | group("floors")
+_edges = ring(-11.7, 11.7, -0.6, 1.4, G - 0.01, G + LAID, 0.16) | cut(_wide_0) | add(ring(-11.7, 11.7, -0.6, 1.4, F1 - 0.01, F1 + LAID, 0.16) | cut(_wide_1))
+floor_edges = m_lino_dark(_edges) | group("floors")
+floor_carpet = m_carpet(fl(3.4, 11.7, -5.8, -0.8) | add(fl(-11.7, -3.4, -5.8, -0.8)) | add(fu(-11.7, -3.4, -5.8, -0.8))) | group("floors")
+floor_carpet_blue = m_carpet_blue(fu(-11.7, -4.7, 1.6, 6.2)) | group("floors")
+floor_parquet = m_parquet(fu(3.4, 11.7, -5.8, -0.8)) | group("floors")
+floor_parquet_lines = m_parquet_line(b(3.4, 11.7, -0.005, 0.005, F1 - 0.01, F1 + LAID) | move(0, 5.6, 0) | array(23, (0, -0.2, 0))) | group("floors")
+floor_vinyl = m_vinyl(fl(-4.5, 0, 1.6, 6.2) | add(fl(0.2, 2.8, 1.6, 6.2)) | add(fu(-4.5, -0.2, 1.6, 6.2))) | group("floors")
+floor_vinyl_wood = m_vinyl_wood(fu(0, 4.6, 1.6, 6.2)) | group("floors")
+floor_concrete = m_concrete(fl(-11.7, -4.7, 1.6, 6.2)) | group("floors")
+floor_epoxy = m_epoxy(fl(3, 6.6, 1.6, 6.2) | add(fu(4.8, 8.8, 1.6, 6.2))) | group("floors")
+floor_tiles = m_tile_floor(fl(6.8, 8.8, 1.6, 6.2)) | group("floors")
+# Keep back from the bars: a yellow line before them; in the doorways a sill of dark stone.
+floor_line = m_yellow(b(-11.7, -4.7, 3.3, 3.36, G - 0.01, G + LAID_2)) | group("floors")
+sills = m_skirting(b(-1, 1, -0.8, -0.6, G - 0.03, G + LAID) | add(b(-3.4, -3.2, -2.4, -1.4, G - 0.03, G + LAID)) | add(b(9.4, 10.4, -0.8, -0.6, G - 0.03, G + LAID))
+  | add(b(-6.6, -5.4, 1.4, 1.6, G - 0.03, G + LAID)) | add(b(-1.6, -0.6, 1.4, 1.6, G - 0.03, G + LAID)) | add(b(1.5, 2.5, 1.4, 1.6, G - 0.03, G + LAID)) | add(b(4.3, 5.3, 1.4, 1.6, G - 0.03, G + LAID))
+  | add(b(7.3, 8.3, 1.4, 1.6, G - 0.03, G + LAID)) | add(b(9.2, 11.5, 1.4, 1.6, G - 0.03, G + LAID))
+  | add(b(-1, 1, -0.8, -0.6, F1 - 0.03, F1 + LAID)) | add(b(-3.4, -3.2, -3, -1.6, F1 - 0.03, F1 + LAID)) | add(b(-5.6, -4.6, -0.8, -0.6, F1 - 0.03, F1 + LAID)) | add(b(3.2, 3.4, -3, -1.6, F1 - 0.03, F1 + LAID))
+  | add(b(-6.6, -5.2, 1.4, 1.6, F1 - 0.03, F1 + LAID)) | add(b(-1.6, -0.6, 1.4, 1.6, F1 - 0.03, F1 + LAID)) | add(b(1.5, 2.5, 1.4, 1.6, F1 - 0.03, F1 + LAID)) | add(b(5.6, 6.6, 1.4, 1.6, F1 - 0.03, F1 + LAID))
+  | add(b(9.2, 11.5, 1.4, 1.6, F1 - 0.03, F1 + LAID))) | group("floors")
+
+# The ceilings: plain panels, their joints every 1.2, flat lamps in them; over the stairs' well the upper one only.
+def cl(x0, x1, z0, z1) = b(x0, x1, z0, z1, C0 - 0.04, C0 + 0.005)
+def cu(x0, x1, z0, z1) = b(x0, x1, z0, z1, C1 - 0.04, C1 + 0.005)
+ceilings_0 = m_ceiling(cl(-3.2, 3.2, -6.2, -0.8) | add(cl(3.4, 11.7, -5.8, -0.8)) | add(cl(-11.7, -3.4, -5.8, -0.8)) | add(cl(-11.7, 11.7, -0.6, 1.4)) | add(cl(-11.7, -4.7, 1.6, 6.2))
+  | add(cl(-4.5, 0, 1.6, 6.2)) | add(cl(0.2, 2.8, 1.6, 6.2)) | add(cl(3, 6.6, 1.6, 6.2)) | add(cl(6.8, 8.8, 1.6, 6.2)) | add(cl(9, 11.7, 1.6, 2.6))) | group("ceilings")
+ceilings_1 = m_ceiling(cu(-3.2, 3.2, -6.2, -0.8) | add(cu(-11.7, -3.4, -5.8, -0.8)) | add(cu(3.4, 11.7, -5.8, -0.8)) | add(cu(-11.7, 11.7, -0.6, 1.4)) | add(cu(-11.7, -4.7, 1.6, 6.2))
+  | add(cu(-4.5, -0.2, 1.6, 6.2)) | add(cu(0, 4.6, 1.6, 6.2)) | add(cu(4.8, 8.8, 1.6, 6.2)) | add(cu(9, 11.7, 1.6, 6.2))) | group("ceilings")
+# The joints: along x, n of them in the middle of z0..z1 (jx); along z (jz).
+def jx(x0, x1, z0, z1, n, y) = b(x0, x1, (z0 + z1) / 2 - 0.6 * (n - 1) - 0.012, (z0 + z1) / 2 - 0.6 * (n - 1) + 0.012, y - 0.046, y - 0.03) | array(n, (0, -1.2, 0))
+def jz(x0, x1, z0, z1, n, y) = b((x0 + x1) / 2 - 0.6 * (n - 1) - 0.012, (x0 + x1) / 2 - 0.6 * (n - 1) + 0.012, z0, z1, y - 0.046, y - 0.03) | array(n, (1.2, 0, 0))
+joints_x = m_grid(jx(-11.7, 11.7, -0.6, 1.4, 1, C0) | add(jx(3.4, 11.7, -5.8, -0.8, 4, C0)) | add(jx(-11.7, -3.4, -5.8, -0.8, 4, C0)) | add(jx(-11.7, -4.7, 1.6, 6.2, 3, C0))
+  | add(jx(-11.7, 11.7, -0.6, 1.4, 1, C1)) | add(jx(-11.7, -3.4, -5.8, -0.8, 4, C1)) | add(jx(3.4, 11.7, -5.8, -0.8, 4, C1)) | add(jx(-11.7, -4.7, 1.6, 6.2, 3, C1)) | add(jx(4.8, 8.8, 1.6, 6.2, 3, C1))) | group("ceilings")
+joints_z = m_grid(jz(-11.7, 11.7, -0.6, 1.4, 19, C0) | add(jz(3.4, 11.7, -5.8, -0.8, 7, C0)) | add(jz(-11.7, -3.4, -5.8, -0.8, 7, C0)) | add(jz(-11.7, -4.7, 1.6, 6.2, 5, C0))
+  | add(jz(-11.7, 11.7, -0.6, 1.4, 19, C1)) | add(jz(-11.7, -3.4, -5.8, -0.8, 7, C1)) | add(jz(3.4, 11.7, -5.8, -0.8, 7, C1)) | add(jz(-11.7, -4.7, 1.6, 6.2, 5, C1)) | add(jz(4.8, 8.8, 1.6, 6.2, 3, C1))) | group("ceilings")
+L0 = C0 - 0.045
+L1 = C1 - 0.045
+_lamp = box(0.58, 0.58, 0.012)
+inst(m_lamp(_lamp), at=[(-1.6, 4.8, L0), (1.6, 4.8, L0), (-1.6, 2.2, L0), (1.6, 2.2, L0), (5.6, 4.4, L0), (7.95, 4.4, L0), (10.3, 4.4, L0), (5.6, 2, L0), (7.95, 2, L0), (10.3, 2, L0),
+  (-5.6, 4.4, L0), (-7.95, 4.4, L0), (-10.3, 4.4, L0), (-5.6, 2, L0), (-7.95, 2, L0), (-10.3, 2, L0), (-10.2, -0.4, L0), (-6.6, -0.4, L0), (-3, -0.4, L0), (0.6, -0.4, L0), (4.2, -0.4, L0), (7.8, -0.4, L0), (10.8, -0.4, L0),
+  (-10.6, -2.7, L0), (-8.2, -2.7, L0), (-6, -2.7, L0), (-10.6, -5.1, L0), (-8.2, -5.1, L0), (-5.8, -5.1, L0), (-2.25, -2.3, L0), (1.5, -3.9, L0), (4.8, -2.9, L0), (4.8, -4.9, L0), (7.8, -2.6, L0), (7.8, -4.9, L0), (10.35, -2.05, L0)], name="lamps-0", group="lamps")
+inst(m_lamp(_lamp), at=[(-1.6, 4.8, L1), (1.6, 4.8, L1), (-1.6, 2.2, L1), (1.6, 2.2, L1), (5.6, 4.4, L1), (7.95, 4.4, L1), (10.3, 4.4, L1), (5.6, 2, L1), (7.95, 2, L1), (10.3, 2, L1),
+  (-5.6, 4.4, L1), (-7.95, 4.4, L1), (-10.3, 4.4, L1), (-5.6, 2, L1), (-7.95, 2, L1), (-10.3, 2, L1), (-10.2, -0.4, L1), (-6.6, -0.4, L1), (-3, -0.4, L1), (0.6, -0.4, L1), (4.2, -0.4, L1), (7.8, -0.4, L1), (10.8, -0.4, L1),
+  (-10, -2.8, L1), (-7.6, -2.8, L1), (-5.6, -2.8, L1), (-10, -4.9, L1), (-7.6, -4.9, L1), (-5.6, -4.9, L1), (-2.35, -2.8, L1), (-2.35, -4.9, L1), (1.2, -3, L1), (3.4, -3, L1), (1.2, -5, L1), (3.4, -5, L1),
+  (6.8, -2.8, L1), (6.8, -4.9, L1), (10.35, -2.05, L1), (10.35, -4.4, L1)], name="lamps-1", group="lamps")
+# Over the interrogation table a lamp on a cord, its shade down over it.
+interrogation_shade = m_dark(cone(0.26, 0.08, 0.22, segs=24) | cut(cone(0.245, 0.065, 0.23, segs=24) | move(0, 0, -0.012)) | move(-2.25, -4.2, G + 2.05)
+  | add(cyl(0.008, C0 - G - 2.16, segs=6) | align_z0(G + 2.16) | move(-2.25, -4.2, 0))) | group("lamps")
+interrogation_lamp = m_lamp(cyl(0.2, 0.02, segs=20) | move(-2.25, -4.2, G + 1.97)) | group("lamps")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Inside: what is on the walls. Their lower part painted blue in the lobby, the hall and the corridors; white tiles in
+# the WC; wood in the chief's office; soft dark panels in the interrogation room; skirting everywhere.
+def low(x0, x1, z0, z1, y, h) = ring(x0, x1, z0, z1, y, y + h, 0.012)
+_dado = low(-3.2, 3.2, -6.2, -0.8, G, 0.85) | add(low(-11.7, 11.7, -0.6, 1.4, G, 0.85)) | cut(_wide_0) | cut(_counter_hole)
+  | add(low(-3.2, 3.2, -6.2, -0.8, F1, 0.85) | add(low(-11.7, 11.7, -0.6, 1.4, F1, 0.85)) | cut(_wide_1))
+dado = m_dado(_dado) | group("inside")
+wc_tiles = m_tile(low(6.8, 8.8, 1.6, 6.2, G, 2) | cut(_wide_0)) | group("inside")
+chief_panels = m_wood(ring(3.4, 11.7, -5.8, -0.8, F1, F1 + 0.8, 0.02) | cut(_wide_1)) | group("inside")
+_foam = box(0.03, 0.56, 0.56) | move(-4.485, 0, 0) | array(6, (0, -0.6, 0)) | array(3, (0, 0, 0.6))
+foam = m_foam(_foam | move(0, -2.3, G + 1.05) | add(box(0.56, 0.03, 0.56) | move(-4.1, -6.185, G + 1.05) | array(7, (0.6, 0, 0)) | array(3, (0, 0, 0.6)))) | group("inside")
+def skirt(x0, x1, z0, z1, y) = ring(x0, x1, z0, z1, y, y + 0.1, 0.02)
+_skirting_0 = skirt(-3.2, 3.2, -6.2, -0.8, G) | add(skirt(3.4, 11.7, -5.8, -0.8, G)) | add(skirt(-11.7, -3.4, -5.8, -0.8, G)) | add(skirt(-11.7, 11.7, -0.6, 1.4, G)) | add(skirt(-11.7, -4.7, 1.6, 6.2, G))
+  | add(skirt(-4.5, 0, 1.6, 6.2, G)) | add(skirt(0.2, 2.8, 1.6, 6.2, G)) | add(skirt(3, 6.6, 1.6, 6.2, G)) | add(skirt(9, 11.7, 1.6, 2.6, G)) | cut(_wide_0)
+_skirting_1 = skirt(-3.2, 3.2, -6.2, -0.8, F1) | add(skirt(-11.7, -3.4, -5.8, -0.8, F1)) | add(skirt(-11.7, 11.7, -0.6, 1.4, F1)) | add(skirt(-11.7, -4.7, 1.6, 6.2, F1))
+  | add(skirt(-4.5, -0.2, 1.6, 6.2, F1)) | add(skirt(0, 4.6, 1.6, 6.2, F1)) | add(skirt(4.8, 8.8, 1.6, 6.2, F1)) | add(skirt(9, 11.7, 1.6, 2.6, F1)) | cut(_wide_1)
+skirting = m_skirting(_skirting_0 | add(_skirting_1) | cut(b(9, 11.7, 2.55, 7, 0, 9))) | group("inside")
+
+# The doorways' frames: round a hole through a wall along x (fx) or along z (fz).
+def fx(x0, x1, z0, z1, y, h) = b(x0 - 0.07, x1 + 0.07, z0 - 0.03, z1 + 0.03, y, y + h + 0.07) | cut(b(x0 + 0.02, x1 - 0.02, z0 - 1, z1 + 1, y - 1, y + h - 0.02))
+def fz(z0, z1, x0, x1, y, h) = b(x0 - 0.03, x1 + 0.03, z0 - 0.07, z1 + 0.07, y, y + h + 0.07) | cut(b(x0 - 1, x1 + 1, z0 + 0.02, z1 - 0.02, y - 1, y + h - 0.02))
+_frames_0 = fx(-1, 1, -0.8, -0.6, G, 2.4) | add(fz(-2.4, -1.4, -3.4, -3.2, G, 2.2)) | add(fx(9.4, 10.4, -0.8, -0.6, G, 2.2)) | add(fx(-6.6, -5.4, 1.4, 1.6, G, 2.2)) | add(fx(-1.6, -0.6, 1.4, 1.6, G, 2.2))
+  | add(fx(1.5, 2.5, 1.4, 1.6, G, 2.2)) | add(fx(4.3, 5.3, 1.4, 1.6, G, 2.2)) | add(fx(7.3, 8.3, 1.4, 1.6, G, 2.2)) | add(fx(9.2, 11.5, 1.4, 1.6, G, 2.3))
+_frames_1 = fx(-1, 1, -0.8, -0.6, F1, 2.4) | add(fz(-3, -1.6, -3.4, -3.2, F1, 2.3)) | add(fx(-5.6, -4.6, -0.8, -0.6, F1, 2.2)) | add(fz(-3, -1.6, 3.2, 3.4, F1, 2.3)) | add(fx(-6.6, -5.2, 1.4, 1.6, F1, 2.3))
+  | add(fx(-1.6, -0.6, 1.4, 1.6, F1, 2.2)) | add(fx(1.5, 2.5, 1.4, 1.6, F1, 2.2)) | add(fx(5.6, 6.6, 1.4, 1.6, F1, 2.2)) | add(fx(9.2, 11.5, 1.4, 1.6, F1, 2.3))
+door_frames = m_door_frame(_frames_0 | add(_frames_1)) | group("doors")
+
+# The doors stand open, each swung into its room against the side of its doorway: one leaf, 1 wide and 2.15 high
+# (stretched to its doorway), from its hinge along x; wooden, or steel to the cells, the armoury and the evidence room.
+_leaf = box(1, 0.04, 2.15) | move(0.5, 0, 1.085)
+_leaf_steel = box(0.96, 0.05, 0.22) | move(0.5, 0, 0.13) | add(box(0.12, 0.09, 0.025) | move(0.88, 0, 1.05)) | add(box(0.03, 0.06, 0.08) | move(0.9, 0, 1.12))
+inst(m_door(_leaf), at=[(-3.43, 2.37, G), (10.37, 0.83, G), (-1.57, -1.63, G), (2.47, -1.63, G), (8.27, -1.63, G)], rot=[(0, 0, 180), (0, 0, 90), (0, 0, -90), (0, 0, -90), (0, 0, -90)], scale=(0.94, 1, 1), name="doors-0", group="doors")
+inst(m_chrome(_leaf_steel), at=[(-3.43, 2.37, G), (10.37, 0.83, G), (-1.57, -1.63, G), (2.47, -1.63, G), (8.27, -1.63, G)], rot=[(0, 0, 180), (0, 0, 90), (0, 0, -90), (0, 0, -90), (0, 0, -90)], scale=(0.94, 1, 1), name="door-fittings-0", group="doors")
+inst(m_door_steel(_leaf), at=[(-6.57, -1.63, G), (5.27, -1.63, G)], rot=(0, 0, -90), scale=[(1.14, 1, 1), (0.94, 1, 1)], name="steel-doors-0", group="doors")
+inst(m_chrome(_leaf_steel), at=[(-6.57, -1.63, G), (5.27, -1.63, G)], rot=(0, 0, -90), scale=[(1.14, 1, 1), (0.94, 1, 1)], name="steel-door-fittings-0", group="doors")
+_doors_1 = [(-3.43, 2.97, F1), (-3.43, 1.63, F1), (-5.57, 0.83, F1), (3.43, 2.97, F1), (3.43, 1.63, F1), (-6.57, -1.63, F1), (-5.23, -1.63, F1), (-1.57, -1.63, F1), (1.53, -1.63, F1)]
+_doors_1_rot = [(0, 0, 180), (0, 0, 180), (0, 0, 90), (0, 0, 0), (0, 0, 0), (0, 0, -90), (0, 0, -90), (0, 0, -90), (0, 0, -90)]
+_doors_1_wide = [(0.67, 1, 1.02), (0.67, 1, 1.02), (0.94, 1, 1), (0.67, 1, 1.02), (0.67, 1, 1.02), (0.67, 1, 1.02), (0.67, 1, 1.02), (0.94, 1, 1), (0.94, 1, 1)]
+inst(m_door(_leaf), at=_doors_1, rot=_doors_1_rot, scale=_doors_1_wide, name="doors-1", group="doors")
+inst(m_chrome(_leaf_steel), at=_doors_1, rot=_doors_1_rot, scale=_doors_1_wide, name="door-fittings-1", group="doors")
+inst(m_door_steel(_leaf), at=[(5.63, -1.63, F1)], rot=(0, 0, -90), scale=(0.94, 1, 1), name="steel-doors-1", group="doors")
+inst(m_chrome(_leaf_steel), at=[(5.63, -1.63, F1)], rot=(0, 0, -90), scale=(0.94, 1, 1), name="steel-door-fittings-1", group="doors")
+
+# The duty room's glass over the counter: a steel frame, two mullions, a grille to speak through in each light, a tray
+# under it for papers.
+counter_frame = m_steel(b(3.24, 3.36, -5, -2, G + 1.05, G + 2.25) | cut(b(3, 4, -4.94, -2.06, G + 1.11, G + 2.19)) | add(b(3.25, 3.35, -4.03, -3.97, G + 1.11, G + 2.19)) | add(b(3.25, 3.35, -3.03, -2.97, G + 1.11, G + 2.19))) | group("inside")
+counter_glass = m_glass(b(3.295, 3.305, -4.94, -2.06, G + 1.11, G + 2.19)) | group("inside")
+counter_grilles = m_chrome(cyl(0.07, 0.03, segs=20, axis=x) | move(3.3, 4.5, G + 1.5) | add(cyl(0.07, 0.03, segs=20, axis=x), at=[(3.3, 3.5, G + 1.5), (3.3, 2.5, G + 1.5)])) | group("inside")
+counter_tray = m_dark(b(3.14, 3.46, -3.85, -3.15, G + 1.05, G + 1.11) | cut(b(3, 4, -3.8, -3.2, G + 1.07, G + 1.2))) | group("inside")
+# The one-way mirror: a dark frame; a mirror towards the interrogation room, dark glass behind it.
+mirror_frame = m_dark_frame(b(-0.03, 0.23, 2.6, 5.2, G + 0.95, G + 2.1) | cut(b(-1, 1, 2.65, 5.15, G + 1, G + 2.05))) | group("inside")
+mirror = m_mirror(b(0.02, 0.03, 2.65, 5.15, G + 1, G + 2.05)) | group("inside")
+mirror_tint = m_tint(b(0.17, 0.18, 2.65, 5.15, G + 1, G + 2.05)) | group("inside")
+
+# The cells: the walls between them, back from the bars; the bars from floor to ceiling in rails, every 0.11, a door in
+# each by its east wall, locked, but the third's, slid open before the bars.
+cell_walls = m_wall(b(-9.5, -9.3, 3.76, 6.2, G - 0.03, C0) | add(b(-7.1, -6.9, 3.76, 6.2, G - 0.03, C0))) | group("cells")
+cell_wall_skirts = m_skirting(b(-9.52, -9.28, 3.84, 6.2, G, G + 0.1) | add(b(-7.12, -6.88, 3.84, 6.2, G, G + 0.1)) | add(b(-11.7, -4.7, 6.18, 6.2, G, G + 0.1))) | group("cells")
+_rails = b(-11.7, -5.9, 3.77, 3.83, G - 0.01, G + 0.08) | add(b(-11.7, -5.9, 3.77, 3.83, G + 1, G + 1.06)) | add(b(-11.7, -4.7, 3.77, 3.83, C0 - 0.1, C0)) | add(b(-5.9, -4.9, 3.77, 3.83, G + 2.2, G + 2.26))
+  | add(b(-4.9, -4.7, 3.77, 3.83, G - 0.01, C0)) | add(b(-5.92, -5.86, 3.76, 3.84, G - 0.01, C0))
+_stiles = b(-10.73, -10.67, 3.765, 3.835, G - 0.01, C0) | add(b(-9.73, -9.67, 3.765, 3.835, G - 0.01, C0)) | add(b(-8.33, -8.27, 3.765, 3.835, G - 0.01, C0)) | add(b(-7.33, -7.27, 3.765, 3.835, G - 0.01, C0))
+  | add(b(-10.7, -9.7, 3.77, 3.83, G + 2.2, G + 2.26)) | add(b(-8.3, -7.3, 3.77, 3.83, G + 2.2, G + 2.26))
+_leaf_bars = b(-6.9, -5.9, 3.63, 3.69, G + 0.02, G + 0.1) | add(b(-6.9, -5.9, 3.63, 3.69, G + 1, G + 1.06)) | add(b(-6.9, -5.9, 3.63, 3.69, G + 2.14, G + 2.2)) | add(b(-6.9, -6.84, 3.63, 3.69, G + 0.02, G + 2.2)) | add(b(-5.96, -5.9, 3.63, 3.69, G + 0.02, G + 2.2))
+cell_rails = m_bars(_rails | add(_stiles) | add(_leaf_bars)) | group("cells")
+_bar = cyl(0.014, C0 - G, segs=8) | align_z0(G)
+inst(m_bars(_bar), at=[(-11.645 + 0.11 * k, -3.8, 0) for k in range(20)], name="bars-1", group="cells")
+inst(m_bars(_bar), at=[(-9.245 + 0.11 * k, -3.8, 0) for k in range(20)], name="bars-2", group="cells")
+inst(m_bars(_bar), at=[(-6.845 + 0.11 * k, -3.8, 0) for k in range(9)], name="bars-3", group="cells")
+inst(m_bars(cyl(0.014, 2.08, segs=8) | align_z0(G + 0.1)), at=[(-6.79 + 0.11 * k, -3.66, 0) for k in range(8)], name="bars-open", group="cells")
+inst(m_bars(cyl(0.014, C0 - G - 2.36, segs=8) | align_z0(G + 2.26)), at=[(-5.79 + 0.11 * k, -3.8, 0) for k in range(9)], name="bars-over", group="cells")
+cell_locks = m_dark(b(-9.84, -9.72, 3.7, 3.77, G + 0.95, G + 1.15) | add(b(-7.44, -7.32, 3.7, 3.77, G + 0.95, G + 1.15)) | add(b(-6.1, -5.98, 3.58, 3.63, G + 0.95, G + 1.15))) | group("cells")
+
+# The stairs: south up the west half of their well, the landing at its end, back north up the east half, a wall between
+# with a wooden rail on it; each step solid down to the ground, as in the game, a dark edge to it; a railing at the head
+# of the first flight upstairs; a rail along each wall.
+_step = b(0, 1.25, 0, 0.24, 0, 1)
+inst(m_stair(_step), at=[(9, -2.6 - 0.24 * k, 0) for k in range(10)], scale=[(1, 1, G + RISE * (k + 1)) for k in range(10)], name="steps-up", group="stairs")
+inst(m_stair(_step), at=[(10.45, -4.76 + 0.24 * k, 0) for k in range(10)], scale=[(1, 1, HALF + RISE * (k + 1)) for k in range(10)], name="steps-on", group="stairs")
+landing = m_stair(b(9, 11.7, 5, 6.2, 0, HALF)) | group("stairs")
+stairs_wall = m_wall(b(10.25, 10.45, 2.6, 5, 0, F1 + 1)) | group("stairs")
+stairs_wall_rail = m_wood(b(10.22, 10.48, 2.57, 5.03, F1 + 1, F1 + 1.05)) | group("stairs")
+inst(m_skirting(b(0.02, 1.23, -0.008, 0.05, -0.01, LAID)), at=[(9, -2.6 - 0.24 * k, G + RISE * (k + 1)) for k in range(10)], name="nosings-up", group="stairs")
+inst(m_skirting(b(0.02, 1.23, -0.05, 0.008, -0.01, LAID)), at=[(10.45, -5 + 0.24 * k, HALF + RISE * (k + 1)) for k in range(10)], name="nosings-on", group="stairs")
+railing = m_chrome(b(9, 10.25, 2.575, 2.625, F1 + 0.96, F1 + 1) | add(b(9, 10.25, 2.585, 2.615, F1 + 0.08, F1 + 0.11)) | add(b(9.02, 9.08, 2.57, 2.63, F1, F1 + 0.96))) | group("stairs")
+inst(m_chrome(cyl(0.01, 0.85, segs=6) | align_z0(F1 + 0.11)), at=[(9.18 + 0.12 * k, -2.6, 0) for k in range(9)], name="balusters", group="stairs")
+handrails = m_chrome(tube([(9.06, -2.5, G + 0.92), (9.06, -5, HALF + 0.92)], r=0.022) | add(tube([(11.64, -5, HALF + 0.92), (11.64, -2.5, F1 + 0.92)], r=0.022))) | group("stairs")
+
+# Fire extinguishers on the corridors' end walls; cameras in the corners of the lobby, before the cells, in the armoury,
+# the stairwell and the briefing room.
+_extinguisher = cyl(0.08, 0.48, segs=16) | align_z0(0.55)
+_extinguisher_top = cyl(0.03, 0.1, segs=10) | align_z0(1.03) | add(box(0.16, 0.03, 0.03) | move(0.04, 0, 1.12))
+_extinguishers = [(-11.5, -0.4, G), (11.5, -0.4, G), (-11.5, -0.4, F1), (11.5, -0.4, F1)]
+inst(m_red(_extinguisher), at=_extinguishers, name="extinguishers", group="inside")
+inst(m_dark(_extinguisher_top), at=_extinguishers, name="extinguisher-tops", group="inside")
+_camera = box(0.1, 0.22, 0.1) | move(0, -0.13, -0.12) | rot(-20, 0, 0) | add(box(0.04, 0.04, 0.12) | move(0, 0, -0.06)) | add(box(0.08, 0.06, 0.02))
+inst(m_dark(_camera), at=[(3, 1, C0), (-3, 1, C0), (-11.5, -1.8, C0), (11.5, -1.8, C0), (-4.9, -1.8, C0), (-11.5, -1.8, C1), (11.5, -1.8, C1), (5, -1.8, C0)],
+  rot=[(0, 0, -135), (0, 0, 135), (0, 0, -90), (0, 0, 90), (0, 0, 90), (0, 0, -90), (0, 0, 90), (0, 0, 180)], name="cameras", group="inside")
+
+# Signs: plain boards here; the browser draws on their faces, by their names (src/browser/scenery/policeStationSigns.ts):
+# lit, the duty room's over its glass, the ways and the exits; painted, the plates over the doors, the posters and the
+# plans of the way out along the corridors.
+def m_board(p) = p | mat("board", color=(0.04, 0.09, 0.2), roughness=0.5)
+board_duty = m_board(b(3.175, 3.2, -4.7, -2.3, G + 2.35, G + 2.7)) | group("boards")
+board_way_lobby = m_board(b(-1.1, 1.1, -0.825, -0.8, G + 2.58, G + 2.9)) | group("boards")
+board_exit_main = m_board(b(-0.4, 0.4, -6.2, -6.175, 2.97, 3.15)) | group("boards")
+board_exit_corridor = m_board(b(-0.4, 0.4, -0.6, -0.575, G + 2.58, G + 2.78)) | group("boards")
+board_exit_stairs = m_board(b(9.75, 10.95, 1.375, 1.4, G + 2.44, G + 2.7)) | group("boards")
+board_exit_hall = m_board(b(-0.4, 0.4, -0.825, -0.8, F1 + 2.58, F1 + 2.78)) | group("boards")
+board_exit_stairs_up = m_board(b(9.75, 10.95, 1.375, 1.4, F1 + 2.44, F1 + 2.7)) | group("boards")
+# Over a door, h high: on the corridor's north side (towards the south) or its south side (towards the north), w wide; on
+# the west wall of the lobby or the hall (towards the east) or its east wall (towards the west), 1.3 wide.
+def over_n(x, w, y, h) = m_board(b(x - w / 2, x + w / 2, -0.6, -0.575, y + h + 0.1, y + h + 0.34))
+def over_s(x, w, y, h) = m_board(b(x - w / 2, x + w / 2, 1.375, 1.4, y + h + 0.1, y + h + 0.34))
+def over_w(z, y, h) = m_board(b(-3.2, -3.175, z - 0.65, z + 0.65, y + h + 0.1, y + h + 0.34))
+def over_e(z, y, h) = m_board(b(3.175, 3.2, z - 0.65, z + 0.65, y + h + 0.1, y + h + 0.34))
+board_duty_room = over_n(9.9, 1.3, G, 2.2) | group("boards")
+board_statements = over_w(-1.9, G, 2.2) | group("boards")
+board_cells = over_s(-6, 1.3, G, 2.2) | group("boards")
+board_interrogation = over_s(-1.1, 1.3, G, 2.2) | group("boards")
+board_observation = over_s(2, 1.3, G, 2.2) | group("boards")
+board_armoury = over_s(4.8, 1.3, G, 2.2) | group("boards")
+board_wc = over_s(7.8, 0.7, G, 2.2) | group("boards")
+board_detectives = over_w(-2.3, F1, 2.3) | group("boards")
+board_detectives_back = over_n(-5.1, 1.3, F1, 2.2) | group("boards")
+board_chief = over_e(-2.3, F1, 2.3) | group("boards")
+board_briefing = over_s(-5.9, 1.3, F1, 2.3) | group("boards")
+board_lockers = over_s(-1.1, 1.3, F1, 2.2) | group("boards")
+board_break_room = over_s(2, 1.3, F1, 2.2) | group("boards")
+board_evidence = over_s(6.1, 1.3, F1, 2.2) | group("boards")
+# Posters along the corridors, 0.72 by 1, in thin frames; a plan of the way out on each storey, 0.8 by 0.6.
+def poster_n(x, y) = m_chrome(b(x - 0.36, x + 0.36, -0.6, -0.58, y + 1.2, y + 2.2))
+def poster_s(x, y) = m_chrome(b(x - 0.36, x + 0.36, 1.38, 1.4, y + 1.2, y + 2.2))
+poster_1 = poster_n(-10.6, G) | group("boards")
+poster_2 = poster_n(-5.8, G) | group("boards")
+poster_3 = poster_n(8.2, G) | group("boards")
+poster_4 = poster_s(-9.3, G) | group("boards")
+poster_5 = poster_s(-3.5, G) | group("boards")
+poster_6 = poster_s(6.3, G) | group("boards")
+poster_7 = poster_n(-6.6, F1) | group("boards")
+poster_8 = poster_n(6.4, F1) | group("boards")
+poster_9 = poster_s(-9.2, F1) | group("boards")
+poster_10 = poster_s(-3.4, F1) | group("boards")
+poster_11 = poster_s(7.9, F1) | group("boards")
+plan_0 = m_chrome(b(3, 3.8, 1.38, 1.4, G + 1.2, G + 1.8)) | group("boards")
+plan_1 = m_chrome(b(3.65, 4.45, 1.38, 1.4, F1 + 1.2, F1 + 1.8)) | group("boards")

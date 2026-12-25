@@ -24,8 +24,9 @@ const MODELS = {
   pickups: 'models/pickups/pickups.glb',
   /** The Mansion's furnishings and its terraces' tables, chairs and loungers, each named after its kind. */
   mansionProps: 'models/mansion/mansion-props.glb',
-  /** The Police Station's building, its canopy, roof and flagpoles. */
+  /** The Police Station: the whole building, inside and out; and its furnishings, each its own part, named after its kind. */
   policeStation: 'models/police/police-station.glb',
+  policeStationProps: 'models/police/police-station-props.glb',
   /** The Police Officers' peaked cap. */
   policeCap: 'models/police/police-cap.glb',
   /** The SWAT's helmet and vest. */
@@ -54,6 +55,7 @@ const MODELS = {
   | 'mansionProps'
   | 'pickups'
   | 'policeStation'
+  | 'policeStationProps'
   | 'policeCap'
   | 'swatGear'
   | 'armyGear'

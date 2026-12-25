@@ -1,14 +1,10 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Facing } from '../../game/district';
 import type { Hospital, HospitalPropKind, HospitalRoomName, HospitalStorey } from '../../game/hospital';
-import { canvasTexture } from './helpers';
 import { PALETTE } from './palette';
+import { arrow, disc, exitSign, ground, onBoard, OPPOSITE, OUT, rect, rounded, signMeshes, stroke, write, type Board, type Paint, type Sign } from './signCanvas';
 
 const C = PALETTE.hospital.signs;
-
-/** Paints a sign `w` by `h` centimetres, its top left corner at the origin. */
-type Paint = (c: CanvasRenderingContext2D, w: number, h: number) => void;
 
 /** A line painted on the floor, leading to a department: the colour of its signs, and of its rooms on the plans. */
 type Line = 'yellow' | 'red' | 'blue' | 'green' | 'teal';
@@ -32,9 +28,6 @@ const ROOMS: Partial<Record<HospitalRoomName, { number: string; name: string; li
   'ward-3': { number: '207', name: 'ДИТЯЧА ПАЛАТА', line: 'green' },
   'ward-4': { number: '208', name: 'ПАЛАТА 4', line: 'green' },
 };
-
-/** A sign on one of the building's boards (a part of tools/forma/hospital.forma): on which side of it, what is on it. */
-type Board = [part: string, facing: Facing, paint: Paint];
 
 /** What is on more than one board (painted once, see paintAll). */
 const RECEPTION = banner('РЕЄСТРАТУРА  ·  ІНФОРМАЦІЯ', C.board);
@@ -119,27 +112,6 @@ const FACES = {
 
 /** How finely each sort of sign is painted (pixels to the centimetre). */
 const FINE = { board: 2.4, plate: 2.2, poster: 2.6, face: 3.4, totem: 2.2 };
-/** The canvas they are all painted on, packed in rows: how wide it is, the gap kept between them (pixels). */
-const CANVAS = { width: 2048, gap: 8 };
-/** How bright the signs lit from inside are: less than full, so that their white does not bloom. */
-const SIGN_LIGHT = 0.82;
-/** How far off its board each sign is (m). */
-const OFF = 0.004;
-
-const TURN: Record<Facing, number> = { south: 0, east: Math.PI / 2, north: Math.PI, west: -Math.PI / 2 };
-const OUT: Record<Facing, { x: number; z: number }> = { south: { x: 0, z: 1 }, north: { x: 0, z: -1 }, east: { x: 1, z: 0 }, west: { x: -1, z: 0 } };
-const OPPOSITE: Record<Facing, Facing> = { south: 'north', north: 'south', east: 'west', west: 'east' };
-
-/** A sign where it hangs: the middle of its face (a world point), which way that looks, how big it is (m); what paints it, how finely. */
-interface Sign {
-  at: THREE.Vector3;
-  facing: Facing;
-  width: number;
-  height: number;
-  paint: Paint;
-  fine: number;
-}
-
 /**
  * What is written and drawn about the Hospital: on its boards, over its doors, on its posters (the parts of its model,
  * each in the world where `partBox` has it), on its televisions, on the board with its plan in the lobby and the one
@@ -147,14 +119,6 @@ interface Sign {
  * those that are not, its material lit as the walls are.
  */
 export function createHospitalSigns(hospital: Hospital, partBox: (part: string) => THREE.Box3) {
-  const onBoard = (fine: number) => ([part, facing, paint]: Board): Sign => {
-    const box = partBox(part);
-    const size = box.getSize(new THREE.Vector3());
-    const along = facing === 'north' || facing === 'south';
-    const { x, z } = OUT[facing];
-    const at = box.getCenter(new THREE.Vector3()).add(new THREE.Vector3((x * size.x) / 2, 0, (z * size.z) / 2));
-    return { at, facing, width: along ? size.x : size.z, height: size.y, paint, fine };
-  };
   const onProps = (kind: keyof typeof FACES, fine: number, paints: (index: number, at: { x: number; z: number }) => Paint[]) =>
     hospital.props.filter((prop) => prop.kind === kind).flatMap(({ box: { center, halfExtents }, facing }, index) => {
       const { width, height, foot, out } = FACES[kind];
@@ -166,146 +130,24 @@ export function createHospitalSigns(hospital: Hospital, partBox: (part: string) 
       });
     });
 
-  const evacuation: Sign = onBoard(FINE.poster)([EVACUATION.part, EVACUATION.facing, (c, w, h) => evacuationPlan(c, w, h, hospital, evacuation.at)]);
+  const evacuation: Sign = onBoard(partBox, FINE.poster)([EVACUATION.part, EVACUATION.facing, (c, w, h) => evacuationPlan(c, w, h, hospital, evacuation.at)]);
   const lit = [
-    ...LIT_BOARDS.map(onBoard(FINE.board)),
+    ...LIT_BOARDS.map(onBoard(partBox, FINE.board)),
     ...onProps('television', FINE.face, (index) => [index % 2 === 0 ? seaChannel : newsChannel]),
     ...onProps('info-board', FINE.face, (_, at) => [(c, w, h) => directory(c, w, h, hospital, at)]),
     ...onProps('totem', FINE.totem, () => [totemFront, totemBack]),
   ];
-  const paper = [...PLATES.map(onBoard(FINE.plate)), ...POSTERS.map(onBoard(FINE.poster)), evacuation];
-
-  const { texture, uvs } = paintAll([...lit, ...paper]);
-  const merged = (signs: Sign[]) => mergeGeometries(signs.map((sign) => signGeometry(sign, uvs.get(sign.paint)!)));
-  return {
-    lit: new THREE.Mesh(merged(lit), new THREE.MeshBasicMaterial({ map: texture, color: new THREE.Color().setScalar(SIGN_LIGHT) })),
-    paper: new THREE.Mesh(merged(paper), new THREE.MeshStandardMaterial({ map: texture, roughness: 0.7 })),
-  };
-}
-
-/** Where a sign is on the canvas, as texture coordinates. */
-interface Patch {
-  left: number;
-  right: number;
-  bottom: number;
-  top: number;
-}
-
-/** Paints `signs` on one canvas, the tallest first, in rows one under another; each way of painting once, however many signs it is on. */
-function paintAll(signs: Sign[]): { texture: THREE.Texture; uvs: Map<Paint, Patch> } {
-  const { width, gap } = CANVAS;
-  const patches = [...new Map(signs.map((sign) => [sign.paint, sign] as const)).values()]
-    .map(({ paint, width: w, height: h, fine }) => ({ paint, fine, cm: [w * 100, h * 100] as const, w: Math.round(w * 100 * fine), h: Math.round(h * 100 * fine), x: 0, y: 0 }))
-    .sort((a, b) => b.h - a.h);
-  let [x, y, row] = [gap, gap, 0];
-  for (const patch of patches) {
-    if (x + patch.w + gap > width) [x, y, row] = [gap, y + row + gap, 0];
-    [patch.x, patch.y] = [x, y];
-    x += patch.w + gap;
-    row = Math.max(row, patch.h);
-  }
-  const height = y + row + gap;
-  const texture = canvasTexture(width, height, (c) => {
-    c.fillStyle = C.board;
-    c.fillRect(0, 0, width, height);
-    for (const { paint, fine, cm, x: left, y: top, w, h } of patches) {
-      c.save();
-      c.beginPath();
-      c.rect(left, top, w, h);
-      c.clip();
-      c.translate(left, top);
-      c.scale(fine, fine);
-      paint(c, ...cm);
-      c.restore();
-    }
-  });
-  texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
-  return {
-    texture,
-    uvs: new Map(patches.map(({ paint, x: left, y: top, w, h }) => [paint, { left: left / width, right: (left + w) / width, top: 1 - top / height, bottom: 1 - (top + h) / height }])),
-  };
-}
-
-/** A sign's face where it hangs, showing its patch of the canvas. */
-function signGeometry({ at, facing, width, height }: Sign, { left, right, bottom, top }: Patch) {
-  const geometry = new THREE.PlaneGeometry(width, height);
-  const uv = geometry.getAttribute('uv');
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, left + uv.getX(i) * (right - left), bottom + uv.getY(i) * (top - bottom));
-  return geometry.rotateY(TURN[facing]).translate(at.x + OUT[facing].x * OFF, at.y, at.z + OUT[facing].z * OFF);
+  const paper = [...PLATES.map(onBoard(partBox, FINE.plate)), ...POSTERS.map(onBoard(partBox, FINE.poster)), evacuation];
+  return signMeshes(lit, paper, C.board);
 }
 
 // --- Drawing, in centimetres ---
-
-const rect = (c: CanvasRenderingContext2D, colour: string, x: number, y: number, w: number, h: number) => {
-  c.fillStyle = colour;
-  c.fillRect(x, y, w, h);
-};
-
-const rounded = (c: CanvasRenderingContext2D, colour: string, x: number, y: number, w: number, h: number, r: number) => {
-  c.fillStyle = colour;
-  c.beginPath();
-  c.roundRect(x, y, w, h, r);
-  c.fill();
-};
-
-const disc = (c: CanvasRenderingContext2D, colour: string, x: number, y: number, r: number) => {
-  c.fillStyle = colour;
-  c.beginPath();
-  c.arc(x, y, r, 0, Math.PI * 2);
-  c.fill();
-};
-
-/** A line through `points`, `width` thick. */
-const stroke = (c: CanvasRenderingContext2D, colour: string, width: number, points: [number, number][]) => {
-  c.strokeStyle = colour;
-  c.lineWidth = width;
-  c.lineCap = c.lineJoin = 'round';
-  c.beginPath();
-  points.forEach(([x, y], i) => (i === 0 ? c.moveTo(x, y) : c.lineTo(x, y)));
-  c.stroke();
-};
-
-/** From `top` to `bottom` colour all over it. */
-const ground = (c: CanvasRenderingContext2D, w: number, h: number, [top, bottom]: [string, string]) => {
-  const fill = c.createLinearGradient(0, 0, 0, h);
-  fill.addColorStop(0, top);
-  fill.addColorStop(1, bottom);
-  c.fillStyle = fill;
-  c.fillRect(0, 0, w, h);
-};
-
-/** One line of `text`, its letters `size` high: its middle at (x, y), or its left end there; squeezed if wider than `room`. */
-function write(
-  c: CanvasRenderingContext2D,
-  text: string,
-  x: number,
-  y: number,
-  size: number,
-  colour: string,
-  { align = 'center', weight = 700, room }: { align?: 'center' | 'left' | 'right'; weight?: number; room?: number } = {},
-) {
-  c.font = `${weight} ${size}px system-ui, sans-serif`;
-  c.textAlign = align;
-  c.textBaseline = 'middle';
-  c.fillStyle = colour;
-  c.fillText(text, x, y + size * 0.06, room);
-}
 
 /** A cross, `r` from its middle to its ends. */
 const cross = (c: CanvasRenderingContext2D, colour: string, x: number, y: number, r: number) => {
   rect(c, colour, x - r * 0.34, y - r, r * 0.68, r * 2);
   rect(c, colour, x - r, y - r * 0.34, r * 2, r * 0.68);
 };
-
-/** An arrow, `r` from its middle to its point. */
-function arrow(c: CanvasRenderingContext2D, colour: string, x: number, y: number, r: number, to: 'up' | 'down' | 'left' | 'right') {
-  c.save();
-  c.translate(x, y);
-  c.rotate({ up: 0, right: Math.PI / 2, down: Math.PI, left: -Math.PI / 2 }[to]);
-  stroke(c, colour, r * 0.34, [[0, r * 0.85], [0, -r * 0.8]]);
-  stroke(c, colour, r * 0.34, [[-r * 0.66, -r * 0.16], [0, -r * 0.83], [r * 0.66, -r * 0.16]]);
-  c.restore();
-}
 
 function heart(c: CanvasRenderingContext2D, colour: string, x: number, y: number, r: number) {
   c.fillStyle = colour;
@@ -344,20 +186,7 @@ function way(line: Line, text: string, more?: string): Paint {
 
 /** The green sign of a way out: somebody running, `text`, an arrow. */
 function exit(text: string, to: 'up' | 'down'): Paint {
-  return (c, w, h) => {
-    rect(c, C.exit, 0, 0, w, h);
-    // The runner: head, trunk, arms, legs.
-    const u = h / 35;
-    const x = 22 * u;
-    disc(c, C.letters, x + 4.5 * u, 7 * u, 3.1 * u);
-    stroke(c, C.letters, 4.6 * u, [[x + 2 * u, 12.5 * u], [x - 0.5 * u, 19 * u]]);
-    stroke(c, C.letters, 2.4 * u, [[x + 2 * u, 12.5 * u], [x + 8 * u, 15.5 * u], [x + 11.5 * u, 12.5 * u]]);
-    stroke(c, C.letters, 2.4 * u, [[x + 1 * u, 12.5 * u], [x - 6 * u, 12 * u], [x - 8.5 * u, 17 * u]]);
-    stroke(c, C.letters, 2.8 * u, [[x - 0.5 * u, 19.5 * u], [x + 5.5 * u, 23 * u], [x + 4 * u, 30 * u]]);
-    stroke(c, C.letters, 2.8 * u, [[x - 1 * u, 19.5 * u], [x - 4 * u, 25.5 * u], [x - 11 * u, 26 * u]]);
-    write(c, text, w / 2 + 6 * u, h / 2, h * 0.5, C.letters, { weight: 800, room: w - 78 * u });
-    arrow(c, C.letters, w - 16 * u, h / 2, h * 0.28, to);
-  };
+  return exitSign(text, to, C.exit, C.letters);
 }
 
 /** A room's plate: its number on its line's colour, its name. */

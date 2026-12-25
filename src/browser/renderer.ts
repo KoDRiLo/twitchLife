@@ -246,7 +246,7 @@ export function createRenderer(
   const garageDoors = createGarageDoors(city);
   scene.add(mansions.group, garageDoors.group);
   const clubs = createClubs(city, assets.clubProps);
-  const policeStations = createPoliceStations(city, assets.policeStation);
+  const policeStations = createPoliceStations(city, { building: assets.policeStation, props: assets.policeStationProps });
   const townBuildings = createTownBuildings(city, assets);
   scene.add(policeStations.group, townBuildings.group);
   const parkingGarages = createParkingGarages(city);
@@ -497,7 +497,9 @@ export function createRenderer(
       island.update(sinceStart);
       clubs.update(sinceStart);
       malls.update(sinceStart);
-      hospitals.update(seconds, thirdPerson.camera.position, [player.position, ...current.officers.map(({ position }) => position), ...current.pedestrians.map(({ position }) => position)]);
+      const people = [player.position, ...current.officers.map(({ position }) => position), ...current.pedestrians.map(({ position }) => position)];
+      hospitals.update(seconds, thirdPerson.camera.position, people);
+      policeStations.update(seconds, thirdPerson.camera.position, people);
       ships.update(current.dockWork.map((clock, index) => {
         const before = previous.dockWork[index] ?? clock;
         return before + (clock - before) * alpha;

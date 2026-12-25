@@ -109,7 +109,7 @@ The nightclub «Flamingo» beside the Home in Ocean Strip: a two-storey building
 _Avoid_: Disco, bar
 
 **Police Station**:
-The police's two-storey building, white with a blue band, «ПОЛІЦІЯ» over its main entrance and blue-and-red lights, on a whole block of southern Coral Heights behind a Metal Fence: a yard before it, facing the road to the north, with police cars parked in it. The Player cannot go inside.
+The police's two-storey building, white with blue bands, «ПОЛІЦІЯ» over its main entrance under a canopy, flags before it, on a whole block of southern Coral Heights behind a Metal Fence: a yard before it, facing the road to the north, with police cars parked in it. The Player walks in through its glass doors, which slide open for whoever comes near: into the lobby, the duty room behind glass beside it, and from there along a corridor to the room where statements are taken, the cells (one of them open), the interrogation room with a one-way mirror to the room it is watched from, the armoury and the WC; up the stairs, a hall with the board of honour, the detectives' office, the chief's office, the briefing room, the locker room, the break room and the evidence room. Every room is furnished, with plates over the doors, posters, plans of the way out and signs to the exits. Nobody is inside. Its lamps burn day and night.
 _Avoid_: Police department, precinct, cop shop
 
 **Metal Fence**:
