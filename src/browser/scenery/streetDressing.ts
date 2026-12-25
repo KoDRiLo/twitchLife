@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { PARKING_BAY, tileCentre, tileKindAt, type CityLayout, type TileKind } from '../../game/district';
 import { groundDistance, type Vec3 } from '../../game/geometry';
-import { FIXTURE_SHAPES, PALM_KINDS, fixtureRotation, streetLamps, type Fixture } from '../../game/fixtures';
+import { FIXTURE_SHAPES, PALM_KINDS, STREET_LAMP, fixtureRotation, streetLamps, type Fixture } from '../../game/fixtures';
+import type { FallenLampSnapshot } from '../../game/model';
 import { PALETTE } from './palette';
 import { glowMaterial } from './helpers';
 import { PALM_MATERIAL, palmGeometry } from './palms';
@@ -16,6 +17,8 @@ const PAINT_LIFT = 0.012;
 /** Parking bays on an open parking lot: painted lines either side of each parked Vehicle, and across its back. */
 const BAY = { ...PARKING_BAY, line: 0.14 };
 const LAMP_HEIGHT = FIXTURE_SHAPES['street-lamp'].height;
+/** A fallen lamp shrinks away about its middle over its last this many seconds. */
+const FALLEN_FADE_SECONDS = 0.5;
 
 interface Placement {
   x: number;
@@ -45,8 +48,9 @@ function fixtureMatrix(fixture: Fixture) {
 
 /**
  * The City's Fixtures (each kind of palm, shade trees, street lamps), road markings and the parking bays painted round the
- * Vehicles parked on a parking lot, each drawn as one instanced mesh; a street lamp a Vehicle knocks down is gone (see
- * `knockDown`) until it stands again (`standUp`).
+ * Vehicles parked on a parking lot, each drawn as one instanced mesh. A street lamp a Vehicle knocks down no longer
+ * stands (see `knockDown`) until it stands again (`standUp`): it is drawn where it falls and lies, as the simulation has
+ * it (see `update`).
  */
 export function createStreetDressing(city: CityLayout) {
   const placed = (kind: Fixture['kind']) =>
@@ -105,10 +109,11 @@ export function createStreetDressing(city: CityLayout) {
   const { centre: bridgeDashes, edges: bridgeEdges } = bridgeMarkings(city);
   dashes.push(...bridgeDashes);
 
-  const lampParts = [
-    instanced(lampPole(), new THREE.MeshStandardMaterial({ color: PALETTE.lampPole, roughness: 0.5 }), lamps),
-    instanced(new THREE.SphereGeometry(0.28, 10, 8).translate(0, LAMP_HEIGHT + 0.1, 0), glowMaterial(PALETTE.lampGlobe, 2.2), lamps),
-  ];
+  const poleGeometry = lampPole();
+  const poleMaterial = new THREE.MeshStandardMaterial({ color: PALETTE.lampPole, roughness: 0.5 });
+  const globeGeometry = new THREE.SphereGeometry(STREET_LAMP.globe.radius, 10, 8).translate(0, LAMP_HEIGHT + STREET_LAMP.globe.above, 0);
+  const globeMaterial = glowMaterial(PALETTE.lampGlobe, 2.2);
+  const lampParts = [instanced(poleGeometry, poleMaterial, lamps), instanced(globeGeometry, globeMaterial, lamps)];
   /** Shows the lamp `id` standing, or not at all. */
   const show = (id: string, standing: boolean) => {
     const index = lampIds.indexOf(id);
@@ -145,12 +150,48 @@ export function createStreetDressing(city: CityLayout) {
       bayEnds,
     ),
   );
+  /** The street lamps knocked down, falling or lying where they fell, by id. */
+  const fallen = new Map<string, THREE.Group>();
+  const turnBefore = new THREE.Quaternion();
+  const turnNow = new THREE.Quaternion();
+  const footBefore = new THREE.Vector3();
+  const footNow = new THREE.Vector3();
+  const towardsMiddle = new THREE.Vector3();
   return {
     group: dressing,
-    /** The street lamp `id`, knocked down by a Vehicle: gone. */
+    /** What a street lamp's globe is made of: its shards too. */
+    globeGlass: globeMaterial,
+    /** The street lamp `id`, knocked down by a Vehicle: it no longer stands (it falls, see `update`). */
     knockDown: (id: string) => show(id, false),
     /** The street lamp `id` standing again. */
     standUp: (id: string) => show(id, true),
+    /**
+     * Draws the street lamps knocked down where they are, `alpha` of the way from the simulation's `previous` step to
+     * its `current` one; each shrinks away before it is gone.
+     */
+    update(previous: FallenLampSnapshot[], current: FallenLampSnapshot[], alpha: number) {
+      for (const lamp of current) {
+        let view = fallen.get(lamp.id);
+        if (!view) {
+          view = new THREE.Group().add(new THREE.Mesh(poleGeometry, poleMaterial), new THREE.Mesh(globeGeometry, globeMaterial));
+          dressing.add(view);
+          fallen.set(lamp.id, view);
+        }
+        const before = previous.find(({ id }) => id === lamp.id) ?? lamp;
+        view.quaternion.slerpQuaternions(turnBefore.copy(before.rotation), turnNow.copy(lamp.rotation), alpha);
+        view.position.lerpVectors(footBefore.copy(before.foot), footNow.copy(lamp.foot), alpha);
+        view.children[1]!.visible = lamp.globe;
+        const size = Math.min(1, lamp.secondsLeft / FALLEN_FADE_SECONDS);
+        view.scale.setScalar(size);
+        // About its middle: its foot comes in towards it.
+        view.position.add(towardsMiddle.set(0, (LAMP_HEIGHT / 2) * (1 - size), 0).applyQuaternion(view.quaternion));
+      }
+      for (const [id, view] of fallen) {
+        if (current.some((lamp) => lamp.id === id)) continue;
+        dressing.remove(view);
+        fallen.delete(id);
+      }
+    },
   };
 }
 
@@ -201,6 +242,8 @@ function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, mat
   return mesh;
 }
 
+/** A street lamp's pole, its foot at the origin (the simulation's fallen one has the same corners: see fallenLamps.ts). */
 function lampPole() {
-  return new THREE.CylinderGeometry(0.07, 0.1, LAMP_HEIGHT, 6).translate(0, LAMP_HEIGHT / 2, 0);
+  const { top, foot, sides } = STREET_LAMP.pole;
+  return new THREE.CylinderGeometry(top, foot, LAMP_HEIGHT, sides).translate(0, LAMP_HEIGHT / 2, 0);
 }

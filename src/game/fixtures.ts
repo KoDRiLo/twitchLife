@@ -61,6 +61,16 @@ export const FIXTURE_SHAPES: Record<FixtureKind, { radius: number; height: numbe
 };
 
 /**
+ * A street lamp as it is drawn, and as it falls once knocked down (see fallenLamps.ts): its pole has `sides` and tapers
+ * from `foot` to `top` (radii, m, to its edges) up its height in FIXTURE_SHAPES, and its globe of `radius` sits on it,
+ * its middle `above` the pole's top.
+ */
+export const STREET_LAMP = {
+  pole: { sides: 6, foot: FIXTURE_SHAPES['street-lamp'].radius, top: 0.07 },
+  globe: { radius: 0.28, above: 0.1 },
+};
+
+/**
  * The points a Sea Rock is the hull of, relative to its foot: its model's vertices, turned by its yaw and sized by
  * its scale.
  */

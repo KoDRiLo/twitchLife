@@ -92,6 +92,8 @@ const AIM_BLEND_RATE = 10;
  * dying away to a third every `dies`.
  */
 const CAMERA_SHAKE = { blast: 0.35, gun: 0.12, reach: 45, dies: 0.35 };
+/** A fallen street lamp's globe smashes into `count` shards, flying on along the ground at `carry` of its speed. */
+const GLOBE_SHARDS = { count: 12, carry: 0.4 };
 
 /** In a Vehicle the camera sits further back, behind it: further still behind a long one. */
 const VEHICLE_FRAMING: Framing = { pivotHeight: 1.3, distance: 7.5 };
@@ -359,9 +361,11 @@ export function createRenderer(
           shaking = Math.max(shaking, CAMERA_SHAKE.blast * Math.max(0, 1 - player.position.distanceTo(toVector(event.at)) / reach));
         }
         if (event.type === 'tank-fired') shaking = Math.max(shaking, CAMERA_SHAKE.gun * Math.max(0, 1 - player.position.distanceTo(toVector(event.from)) / CAMERA_SHAKE.reach));
-        if (event.type === 'street-lamp-knocked-down') {
-          streetDressing.knockDown(event.lamp);
-          props.shatter('lamp-post', event.position, event.push);
+        if (event.type === 'street-lamp-knocked-down') streetDressing.knockDown(event.lamp);
+        // Its shards fly on the way the globe went, along the ground: what it struck stopped it going down.
+        if (event.type === 'street-lamp-globe-smashed') {
+          const { at, velocity, ground } = event;
+          props.shards(at, { x: velocity.x * GLOBE_SHARDS.carry, y: 0, z: velocity.z * GLOBE_SHARDS.carry }, streetDressing.globeGlass, GLOBE_SHARDS.count, ground);
         }
         if (event.type === 'respawn' && event.subject === 'street-lamp') streetDressing.standUp(event.landmark);
       }
@@ -390,6 +394,7 @@ export function createRenderer(
       swat.update(previous.officers.filter(inArmour), current.officers.filter(inArmour), alpha, seconds);
       soldiers.update(previous.officers.filter(inCamouflage), current.officers.filter(inCamouflage), alpha, seconds);
       props.update(current.props, seconds);
+      streetDressing.update(previous.fallenLamps, current.fallenLamps, alpha);
       pickups.update(current.pickups, seconds);
       garageDoors.update(current.garageDoors);
       effects.update(seconds);

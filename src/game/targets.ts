@@ -1,11 +1,13 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { PropKind, WorldLayout } from './district';
+import { createFallenLamps } from './fallenLamps';
 import { FIXTURE_SHAPES, streetLamps } from './fixtures';
 import type { Vec3 } from './geometry';
 import { clamp } from './numbers';
 import {
   STEP_SECONDS,
   type DummySnapshot,
+  type FallenLampSnapshot,
   type GameEvent,
   type LandmarkName,
   type PropSnapshot,
@@ -108,8 +110,8 @@ const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 };
 
 /**
  * Everything that can be hit and broken: on the Landmarks, Target Dummies (knocked down) and Breakable Props
- * (destroyed); and the street lamps (knocked down, by a Vehicle only). A broken target Respawns on its spot after a
- * while, once nothing stands there.
+ * (destroyed); and the street lamps (knocked down, by a Vehicle only: one falls, loose, see fallenLamps.ts). A broken
+ * target Respawns on its spot after a while, once nothing stands there.
  */
 export function createTargets(world: RAPIER.World, layout: WorldLayout) {
   const spots = [
@@ -137,6 +139,7 @@ export function createTargets(world: RAPIER.World, layout: WorldLayout) {
       },
     ];
   });
+  const fallenLamps = createFallenLamps(world);
   const byCollider = new Map(targets.map((target) => [target.collider.handle, target]));
   const byId = new Map(targets.map((target) => [target.id, target]));
   const standing = (target: Target) => target.strength > 0;
@@ -173,6 +176,7 @@ export function createTargets(world: RAPIER.World, layout: WorldLayout) {
       target.collider.setEnabled(false);
       target.respawnIn = RESPAWN_SECONDS;
       const push = { ...blow.push };
+      if (target.type === 'street-lamp') fallenLamps.knockDown(id, target.spot, push);
       emit(
         isDummy(target)
           ? { type: 'dummy-knocked-down', tick, dummy: id, push }
@@ -182,8 +186,12 @@ export function createTargets(world: RAPIER.World, layout: WorldLayout) {
       );
     },
 
-    /** Counts down broken targets; one Respawns when its time is up and nothing stands on its spot. */
+    /**
+     * Counts down broken targets; one Respawns when its time is up and nothing stands on its spot (nor lies there: a
+     * fallen lamp). Before the world's step.
+     */
     step(tick: number, emit: (event: GameEvent) => void) {
+      fallenLamps.step(tick, emit);
       for (const target of targets) {
         if (standing(target)) continue;
         target.respawnIn = Math.max(0, target.respawnIn - STEP_SECONDS);
@@ -203,6 +211,8 @@ export function createTargets(world: RAPIER.World, layout: WorldLayout) {
       targets
         .filter(isDummy)
         .map((target) => ({ ...snapshot(target), state: standing(target) ? 'standing' : 'down' })),
+
+    fallenLamps: (): FallenLampSnapshot[] => fallenLamps.snapshot(),
 
     props: (): PropSnapshot[] =>
       targets

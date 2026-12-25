@@ -119,13 +119,28 @@ export function createPropModels(initial: PropSnapshot[]) {
   const pieceGeometry = new THREE.BoxGeometry(1, 1, 1);
 
   const burst = ({ prop, spot }: PropView, push: THREE.Vector3) => {
-    const { height } = PROP_SHAPES[prop];
     const { debris: materials, longPieces } = PROP_LOOKS[prop];
-    for (let i = 0; i < PIECES; i++) {
+    scatter(spot, PROP_SHAPES[prop].height, push, materials, PIECES, { longPieces });
+  };
+
+  /**
+   * `count` pieces of `materials` (the first `longPieces` of them long) flying off along `push` from between a fifth and
+   * four fifths of `height` above `spot`, falling to `floor` (the spot's own height, unless given); `size` scales the
+   * small ones.
+   */
+  const scatter = (
+    spot: THREE.Vector3,
+    height: number,
+    push: THREE.Vector3,
+    materials: THREE.Material[],
+    count: number,
+    { longPieces = 0, size = 1, floor = spot.y }: { longPieces?: number; size?: number; floor?: number } = {},
+  ) => {
+    for (let i = 0; i < count; i++) {
       if (pieces.length >= MAX_PIECES) group.remove(pieces.shift()!.mesh);
       const long = i < longPieces;
       const mesh = new THREE.Mesh(pieceGeometry, materials[i % materials.length]);
-      mesh.scale.set(long ? 0.18 : 0.12 + Math.random() * 0.2, long ? 1.4 : 0.1 + Math.random() * 0.15, 0.12 + Math.random() * 0.25);
+      mesh.scale.set(long ? 0.18 : (0.12 + Math.random() * 0.2) * size, long ? 1.4 : (0.1 + Math.random() * 0.15) * size, (0.12 + Math.random() * 0.25) * size);
       mesh.position.set(spot.x, spot.y + height * (0.2 + 0.6 * Math.random()), spot.z);
       const velocity = push.clone().multiplyScalar(PUSH_SHARE);
       velocity.x += (Math.random() - 0.5) * 2 * SCATTER;
@@ -135,7 +150,7 @@ export function createPropModels(initial: PropSnapshot[]) {
         2 * PIECE_SPIN,
       );
       group.add(mesh);
-      pieces.push({ mesh, velocity, spin, size: mesh.scale.clone(), floor: spot.y, age: 0 });
+      pieces.push({ mesh, velocity, spin, size: mesh.scale.clone(), floor, age: 0 });
     }
   };
 
@@ -143,9 +158,12 @@ export function createPropModels(initial: PropSnapshot[]) {
   return {
     object: group,
 
-    /** Bursts a `prop` standing at `spot` into pieces (a street lamp knocked down looks as a lamp post does). */
-    shatter(prop: PropKind, spot: THREE.Vector3Like, by: THREE.Vector3Like) {
-      burst({ model: group, prop, spot: new THREE.Vector3().copy(spot), risen: 1 }, push.copy(by));
+    /**
+     * `count` shards of `material` bursting from `spot` (a street lamp's globe smashing on what it struck), pushed along
+     * `by`, falling to the ground at height `floor`.
+     */
+    shards(spot: THREE.Vector3Like, by: THREE.Vector3Like, material: THREE.Material, count: number, floor: number) {
+      scatter(new THREE.Vector3().copy(spot), 0, push.copy(by), [material], count, { size: 0.6, floor });
     },
 
     handle(events: GameEvent[]) {
