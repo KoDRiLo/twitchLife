@@ -110,7 +110,7 @@ describe('The Race', () => {
     expect(standings).toHaveLength(RIVALS.length + 1);
     const player = standings.find(({ rival }) => rival === undefined)!;
     expect(player.laps).toBe(RACE.laps);
-    expect(player.time).toBeGreaterThan(100);
+    expect(player.time).toBeGreaterThan(80);
     expect(best).toBeLessThan(player.time! / RACE.laps + 1);
     const times = standings.flatMap(({ time }) => (time === undefined ? [] : [time]));
     expect(times).toEqual([...times].sort((a, b) => a - b));

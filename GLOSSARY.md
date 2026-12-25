@@ -325,7 +325,7 @@ Three Laps of the Track against five Rivals. It begins by itself: the Player sto
 _Avoid_: Competition, mission, event
 
 **Rival**:
-One of the five racers of a Race, each with a name and a GT racer in colours of its own, better or worse at it than the others. While the Player is near the Speedway they stand on the Grid, waiting. They keep to the Track, brake for its bends, pass what is in their way and drive a little slower when far ahead of the Player; stuck or off the Track, one is put back on it. Their cars can be harmed as any Vehicle, and nobody can take one.
+One of the five racers of a Race, each with a name and a GT racer in colours of its own, better or worse at it than the others. While the Player is near the Speedway they stand on the Grid, waiting. They keep to the Track, brake for its bends, pass what is in their way, and hold back only a little when far ahead of the Player; stuck or off the Track, one is put back on it. Their cars can be harmed as any Vehicle, and nobody can take one.
 _Avoid_: Opponent, enemy, Driver (that is Traffic's)
 
 **Grid**:

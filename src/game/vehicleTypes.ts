@@ -211,17 +211,19 @@ interface Handling {
   topSpeed: number;
   /** Forward pull from a standstill (m/s²). */
   acceleration: number;
+  /** How many times harder than the others it brakes; 1 if not given. */
+  brakes?: number;
 }
 
 /**
- * How much faster every Vehicle is than the speeds below, which keep their kinds' proportions: so much that the
- * fastest (the futuristic racer) tops out at 60 m/s; it pulls away that much harder too, so as not to take longer to
- * get there.
+ * How much faster every Vehicle is than the speeds below, which keep their kinds' proportions: a sedan tops out at 40 m/s,
+ * the fastest (the futuristic racer) at 81; it pulls away that much harder too, so as not to take longer to get there.
  */
 export const SPEED_SCALE = 60 / 43;
 
 const SPORTS: Handling = { mass: 1000, topSpeed: 32, acceleration: 9 };
-const RACING: Handling = { mass: 850, topSpeed: 40, acceleration: 11 };
+/** The racers: far faster than anything on the roads, with brakes to match. */
+const RACING: Handling = { mass: 850, topSpeed: 55, acceleration: 15, brakes: 1.5 };
 const CAR: Handling = { mass: 1200, topSpeed: 29, acceleration: 7.5 };
 const SUV: Handling = { mass: 1700, topSpeed: 27, acceleration: 6.5 };
 const VAN: Handling = { mass: 2200, topSpeed: 24, acceleration: 5.5 };
@@ -240,9 +242,9 @@ const HANDLING: Record<VehicleKind, Handling> = {
   kart: KART,
   police: { ...CAR, topSpeed: 34, acceleration: 8.5 },
   race: RACING,
-  'race-future': { ...RACING, topSpeed: 43 },
+  'race-future': { ...RACING, topSpeed: 58 },
   // The Speedway's own: a little heavier and slower than the open-wheeled racers.
-  'race-gt': { mass: 1100, topSpeed: 38, acceleration: 10.5 },
+  'race-gt': { mass: 1100, topSpeed: 52, acceleration: 14, brakes: 1.5 },
   sedan: CAR,
   'sedan-classic': CAR,
   'sedan-sports': SPORTS,

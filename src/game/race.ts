@@ -37,11 +37,11 @@ export const RACE = {
 
 /** Who races the Player, the quickest first: how quick they are (1 as quick as can be), and which livery their car has. */
 export const RIVALS: readonly { name: string; skill: number }[] = [
-  { name: 'Лола Рейна', skill: 0.985 },
-  { name: 'Декстер Крейн', skill: 0.965 },
-  { name: 'Рікі Вальдес', skill: 0.945 },
-  { name: 'Міа Торн', skill: 0.925 },
-  { name: 'Гас Молотов', skill: 0.905 },
+  { name: 'Лола Рейна', skill: 0.99 },
+  { name: 'Декстер Крейн', skill: 0.975 },
+  { name: 'Рікі Вальдес', skill: 0.96 },
+  { name: 'Міа Торн', skill: 0.945 },
+  { name: 'Гас Молотов', skill: 0.93 },
 ];
 const RIVAL_KIND: VehicleKind = 'race-gt';
 
@@ -51,7 +51,7 @@ const RIVAL_KIND: VehicleKind = 'race-gt';
  * back to the grid at `cool`. Behind the Player they go up to `catchUp` faster than they would, ahead of them up to
  * `ease` slower, all of it from `gap` metres on. One stopped, upside down or off the track for `stuck` seconds is put back on it.
  */
-export const RIVAL_DRIVING = { corner: 26, braking: 9, aside: 1.9, pass: 3, cool: 30, catchUp: 0.05, ease: 0.16, gap: 220, stuck: 4 };
+export const RIVAL_DRIVING = { corner: 38, braking: 14, aside: 1.9, pass: 3, cool: 30, catchUp: 0.08, ease: 0.05, gap: 220, stuck: 4 };
 
 /** Where the Race stands: the Rivals wait on the grid; the lights are on; on; over, the Rivals on their way back to the grid. */
 export type RacePhase = 'grid' | 'lights' | 'racing' | 'over';

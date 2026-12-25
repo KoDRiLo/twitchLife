@@ -181,7 +181,7 @@ export function createVehicleBody(world: RAPIER.World, type: VehicleType, at: Ve
     const throttle = controls?.throttle ?? 0;
     // Pressing against the direction of travel brakes; once (nearly) stopped it drives that way.
     const against = (throttle > 0 && forwardSpeed < -REVERSE_BELOW_SPEED) || (throttle < 0 && forwardSpeed > REVERSE_BELOW_SPEED);
-    if (against) brake = BRAKE * heft * Math.abs(throttle);
+    if (against) brake = BRAKE * (type.brakes ?? 1) * heft * Math.abs(throttle);
     else if (throttle > 0) engine = engineForce * throttle * clamp(1 - forwardSpeed / type.topSpeed, 0, 1);
     else if (throttle < 0) {
       engine = engineForce * REVERSE_PULL * throttle * clamp(1 + forwardSpeed / topReverseSpeed, 0, 1);
