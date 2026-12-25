@@ -199,9 +199,10 @@ export function createStreetDressing(city: CityLayout) {
 const GONE = new THREE.Matrix4().makeScale(0, 0, 0);
 
 /**
- * The Bridge's road markings, painted on its roadway and sloping with its ramps: a dashed centre line where two runs
+ * The Bridges' road markings, painted on their roadways and sloping with their ramps: a dashed centre line where two runs
  * of roadway meet side by side, carrying on the road's own, and a solid line along each kerb. Each dash and line is
- * placed for a plane along z, one metre long for the lines (stretched to its run).
+ * placed for a plane along z, one metre long for the lines (stretched to its run); turned to lie along x on a Bridge
+ * that runs that way (its roadway's runs are longer along it).
  */
 function bridgeMarkings(city: CityLayout) {
   const roadway = city.solids.filter(({ kind }) => kind === 'bridge-road');
@@ -212,23 +213,27 @@ function bridgeMarkings(city: CityLayout) {
     const turn = solid.rotation
       ? new THREE.Quaternion(solid.rotation.x, solid.rotation.y, solid.rotation.z, solid.rotation.w)
       : new THREE.Quaternion();
-    /** A point on the run's top, `x` across from its middle and `z` along it, in its own frame. */
-    const onTop = (x: number, z: number) =>
-      new THREE.Vector3(x, half.y + PAINT_LIFT, z).applyQuaternion(turn).add(new THREE.Vector3(center.x, center.y, center.z));
+    const eastWest = half.x > half.z;
+    const [across, along] = eastWest ? [half.z, half.x] : [half.x, half.z];
+    const painted = eastWest ? turn.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2)) : turn;
+    /** A point on the run's top, `a` across from its middle and `b` along it. */
+    const onTop = (a: number, b: number) =>
+      new THREE.Vector3(eastWest ? b : a, half.y + PAINT_LIFT, eastWest ? a : b).applyQuaternion(turn).add(new THREE.Vector3(center.x, center.y, center.z));
     const beside = (side: -1 | 1) =>
       roadway.some(
         ({ box }) =>
-          Math.abs(box.center.x - (center.x + side * 2 * half.x)) < 0.01 && Math.abs(box.center.z - center.z) < 0.01,
+          Math.abs(box.center.x - (center.x + (eastWest ? 0 : side * 2 * across))) < 0.01 &&
+          Math.abs(box.center.z - (center.z + (eastWest ? side * 2 * across : 0))) < 0.01,
       );
     if (beside(1)) {
-      for (let d = -half.z + DASH_SPACING / 2; d < half.z; d += DASH_SPACING) {
-        centre.push(new THREE.Matrix4().compose(onTop(half.x, d), turn, new THREE.Vector3(1, 1, 1)));
+      for (let d = -along + DASH_SPACING / 2; d < along; d += DASH_SPACING) {
+        centre.push(new THREE.Matrix4().compose(onTop(across, d), painted, new THREE.Vector3(1, 1, 1)));
       }
     }
     for (const side of [-1, 1] as const) {
       if (beside(side)) continue;
-      const x = side * (half.x - BRIDGE_EDGE_LINE.inset);
-      edges.push(new THREE.Matrix4().compose(onTop(x, 0), turn, new THREE.Vector3(1, 1, half.z * 2)));
+      const a = side * (across - BRIDGE_EDGE_LINE.inset);
+      edges.push(new THREE.Matrix4().compose(onTop(a, 0), painted, new THREE.Vector3(1, 1, along * 2)));
     }
   }
   return { centre, edges };

@@ -27,6 +27,7 @@ export const REVVING_ENGINES: Partial<Record<VehicleKind, RevvingEngine>> = {
   'tractor-shovel': TRACTOR,
   suv: SUV,
   'suv-luxury': SUV,
+  'army-jeep': SUV,
   'swat-van': BIG,
   'army-truck': BIG,
   tank: BIG,

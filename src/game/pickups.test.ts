@@ -164,7 +164,7 @@ describe('Pickups in the City', () => {
     return Math.abs(landmark.position.x - centre.x) < width / 2 && Math.abs(landmark.position.z - centre.z) < depth / 2;
   };
 
-  it('Pistol Pickups lie in the Home, on the Parking Garage\'s roof deck, and one in each other District; Health Packs by the Hospital and in the Pharmacy', () => {
+  it('Pistol Pickups lie in the Home, on the Parking Garage\'s roof deck, and one in each other District; Health Packs by the Hospital, in the Pharmacy and in a hangar at Fort Heron', () => {
     const pistols = pickups.filter(({ pickup }) => pickup === 'pistol');
     expect(pistols).toHaveLength(5);
     const [home] = city.homes;
@@ -176,7 +176,7 @@ describe('Pickups in the City', () => {
       expect(pistols.filter((landmark) => within(landmark, district)), district).toHaveLength(1);
     }
     const packs = pickups.filter(({ pickup }) => pickup === 'health-pack');
-    expect(packs.map(({ name }) => name).sort()).toEqual(['heights-hospital-health-pack', 'pharmacy-health-pack']);
+    expect(packs.map(({ name }) => name).sort()).toEqual(['fort-health', 'heights-hospital-health-pack', 'pharmacy-health-pack']);
     const entrance = city.landmarks.find(({ kind }) => kind === 'player-respawn')!;
     const byHospital = packs.find(({ name }) => name === 'heights-hospital-health-pack')!;
     const distance = Math.hypot(byHospital.position.x - entrance.position.x, byHospital.position.z - entrance.position.z);

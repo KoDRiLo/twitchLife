@@ -32,6 +32,8 @@ const SOLID_COLOURS: Partial<Record<SolidKind, string>> = {
   'town-building': PALETTE.plan.building,
   mansion: PALETTE.plan.mansion,
   hedge: PALETTE.plan.hedge,
+  'military-base': PALETTE.plan.militaryBase,
+  pylon: PALETTE.plan.pylon,
   lighthouse: PALETTE.lighthouse.red,
   'ship-hull': PALETTE.ship.hull,
   'ship-bridge': PALETTE.ship.bridge,

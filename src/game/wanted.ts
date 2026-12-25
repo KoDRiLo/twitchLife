@@ -11,16 +11,16 @@ export const TOP_WANTED_LEVEL = WANTED.stars.length;
 
 /** Who a Crime harms: a Pedestrian, or those who hunt the Player (a Police Officer, SWAT or a Soldier, or their Vehicle). */
 export type CrimeVictim = 'pedestrian' | 'hunter';
-/** How badly: a hit they stand, or one that knocks them down; or blowing up their Vehicle (a hunter's only). */
-export type Harm = 'hit' | 'knocked-down' | 'blown-up';
+/** How badly: a hit they stand, or one that knocks them down; or blowing up their Vehicle, or stealing it off a Military Base (a hunter's only). */
+export type Harm = 'hit' | 'knocked-down' | 'blown-up' | 'stolen';
 
 /**
  * The Crime points each Crime adds: knocking someone down counts in place of the hit that does it; blowing up a police
- * car, the SWAT's van or the army's truck, as knocking down two of them.
+ * car, the SWAT's van or the army's truck, as knocking down two of them; stealing one off a Military Base is two stars at once.
  */
-export const CRIME_POINTS: { pedestrian: Record<Exclude<Harm, 'blown-up'>, number>; hunter: Record<Harm, number> } = {
+export const CRIME_POINTS: { pedestrian: Record<Exclude<Harm, 'blown-up' | 'stolen'>, number>; hunter: Record<Harm, number> } = {
   pedestrian: { hit: 1, 'knocked-down': 3 },
-  hunter: { hit: 5, 'knocked-down': 10, 'blown-up': 20 },
+  hunter: { hit: 5, 'knocked-down': 10, 'blown-up': 20, stolen: 16 },
 };
 
 /** Why the Wanted Level changed. */
@@ -28,7 +28,7 @@ export type WantedLevelCause = 'crime' | 'fell-away' | 'star-pickup' | 'death' |
 
 /** A Crime, as told to the Wanted Level: who it harms, how badly, when; and where to tell of a change of level. */
 type Crime =
-  | [victim: 'pedestrian', harm: Exclude<Harm, 'blown-up'>, tick: number, emit: (event: GameEvent) => void]
+  | [victim: 'pedestrian', harm: Exclude<Harm, 'blown-up' | 'stolen'>, tick: number, emit: (event: GameEvent) => void]
   | [victim: 'hunter', harm: Harm, tick: number, emit: (event: GameEvent) => void];
 
 /** The Wanted Level `points` Crime points make: 0 to TOP_WANTED_LEVEL stars. */

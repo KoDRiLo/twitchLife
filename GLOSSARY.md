@@ -9,7 +9,7 @@ Coral Bay, the whole fictional coastal city the game takes place in; an original
 _Avoid_: Map, island, level (the pictures of it on screen are the Minimap and the Map Screen)
 
 **District**:
-A self-contained part of the City (blocks, streets, beach, waterfront) that can be added independently; the City has Ocean Strip on the beach, Coral Heights north of it across the river, Palm Grove north of that across a canal, Sunset Hills west of Palm Grove's north end, and Pelican Docks south of Ocean Strip across a Field.
+A self-contained part of the City (blocks, streets, beach, waterfront) that can be added independently; the City has Ocean Strip on the beach, Coral Heights north of it across the river, Palm Grove north of that across a canal, Sunset Hills west of Palm Grove's north end, Pelican Docks south of Ocean Strip across a Field, and Fort Heron on its island west of the docks, over the Great Bridge.
 _Avoid_: Zone, area, chunk
 
 **Palm Grove**:
@@ -40,6 +40,18 @@ _Avoid_: Gate (that is the Hangar Yard's, shut), entrance, guard post
 The southern edge of Pelican Docks, closed off: a row of big hangars on a concrete yard behind a metal fence, its gates shut. Nobody can get in; it is there so the City has no visible edge.
 _Avoid_: Depot, compound, warehouse (those are Pelican Docks' own)
 
+**Fort Heron**:
+An island in the sea west of Pelican Docks, reached over the Great Bridge: a round-about where Traffic turns back, and beyond it the Military Base with its Airfield, which takes up the rest of the island. Sea walls north and south, rocks east and west.
+_Avoid_: Fort (on its own), army island
+
+**Military Base**:
+The army's grounds at Fort Heron, inside a chain-link fence open only at its gate, whose barrier stands raised: anyone may walk or drive in. Six barracks, the headquarters behind its parade ground, four hangars open to go into, guard towers at the corners, and the motor pool: Tanks, army trucks and army jeeps parked for the taking, though not unnoticed (see Garrison). Traffic keeps out of it; the Pursuit does not.
+_Avoid_: Barracks (those are only where its Soldiers sleep), camp, army base
+
+**Airfield**:
+The Military Base's south side: one short runway with its lights, the apron before the hangars, the control tower, the fuel tanks and the radar. The jets parked there are scenery: nobody can get in one, and the Fighter does not take off from it.
+_Avoid_: Airport
+
 **Container Ship**:
 A big ship moored alongside the quay in Pelican Docks, the Pelican Star of Coral Bay (its name on its sides and stern), its bow raked forward with an anchor stowed either side, its deck railed round and stacked with containers. Abreast of each Crane working it a hatch stands open, a coaming round it and the dark hold below, where the Crane lowers containers in and lifts others out. It is solid, but nobody can board it.
 _Avoid_: Boat, vessel, freighter
@@ -59,6 +71,10 @@ _Avoid_: Downtown, CBD
 **Bridge**:
 A road over water, with sidewalks and solid railings: between two Districts, or over a canal inside one; it belongs to the District on whose tiles it stands.
 _Avoid_: Overpass, crossing
+
+**Great Bridge**:
+The longest and highest Bridge, from Pelican Docks west over the sea to Fort Heron: its deck 8 m up, hung by cables from two pylons that stand in the water either side of it, neon down their legs and red lamps on their tops.
+_Avoid_: Big bridge, suspension bridge
 
 **Rope Bridge**:
 A footbridge of planks hung between rope nets, from a platform with stairs up from the shore to an island; it carries no road, so it is not a Bridge.
@@ -249,7 +265,7 @@ What is left where a Vehicle blew up: a black, burnt-out shell, solid, that nobo
 _Avoid_: Wreckage, burnt car, debris
 
 **Traffic**:
-The ordinary town Vehicles (sedans, hatchbacks, SUVs, taxis, vans, trucks) that Drivers drive about the City's roads, keeping to the right, slowing at junctions, giving way there to Traffic already crossing, and turning any way; they cross Bridges and Fields and go through the Checkpoints into Pelican Docks, but never turn off into a car park, the Parking Garage or the Hospital's drive. A few about the Player at a time (half as many at night), coming and going out of the Player's sight. They brake and wait for anything in their lane ahead, sounding the horn if kept waiting, and never drive round it; one stuck a long while or knocked off the road is gone once the Player is not looking, and one flipped is Burning, as any Vehicle is.
+The ordinary town Vehicles (sedans, hatchbacks, SUVs, taxis, vans, trucks) that Drivers drive about the City's roads, keeping to the right, slowing at junctions, giving way there to Traffic already crossing, and turning any way; they cross Bridges and Fields and go through the Checkpoints into Pelican Docks, but never turn off into a car park, the Parking Garage, the Hospital's drive or the Military Base. A few about the Player at a time (half as many at night), coming and going out of the Player's sight. They brake and wait for anything in their lane ahead, sounding the horn if kept waiting, and never drive round it; one stuck a long while or knocked off the road is gone once the Player is not looking, and one flipped is Burning, as any Vehicle is.
 _Avoid_: Cars, AI cars, NPC cars
 
 **Horn**:
@@ -358,7 +374,7 @@ How hard the police are after the Player, from none up to six stars shown in the
 _Avoid_: Heat, stars, notoriety, wanted (on its own)
 
 **Crime**:
-Harm the Player does to a Pedestrian, a Police Officer, SWAT or a Soldier: a hit, a shot, Ramming, knocking one down; each adds to the Wanted Level, the more the worse the harm and the more for harming those who hunt the Player. The police always know of it, seen or not. Blowing up a police car, the SWAT's van or the army's truck is a Crime too, and so is whatever the Blast of a Vehicle the Player set Burning knocks down. Taking a parked Vehicle, wearing down or blowing up any other Vehicle, shooting into the air or at a Target is no Crime.
+Harm the Player does to a Pedestrian, a Police Officer, SWAT or a Soldier: a hit, a shot, Ramming, knocking one down; each adds to the Wanted Level, the more the worse the harm and the more for harming those who hunt the Player. The police always know of it, seen or not. Blowing up a police car, the SWAT's van or the army's truck is a Crime too, and so is whatever the Blast of a Vehicle the Player set Burning knocks down. Taking one of the Military Base's own Vehicles while it is still inside the fence is one too, of two stars at once, unless the Garrison is alarmed already. Taking any other parked Vehicle, wearing down or blowing up any other Vehicle, shooting into the air or at a Target is no Crime.
 _Avoid_: Offence, violation
 
 **Pursuit**:
@@ -385,12 +401,16 @@ _Avoid_: Special forces, riot police
 The army's people on foot, in camouflage, a helmet and an olive vest, with a Rifle, from five stars: the army's truck hunts the Player along with the Pursuit, though it never rams, and stops a little short of them to let out its four by its back, each but once. Wherever they see the Player within 50 m they fire bursts of three, every second and a half, as straight as SWAT, each round taking as much as a Police Officer's bullet; their vests take half the Damage of the Player's blows and bullets, but Ramming knocks one down all the same, and their Rifle falls where they go down (a Dropped Weapon). Once all four are down the truck drives off for good, and the next comes no sooner than half a minute after; so too after one was left far behind or blown up. The truck wears down and blows up as any Vehicle does.
 _Avoid_: Army man, trooper
 
+**Garrison**:
+The Soldiers of the Military Base: some on guard at the gate, the headquarters and the hangars, some drawn up on the parade ground, some walking their beats. They let the Player go about in the base, and take no part in a Pursuit that is none of theirs, until the Player harms one of them, or takes or blows up one of the base's Vehicles: alarmed, they all hunt the Player, though no further than a little way beyond the fence, the two nearest with a clear shot shooting at a time (all of them, in bursts, from five stars). Once the Player is no longer wanted they go back to their posts, and those knocked down are made up for after a minute, out of the Player's sight.
+_Avoid_: Guards, base police
+
 **Tank**:
-The army's tank, from five stars: one hunts the Player along with the Pursuit, coming from out of their sight a good way off and slower than the rest; it rams the Vehicle the Player drives, stops a little short of them on foot and, heavy, shoves other Vehicles aside. Wherever it sees the Player within 120 m its turret turns to them, and once it has seen them a second with its gun on them it fires, every 6 s at most: the shell flies along the line it saw them by and bursts, a Blast, where they were or on the first thing it touches on its way. Nothing the Player does harms it or moves it, and no Blast wears it down. Gone, left far behind, the next comes no sooner than half a minute after.
+The army's tank, from five stars: one hunts the Player along with the Pursuit, coming from out of their sight a good way off and slower than the rest; it rams the Vehicle the Player drives, stops a little short of them on foot and, heavy, shoves other Vehicles aside. Wherever it sees the Player within 120 m its turret turns to them, and once it has seen them a second with its gun on them it fires, every 6 s at most: the shell flies along the line it saw them by and bursts, a Blast, where they were or on the first thing it touches on its way. Nothing the Player does harms it or moves it, and no Blast wears it down. Gone, left far behind, the next comes no sooner than half a minute after. Those parked at the Military Base the Player can take: the turret turns after their look, attack fires at what the crosshair is on, once every 2.5 s at most, a Blast of the Player's doing; in it no bullet harms them, and a Blast only a quarter as much.
 _Avoid_: Armoured vehicle
 
 **Blast**:
-A Tank's shell or the Fighter's missile bursting, or a Vehicle blowing up: within 7 m of it (of a Vehicle's, half as far again: 10.5 m) the Player takes Damage, up to 80 the nearer they are, from their Armor first; a Pedestrian, a Police Officer, SWAT or a Soldier is knocked down and thrown away from it; a Target breaks; Vehicles are shoved away and worn down, those near it set Burning at once. It is seen as a flash, a fireball, smoke and flying debris, heard the later the further off it is, and shakes the camera when near. A Tank's or the Fighter's is no Crime of the Player's; a Vehicle's is, if the Player set it Burning (see Crime).
+A Tank's shell or the Fighter's missile bursting, or a Vehicle blowing up: within 7 m of it (of a Vehicle's, half as far again: 10.5 m) the Player takes Damage, up to 80 the nearer they are, from their Armor first; a Pedestrian, a Police Officer, SWAT or a Soldier is knocked down and thrown away from it; a Target breaks; Vehicles are shoved away and worn down, those near it set Burning at once. It is seen as a flash, a fireball, smoke and flying debris, heard the later the further off it is, and shakes the camera when near. A Tank's or the Fighter's is no Crime of the Player's (but that of a shell the Player fired is); a Vehicle's is, if the Player set it Burning (see Crime).
 _Avoid_: Explosion, shell hit
 
 **Roadblock**:

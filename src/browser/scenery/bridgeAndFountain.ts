@@ -32,11 +32,13 @@ function neonStrip({ box, rotation }: Solid): THREE.BufferGeometry {
   const up = new THREE.Vector3(0, 1, 0);
   if (rotation) up.applyQuaternion(new THREE.Quaternion(rotation.x, rotation.y, rotation.z, rotation.w));
   const lift = box.halfExtents.y + RAILING_NEON.height / 2;
+  // Narrower than the railing: across it, whichever way it runs.
+  const { x, z } = box.halfExtents;
   return solidGeometry({
     kind: 'railing',
     box: {
       center: { x: box.center.x + up.x * lift, y: box.center.y + up.y * lift, z: box.center.z + up.z * lift },
-      halfExtents: { x: box.halfExtents.x * 0.6, y: RAILING_NEON.height / 2, z: box.halfExtents.z },
+      halfExtents: { x: x < z ? x * 0.6 : x, y: RAILING_NEON.height / 2, z: x < z ? z : z * 0.6 },
     },
     ...(rotation && { rotation }),
   });

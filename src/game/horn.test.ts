@@ -5,7 +5,7 @@ import { buildCity, type GroundPoint } from './district';
 import { buildWorld, createGame, NO_INPUT, STEP_SECONDS, type GameEvent, type VehicleKind } from './game';
 import type { Onlooker } from './pedestrians';
 import { pointAlong } from './roads';
-import { flatLayout, hold } from './testing';
+import { flatLayout, hold, longestRoad } from './testing';
 import { createTraffic, DRIVING, HONKING, TRAFFIC } from './traffic';
 import { VEHICLE_KINDS, VEHICLE_TYPES } from './vehicleTypes';
 
@@ -46,7 +46,7 @@ describe('the Horn', () => {
     const city = buildCity(coralBay);
     const world = buildWorld(city);
     const traffic = createTraffic(world, city, { appear: false });
-    const lane = traffic.graph.lanes.filter((l) => l.junction === undefined).reduce((a, b) => (b.length > a.length ? b : a));
+    const lane = longestRoad(city, traffic.graph);
     traffic.place('truck', lane.id, 5, DRIVING.slowSpeed);
     const person = pointAlong(lane, 45).point;
     const onlooker: Onlooker = { feet: { x: person.x + 30, y: 0.2, z: person.z }, look: { yaw: 0, pitch: 0 } };

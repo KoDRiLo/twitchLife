@@ -11,7 +11,7 @@ import { STEP_SECONDS } from './model';
 import { outOfSight, type Onlooker } from './pedestrians';
 import { createPolice, POLICE, SWAT_VAN, type PursuitKind, type Quarry } from './police';
 import { nearestLane, pointAlong, type RoadGraph } from './roads';
-import { hold, startingIn } from './testing';
+import { hold, longestRoad, startingIn } from './testing';
 import { createVehicleBody, type VehicleBody } from './vehicle';
 import { VEHICLE_TYPES } from './vehicleTypes';
 
@@ -63,8 +63,7 @@ const appearedFairly = (world: RAPIER.World, body: VehicleBody, onlooker: Onlook
 };
 
 /** The longest straight road lane. */
-const longest = (graph: RoadGraph) =>
-  graph.lanes.filter((lane) => lane.junction === undefined).reduce((best, lane) => (lane.length > best.length ? lane : best));
+const longest = (graph: RoadGraph) => longestRoad(city, graph);
 
 describe('Police', () => {
   it('at one star a police car comes from out of sight, 60 m off or more, and stands by the Player on a road without touching them', () => {

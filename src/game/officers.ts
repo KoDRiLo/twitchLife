@@ -21,6 +21,7 @@ import {
   type Onlooker,
 } from './pedestrians';
 import { FIREARMS, PISTOL_DAMAGE } from './firearms';
+import { distanceToArea, inArea, type MilitaryBase, type Sentry } from './militaryBase';
 import type { Quarry } from './police';
 import type { Ragdoll, RagdollPose } from './ragdoll';
 import { seededRandom } from './random';
@@ -76,10 +77,23 @@ export const SOLDIER_RIFLE = { ...SWAT_PISTOL, range: 50, every: 1.5, burst: 3, 
 export const SWAT = { perVan: 4, getOut: 30, armour: 0.5 };
 
 /**
- * The Soldiers (m): out of an army truck standing still within `getOut` of the Player its `perTruck` get out by its
+ * The Soldiers (m), who come from `from` stars on: out of an army truck standing still within `getOut` of the Player its `perTruck` get out by its
  * tailgate, each but once; armoured as the SWAT, taking `armour` of the Damage. Otherwise they are as the SWAT.
  */
-export const SOLDIERS = { perTruck: 4, getOut: 30, armour: 0.5 };
+export const SOLDIERS = { from: 5, perTruck: 4, getOut: 30, armour: 0.5 };
+
+/**
+ * A Military Base's garrison (m, s): Soldiers who stand guard or walk their beats (at a Pedestrian's walk, stopping
+ * `pause` at each end), there while the Player is within `near` of the base. They let the Player go about in it, until
+ * the Player harms one of them or takes or blows up a Vehicle of the base's: alarmed, they all hunt the Player as the
+ * army's Soldiers do, from the first star, but no further than `leash` beyond the fence; no longer wanted, the Player
+ * is let be again, and they go back to their beats. One knocked down is replaced `relief` later, out of the Player's
+ * sight, once all is calm. One who cannot get back to their beat for `lost` is put there, out of sight. As the Player
+ * comes near, they all appear at once, within `muster`, seen or not: from that far off they are lost in the haze.
+ * They take `ready` to unsling their rifles; then the `shooting` of them nearest the Player shoot at a time, one round each and no burst: a chance to get away with a
+ * Vehicle of theirs. From five stars on they shoot as all Soldiers do, all of them.
+ */
+export const GARRISON = { near: 260, leash: 30, pause: 4, relief: 60, lost: 12, muster: 0.5, shooting: 2, ready: 1.5 };
 
 /** Who is on foot after the Player: a Police Officer, one of the SWAT, or a Soldier. */
 export type Force = 'police' | 'swat' | 'army';
@@ -126,9 +140,9 @@ export const soldierAccuracy = (metres: number, fast: boolean) => accuracy(SOLDI
 
 /**
  * What a Police Officer is doing: running at the Player, standing by them, aiming their Pistol at them (and shooting),
- * reeling from a hit, lying knocked down, or running back to their car.
+ * reeling from a hit, lying knocked down, or running back to their car; or, of a garrison, walking their beat.
  */
-export type OfficerState = 'running' | 'standing' | 'aiming' | 'reeling' | 'down' | 'returning';
+export type OfficerState = 'running' | 'standing' | 'aiming' | 'reeling' | 'down' | 'returning' | 'patrolling';
 
 export interface OfficerSnapshot {
   /** Their own number, never reused. */
@@ -229,8 +243,13 @@ interface Officer {
   down?: number;
   /** Thrown by Ramming: their limp body, in place of their upright one. */
   ragdoll?: Ragdoll;
+  /**
+   * One of a Military Base's garrison: the base, their beat and which point of it they walk to; how long they wait there
+   * yet, and how long they have been getting back to it (s).
+   */
+  guard?: { base: MilitaryBase; sentry: Sentry; next: number; wait: number; away: number };
   /** What they do, up and about. */
-  doing: 'running' | 'standing' | 'aiming' | 'returning';
+  doing: 'running' | 'standing' | 'aiming' | 'returning' | 'patrolling';
   /** How long they have seen the Player on end, and how long until they may fire again (s). */
   seeing: number;
   cooldown: number;
@@ -257,7 +276,7 @@ function across(forward: Vec3): [Vec3, Vec3] {
  */
 export function createOfficers(
   world: RAPIER.World,
-  { random = seededRandom(SEED), disarmed = () => {} }: { random?: () => number; disarmed?: Disarmed } = {},
+  { random = seededRandom(SEED), disarmed = () => {}, bases = [] }: { random?: () => number; disarmed?: Disarmed; bases?: readonly MilitaryBase[] } = {},
 ) {
   const controller = world.createCharacterController(CONTROLLER_SKIN);
   controller.enableSnapToGround(0.3);
@@ -267,6 +286,13 @@ export function createOfficers(
   let nextId = 1;
   /** Whether any of them saw the Player this step. */
   let seen = false;
+  /** The Military Bases' sentries, each with how long until one stands there again after they were knocked down (s; 0, now). */
+  const sentries = bases.flatMap((base) => base.sentries.map((sentry) => ({ base, sentry, relief: 0 })));
+  /** How long the Player has been near each base (s; none yet, or gone: 0). */
+  const nearFor = new Map<MilitaryBase, number>();
+  /** The bases whose garrison is after the Player, and how long each has been (s). */
+  const alarmed = new Map<MilitaryBase, number>();
+  const alarmBase = (base: MilitaryBase) => void (alarmed.has(base) || alarmed.set(base, 0));
 
   const feetOf = (officer: Officer): Vec3 => {
     if (officer.ragdoll) {
@@ -288,9 +314,10 @@ export function createOfficers(
 
   /**
    * An officer of `car` comes to stand on the ground under `at` (within `drop` below it), facing `facing`, if there is
-   * room for them there; they get back in at `exit` (from the car's middle). Whether they could.
+   * room for them there; they get back in at `exit` (from the car's middle). A garrison's (`guard`) comes out of no car.
+   * Whether they could.
    */
-  const standAt = (car: PatrolCar, at: Vec3, drop: number, exit: Vec3, facing: number, post?: Post) => {
+  const standAt = (car: Pick<PatrolCar, 'id' | 'crew'>, at: Vec3, drop: number, exit: Vec3, facing: number, post?: Post, guard?: Officer['guard']) => {
     const ground = groundUnder(at, drop);
     if (ground === undefined) return false;
     const feet = { x: at.x, y: ground, z: at.z };
@@ -308,7 +335,8 @@ export function createOfficers(
       car: car.id,
       exit,
       ...(post && { post }),
-      force: car.crew ? CREWS[car.crew].force : 'police',
+      ...(guard && { guard }),
+      force: guard ? 'army' : car.crew ? CREWS[car.crew].force : 'police',
       body,
       collider,
       facing,
@@ -318,7 +346,7 @@ export function createOfficers(
       health: PEDESTRIAN_HEALTH,
       reeling: 0,
       shove: { x: 0, z: 0 },
-      doing: post ? 'standing' : 'running',
+      doing: post || guard ? 'standing' : 'running',
       seeing: 0,
       cooldown: 0,
       burst: 0,
@@ -419,9 +447,9 @@ export function createOfficers(
 
   /**
    * Runs `officer` towards `to`, `left` metres short of where they stop (none left: they stand), stepping round others
-   * in their way and going round what holds them up. Whether they are there.
+   * in their way and going round what holds them up; at `speed`. Whether they are there.
    */
-  const runTo = (officer: Officer, to: Vec3, left: number, others: readonly Vec3[]) => {
+  const runTo = (officer: Officer, to: Vec3, left: number, others: readonly Vec3[], speed = OFFICERS.speed) => {
     const feet = feetOf(officer);
     const dx = to.x - feet.x;
     const dz = to.z - feet.z;
@@ -444,7 +472,7 @@ export function createOfficers(
     const z = heading.z + heading.x * aside;
     heading = { x: x / Math.hypot(x, z), z: z / Math.hypot(x, z) };
     // As fast as they run, but no further than they have left to go (and not so slow they get nowhere).
-    const pace = Math.min(OFFICERS.speed, Math.max(ARRIVING.slowest, left / STEP_SECONDS));
+    const pace = Math.min(speed, Math.max(ARRIVING.slowest, left / STEP_SECONDS));
     move(officer, { x: heading.x * pace, z: heading.z * pace });
     const most = WALKING.turn * STEP_SECONDS;
     officer.facing = angleBetween(0, officer.facing + clamp(angleBetween(officer.facing, Math.atan2(-heading.x, -heading.z)), -most, most));
@@ -538,7 +566,11 @@ export function createOfficers(
     officer.shove = { x: 0, z: 0 };
     officer.speed = 0;
     officer.collider.setEnabled(false);
-    if (officer.force !== 'police') {
+    if (officer.guard) {
+      const { sentry } = officer.guard;
+      const place = sentries.find((each) => each.sentry === sentry);
+      if (place) place.relief = GARRISON.relief;
+    } else if (officer.force !== 'police') {
       const crew = downed.get(officer.car) ?? { count: 0, of: officer.force === 'swat' ? CREWS.swat.most : CREWS.soldiers.most };
       downed.set(officer.car, { ...crew, count: crew.count + 1 });
     }
@@ -570,8 +602,79 @@ export function createOfficers(
     },
   };
 
+  /**
+   * The garrisons, before a step at Wanted Level `level`: calm again once the Player is not wanted; those of a base the
+   * Player is far from gone, those of one near on their beats, or put back there: in place of one knocked down, after a
+   * while and out of the Player's sight.
+   */
+  const keepGarrisons = (level: number, onlooker: Onlooker) => {
+    if (level === 0) alarmed.clear();
+    for (const [base, since] of alarmed) alarmed.set(base, since + STEP_SECONDS);
+    for (const base of bases) {
+      if (distanceToArea(base.area, onlooker.feet) <= GARRISON.near) {
+        nearFor.set(base, (nearFor.get(base) ?? 0) + STEP_SECONDS);
+        continue;
+      }
+      nearFor.delete(base);
+      alarmed.delete(base);
+      for (const officer of [...officers]) if (officer.guard?.base === base) go(officer);
+      for (const place of sentries) if (place.base === base) place.relief = 0;
+    }
+    for (const place of sentries) {
+      const { base, sentry } = place;
+      if (distanceToArea(base.area, onlooker.feet) > GARRISON.near) continue;
+      if (officers.some((officer) => officer.guard?.sentry === sentry && up(officer))) continue;
+      const at = sentry.beat[0]!;
+      if (place.relief > 0) {
+        if (level === 0) place.relief = Math.max(0, place.relief - STEP_SECONDS);
+        continue;
+      }
+      // Nobody else appears before the Player's eyes.
+      const mustering = nearFor.get(base)! <= GARRISON.muster;
+      if (!mustering && !outOfSight(world, at, onlooker, EYE_HEIGHT)) continue;
+      standAt({ id: 0 }, { ...at, y: at.y + 1 }, DOOR.drop, { x: 0, y: 0, z: 0 }, sentry.facing, undefined, { base, sentry, next: 0, wait: random() * GARRISON.pause, away: 0 });
+    }
+  };
+
+  /** One of a garrison all calm: on their post, or along their beat; from off it, back to it first. */
+  const walkBeat = (officer: Officer, guard: NonNullable<Officer['guard']>, onlooker: Onlooker, everyone: readonly Vec3[]) => {
+    const { beat, facing } = guard.sentry;
+    const feet = feetOf(officer);
+    const to = beat[guard.next]!;
+    // Too long on the way (something it cannot get round between them): put there, unseen.
+    const longest = beat.length > 1 ? groundDistance(beat[0]!, beat.at(-1)!) / WALKING.speed : 0;
+    guard.away = groundDistance(feet, to) > ARRIVING.there ? guard.away + STEP_SECONDS : 0;
+    if (guard.away > GARRISON.lost + longest * 2 && outOfSight(world, feet, onlooker, EYE_HEIGHT, officer.body) && outOfSight(world, to, onlooker, EYE_HEIGHT)) {
+      go(officer);
+      return;
+    }
+    if (!runTo(officer, to, groundDistance(feet, to), everyone, WALKING.speed)) {
+      officer.doing = 'patrolling';
+      return;
+    }
+    officer.doing = 'standing';
+    if (beat.length === 1) turnTo(officer, { x: feet.x - Math.sin(facing), y: feet.y, z: feet.z - Math.cos(facing) }, WALKING.turn);
+    guard.wait -= STEP_SECONDS;
+    if (guard.wait > 0 || beat.length === 1) return;
+    guard.wait = GARRISON.pause;
+    guard.next = (guard.next + 1) % beat.length;
+    guard.away = 0;
+  };
+
   return {
     ...hits,
+
+    /** The Player has harmed the garrison of the base `at` is in or by, or taken or blown up its Vehicle: it is after them. */
+    alarm(at: Vec3) {
+      for (const base of bases) if (inArea(base.area, at, GARRISON.leash)) alarmBase(base);
+    },
+    /** The Player has harmed officer `id`: one of a garrison alarms the rest. */
+    harmed(id: number) {
+      const guard = officers.find((officer) => officer.id === id)?.guard;
+      if (guard) alarmBase(guard.base);
+    },
+    /** Whether any garrison is after the Player. */
+    alarmed: () => alarmed.size > 0,
 
     /** Whether `car`'s officers are out and up (not lying knocked down): it waits for them. */
     waiting: (car: number) => officers.some((officer) => officer.car === car && up(officer)),
@@ -593,6 +696,7 @@ export function createOfficers(
     standingBy: (points: readonly Vec3[], within: number) =>
       officers.some((officer) => {
         if (!up(officer) || officer.doing === 'returning' || officer.reeling > 0) return false;
+        if (officer.guard && !alarmed.has(officer.guard.base)) return false;
         const feet = feetOf(officer);
         return points.some(
           (point) =>
@@ -635,6 +739,21 @@ export function createOfficers(
         if (officer.down! >= HIT.lies || forgotten) go(officer);
       }
 
+      keepGarrisons(level, onlooker);
+
+      /** Those of the garrisons who shoot, short of five stars: the nearest few with a clear shot, once they are ready. */
+      const shooting = new Set<Officer>();
+      if (alarmed.size > 0 && level < SOLDIERS.from) {
+        const ready = officers
+          .filter((officer) => officer.guard && up(officer) && (alarmed.get(officer.guard.base) ?? 0) >= GARRISON.ready)
+          .map((officer) => ({ officer, off: groundDistance(feetOf(officer), suspect.position) }))
+          .filter(({ off }) => off <= SOLDIER_RIFLE.range)
+          .sort((a, b) => a.off - b.off);
+        for (const { officer } of ready) {
+          if (shooting.size === GARRISON.shooting) break;
+          if (sees(officer, suspect, OFFICERS.sight) && clearShot(officer, suspect)) shooting.add(officer);
+        }
+      }
       const byCar = new Map(cars.map((car) => [car.id, car]));
       for (const id of manned) if (!byCar.has(id)) manned.delete(id);
       for (const id of downed.keys()) if (!byCar.has(id)) downed.delete(id);
@@ -678,7 +797,22 @@ export function createOfficers(
         const shove = pushedBy(world, officer.body.translation());
         if (shove) officer.shove = shove;
         const feet = feetOf(officer);
-        const car = byCar.get(officer.car);
+        const { guard } = officer;
+        /** One of a garrison after the Player, who is no further off than they go. */
+        const hunting = guard !== undefined && level > 0 && alarmed.has(guard.base) && inArea(guard.base.area, suspect.position, GARRISON.leash);
+        if (guard && !hunting) {
+          officer.seeing = officer.burst = 0;
+          officer.cooldown = Math.max(0, officer.cooldown - STEP_SECONDS);
+          // Alarmed still, and seen: their Wanted Level does not fall away before the garrison's eyes.
+          if (level > 0 && alarmed.has(guard.base) && sees(officer, suspect, OFFICERS.sight)) seen = true;
+          if (officer.reeling > 0) {
+            officer.reeling -= STEP_SECONDS;
+            move(officer, { x: 0, z: 0 });
+          } else walkBeat(officer, guard, onlooker, everyone);
+          continue;
+        }
+        if (guard) guard.away = 0;
+        const car = guard ? undefined : byCar.get(officer.car);
         if (car?.burning) officer.stranded = true;
         /** The car they get back into: none for those stranded, its Wreck still there or not. */
         const home = officer.stranded ? undefined : car;
@@ -686,9 +820,9 @@ export function createOfficers(
         const post = car && !car.leaving ? officer.post : undefined;
         // No longer after the Player: back to their car (or, unseen, gone). Their car gone (a Roadblock taken down), they
         // are gone with it, unless stranded: then they hunt on.
-        const carGone = !car && !officer.stranded;
-        if (level === 0 || carGone || car?.leaving || (!post && groundDistance(feet, suspect.position) > OFFICERS.back)) officer.doing = 'returning';
-        else if (officer.doing === 'returning') officer.doing = post ? 'standing' : 'running';
+        const carGone = !guard && !car && !officer.stranded;
+        if (level === 0 || carGone || car?.leaving || (!post && !guard && groundDistance(feet, suspect.position) > OFFICERS.back)) officer.doing = 'returning';
+        else if (officer.doing === 'returning' || officer.doing === 'patrolling') officer.doing = post ? 'standing' : 'running';
         const returning = officer.doing === 'returning';
         if (returning && (carGone || outOfSight(world, feet, onlooker, EYE_HEIGHT, officer.body))) {
           go(officer);
@@ -718,7 +852,7 @@ export function createOfficers(
         // From two stars, seeing the Player near enough, with a clear shot at them, they stand and shoot (a Soldier in
         // bursts, the rest of one a round every `gap`).
         const weapon = WEAPONS[officer.force];
-        if (level >= weapon.from && seeing && groundDistance(feet, suspect.position) <= weapon.range && clearShot(officer, suspect)) {
+        if ((guard && level < SOLDIERS.from ? shooting.has(officer) : level >= weapon.from) && seeing && groundDistance(feet, suspect.position) <= weapon.range && clearShot(officer, suspect)) {
           officer.doing = 'aiming';
           move(officer, { x: 0, z: 0 });
           const off = turnTo(officer, suspect.position, AIM.turn);
@@ -731,7 +865,7 @@ export function createOfficers(
             }
           } else if (officer.seeing >= weapon.reaction && officer.cooldown <= 0 && off <= AIM.facing) {
             fire(officer, suspect, car?.body, hurt, tick, emit);
-            officer.burst = weapon.burst - 1;
+            officer.burst = guard && level < SOLDIERS.from ? 0 : weapon.burst - 1;
             officer.gap = weapon.gap;
             officer.cooldown = weapon.every;
           }

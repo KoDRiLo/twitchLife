@@ -25,8 +25,8 @@ describe('Wanted Level', () => {
     expect([0, 1, 15, 16, 31, 32, 63, 64, 127, 128, 255, 256, 1000].map(wantedLevelOf)).toEqual([0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6]);
   });
 
-  it('a hit on a Pedestrian is 1 point, knocking one down 3; on those who hunt the Player 5 and 10, blowing up their Vehicle 20', () => {
-    expect(CRIME_POINTS).toEqual({ pedestrian: { hit: 1, 'knocked-down': 3 }, hunter: { hit: 5, 'knocked-down': 10, 'blown-up': 20 } });
+  it('a hit on a Pedestrian is 1 point, knocking one down 3; on those who hunt the Player 5 and 10, blowing up their Vehicle 20, stealing one 16', () => {
+    expect(CRIME_POINTS).toEqual({ pedestrian: { hit: 1, 'knocked-down': 3 }, hunter: { hit: 5, 'knocked-down': 10, 'blown-up': 20, stolen: 16 } });
     const wanted = createWanted();
     const events: GameEvent[] = [];
     const emit = (event: GameEvent) => events.push(event);
@@ -270,7 +270,7 @@ describe('Star Pickups in the City', () => {
 
   it('one lies in each District', () => {
     expect(stars.map(districtOf).sort()).toEqual(city.districts.map(({ name }) => name).sort());
-    expect(city.districts).toHaveLength(5);
+    expect(city.districts).toHaveLength(6);
   });
 
   it('none lies on a road, nor by a trunk or a rock', () => {

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CHECKPOINT, type Checkpoint, type CityLayout } from '../../game/district';
+import { inArea } from '../../game/militaryBase';
 import { canvasTexture, glowMaterial, projectUVs, type SolidScenery } from './helpers';
 import { PALETTE } from './palette';
 
@@ -37,7 +38,14 @@ const PROUD = 0.012;
 export function createCheckpoints(city: CityLayout): SolidScenery {
   const group = new THREE.Group();
   const fences = city.solids.filter(({ kind }) => kind === 'chain-link-fence');
-  if (fences.length > 0) group.add(...createFences(fences.map(({ box }) => box)));
+  /** Out of the Military Base it runs round; the docks' leans out over the Field, to the north. */
+  const outOf = ({ x, z }: THREE.Vector3Like, alongX: boolean): -1 | 1 => {
+    const base = city.militaryBases.find(({ area }) => inArea(area, { x, z }, 1));
+    if (!base) return -1;
+    const { west, east, north, south } = base.area;
+    return (alongX ? z > (north + south) / 2 : x > (west + east) / 2) ? 1 : -1;
+  };
+  if (fences.length > 0) group.add(...createFences(fences.map(({ box }) => ({ ...box, out: outOf(box.center, box.halfExtents.x >= box.halfExtents.z) }))));
   const booths: THREE.Object3D[] = [];
   for (const checkpoint of city.checkpoints) {
     group.add(createBarrier(checkpoint));
@@ -48,39 +56,48 @@ export function createCheckpoints(city: CityLayout): SolidScenery {
   return { group, obstacles: booths };
 }
 
-/** The fences along x: posts and rails of galvanised steel, the see-through mesh between them, barbed wire on top. */
-function createFences(pieces: { center: THREE.Vector3Like; halfExtents: THREE.Vector3Like }[]): THREE.Object3D[] {
+/**
+ * The fences: posts and rails of galvanised steel, the see-through mesh between them, barbed wire on arms that lean out
+ * the way each one's `out` looks (along x: north, -1, or south, 1; along z: west, -1, or east, 1).
+ */
+function createFences(pieces: { center: THREE.Vector3Like; halfExtents: THREE.Vector3Like; out: -1 | 1 }[]): THREE.Object3D[] {
   const steel: THREE.BufferGeometry[] = [];
   const mesh: THREE.BufferGeometry[] = [];
   const { arm } = FENCE;
-  for (const { center, halfExtents: half } of pieces) {
-    const [west, length] = [center.x - half.x, half.x * 2];
-    const [bottom, top] = [center.y - half.y, center.y + half.y];
-    const z = center.z;
+  for (const { center, halfExtents: half, out } of pieces) {
+    const alongX = half.x >= half.z;
+    const length = 2 * (alongX ? half.x : half.z);
+    const height = half.y * 2;
+    // Made along x about the middle of its foot, leaning out to the north, and then turned and put in its place.
+    const turn = alongX ? (out < 0 ? 0 : Math.PI) : out < 0 ? Math.PI / 2 : -Math.PI / 2;
+    const place = (geometry: THREE.BufferGeometry) => geometry.rotateY(turn).translate(center.x, center.y - half.y, center.z);
     const posts = Math.max(1, Math.round(length / FENCE.postEvery));
     for (let i = 0; i <= posts; i++) {
-      const x = west + (length * i) / posts;
-      steel.push(new THREE.CylinderGeometry(FENCE.post, FENCE.post, top - bottom, 8).translate(x, (bottom + top) / 2, z));
-      // The arm leaning out to the north, over the Field.
+      const x = -length / 2 + (length * i) / posts;
+      steel.push(place(new THREE.CylinderGeometry(FENCE.post, FENCE.post, height, 8).translate(x, height / 2, 0)));
       steel.push(
-        new THREE.BoxGeometry(0.04, arm.length, 0.04)
-          .translate(0, arm.length / 2, 0)
-          .rotateX(-arm.lean)
-          .translate(x, top, z),
+        place(
+          new THREE.BoxGeometry(0.04, arm.length, 0.04)
+            .translate(0, arm.length / 2, 0)
+            .rotateX(-arm.lean)
+            .translate(x, height, 0),
+        ),
       );
     }
-    for (const y of [bottom + 0.05, top - FENCE.rail]) {
-      steel.push(new THREE.CylinderGeometry(FENCE.rail, FENCE.rail, length, 6).rotateZ(Math.PI / 2).translate(center.x, y, z));
+    for (const y of [0.05, height - FENCE.rail]) {
+      steel.push(place(new THREE.CylinderGeometry(FENCE.rail, FENCE.rail, length, 6).rotateZ(Math.PI / 2).translate(0, y, 0)));
     }
     for (let i = 1; i <= arm.strands; i++) {
-      const out = (arm.length * i) / arm.strands;
+      const reach = (arm.length * i) / arm.strands;
       steel.push(
-        new THREE.CylinderGeometry(arm.wire, arm.wire, length, 4)
-          .rotateZ(Math.PI / 2)
-          .translate(center.x, top + out * Math.cos(arm.lean), z - out * Math.sin(arm.lean)),
+        place(
+          new THREE.CylinderGeometry(arm.wire, arm.wire, length, 4)
+            .rotateZ(Math.PI / 2)
+            .translate(0, height + reach * Math.cos(arm.lean), -reach * Math.sin(arm.lean)),
+        ),
       );
     }
-    mesh.push(new THREE.PlaneGeometry(length, top - bottom - 0.05).translate(center.x, (bottom + top) / 2, z));
+    mesh.push(place(new THREE.PlaneGeometry(length, height - 0.05).translate(0, height / 2, 0)));
   }
   const meshGeometry = mergeGeometries(mesh);
   projectUVs(meshGeometry, FENCE.meshMetres);

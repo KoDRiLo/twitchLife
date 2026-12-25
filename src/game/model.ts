@@ -190,6 +190,8 @@ export interface PlayerSnapshot {
   combat: CombatSnapshot;
   /** Aiming a Firearm over the shoulder. */
   aiming: boolean;
+  /** Driving a Tank: how far through reloading its gun is, 0..1; null when it may fire. */
+  tankGun?: { reloading: number | null };
   /** Where shots start: over the right shoulder (pulled in when a wall is there); the aiming camera looks from behind it. */
   aimFrom: Vec3;
   /** Each Firearm's Ammo (none in one the Player does not have). */
@@ -217,6 +219,8 @@ export interface VehicleSnapshot {
   steering: number;
   /** How far the wheels have rolled, as an angle in radians. */
   wheelSpin: number;
+  /** A Tank's: which way its turret faces, from its nose (rad; positive turns left). */
+  turret?: number;
   /** The Player is in it (Entering and Exiting included). */
   occupied: boolean;
   /** On its side or roof. */
@@ -343,8 +347,8 @@ export type GameEvent =
       /** A miss that struck a Vehicle. */
       vehicle?: true;
     }
-  /** The Tank `tank` fired its gun from `from` (its muzzle): its shell flies along `direction`. */
-  | { type: 'tank-fired'; tick: number; tank: number; from: Vec3; direction: Vec3 }
+  /** The Tank `tank` (a number, one of the Pursuit's; its parking Landmark, one the Player drives) fired its gun from `from` (its muzzle): its shell flies along `direction`. */
+  | { type: 'tank-fired'; tick: number; tank: number | LandmarkName; from: Vec3; direction: Vec3 }
   /** A Blast at `at`, reaching `radius` (m) round: a shell or a missile burst there, or a Vehicle blew up. */
   | { type: 'blast'; tick: number; at: Vec3; radius: number }
   /** A Vehicle of `kind` caught fire at `at` (its middle): Burning, it blows up a few seconds later. */

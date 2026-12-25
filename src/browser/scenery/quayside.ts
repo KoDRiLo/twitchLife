@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { SURFACE_TOP, type WorldLayout } from '../../game/district';
 import { BOLLARD, onQuayside, quaysideLength, type Quayside } from '../../game/quayside';
 import { CONCRETE_METRES, concreteTexture } from './concrete';
-import { projectUVs, tinted, type SolidScenery } from './helpers';
+import { bySquare, projectUVs, tinted, type SolidScenery } from './helpers';
 import { PALETTE } from './palette';
 
 /**
@@ -79,8 +79,8 @@ export function createQuaysides(world: WorldLayout): SolidScenery {
   if (fenders.length > 0) group.add(new THREE.Mesh(mergeGeometries(fenders), solidColour(PALETTE.quayside.fender, { roughness: 0.95 })));
   if (ladders.length > 0) group.add(new THREE.Mesh(mergeGeometries(ladders), solidColour(PALETTE.quayside.ladder, { roughness: 0.4, metalness: 0.7 })));
   const bollards = createBollards(world);
-  if (bollards) group.add(bollards);
-  return { group, obstacles: bollards ? [bollards] : [] };
+  group.add(...bollards);
+  return { group, obstacles: bollards };
 }
 
 /**
@@ -142,10 +142,11 @@ function ladder(
 }
 
 /** The mooring bollards, where their solids stand: a dark iron post with a lip at its head, its cap painted yellow. */
-function createBollards(world: WorldLayout): THREE.Mesh | undefined {
-  const parts = world.solids
-    .filter(({ kind }) => kind === 'bollard')
-    .flatMap(({ box: { center, halfExtents: half } }) => {
+function createBollards(world: WorldLayout): THREE.Mesh[] {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.4 });
+  const bollards = world.solids.filter(({ kind }) => kind === 'bollard');
+  return bySquare(bollards, ({ box }) => box.center).map((together) => {
+    const parts = together.flatMap(({ box: { center, halfExtents: half } }) => {
       const [bottom, top] = [center.y - half.y, center.y + half.y];
       const r = half.x;
       return [
@@ -154,6 +155,6 @@ function createBollards(world: WorldLayout): THREE.Mesh | undefined {
         tinted(new THREE.CylinderGeometry(r * 1.05, r * 1.25, (top - bottom) * 0.08, 12).translate(center.x, top - (top - bottom) * 0.04, center.z), PALETTE.quayside.bollardCap),
       ];
     });
-  if (parts.length === 0) return undefined;
-  return new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.4 }));
+    return new THREE.Mesh(mergeGeometries(parts), material);
+  });
 }

@@ -11,7 +11,7 @@ const pelicanDocks = city.districts.find(({ name }) => name === 'Pelican Docks')
 const { kinds } = pelicanDocks.grid;
 const [fence] = pelicanDocksDefinition.chainLinkFences!;
 const fenceZ = tilePoint(pelicanDocks, 0, fence!.row).z;
-const fences = city.solids.filter(({ kind }) => kind === 'chain-link-fence');
+const fences = city.solids.filter(({ kind, box }) => kind === 'chain-link-fence' && Math.abs(box.center.z - fenceZ) < 0.5);
 const checkpoints = city.checkpoints.filter(({ z }) => Math.abs(z - fenceZ) < 0.01);
 
 describe('The Checkpoints into Pelican Docks', () => {

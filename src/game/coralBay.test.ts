@@ -25,8 +25,8 @@ describe('Coral Bay', () => {
   const northEdge = (district: typeof oceanStrip) => district!.centre.z - district!.depth / 2;
   const southEdge = (district: typeof oceanStrip) => district!.centre.z + district!.depth / 2;
 
-  it('is Ocean Strip; Coral Heights and Palm Grove north of it, Sunset Hills west of Palm Grove; Pelican Docks south of it; the Player in Ocean Strip', () => {
-    expect(city.districts.map(({ name }) => name)).toEqual(['Ocean Strip', 'Coral Heights', 'Pelican Docks', 'Palm Grove', 'Sunset Hills']);
+  it('is Ocean Strip; Coral Heights and Palm Grove north of it, Sunset Hills west of Palm Grove; Pelican Docks south of it, Fort Heron west of the docks; the Player in Ocean Strip', () => {
+    expect(city.districts.map(({ name }) => name)).toEqual(['Ocean Strip', 'Coral Heights', 'Pelican Docks', 'Palm Grove', 'Sunset Hills', 'Fort Heron']);
     expect(oceanStrip!.landmarks).toContainEqual(playerStart(city));
     expect(coralHeights!.centre.z + coralHeights!.depth / 2).toBeCloseTo(oceanStrip!.centre.z - oceanStrip!.depth / 2);
     expect(northEdge(pelicanDocks)).toBeCloseTo(southEdge(oceanStrip));
@@ -38,6 +38,11 @@ describe('Coral Bay', () => {
     expect(northEdge(sunsetHills)).toBeCloseTo(northEdge(palmGrove));
     expect(southEdge(sunsetHills)).toBeLessThan(northEdge(palmGrove) + 30 * 6 + 0.01);
     expect(city.bounds.south).toBeCloseTo(southEdge(pelicanDocks));
+    // Fort Heron: over the sea against the docks' west side.
+    const fortHeron = city.districts[5]!;
+    expect(fortHeron.centre.x + fortHeron.width / 2).toBeCloseTo(pelicanDocks!.centre.x - pelicanDocks!.width / 2);
+    expect(northEdge(fortHeron)).toBeGreaterThan(northEdge(pelicanDocks));
+    expect(southEdge(fortHeron)).toBeLessThan(southEdge(pelicanDocks));
   });
 
   it('has one player-start in all, and every Landmark name once', () => {

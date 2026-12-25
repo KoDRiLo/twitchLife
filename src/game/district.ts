@@ -11,6 +11,15 @@ import {
   type HillDefinition,
   type RopeBridgeDefinition,
 } from './island';
+import {
+  baseBuildingSolids,
+  baseFootprint,
+  inArea,
+  placeBaseBuilding,
+  pylonSolids,
+  type MilitaryBase,
+  type MilitaryBaseDefinition,
+} from './militaryBase';
 import { PALM_KINDS, placeFixtures, type Fixture } from './fixtures';
 import { homeSolids, placeHome, type Home, type HomeDefinition } from './home';
 import { HOSPITAL, hospitalParts, placeHospital, type Hospital } from './hospital';
@@ -21,7 +30,7 @@ import { placePoliceStation, policeStationParts, type PoliceStation, type Police
 import { placeTownBuilding, townBuildingFootprint, townBuildingSolids, type TownBuilding, type TownBuildingDefinition } from './townBuildings';
 import { garageLevelTop, parkingGarageParts, placeParkingGarage, type ParkingGarage, type ParkingGarageDefinition } from './parkingGarage';
 import { cranesWorking, placeShip, shipSolids, type Ship, type ShipDefinition } from './ship';
-import { rockyShore, type Rect, type RockyShore } from './rockyShore';
+import { rockyShore, stretchesOfRock, type Rect, type RockyShore } from './rockyShore';
 import { bollardBox, bollardFeet, BOLLARD, findQuaysides, type Quayside } from './quayside';
 import { VEHICLE_KINDS, type VehicleKind } from './vehicleTypes';
 import type { PickupKind } from './model';
@@ -49,19 +58,27 @@ const SURFACE_BY_CODE = {
   r: 'rocks',
   s: 'beach',
   P: 'pier',
+  R: 'runway',
+  T: 'apron',
   '~': 'shallow-water',
   W: 'deep-water',
 } as const;
 
 /**
  * The Bridge's tiles: over the water its deck (# roadway, | sidewalk, with the railing on its outer side), and on the
- * banks the ramps up to it (/ roadway, : sidewalk), which rise towards the deck in their column.
+ * banks the ramps up to it (/ roadway, : sidewalk), which rise towards the deck in their column. The Great Bridge's,
+ * which runs east to west and stands higher: its deck (M roadway, m sidewalk) and its ramps (Z roadway, z sidewalk),
+ * which rise towards the deck along their row.
  */
 const BRIDGE_BY_CODE = {
   '#': { bridge: 'road', deck: true },
   '|': { bridge: 'sidewalk', deck: true },
   '/': { bridge: 'road', deck: false },
   ':': { bridge: 'sidewalk', deck: false },
+  M: { bridge: 'road', deck: true, eastWest: true },
+  m: { bridge: 'sidewalk', deck: true, eastWest: true },
+  Z: { bridge: 'road', deck: false, eastWest: true },
+  z: { bridge: 'sidewalk', deck: false, eastWest: true },
 } as const;
 
 export type SurfaceKind = (typeof SURFACE_BY_CODE)[keyof typeof SURFACE_BY_CODE];
@@ -95,6 +112,8 @@ export type SolidKind =
   | 'mall'
   | 'mansion'
   | 'hedge'
+  | 'military-base'
+  | 'pylon'
   | 'police-station'
   | 'town-building'
   | 'parking-garage'
@@ -161,6 +180,10 @@ export interface DistrictDefinition {
   policeStation?: PoliceStationDefinition;
   /** Town Buildings, each on whole tiles of open ground, as big as its design's footprint (see TOWN_BUILDINGS). */
   townBuildings?: TownBuildingDefinition[];
+  /** A Military Base inside its chain-link fence (see militaryBase.ts). */
+  militaryBase?: MilitaryBaseDefinition;
+  /** Pylons of the Great Bridge, each over the middle of its deck, holding it up by their cables (see PYLON). */
+  pylons?: { col: number; row: number }[];
   /** A Parking Garage over its parking lot (see PARKING_GARAGE). */
   parkingGarage?: ParkingGarageDefinition;
   /**
@@ -365,6 +388,10 @@ export interface WorldLayout {
   policeStations: PoliceStation[];
   /** The Town Buildings, a Shop on the ground floor of some (see townBuildingSolids). */
   townBuildings: TownBuilding[];
+  /** The Military Bases, inside their fences. */
+  militaryBases: MilitaryBase[];
+  /** The Great Bridge's pylons: each one's middle, over the middle of its deck. */
+  pylons: GroundPoint[];
   /** The Parking Garages (see parkingGarageParts). */
   parkingGarages: ParkingGarage[];
   /** Every bay painted on an open parking lot (see PARKING_BAY): its middle, the way a Vehicle parked in it faces. */
@@ -450,6 +477,8 @@ const EDGE_WALL_THICKNESS = 1;
 
 /** The top of the Bridge's roadway (m): about 4 m over the water. */
 export const BRIDGE_DECK_TOP = 4;
+/** The same of the Great Bridge's, whose ramps are longer. */
+export const GREAT_BRIDGE_DECK_TOP = 8;
 const BRIDGE_DECK_THICKNESS = 1;
 /** How thick the ramps are, across their slope (m): enough to hide the embankment's steps under them. */
 const RAMP_THICKNESS = 1.2;
@@ -554,6 +583,8 @@ export const SURFACE_TOP: Record<SurfaceKind, number> = {
   concrete: 0,
   rocks: 0.15,
   pier: 0.3,
+  runway: 0,
+  apron: 0,
   // The foot of the shelf of sand under the shallows, which slopes up from it to the beach (see shelfSolids).
   'shallow-water': -0.7,
   'deep-water': -3,
@@ -728,6 +759,8 @@ export function buildCity(definition: CityDefinition): CityLayout {
     mansions: districts.flatMap(({ mansions }) => mansions),
     policeStations: districts.flatMap(({ policeStations }) => policeStations),
     townBuildings: districts.flatMap(({ townBuildings }) => townBuildings),
+    militaryBases: districts.flatMap(({ militaryBases }) => militaryBases),
+    pylons: districts.flatMap(({ pylons }) => pylons),
     parkingGarages: districts.flatMap(({ parkingGarages }) => parkingGarages),
     parkingBays: districts.flatMap(({ parkingBays }) => parkingBays),
     bounds: {
@@ -885,20 +918,18 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     );
   const isRock = (tile: Tile) => 'surface' in tile && tile.surface === 'rocks';
   const rock = rects(isRock);
-  const rockyShores: RockyShore[] =
-    rock.length === 0
-      ? []
-      : [
-          rockyShore(
-            rock,
-            rects(isWater),
-            rects((tile) => !isRock(tile) && !isWater(tile)),
-            ropeBridges.map((bridge) => {
-              const { at, stairsFoot } = ropeBridgeShape(bridge);
-              return { a: at(stairsFoot - 1.5, 0, 0), b: at(ROPE_BRIDGE.platform / 2, 0, 0), radius: ROPE_BRIDGE.platform / 2 + 0.8 };
-            }),
-          ),
-        ];
+  // A shore for each stretch of rock on its own: one over all of them would span the whole District.
+  const rockyShores: RockyShore[] = stretchesOfRock(rock).map((stretch) =>
+    rockyShore(
+      stretch,
+      rects(isWater),
+      rects((tile) => !isRock(tile) && !isWater(tile)),
+      ropeBridges.map((bridge) => {
+        const { at, stairsFoot } = ropeBridgeShape(bridge);
+        return { a: at(stairsFoot - 1.5, 0, 0), b: at(ROPE_BRIDGE.platform / 2, 0, 0), radius: ROPE_BRIDGE.platform / 2 + 0.8 };
+      }),
+    ),
+  );
 
   // The cranes' middles: those abreast of a ship work it.
   const craneSites = tiles.flatMap((tileRow, row) => tileRow.flatMap((tile, col) => ('crane' in tile ? [{ x: toX(col + 0.5), z: toZ(row + 0.5) }] : [])));
@@ -939,6 +970,10 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
   solids.push(...policeStations.flatMap(policeStationSolids));
   const townBuildings = (definition.townBuildings ?? []).map((town, index) => placeDistrictTownBuilding(town, index, tiles, { toX, toZ }, fail));
   solids.push(...townBuildings.flatMap(townBuildingSolids).map((box): Solid => ({ kind: 'town-building', box })));
+  const militaryBases = definition.militaryBase ? [placeDistrictBase(definition.militaryBase, tiles, { toX, toZ }, fail)] : [];
+  solids.push(...militaryBases.flatMap(({ solids }) => solids));
+  const pylons = (definition.pylons ?? []).map(({ col, row }): GroundPoint => ({ x: toX(col), z: toZ(row) }));
+  solids.push(...pylons.flatMap(pylonSolids).map((box): Solid => ({ kind: 'pylon', box })));
   const parkingGarages = definition.parkingGarage ? [placeDistrictParkingGarage(definition.parkingGarage, tiles, { toX, toZ }, fail)] : [];
   solids.push(...parkingGarages.flatMap(parkingGarageSolids));
   const parkingBays = (definition.parkingBays ?? []).flatMap((row, index) => placeParkingBays(row, index, tiles, { toX, toZ }, fail));
@@ -1045,6 +1080,8 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     mansions,
     policeStations,
     townBuildings,
+    militaryBases: militaryBases.map(({ base }) => base),
+    pylons,
     parkingGarages,
     parkingBays,
     grid: {
@@ -1076,7 +1113,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     })),
   ];
   // Inside a concrete fence only the trees set by hand grow.
-  const inGrounds = ({ x, z }: GroundPoint) => fenced.some(({ area }) => x > area.west && x < area.east && z > area.north && z < area.south);
+  const inGrounds = (point: GroundPoint) => [...fenced.map(({ area }) => area), ...militaryBases.map(({ base }) => base.area)].some((area) => inArea(area, point));
   const fixtures = placeFixtures(layout).filter(
     ({ kind, position }) =>
       inTheWay.every((box) => !nearBox(box, position, FIXTURE_CLEARANCE)) && !((PALM_KINDS as readonly string[]).includes(kind) && inGrounds(position)),
@@ -1128,7 +1165,7 @@ function concreteFence(
   tiles: Tile[][],
   { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
   fail: (problem: string) => never,
-  build: { kind: 'concrete-fence' | 'wooden-fence'; height: number; thickness: number } = { kind: 'concrete-fence', ...CONCRETE_FENCE },
+  build: { kind: 'concrete-fence' | 'wooden-fence' | 'chain-link-fence'; height: number; thickness: number } = { kind: 'concrete-fence', ...CONCRETE_FENCE },
 ): { solids: Solid[]; area: { west: number; east: number; north: number; south: number } } {
   const [c0, c1, r0, r1] = [Math.min(from.col, to.col), Math.max(from.col, to.col), Math.min(from.row, to.row), Math.max(from.row, to.row)];
   if (![c0, c1, r0, r1].every(Number.isInteger) || c0 < 0 || r0 < 0 || c1 > (tiles[0]?.length ?? 0) || r1 > tiles.length || c1 - c0 < 2 || r1 - r0 < 2) {
@@ -1369,6 +1406,61 @@ function placeDistrictPoliceStation(
 ): PoliceStation {
   const { west, east, north, south, floor } = openGround('Police Station', definition, tiles, at, fail);
   return placePoliceStation(west, east, north, south, floor);
+}
+
+/**
+ * The Military Base in `tiles`, and what of it is solid: its chain-link fence just inside the block it runs round, open
+ * where a road comes in, and all that stands in it, each on open ground all at one height; its garrison on their beats.
+ */
+function placeDistrictBase(
+  { fence, buildings, runway, sentries }: MilitaryBaseDefinition,
+  tiles: Tile[][],
+  { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
+  fail: (problem: string) => never,
+): { base: MilitaryBase; solids: Solid[] } {
+  const fenced = concreteFence(fence, 0, tiles, { toX, toZ }, fail, { kind: 'chain-link-fence', ...CHAIN_LINK_FENCE });
+  /** The ground at a point (tile units): open ground, how high; none (water, something standing), undefined. */
+  const floorAt = (col: number, row: number) => {
+    const tile = tiles[Math.floor(row)]?.[Math.floor(col)];
+    const ground = tile && groundOf(tile);
+    return ground && !ground.water && !ground.on ? ground : undefined;
+  };
+  const size = toX(1) - toX(0);
+  const placed = buildings.map(({ design, at, facing }, index) => {
+    const what = `the ${design} (${index}) of the Military Base`;
+    const floor = floorAt(at.col, at.row) ?? fail(`${what} must stand on open ground`);
+    const building = placeBaseBuilding(design, facing, { x: toX(at.col), y: floor.top, z: toZ(at.row) });
+    const { west, east, north, south } = baseFootprint(building);
+    const [c0, c1, r0, r1] = [(west - toX(0)) / size, (east - toX(0)) / size, (north - toZ(0)) / size, (south - toZ(0)) / size];
+    for (let row = Math.floor(r0 + EPSILON); row < r1 - EPSILON; row++) {
+      for (let col = Math.floor(c0 + EPSILON); col < c1 - EPSILON; col++) {
+        const under = floorAt(col, row);
+        if (!under || under.kind === 'road' || under.top !== floor.top) fail(`${what} must stand on open ground all at one height, off the road (row ${row}, column ${col})`);
+      }
+    }
+    return building;
+  });
+  const area = (from: { col: number; row: number }, to: { col: number; row: number }) => ({
+    west: toX(Math.min(from.col, to.col)),
+    east: toX(Math.max(from.col, to.col)),
+    north: toZ(Math.min(from.row, to.row)),
+    south: toZ(Math.max(from.row, to.row)),
+  });
+  return {
+    base: {
+      area: fenced.area,
+      buildings: placed,
+      runway: area(runway.from, runway.to),
+      sentries: sentries.map(({ at, facing, beat }, index) => ({
+        beat: [at, ...(beat ?? [])].map(({ col, row }) => {
+          const floor = floorAt(col, row) ?? fail(`sentry ${index} of the Military Base must keep to open ground`);
+          return { x: toX(col), y: floor.top, z: toZ(row) };
+        }),
+        facing: HEADINGS[facing ?? 'south'],
+      })),
+    },
+    solids: [...fenced.solids, ...placed.flatMap(baseBuildingSolids).map((box): Solid => ({ kind: 'military-base', box }))],
+  };
 }
 
 /** A row of bays on a parking lot (see DistrictDefinition.parkingBays): every one of them all on parking lot. */
@@ -1771,18 +1863,40 @@ function chainLinkFence(
 /**
  * The Bridge, column by column: each run of its deck a slab at BRIDGE_DECK_TOP over the water, each run of a ramp a
  * slab sloping up from its bank to the deck, on an embankment of steps that it hides; and a railing along the outer
- * side of every sidewalk run.
+ * side of every sidewalk run. The Great Bridge's the same, row by row, higher.
  */
 function bridgeSolids(
   tiles: Tile[][],
   { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
   fail: (problem: string) => never,
 ): Solid[] {
+  const bridge = (tile: Tile | undefined, eastWest: boolean) => (tile && 'bridge' in tile && 'eastWest' in tile === eastWest ? tile : undefined);
+  const northSouth = tiles.map((row) => row.map((tile) => bridge(tile, false)));
+  // The Great Bridge as if it ran north to south, its rows for columns; and then turned back, x and z changing places.
+  const turned = (tiles[0] ?? []).map((_, col) => tiles.map((row) => bridge(row[col], true)));
+  const swap = ({ x, y, z }: Vec3): Vec3 => ({ x: z, y, z: x });
+  return [
+    ...bridgeRuns(northSouth, toX, toZ, BRIDGE_DECK_TOP, (along, across) => fail(`the ramp at row ${along}, column ${across} must lead up to the Bridge's deck at one end`)),
+    ...bridgeRuns(turned, toZ, toX, GREAT_BRIDGE_DECK_TOP, (along, across) => fail(`the ramp at row ${across}, column ${along} must lead up to the Bridge's deck at one end`)).map(
+      ({ kind, box, rotation }): Solid => ({
+        kind,
+        box: { center: swap(box.center), halfExtents: swap(box.halfExtents) },
+        ...(rotation && { rotation: { x: 0, y: 0, z: -rotation.x, w: rotation.w } }),
+      }),
+    ),
+  ];
+}
+
+/** The solids of a Bridge along its columns (see bridgeSolids), its deck's top at `deckTop`. */
+function bridgeRuns(
+  tiles: (BridgeTile | undefined)[][],
+  toX: (col: number) => number,
+  toZ: (row: number) => number,
+  deckTop: number,
+  noDeck: (row: number, col: number) => never,
+): Solid[] {
   const solids: Solid[] = [];
-  const bridgeAt = (row: number, col: number) => {
-    const tile = tiles[row]?.[col];
-    return tile && 'bridge' in tile ? tile : undefined;
-  };
+  const bridgeAt = (row: number, col: number) => tiles[row]?.[col];
 
   for (let col = 0; col < (tiles[0]?.length ?? 0); col++) {
     for (let start = 0; start < tiles.length; ) {
@@ -1795,14 +1909,14 @@ function bridgeSolids(
       while (bridgeAt(end, col) === tile) end++;
 
       const kerb = tile.bridge === 'sidewalk' ? SURFACE_TOP.sidewalk : 0;
-      const deck = BRIDGE_DECK_TOP + kerb;
+      const deck = deckTop + kerb;
       const [x0, x1, z0, z1] = [toX(col), toX(col + 1), toZ(start), toZ(end)];
       let north = deck;
       let south = deck;
       if (!tile.deck) {
         const deckNorth = bridgeAt(start - 1, col)?.deck === true;
         const deckSouth = bridgeAt(end, col)?.deck === true;
-        if (deckNorth === deckSouth) fail(`the ramp at row ${start}, column ${col} must lead up to the Bridge's deck at one end`);
+        if (deckNorth === deckSouth) noDeck(start, col);
         [north, south] = deckNorth ? [deck, kerb] : [kerb, deck];
       }
       // The slope from north to south, and the slab's own up and along axes once turned to it.

@@ -14,7 +14,7 @@ import { PISTOL_DAMAGE } from './firearms';
 import { createPolice } from './police';
 import { pointAlong, type RoadGraph } from './roads';
 import { createPickups, DROPPED } from './pickups';
-import { flatLayout, hold, startingIn } from './testing';
+import { flatLayout, hold, longestRoad, startingIn } from './testing';
 
 const city = buildCity(coralBay);
 const ground = (a: GroundPoint, b: GroundPoint) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -23,8 +23,7 @@ const STEPS_PER_SECOND = Math.round(1 / STEP_SECONDS);
 beforeAll(() => RAPIER.init());
 
 /** The longest straight road lane. */
-const longest = (graph: RoadGraph) =>
-  graph.lanes.filter((lane) => lane.junction === undefined).reduce((best, lane) => (lane.length > best.length ? lane : best));
+const longest = (graph: RoadGraph) => longestRoad(city, graph);
 
 /** The look from `from` towards `to`. */
 const lookAt = (from: GroundPoint, to: GroundPoint): Look => ({ yaw: Math.atan2(-(to.x - from.x), -(to.z - from.z)), pitch: 0 });

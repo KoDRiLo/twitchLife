@@ -138,18 +138,20 @@ describe('Bridge', () => {
     const sloped = railings.filter(({ rotation }) => rotation);
     expect(sloped.length).toBeGreaterThan(0);
     for (const { box, rotation } of sloped) {
+      // The way it runs: from north to south, or, the Great Bridge's, from east to west.
+      const [along, across] = box.halfExtents.x > box.halfExtents.z ? (['x', 'z'] as const) : (['z', 'x'] as const);
       const level = railings.find(
         (flat) =>
           !flat.rotation &&
-          Math.abs(flat.box.center.x - box.center.x) < 0.01 &&
-          Math.abs(Math.abs(flat.box.center.z - box.center.z) - flat.box.halfExtents.z - box.halfExtents.z) < 1,
+          Math.abs(flat.box.center[across] - box.center[across]) < 0.01 &&
+          Math.abs(Math.abs(flat.box.center[along] - box.center[along]) - flat.box.halfExtents[along] - box.halfExtents[along]) < 1,
       )!;
       expect(level).toBeDefined();
       // The top edge of the ramp's railing, at its end towards the deck's.
-      const towards = Math.sign(level.box.center.z - box.center.z);
-      const end = rotate(rotation!, { x: 0, y: box.halfExtents.y, z: towards * box.halfExtents.z });
-      const reaches = box.center.z + end.z;
-      const deckEnd = level.box.center.z - towards * level.box.halfExtents.z;
+      const towards = Math.sign(level.box.center[along] - box.center[along]);
+      const end = rotate(rotation!, { x: 0, z: 0, y: box.halfExtents.y, [along]: towards * box.halfExtents[along] });
+      const reaches = box.center[along] + end[along];
+      const deckEnd = level.box.center[along] - towards * level.box.halfExtents[along];
       expect(towards * (reaches - deckEnd)).toBeGreaterThanOrEqual(-0.01);
     }
   });

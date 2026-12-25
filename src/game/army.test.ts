@@ -12,7 +12,7 @@ import { PISTOL_DAMAGE } from './firearms';
 import { ARMY_TRUCK, createPolice, TANK, type Quarry } from './police';
 import { nearestLane, pointAlong, type RoadGraph } from './roads';
 import { createTankGuns, TANK_GUN } from './tankGun';
-import { flatLayout, hold } from './testing';
+import { flatLayout, hold, longestRoad } from './testing';
 import { createVehicleBody } from './vehicle';
 import { VEHICLE_TYPES } from './vehicleTypes';
 
@@ -25,8 +25,7 @@ const MIDTOWN = { x: 63, z: -170 };
 beforeAll(() => RAPIER.init());
 
 /** The longest straight road lane. */
-const longest = (graph: RoadGraph) =>
-  graph.lanes.filter((lane) => lane.junction === undefined).reduce((best, lane) => (lane.length > best.length ? lane : best));
+const longest = (graph: RoadGraph) => longestRoad(city, graph);
 
 /** The look from `from` towards `to`. */
 const lookAt = (from: GroundPoint, to: GroundPoint): Look => ({ yaw: Math.atan2(-(to.x - from.x), -(to.z - from.z)), pitch: 0 });
