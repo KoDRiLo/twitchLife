@@ -15,6 +15,7 @@ import {
   type Look,
   type OfficerSnapshot,
   type PoliceCarSnapshot,
+  type RivalSnapshot,
   type TrafficSnapshot,
   type Weapon,
 } from '../game/game';
@@ -23,6 +24,7 @@ import { lerpAngle } from '../game/angles';
 import { ON_FOOT_FRAMING, ThirdPersonCamera, type Framing } from './camera';
 import { createVehicleFires } from './vehicleFire';
 import { createVehicleModel } from './vehicleModel';
+import { LIVERIES, painted } from './livery';
 import { setHeadlights, type Headlight } from './headlights';
 import { createPlayerModel } from './playerModel';
 import type { Assets } from './assets';
@@ -43,6 +45,8 @@ import { createHomes } from './scenery/home';
 import { createMansions } from './scenery/mansion';
 import { createMilitaryBases } from './scenery/militaryBase';
 import { createGreatBridge } from './scenery/greatBridge';
+import { createSpeedway } from './scenery/speedway';
+import { createBeyondFog } from './scenery/beyondFog';
 import { createGarageDoors } from './scenery/garageDoors';
 import { createDayAndNight } from './dayAndNight';
 import { lightEverythingIndoors } from './scenery/indoorLight';
@@ -254,10 +258,13 @@ export function createRenderer(
   const townBuildings = createTownBuildings(city, assets);
   const militaryBases = createMilitaryBases(city, assets.militaryBase, assets.fighter);
   const greatBridge = createGreatBridge(city, assets.greatBridge);
-  scene.add(policeStations.group, townBuildings.group, militaryBases.group, greatBridge.group);
+  const speedway = createSpeedway(city, assets.speedway);
+  scene.add(policeStations.group, townBuildings.group, militaryBases.group, greatBridge.group, speedway.group);
   const parkingGarages = createParkingGarages(city);
   const streetDressing = createStreetDressing(city);
   scene.add(ground, buildings.group, ocean.object, streetDressing.group, createBridgeAndFountains(city), createWoodenFences(city), createPierPosts(city), harbour.group, houses.group, island.group, rockyShores.group, quaysides.group, boulders.group, seaRocks.group, ships.group, yard.group, checkpoints.group, hospitals.group, homes.group, clubs.group, malls.group, parkingGarages.group, createParkFurniture(city), createBeachLife(city), createCornfields(city));
+  /** What may be left out beyond the fog: not the sea, which reaches to the horizon, nor the ships, whose containers move. */
+  const scenery = scene.children.filter((object) => object !== ocean.object && object !== ships.group);
 
   // The Player: an animated character with its origin at the feet, facing -Z.
   const player = new THREE.Group();
@@ -285,6 +292,9 @@ export function createRenderer(
   const airStrike = createAirStrikeEffects(assets.fighter, (at) => blasts.trail(at));
   const fires = createVehicleFires();
   scene.add(dummies.object, props.object, effects.object, shots.object, blasts.object, airStrike.object, fires.object);
+  const beyondFog = createBeyondFog([...scenery, props.object], FOG_FAR);
+  /** Whether what stands at `point` is near enough to the camera (where it was last frame) to show through the fog. */
+  const showing = (point: { x: number; z: number }) => Math.hypot(point.x - thirdPerson.camera.position.x, point.z - thirdPerson.camera.position.z) < FOG_FAR + 10;
   /** How hard the camera shakes now (m), from a Blast or the Tank's gun near the Player; it dies away. */
   let shaking = 0;
   const shake = new THREE.Vector3();
@@ -292,8 +302,10 @@ export function createRenderer(
   // Every Vehicle, in the snapshot's order (it never changes).
   const vehicles = initial.vehicles.map(({ kind }) => createVehicleModel(assets[kind], VEHICLE_TYPES[kind]));
   for (const vehicle of vehicles) scene.add(vehicle.object);
-  /** The Vehicles in Traffic and the police cars, by `traffic:<id>` or `police:<id>`: each made as it appears, and taken away as it goes. */
+  /** The Vehicles in Traffic, the police cars and the Rivals', by `traffic:<id>`, `police:<id>` or `rival:<id>`: each made as it appears, and taken away as it goes. */
   const traffic = new Map<string, ReturnType<typeof createVehicleModel>>();
+  /** The GT racer in each Rival's livery. */
+  const rivalCars = city.speedway ? LIVERIES.map((livery) => painted(assets['race-gt'], livery)) : [];
   const headlights: Headlight[] = [];
   dayAndNight.collectCityLights();
   dayAndNight.update(initial.timeOfDay, new THREE.Vector3());
@@ -320,6 +332,7 @@ export function createRenderer(
     ...townBuildings.obstacles,
     ...militaryBases.obstacles,
     ...greatBridge.obstacles,
+    ...speedway.obstacles,
     ...parkingGarages.obstacles,
   ]);
 
@@ -403,7 +416,7 @@ export function createRenderer(
       soldiers.update(previous.officers.filter(inCamouflage), current.officers.filter(inCamouflage), alpha, seconds);
       props.update(current.props, seconds);
       streetDressing.update(previous.fallenLamps, current.fallenLamps, alpha);
-      pickups.update(current.pickups, seconds);
+      pickups.update(current.pickups, seconds, showing);
       garageDoors.update(current.garageDoors);
       effects.update(seconds);
       shots.update(seconds);
@@ -424,6 +437,7 @@ export function createRenderer(
       vehicles.forEach((vehicle, index) => {
         const parked = current.vehicles[index]!;
         vehicle.update(previous.vehicles[index]!, parked, alpha);
+        vehicle.object.visible = showing(parked.position);
         vehicle.setCondition(parked.condition, seconds);
         vehicle.setLights(dark && parked.occupied);
         vehicle.setDriver(parked.occupied);
@@ -432,18 +446,20 @@ export function createRenderer(
         fires.show(vehicle.object, VEHICLE_TYPES[parked.kind], parked.condition);
       });
       // The police cars hunting the Player flash their Beacons, as a parked one with its Beacons on does.
-      const byDriver: { key: string; car: PoliceCarSnapshot | TrafficSnapshot; beacons: boolean }[] = [
+      const byDriver: { key: string; car: PoliceCarSnapshot | TrafficSnapshot | RivalSnapshot; beacons: boolean }[] = [
         ...current.traffic.map((car) => ({ key: `traffic:${car.id}`, car, beacons: false })),
         ...current.police.map((car) => ({ key: `police:${car.id}`, car, beacons: car.beacons })),
+        ...(current.race?.rivals ?? []).map((car) => ({ key: `rival:${car.id}`, car, beacons: false })),
       ];
-      const drivenBefore = new Map<string, PoliceCarSnapshot | TrafficSnapshot>([
+      const drivenBefore = new Map<string, PoliceCarSnapshot | TrafficSnapshot | RivalSnapshot>([
         ...previous.traffic.map((car) => [`traffic:${car.id}`, car] as const),
         ...previous.police.map((car) => [`police:${car.id}`, car] as const),
+        ...(previous.race?.rivals ?? []).map((car) => [`rival:${car.id}`, car] as const),
       ]);
       for (const { key, car, beacons } of byDriver) {
         let model = traffic.get(key);
         if (!model) {
-          model = createVehicleModel(assets[car.kind], VEHICLE_TYPES[car.kind]);
+          model = createVehicleModel('rival' in car ? rivalCars[car.rival]! : assets[car.kind], VEHICLE_TYPES[car.kind]);
           model.setDriver(true);
           scene.add(model.object);
           traffic.set(key, model);
@@ -506,12 +522,14 @@ export function createRenderer(
       character.setOpacity(opacity);
 
       dayAndNight.update(current.timeOfDay, thirdPerson.camera.position);
+      beyondFog.update(thirdPerson.camera.position);
       const sinceStart = (performance.now() - startTime) / 1000;
       ocean.update(sinceStart);
       island.update(sinceStart);
       clubs.update(sinceStart);
       malls.update(sinceStart);
       militaryBases.update(sinceStart);
+      speedway.update(current.race, sinceStart, thirdPerson.camera.position);
       const people = [player.position, ...current.officers.map(({ position }) => position), ...current.pedestrians.map(({ position }) => position)];
       hospitals.update(seconds, thirdPerson.camera.position, people);
       policeStations.update(seconds, thirdPerson.camera.position, people);

@@ -1,0 +1,195 @@
+import type { DistrictDefinition } from '../district';
+
+/**
+ * Flamingo Key: an island in the sea west of Sunset Hills, and the Speedway that takes it up. The Sunset Bridge comes
+ * over to it from the street before the Mansion's gates, held up by the cables of two pylons, onto a round about a
+ * small park with a great flamingo in it, where the City's Traffic turns back; from there the way into the paddock runs
+ * under an arch. The pit building stands between the paddock and the pit lane, the track's long straight before it and
+ * the grandstands on its far side; from the straight's west end the track runs south along the paddock, round the island's
+ * south-west, back up its west shore and along the north one. South of the paddock a car park. Sea walls north and
+ * south, rocks west and east.
+ *
+ * Tiles: . road, - sidewalk, p park, f field, T apron, L parking lot, q quay, r rocks, W deep water; the Sunset Bridge's
+ * deck (M roadway, m sidewalk) and ramps (Z roadway, z sidewalk).
+ */
+export const flamingoKey: DistrictDefinition = {
+  name: 'Flamingo Key',
+  tileSize: 6,
+  rows: [
+    'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWrffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWrffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWrffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWrffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWrffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWrffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWrffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrfffffffffffffffffffffffffffffffffffffTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTfffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrfffffffffffffffffffffffffffffffffffffTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTfffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrfffffffffffffffffffffffffffffffffffffTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT----------fqWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrfffffffffffffffffffffffffffffffffffffTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT-........-fqWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrfffffffffffffffffffffffffffffffffffffTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT-........-fqWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrfffffffffffffffffffffffffffffffffffffTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT-..pppp..-fqWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrfffffffffffffffffffffffffffffffffffffTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT..pppp..---zzzzzzzzmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmzzzzzzzzq',
+    'WWWrfffffffffffffffffffffffffffffffffffffTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT..pppp.....ZZZZZZZZMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMZZZZZZZZ.',
+    'WWWrfffffffffffffffffffffffffffffffffffffTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT..pppp.....ZZZZZZZZMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMZZZZZZZZ.',
+    'WWWrfffffffffffffffffffffffffffffffffffffTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT..pppp..---zzzzzzzzmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmzzzzzzzzq',
+    'WWWrfffffffffffffffffffffffffffffffffffffTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT-..pppp..-fqWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrfffffffffffffffffffffffffffffffffffffTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT-........-fqWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrfffffffffffffffffffffffffffffffffffffTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT-........-fqWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrfffffffffffffffffffffffffffffffffffffTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT----------fqWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrfffffffffffffffffffffffffffffffffffffTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTfffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrfffffffffffffffffffffffffffffffffffffTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTfffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrffffffffffffffffffffffffffffffffffffffffffffffffffffTTTTffffffffffffffffffffffffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrffffffffffffffffffffffffffffffffffffffffLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLffppppppppppfrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrffffffffffffffffffffffffffffffffffffffffLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLffppppppppppfrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWq',
+    'WWWrffffffffffffffffffffffffffffffffffffffffLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLffppppppppppfrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWrffffffffffffffffffffffffffffffffffffffffLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLffppppppppppfrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWrffffffffffffffffffffffffffffffffffffffffLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLffppppppppppfrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWrffffffffffffffffffffffffffffffffffffffffLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLffppppppppppfrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWrffffffffffffffffffffffffffffffffffffffffLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLffppppppppppfrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWrffffffffffffffffffffffffffffffffffffffffLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLffppppppppppfrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWrffffffffffffffffffffffffffffffffffffffffLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLffppppppppppfrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWrffffffffffffffffffffffffffffffffffffffffLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLffppppppppppfrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWrffffffffffffffffffffffffffffffffffffffffLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLffppppppppppfrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWrffffffffffffffffffffffffffffffffffffffffLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLffppppppppppfrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWrffffffffffffffffffffffffffffffffffffffffLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLffppppppppppfrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWrfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffppppppppppfrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWrffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWrffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqrWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+    'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+  ],
+  pylons: [
+    { col: 108.5, row: 29 },
+    { col: 123.5, row: 29 },
+  ],
+  speedway: {
+    name: 'Фламінго',
+    track: {
+      width: 15,
+      corners: [
+        // Off the north shore's straight and round onto the start's, heading west; at its end left, south past the paddock.
+        { col: 87, row: 19.5, radius: 32 },
+        { col: 34, row: 19.5, radius: 30 },
+        // The south-west: a long right-hander along the sea wall, back north, and a hairpin in and out of the infield.
+        { col: 34, row: 47.5, radius: 38 },
+        { col: 8, row: 47.5, radius: 30 },
+        { col: 8, row: 35, radius: 22 },
+        { col: 23, row: 35, radius: 24 },
+        { col: 23, row: 26.5, radius: 24 },
+        { col: 8, row: 26.5, radius: 26 },
+        // The north-west corner, then east along the north shore, through a fast left and right.
+        { col: 8, row: 8, radius: 40 },
+        { col: 20, row: 8, radius: 70 },
+        { col: 29, row: 13, radius: 60 },
+        { col: 39, row: 7.5, radius: 70 },
+        { col: 87, row: 7.5, radius: 34 },
+      ],
+    },
+    line: { col: 60, row: 19.5 },
+    barriers: {
+      off: 13.5,
+      nearer: [
+        { side: 'left', from: { col: 80, row: 19.5 }, to: { col: 40, row: 19.5 }, off: 10 },
+        { side: 'right', from: { col: 80, row: 19.5 }, to: { col: 40, row: 19.5 }, off: 10 },
+      ],
+      // The way into the pit lane before the pits, and out of it after them.
+      openings: [
+        { side: 'left', from: { col: 78, row: 19.5 }, to: { col: 73, row: 19.5 } },
+        { side: 'left', from: { col: 51, row: 19.5 }, to: { col: 46, row: 19.5 } },
+      ],
+    },
+    buildings: [
+      { design: 'pit-building', at: { col: 62, row: 25.17 }, facing: 'north' },
+      { design: 'race-control', at: { col: 71.2, row: 25.2 }, facing: 'north' },
+      { design: 'start-gantry', at: { col: 59.3, row: 19.5 }, facing: 'east' },
+      // The grandstands: four along the start's straight, one along the way south, one by the hairpin.
+      { design: 'grandstand', at: { col: 50, row: 15.75 }, facing: 'south' },
+      { design: 'grandstand', at: { col: 58.2, row: 15.75 }, facing: 'south' },
+      { design: 'grandstand', at: { col: 66.4, row: 15.75 }, facing: 'south' },
+      { design: 'grandstand', at: { col: 74.6, row: 15.75 }, facing: 'south' },
+      { design: 'grandstand', at: { col: 38.2, row: 31 }, facing: 'west' },
+      { design: 'footbridge', at: { col: 43, row: 19.5 }, facing: 'south' },
+      { design: 'big-screen', at: { col: 28.6, row: 19.5 }, facing: 'east' },
+      { design: 'big-screen', at: { col: 44, row: 14.2 }, facing: 'south' },
+      { design: 'podium', at: { col: 62, row: 27.4 }, facing: 'south' },
+      { design: 'entrance-arch', at: { col: 79.4, row: 29 }, facing: 'east' },
+      { design: 'flamingo', at: { col: 86, row: 29 }, facing: 'east' },
+      { design: 'tent', at: { col: 46, row: 34.5 }, facing: 'north' },
+      { design: 'tent', at: { col: 48, row: 34.5 }, facing: 'north' },
+      { design: 'tent', at: { col: 50, row: 34.5 }, facing: 'north' },
+      { design: 'tent', at: { col: 70, row: 34.5 }, facing: 'north' },
+      { design: 'tent', at: { col: 72, row: 34.5 }, facing: 'north' },
+      // The floodlights: along the straights and in the corners, off the Barriers; over the paddock and the car park.
+      { design: 'floodlight-mast', at: { col: 45.2, row: 17 }, facing: 'south' },
+      { design: 'floodlight-mast', at: { col: 79.4, row: 17 }, facing: 'south' },
+      { design: 'floodlight-mast', at: { col: 30.5, row: 16 }, facing: 'south' },
+      { design: 'floodlight-mast', at: { col: 30.8, row: 40 }, facing: 'east' },
+      { design: 'floodlight-mast', at: { col: 21, row: 44 }, facing: 'south' },
+      { design: 'floodlight-mast', at: { col: 11.5, row: 41 }, facing: 'west' },
+      { design: 'floodlight-mast', at: { col: 27, row: 30.7 }, facing: 'west' },
+      { design: 'floodlight-mast', at: { col: 11.8, row: 17 }, facing: 'west' },
+      { design: 'floodlight-mast', at: { col: 29, row: 9.4 }, facing: 'south' },
+      { design: 'floodlight-mast', at: { col: 48, row: 11 }, facing: 'north' },
+      { design: 'floodlight-mast', at: { col: 65, row: 11 }, facing: 'north' },
+      { design: 'floodlight-mast', at: { col: 82, row: 13.5 }, facing: 'east' },
+      { design: 'floodlight-mast', at: { col: 60, row: 36.4 }, facing: 'north' },
+      { design: 'floodlight-mast', at: { col: 52, row: 37.5 }, facing: 'south' },
+      { design: 'floodlight-mast', at: { col: 72, row: 37.5 }, facing: 'south' },
+    ],
+  },
+  parkingBays: [
+    { from: { col: 45, row: 39 }, to: { col: 78, row: 39 }, facing: 'north' },
+    { from: { col: 45, row: 43.6 }, to: { col: 78, row: 43.6 }, facing: 'south' },
+    { from: { col: 45, row: 44.6 }, to: { col: 78, row: 44.6 }, facing: 'north' },
+    { from: { col: 45, row: 50 }, to: { col: 78, row: 50 }, facing: 'south' },
+  ],
+  landmarks: [
+    // The racing cars in the garages, their noses to the pit lane; a kart in the paddock; a few visitors' cars in the car park.
+    { name: 'speedway-gt-1', kind: 'vehicle-parking', vehicle: 'race-gt', facing: 'north', at: { col: 62, row: 25 } },
+    { name: 'speedway-gt-2', kind: 'vehicle-parking', vehicle: 'race-gt', facing: 'north', at: { col: 60.467, row: 25 } },
+    { name: 'speedway-gt-3', kind: 'vehicle-parking', vehicle: 'race-gt', facing: 'north', at: { col: 66.6, row: 25 } },
+    { name: 'speedway-race', kind: 'vehicle-parking', vehicle: 'race', facing: 'north', at: { col: 58.933, row: 25 } },
+    { name: 'speedway-race-future', kind: 'vehicle-parking', vehicle: 'race-future', facing: 'north', at: { col: 65.067, row: 25 } },
+    { name: 'speedway-kart', kind: 'vehicle-parking', vehicle: 'kart', facing: 'west', at: { col: 53.2, row: 30 } },
+    { name: 'speedway-delivery', kind: 'vehicle-parking', vehicle: 'delivery', facing: 'south', at: { col: 67.5, row: 28 } },
+    { name: 'speedway-sedan', kind: 'vehicle-parking', vehicle: 'sedan-sports', facing: 'north', at: { col: 58.2, row: 39 } },
+    { name: 'speedway-hatchback', kind: 'vehicle-parking', vehicle: 'hatchback-sports', facing: 'south', at: { col: 63.1, row: 43.6 } },
+    { name: 'speedway-suv', kind: 'vehicle-parking', vehicle: 'suv', facing: 'north', at: { col: 54.5, row: 44.6 } },
+    // The place names of the map.
+    { name: 'sunset-bridge', kind: 'place', label: 'Західний міст', at: { col: 92.5, row: 29 } },
+    { name: 'speedway', kind: 'place', label: 'Автодром «Фламінго»', at: { col: 74, row: 30 } },
+    // Fire hydrants on the round-about's sidewalks, at the kerb (Breakable Props).
+    { name: 'speedway-hydrant-1', kind: 'breakable-prop', prop: 'hydrant', at: { col: 83.3, row: 23.85 } },
+    { name: 'speedway-hydrant-2', kind: 'breakable-prop', prop: 'hydrant', at: { col: 88.7, row: 23.85 } },
+    { name: 'speedway-hydrant-3', kind: 'breakable-prop', prop: 'hydrant', at: { col: 83.3, row: 34.15 } },
+    { name: 'speedway-hydrant-4', kind: 'breakable-prop', prop: 'hydrant', at: { col: 88.7, row: 34.15 } },
+    // A Health Pack and a Pistol in the garages; a Star in the infield, inside the hairpin.
+    { name: 'speedway-health', kind: 'pickup', pickup: 'health-pack', at: { col: 63.533, row: 25.6 } },
+    { name: 'speedway-pistol', kind: 'pickup', pickup: 'pistol', at: { col: 57.4, row: 25.6 } },
+    { name: 'speedway-star', kind: 'pickup', pickup: 'star', at: { col: 15, row: 30.7 } },
+    // Crates about the garages.
+    { name: 'speedway-crate-1', kind: 'breakable-prop', prop: 'crate', at: { col: 57.8, row: 25.95 } },
+    { name: 'speedway-crate-2', kind: 'breakable-prop', prop: 'crate', at: { col: 57.63, row: 25.95 } },
+    { name: 'speedway-crate-3', kind: 'breakable-prop', prop: 'crate', at: { col: 57.8, row: 25.78 } },
+    { name: 'speedway-crate-4', kind: 'breakable-prop', prop: 'crate', at: { col: 63, row: 25.95 } },
+    { name: 'speedway-crate-5', kind: 'breakable-prop', prop: 'crate', at: { col: 68.6, row: 25.95 } },
+    { name: 'speedway-crate-6', kind: 'breakable-prop', prop: 'crate', at: { col: 68.43, row: 25.95 } },
+  ],
+};

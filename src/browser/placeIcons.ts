@@ -28,7 +28,8 @@ export type PlaceIcon =
   | 'crane'
   | 'field'
   | 'military-base'
-  | 'airfield';
+  | 'airfield'
+  | 'speedway';
 
 /** Which icon each named place in Coral Bay has. */
 const ICONS: Record<LandmarkName, PlaceIcon> = {
@@ -62,6 +63,8 @@ const ICONS: Record<LandmarkName, PlaceIcon> = {
   'great-bridge': 'bridge',
   'fort-gate': 'military-base',
   'fort-airfield': 'airfield',
+  'sunset-bridge': 'bridge',
+  speedway: 'speedway',
 };
 
 /** The icon of the named place `name`, if it has one. */
@@ -121,6 +124,16 @@ const GLYPHS: Record<PlaceIcon, (c: CanvasRenderingContext2D, under: string) => 
   'military-base'(c) {
     // A sergeant's chevrons.
     for (const y of [-0.55, 0, 0.55]) path(c, [[-0.7, y + 0.35], [0, y - 0.15], [0.7, y + 0.35]]);
+  },
+  speedway(c, under) {
+    // A chequered flag on its pole.
+    path(c, [[-0.75, -0.85], [-0.75, 0.95]]);
+    const [columns, rows, size] = [4, 3, 0.38];
+    c.fillRect(-0.65, -0.85, columns * size, rows * size);
+    c.fillStyle = under;
+    for (let row = 0; row < rows; row++) {
+      for (let column = (row + 1) % 2; column < columns; column += 2) c.fillRect(-0.65 + column * size, -0.85 + row * size, size, size);
+    }
   },
   airfield(c) {
     // An aeroplane from above, its nose up.

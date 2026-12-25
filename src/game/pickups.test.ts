@@ -164,19 +164,19 @@ describe('Pickups in the City', () => {
     return Math.abs(landmark.position.x - centre.x) < width / 2 && Math.abs(landmark.position.z - centre.z) < depth / 2;
   };
 
-  it('Pistol Pickups lie in the Home, on the Parking Garage\'s roof deck, and one in each other District; Health Packs by the Hospital, in the Pharmacy and in a hangar at Fort Heron', () => {
+  it('Pistol Pickups lie in the Home, on the Parking Garage\'s roof deck, and one in each other District; Health Packs by the Hospital, in the Pharmacy in a hangar at Fort Heron and in a garage at the Speedway', () => {
     const pistols = pickups.filter(({ pickup }) => pickup === 'pistol');
-    expect(pistols).toHaveLength(5);
+    expect(pistols).toHaveLength(6);
     const [home] = city.homes;
     const { house } = home!;
     expect(pistols.filter(({ position: p }) => Math.abs(p.x - house.center.x) < house.halfExtents.x && Math.abs(p.z - house.center.z) < house.halfExtents.z)).toHaveLength(1);
     const [garage] = city.parkingGarages;
     expect(pistols.filter(({ position }) => Math.abs(position.y - garage!.levels[2]!) < 0.01)).toHaveLength(1);
-    for (const district of ['Coral Heights', 'Palm Grove', 'Pelican Docks']) {
+    for (const district of ['Coral Heights', 'Palm Grove', 'Pelican Docks', 'Flamingo Key']) {
       expect(pistols.filter((landmark) => within(landmark, district)), district).toHaveLength(1);
     }
     const packs = pickups.filter(({ pickup }) => pickup === 'health-pack');
-    expect(packs.map(({ name }) => name).sort()).toEqual(['fort-health', 'heights-hospital-health-pack', 'pharmacy-health-pack']);
+    expect(packs.map(({ name }) => name).sort()).toEqual(['fort-health', 'heights-hospital-health-pack', 'pharmacy-health-pack', 'speedway-health']);
     const entrance = city.landmarks.find(({ kind }) => kind === 'player-respawn')!;
     const byHospital = packs.find(({ name }) => name === 'heights-hospital-health-pack')!;
     const distance = Math.hypot(byHospital.position.x - entrance.position.x, byHospital.position.z - entrance.position.z);

@@ -25,13 +25,12 @@ describe('Coral Bay', () => {
   const northEdge = (district: typeof oceanStrip) => district!.centre.z - district!.depth / 2;
   const southEdge = (district: typeof oceanStrip) => district!.centre.z + district!.depth / 2;
 
-  it('is Ocean Strip; Coral Heights and Palm Grove north of it, Sunset Hills west of Palm Grove; Pelican Docks south of it, Fort Heron west of the docks; the Player in Ocean Strip', () => {
-    expect(city.districts.map(({ name }) => name)).toEqual(['Ocean Strip', 'Coral Heights', 'Pelican Docks', 'Palm Grove', 'Sunset Hills', 'Fort Heron']);
+  it('is Ocean Strip; Coral Heights and Palm Grove north of it, Sunset Hills west of Palm Grove; Pelican Docks south of it, Fort Heron west of the docks, Flamingo Key west of Sunset Hills; the Player in Ocean Strip', () => {
+    expect(city.districts.map(({ name }) => name)).toEqual(['Ocean Strip', 'Coral Heights', 'Pelican Docks', 'Palm Grove', 'Sunset Hills', 'Fort Heron', 'Flamingo Key']);
     expect(oceanStrip!.landmarks).toContainEqual(playerStart(city));
     expect(coralHeights!.centre.z + coralHeights!.depth / 2).toBeCloseTo(oceanStrip!.centre.z - oceanStrip!.depth / 2);
     expect(northEdge(pelicanDocks)).toBeCloseTo(southEdge(oceanStrip));
     expect(southEdge(palmGrove)).toBeCloseTo(northEdge(coralHeights));
-    expect(city.bounds.north).toBeCloseTo(northEdge(palmGrove));
     // Sunset Hills: against Palm Grove's west side, along its north end, north of the canal.
     const sunsetHills = city.districts[4]!;
     expect(sunsetHills.centre.x + sunsetHills.width / 2).toBeCloseTo(palmGrove!.centre.x - palmGrove!.width / 2);
@@ -43,6 +42,12 @@ describe('Coral Bay', () => {
     expect(fortHeron.centre.x + fortHeron.width / 2).toBeCloseTo(pelicanDocks!.centre.x - pelicanDocks!.width / 2);
     expect(northEdge(fortHeron)).toBeGreaterThan(northEdge(pelicanDocks));
     expect(southEdge(fortHeron)).toBeLessThan(southEdge(pelicanDocks));
+    // Flamingo Key: over the sea against Sunset Hills' west side; the City's north and west ends.
+    const flamingoKey = city.districts[6]!;
+    expect(flamingoKey.centre.x + flamingoKey.width / 2).toBeCloseTo(sunsetHills.centre.x - sunsetHills.width / 2);
+    expect(southEdge(flamingoKey)).toBeLessThan(northEdge(fortHeron));
+    expect(city.bounds.north).toBeCloseTo(northEdge(flamingoKey));
+    expect(city.bounds.west).toBeCloseTo(flamingoKey.centre.x - flamingoKey.width / 2);
   });
 
   it('has one player-start in all, and every Landmark name once', () => {

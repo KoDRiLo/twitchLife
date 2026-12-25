@@ -22,7 +22,7 @@ The Vehicles (`public/models/car/`) are the game's own, all at one toy scale (th
 whose cars the game first had). Most are drafted by dust3D (the dust-research-v1-9b model, which writes sand3d programs)
 and drawn again by hand after its drafts (`tools/dust3d/`, built by `tools/dust3d/build.py`). The nineties sedan in the
 Home's garage, the ambulance, the police car, the SWAT's van, the army's truck, its jeep and the Tank are made with Forma
-(`tools/forma/`); the yellow sports coupe on the Parking Garage's roof deck in Blender (`tools/blender/coupe-sports.py`).
+(`tools/forma/`), as are the Speedway's buildings, Barriers and people (`tools/forma/speedway.forma`); the yellow sports coupe on the Parking Garage's roof deck in Blender (`tools/blender/coupe-sports.py`).
 
 ## Sound
 

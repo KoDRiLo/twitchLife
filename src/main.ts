@@ -6,6 +6,7 @@ import { createRenderer } from './browser/renderer';
 import { createKeyboardMouseInput } from './browser/input';
 import { connectScreens } from './browser/screens';
 import { createHud } from './browser/hud';
+import { createRaceHud } from './browser/raceHud';
 import { createMinimap } from './browser/minimap';
 import { connectMapScreen } from './browser/mapScreen';
 import { createFade } from './browser/fade';
@@ -49,6 +50,19 @@ async function main() {
     wanted: element('#hud-wanted'),
     stars: [...document.querySelectorAll<HTMLElement>('#hud-wanted .hud-star')],
   });
+  const raceHud = createRaceHud({
+    panel: element('#race'),
+    title: element('#race-title'),
+    place: element('#race-place'),
+    times: element('#race-times'),
+    order: element('#race-order'),
+    lamps: element('#race-lamps'),
+    call: element('#race-call'),
+    hint: element('#race-hint'),
+    results: element('#race-results'),
+    resultsTitle: element('#race-results-title'),
+    resultsList: element('#race-results-list'),
+  });
   const minimap = createMinimap(element<HTMLCanvasElement>('#minimap'), element('#minimap-destination'), city);
   const fade = createFade({ fade: element('#fade'), caption: element('#death') });
   const damageScreen = createDamageScreen(element('#damage'));
@@ -80,6 +94,7 @@ async function main() {
     render: (view) => {
       renderer.render(view);
       hud.update(view.current);
+      raceHud.update(view.current);
       damageScreen.update(view.current);
       minimap.update(view.current);
       audio.update(view.current);

@@ -1,4 +1,4 @@
-import { inArea } from './militaryBase';
+import { inArea } from './designs';
 import type { CityLayout, DistrictLayout, GroundPoint, WorldLayout } from './district';
 
 /**

@@ -1,21 +1,20 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { PAST_LIMBS } from './collisionGroups';
-import { coralBay } from './coralBay';
 import { buildCity } from './district';
 import { buildWorld, STEP_SECONDS, type GameEvent } from './game';
 import { createOfficers } from './officers';
 import { outOfSight } from './pedestrians';
 import { createRoadblock, ROADBLOCK, type Driving, type RoadblockSpot } from './roadblock';
 import { buildRoadGraph, headingOf, pointAlong, type RoadLane } from './roads';
-import { longestRoad } from './testing';
+import { coralBayAshore, longestRoad } from './testing';
 import { createVehicleBody } from './vehicle';
 import { VEHICLE_TYPES } from './vehicleTypes';
 import type { Vec3 } from './geometry';
 
 beforeAll(() => RAPIER.init());
 
-const city = buildCity(coralBay);
+const city = buildCity(coralBayAshore);
 const graph = buildRoadGraph(city);
 /** The roads' lanes long enough to be driven a while on, spread over the City. */
 const LANES = graph.lanes.filter((lane) => lane.junction === undefined && lane.length > 40);

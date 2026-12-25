@@ -18,8 +18,8 @@ describe('Cornfields', () => {
   it("fills the City's north end, beyond Palm Grove's streets, from its west edge to the promenade", () => {
     const cornfield = kinds.flatMap((row, r) => row.flatMap((kind, c) => (kind === 'cornfield' ? [{ r, c }] : [])));
     expect(cornfield.length).toBeGreaterThan(20 * 10);
-    // Nothing of the City lies north of it.
-    expect(north).toBeLessThanOrEqual(Math.min(...city.districts.map(({ centre, depth }) => centre.z - depth / 2)));
+    // Nothing of the City lies north of it, but Flamingo Key, out in the sea to the west.
+    expect(north).toBeLessThanOrEqual(Math.min(...city.districts.filter(({ name }) => name !== 'Flamingo Key').map(({ centre, depth }) => centre.z - depth / 2)));
     expect(kinds[0]![0]).toBe('cornfield');
     // Every tile of it inside one of the fences.
     for (const { r, c } of cornfield) {

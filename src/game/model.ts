@@ -8,6 +8,7 @@ import type { WantedLevelCause } from './wanted';
 import type { PoliceCarSnapshot } from './police';
 import type { OfficerSnapshot } from './officers';
 import type { AirStrikeSnapshot } from './airStrike';
+import type { RaceSnapshot } from './race';
 import type { ShellSnapshot } from './tankGun';
 
 /** Fixed simulation step: every `step` advances the world by exactly this many seconds. */
@@ -259,6 +260,8 @@ export interface GameSnapshot {
   shells: ShellSnapshot[];
   /** At the top Wanted Level, the air strike under way: its warning, its Fighter, its missile. */
   strike?: AirStrikeSnapshot;
+  /** The Race at the Speedway, while the Player is about it. */
+  race?: RaceSnapshot;
   /** Where the Player looks. */
   look: Look;
   /** The Time of Day: minutes since midnight, 0 up to 1440 (see timeOfDay.ts). */

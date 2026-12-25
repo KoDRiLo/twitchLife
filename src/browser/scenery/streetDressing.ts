@@ -4,7 +4,7 @@ import { groundDistance, type Vec3 } from '../../game/geometry';
 import { FIXTURE_SHAPES, PALM_KINDS, STREET_LAMP, fixtureRotation, streetLamps, type Fixture } from '../../game/fixtures';
 import type { FallenLampSnapshot } from '../../game/model';
 import { PALETTE } from './palette';
-import { glowMaterial } from './helpers';
+import { bySquare, glowMaterial } from './helpers';
 import { PALM_MATERIAL, palmGeometry } from './palms';
 import { shadeTreeGeometry } from './trees';
 
@@ -48,13 +48,14 @@ function fixtureMatrix(fixture: Fixture) {
 
 /**
  * The City's Fixtures (each kind of palm, shade trees, street lamps), road markings and the parking bays painted round the
- * Vehicles parked on a parking lot, each drawn as one instanced mesh. A street lamp a Vehicle knocks down no longer
+ * Vehicles parked on a parking lot, each drawn as one instanced mesh, the trees as one for each square of the City. A street lamp a Vehicle knocks down no longer
  * stands (see `knockDown`) until it stands again (`standUp`): it is drawn where it falls and lies, as the simulation has
  * it (see `update`).
  */
 export function createStreetDressing(city: CityLayout) {
-  const placed = (kind: Fixture['kind']) =>
-    city.fixtures.filter((fixture) => fixture.kind === kind).map(fixtureMatrix);
+  /** The trees of `kind`, those of each square of the City one instanced mesh: they have many triangles. */
+  const trees = (kind: Fixture['kind'], geometry: THREE.BufferGeometry) =>
+    bySquare(city.fixtures.filter((fixture) => fixture.kind === kind), ({ position }) => position).map((square) => instanced(geometry, PALM_MATERIAL, square.map(fixtureMatrix)));
   const lampIds = streetLamps(city).map(({ id }) => id);
   const lamps = streetLamps(city).map(({ fixture }) => fixtureMatrix(fixture));
   const dashes: THREE.Matrix4[] = [];
@@ -126,8 +127,8 @@ export function createStreetDressing(city: CityLayout) {
 
   const dressing = new THREE.Group();
   dressing.add(
-    ...PALM_KINDS.map((kind) => instanced(palmGeometry(kind), PALM_MATERIAL, placed(kind))),
-    instanced(shadeTreeGeometry(), PALM_MATERIAL, placed('shade-tree')),
+    ...PALM_KINDS.flatMap((kind) => trees(kind, palmGeometry(kind))),
+    ...trees('shade-tree', shadeTreeGeometry()),
     ...lampParts,
     instanced(
       new THREE.PlaneGeometry(0.18, DASH_LENGTH).rotateX(-Math.PI / 2),

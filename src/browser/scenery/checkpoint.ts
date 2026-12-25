@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CHECKPOINT, type Checkpoint, type CityLayout } from '../../game/district';
-import { inArea } from '../../game/militaryBase';
+import { inArea } from '../../game/designs';
 import { canvasTexture, glowMaterial, projectUVs, type SolidScenery } from './helpers';
 import { PALETTE } from './palette';
 

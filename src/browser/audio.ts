@@ -453,10 +453,11 @@ export function createAudio(layout: WorldLayout): GameAudio {
     const from = snapshot.player.position;
     const heard = new Set<string>();
     const sounding = new Set<string>();
-    // The engines of the Vehicles in Traffic and of the police cars.
+    // The engines of the Vehicles in Traffic, of the police cars and of the Rivals'.
     const driven = [
       ...snapshot.traffic.map((car) => [`traffic:${car.id}`, car] as const),
       ...snapshot.police.map((car) => [`police:${car.id}`, car] as const),
+      ...(snapshot.race?.rivals ?? []).map((car) => [`rival:${car.id}`, car] as const),
     ];
     for (const [key, car] of driven) {
       const away = distance(car.position, from);

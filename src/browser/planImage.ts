@@ -1,6 +1,7 @@
 import { tileCentre, type CityLayout, type GroundPoint, type SolidKind, type TileKind } from '../game/district';
 import type { GameSnapshot } from '../game/game';
 import { hillRadiusAt, ROPE_BRIDGE, ropeBridgeShape } from '../game/island';
+import { besideTrack } from '../game/speedway';
 import { PALETTE } from './scenery/palette';
 
 /** How finely the City's plan is drawn, in canvas pixels per metre. */
@@ -34,6 +35,7 @@ const SOLID_COLOURS: Partial<Record<SolidKind, string>> = {
   hedge: PALETTE.plan.hedge,
   'military-base': PALETTE.plan.militaryBase,
   pylon: PALETTE.plan.pylon,
+  speedway: PALETTE.plan.speedway,
   lighthouse: PALETTE.lighthouse.red,
   'ship-hull': PALETTE.ship.hull,
   'ship-bridge': PALETTE.ship.bridge,
@@ -47,8 +49,8 @@ export const pixelRatio = () => Math.min(window.devicePixelRatio, 2);
 
 /**
  * The City seen from above, north up: each District's tiles in their colours, the Mall, the harbour's warehouses,
- * containers and cranes, and Palm Grove's houses in their own; the islands, the rope bridges to them and the
- * lighthouse over the sea; outside the Districts the image is clear. Drawn once.
+ * containers and cranes, and Palm Grove's houses in their own; the Speedway's track; the islands, the rope bridges to them and the
+ * lighthouse over the sea, which is all round. Drawn once.
  */
 export function drawCityPlan(city: CityLayout): HTMLCanvasElement {
   const { bounds } = city;
@@ -56,6 +58,9 @@ export function drawCityPlan(city: CityLayout): HTMLCanvasElement {
   canvas.width = Math.ceil((bounds.east - bounds.west) * PLAN_PIXELS_PER_METRE);
   canvas.height = Math.ceil((bounds.south - bounds.north) * PLAN_PIXELS_PER_METRE);
   const context = canvas.getContext('2d')!;
+  // The open sea round and between the Districts.
+  context.fillStyle = TILE_COLOURS['deep-water'];
+  context.fillRect(0, 0, canvas.width, canvas.height);
   for (const district of city.districts) {
     const { grid } = district;
     const tile = grid.tileSize * PLAN_PIXELS_PER_METRE;
@@ -89,6 +94,29 @@ export function drawCityPlan(city: CityLayout): HTMLCanvasElement {
     context.beginPath();
     context.moveTo(foot.x, foot.y);
     context.lineTo(end.x, end.y);
+    context.stroke();
+  }
+  if (city.speedway) {
+    const { track } = city.speedway;
+    context.beginPath();
+    for (const point of track.points) {
+      const { x, y } = planPixel(city, point);
+      context.lineTo(x, y);
+    }
+    context.closePath();
+    context.lineJoin = 'round';
+    // Pale along its edges.
+    for (const [wider, colour] of [[2.5, PALETTE.plan.trackLine], [0, PALETTE.plan.track]] as const) {
+      context.lineWidth = (track.width + wider) * PLAN_PIXELS_PER_METRE;
+      context.strokeStyle = colour;
+      context.stroke();
+    }
+    const [a, b] = [1, -1].map((side) => planPixel(city, besideTrack(track, 0, (side * track.width) / 2)));
+    context.beginPath();
+    context.moveTo(a!.x, a!.y);
+    context.lineTo(b!.x, b!.y);
+    context.lineWidth = 3 * PLAN_PIXELS_PER_METRE;
+    context.strokeStyle = PALETTE.plan.trackLine;
     context.stroke();
   }
   for (const { kind, box } of city.solids) {

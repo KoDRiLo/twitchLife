@@ -20,6 +20,7 @@ export type VehicleKind =
   | 'police'
   | 'race'
   | 'race-future'
+  | 'race-gt'
   | 'sedan'
   | 'sedan-classic'
   | 'sedan-sports'
@@ -109,6 +110,11 @@ const MODELS: Record<
     body: { width: 1.357, bottom: 0.103, top: 0.741, back: -1.348, front: 1.396 },
     front: { x: 0.556, y: 0.213, z: 0.753, radius: 0.213 },
     back: { x: 0.556, y: 0.213, z: -0.729, radius: 0.213 },
+  },
+  'race-gt': {
+    body: { width: 1.422, bottom: 0.086, top: 0.856, back: -1.412, front: 1.45 },
+    front: { x: 0.592, y: 0.206, z: 0.832, radius: 0.206 },
+    back: { x: 0.592, y: 0.206, z: -0.783, radius: 0.206 },
   },
   sedan: {
     body: { width: 1.458, bottom: 0.121, top: 0.85, back: -1.318, front: 1.32 },
@@ -235,6 +241,8 @@ const HANDLING: Record<VehicleKind, Handling> = {
   police: { ...CAR, topSpeed: 34, acceleration: 8.5 },
   race: RACING,
   'race-future': { ...RACING, topSpeed: 43 },
+  // The Speedway's own: a little heavier and slower than the open-wheeled racers.
+  'race-gt': { mass: 1100, topSpeed: 38, acceleration: 10.5 },
   sedan: CAR,
   'sedan-classic': CAR,
   'sedan-sports': SPORTS,
