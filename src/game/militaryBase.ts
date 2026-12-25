@@ -1,3 +1,4 @@
+import { box, designSolids, footprintOf, placeDesign, post, type Area, type DesignBuild, type Placed } from './designs';
 import type { Facing, GroundPoint } from './district';
 import type { Box, Vec3 } from './geometry';
 
@@ -22,18 +23,6 @@ export type BaseDesign =
   | 'floodlight'
   | 'jet';
 
-/** A box of a design's own frame (m): x across its front, z from its back to its front (its front towards +Z), y up from its floor. */
-interface LocalBox {
-  x: readonly [number, number];
-  y: readonly [number, number];
-  z: readonly [number, number];
-}
-
-const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): LocalBox => ({ x: [x0, x1], y: [y0, y1], z: [z0, z1] });
-/** A box `width` by `depth` round (x, z), from `bottom` to `top`. */
-const post = (x: number, z: number, width: number, depth: number, bottom: number, top: number) =>
-  box(x - width / 2, x + width / 2, bottom, top, z - depth / 2, z + depth / 2);
-
 /**
  * A hangar's build (m): how wide and deep it is, its walls' height and thickness, its roof's top; its doorway in the
  * front, as wide and high as this (its doors slid open for good).
@@ -47,7 +36,7 @@ export const JET_HEIGHT = 1.9;
  * Each design's build (m): the ground it takes up, how wide across its front and how deep; and what of it is solid, in
  * its own frame.
  */
-export const BASE_DESIGNS: Record<BaseDesign, { width: number; depth: number; solids: readonly LocalBox[] }> = {
+export const BASE_DESIGNS: Record<BaseDesign, DesignBuild> = {
   barracks: {
     width: 22,
     depth: 10.8,
@@ -146,21 +135,8 @@ export interface Sentry {
   facing: number;
 }
 
-/** Something standing on a Military Base as placed: the middle of its footprint on its floor, and its turn (rad) from its own frame about the vertical. */
-export interface BaseBuilding {
-  design: BaseDesign;
-  centre: Vec3;
-  facing: Facing;
-  turn: number;
-}
-
-/** A rectangle on the ground (m). */
-export interface Area {
-  west: number;
-  east: number;
-  north: number;
-  south: number;
-}
+/** Something standing on a Military Base as placed. */
+export type BaseBuilding = Placed<BaseDesign>;
 
 export interface MilitaryBase {
   /** Inside its fence. */
@@ -170,42 +146,13 @@ export interface MilitaryBase {
   sentries: Sentry[];
 }
 
-/** The turn from a design's own frame (front towards +Z, south) to its facing. */
-const TURNS: Record<Facing, number> = { south: 0, east: Math.PI / 2, north: Math.PI, west: -Math.PI / 2 };
-
-export const placeBaseBuilding = (design: BaseDesign, facing: Facing, centre: Vec3): BaseBuilding => ({ design, facing, centre, turn: TURNS[facing] });
-
-/** A point of a building's own frame (m), in the world. */
-function toWorld({ centre, turn }: BaseBuilding, x: number, z: number): GroundPoint {
-  const [cos, sin] = [Math.round(Math.cos(turn)), Math.round(Math.sin(turn))];
-  return { x: centre.x + x * cos + z * sin, z: centre.z - x * sin + z * cos };
-}
+export const placeBaseBuilding = (design: BaseDesign, facing: Facing, centre: Vec3): BaseBuilding => placeDesign(design, facing, centre);
 
 /** The ground a building takes up. */
-export function baseFootprint(building: BaseBuilding): Area {
-  const { width, depth } = BASE_DESIGNS[building.design];
-  const [a, b] = [toWorld(building, -width / 2, -depth / 2), toWorld(building, width / 2, depth / 2)];
-  return { west: Math.min(a.x, b.x), east: Math.max(a.x, b.x), north: Math.min(a.z, b.z), south: Math.max(a.z, b.z) };
-}
+export const baseFootprint = (building: BaseBuilding): Area => footprintOf(building, BASE_DESIGNS[building.design]);
 
 /** What of a building is solid, in the world. */
-export function baseBuildingSolids(building: BaseBuilding): Box[] {
-  return BASE_DESIGNS[building.design].solids.map(({ x, y, z }) => {
-    const [a, b] = [toWorld(building, x[0], z[0]), toWorld(building, x[1], z[1])];
-    return {
-      center: { x: (a.x + b.x) / 2, y: building.centre.y + (y[0] + y[1]) / 2, z: (a.z + b.z) / 2 },
-      halfExtents: { x: Math.abs(b.x - a.x) / 2, y: (y[1] - y[0]) / 2, z: Math.abs(b.z - a.z) / 2 },
-    };
-  });
-}
-
-/** Whether `point` is in `area`, or within `margin` (m) of it. */
-export const inArea = ({ west, east, north, south }: Area, { x, z }: GroundPoint, margin = 0) =>
-  x > west - margin && x < east + margin && z > north - margin && z < south + margin;
-
-/** How far `point` is from `area` (m; 0 inside it). */
-export const distanceToArea = ({ west, east, north, south }: Area, { x, z }: GroundPoint) =>
-  Math.hypot(Math.max(west - x, 0, x - east), Math.max(north - z, 0, z - south));
+export const baseBuildingSolids = (building: BaseBuilding): Box[] => designSolids(building, BASE_DESIGNS[building.design]).map(({ box }) => box);
 
 /**
  * A pylon of the Great Bridge (m): its two legs stand in the sea either side of the bridge, `out` from its middle, each

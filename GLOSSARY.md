@@ -9,7 +9,7 @@ Coral Bay, the whole fictional coastal city the game takes place in; an original
 _Avoid_: Map, island, level (the pictures of it on screen are the Minimap and the Map Screen)
 
 **District**:
-A self-contained part of the City (blocks, streets, beach, waterfront) that can be added independently; the City has Ocean Strip on the beach, Coral Heights north of it across the river, Palm Grove north of that across a canal, Sunset Hills west of Palm Grove's north end, Pelican Docks south of Ocean Strip across a Field, and Fort Heron on its island west of the docks, over the Great Bridge.
+A self-contained part of the City (blocks, streets, beach, waterfront) that can be added independently; the City has Ocean Strip on the beach, Coral Heights north of it across the river, Palm Grove north of that across a canal, Sunset Hills west of Palm Grove's north end, Pelican Docks south of Ocean Strip across a Field, Fort Heron on its island west of the docks, over the Great Bridge, and Flamingo Key on its own west of Sunset Hills, over the Sunset Bridge.
 _Avoid_: Zone, area, chunk
 
 **Palm Grove**:
@@ -52,6 +52,22 @@ _Avoid_: Barracks (those are only where its Soldiers sleep), camp, army base
 The Military Base's south side: one short runway with its lights, the apron before the hangars, the control tower, the fuel tanks and the radar. The jets parked there are scenery: nobody can get in one, and the Fighter does not take off from it.
 _Avoid_: Airport
 
+**Flamingo Key**:
+An island in the sea west of Sunset Hills, as big as two other Districts, reached over the Sunset Bridge: a round-about where Traffic turns back, and beyond it the Speedway with its car park, which takes up the rest of the island. Sea walls north and south, rocks east and west.
+_Avoid_: Race island, stadium
+
+**Speedway**:
+The Flamingo Speedway at Flamingo Key, open to anyone: a Track of about a kilometre and a half, grandstands full of people, big screens, the pit building with its garages along the pit lane, race control, a gantry with the start lights over the line, a footbridge, a podium and floodlights. GT racers and other fast Vehicles stand in the garages for the taking. The people in the stands are scenery. Traffic keeps out of it. A Race is held here; at any other time the Player drives the Track as they like, their Laps timed.
+_Avoid_: Stadium, racecourse, circuit
+
+**Track**:
+The Speedway's road, closed on itself and driven one way (clockwise), with kerbs in its bends, grass and gravel beside it and Barriers along both sides, open where the pit lane joins it. Not a road of the City: neither Traffic nor the way to a Destination takes it.
+_Avoid_: Road, circuit, raceway
+
+**Barrier**:
+The rail, or in the outside of a bend the wall of tyres, along the Track: solid, too high to drive over; it does not break.
+_Avoid_: Fence, guard rail
+
 **Container Ship**:
 A big ship moored alongside the quay in Pelican Docks, the Pelican Star of Coral Bay (its name on its sides and stern), its bow raked forward with an anchor stowed either side, its deck railed round and stacked with containers. Abreast of each Crane working it a hatch stands open, a coaming round it and the dark hold below, where the Crane lowers containers in and lifts others out. It is solid, but nobody can board it.
 _Avoid_: Boat, vessel, freighter
@@ -75,6 +91,10 @@ _Avoid_: Overpass, crossing
 **Great Bridge**:
 The longest and highest Bridge, from Pelican Docks west over the sea to Fort Heron: its deck 8 m up, hung by cables from two pylons that stand in the water either side of it, neon down their legs and red lamps on their tops.
 _Avoid_: Big bridge, suspension bridge
+
+**Sunset Bridge**:
+A Bridge like the Great Bridge, as high and hung from two pylons the same way: from the street before the Mansion's gates in Sunset Hills west over the sea to Flamingo Key.
+_Avoid_: Great Bridge (that is the one to Fort Heron), second bridge
 
 **Rope Bridge**:
 A footbridge of planks hung between rope nets, from a platform with stairs up from the shore to an island; it carries no road, so it is not a Bridge.
@@ -265,7 +285,7 @@ What is left where a Vehicle blew up: a black, burnt-out shell, solid, that nobo
 _Avoid_: Wreckage, burnt car, debris
 
 **Traffic**:
-The ordinary town Vehicles (sedans, hatchbacks, SUVs, taxis, vans, trucks) that Drivers drive about the City's roads, keeping to the right, slowing at junctions, giving way there to Traffic already crossing, and turning any way; they cross Bridges and Fields and go through the Checkpoints into Pelican Docks, but never turn off into a car park, the Parking Garage, the Hospital's drive or the Military Base. A few about the Player at a time (half as many at night), coming and going out of the Player's sight. They brake and wait for anything in their lane ahead, sounding the horn if kept waiting, and never drive round it; one stuck a long while or knocked off the road is gone once the Player is not looking, and one flipped is Burning, as any Vehicle is.
+The ordinary town Vehicles (sedans, hatchbacks, SUVs, taxis, vans, trucks) that Drivers drive about the City's roads, keeping to the right, slowing at junctions, giving way there to Traffic already crossing, and turning any way; they cross Bridges and Fields and go through the Checkpoints into Pelican Docks, but never turn off into a car park, the Parking Garage, the Hospital's drive, the Military Base or the Speedway. A few about the Player at a time (half as many at night), coming and going out of the Player's sight. They brake and wait for anything in their lane ahead, sounding the horn if kept waiting, and never drive round it; one stuck a long while or knocked off the road is gone once the Player is not looking, and one flipped is Burning, as any Vehicle is.
 _Avoid_: Cars, AI cars, NPC cars
 
 **Horn**:
@@ -297,6 +317,24 @@ _Avoid_: NPC, AI
 **Enter / Exit**:
 The Player taking or leaving the driver's seat of a Vehicle.
 _Avoid_: Board, mount, get in, carjack (reserved for taking an occupied Vehicle, which the demo does not have)
+
+## Racing
+
+**Race**:
+Three Laps of the Track against five Rivals. It begins by itself: the Player stops, in any Vehicle, in their own box on the Grid, painted pink with an arrow over it; five red lamps come on one by one, on the gantry and in the HUD, and as they go out everyone is off. Moving off before that is a false start: the lights go out and the Player lines up again. The HUD shows the Player's place, Lap, time and everyone's order; out of the Vehicle, or far off the Track, for some seconds, they have given up, and the Rivals race on without them. At the end it shows the places and times, and the Rivals drive round to the Grid again. Nothing is won but the place.
+_Avoid_: Competition, mission, event
+
+**Rival**:
+One of the five racers of a Race, each with a name and a GT racer in colours of its own, better or worse at it than the others. While the Player is near the Speedway they stand on the Grid, waiting. They keep to the Track, brake for its bends, pass what is in their way, and hold back only a little when far ahead of the Player; stuck or off the Track, one is put back on it. Their cars can be harmed as any Vehicle, and nobody can take one.
+_Avoid_: Opponent, enemy, Driver (that is Traffic's)
+
+**Grid**:
+The six boxes painted on the Track behind the line where a Race starts, the Player's the last.
+_Avoid_: Start line, parking bay
+
+**Lap**:
+Once round the whole Track, from the line to the line, the right way: cutting a part of it off makes it not count until the Player goes back to where they left it. Every Lap the Player drives there in a Vehicle is timed, in a Race or not, and the best of the game is shown.
+_Avoid_: Round, circle
 
 ## Combat
 

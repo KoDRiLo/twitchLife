@@ -130,10 +130,13 @@ describe('Several Vehicles', () => {
     expect(await topSpeed('garbage-truck')).toBeLessThan((await topSpeed('sedan-sports')) * 0.75);
   });
 
-  it('the fastest kind of Vehicle tops out at 60 m/s, and the rest keep their proportions to it', () => {
+  it('the racers are the fastest kinds by far, the futuristic one the fastest of all; the rest keep their proportions', () => {
     const speeds = VEHICLE_KINDS.map((kind) => VEHICLE_TYPES[kind].topSpeed);
-    expect(Math.max(...speeds)).toBeCloseTo(60);
-    expect(VEHICLE_TYPES['race-future'].topSpeed).toBeCloseTo(60);
-    expect(VEHICLE_TYPES.sedan.topSpeed / VEHICLE_TYPES['race-future'].topSpeed).toBeCloseTo(29 / 43);
+    const racers: VehicleKind[] = ['race', 'race-future', 'race-gt'];
+    const onTheRoads = VEHICLE_KINDS.filter((kind) => !racers.includes(kind)).map((kind) => VEHICLE_TYPES[kind].topSpeed);
+    expect(Math.max(...speeds)).toBe(VEHICLE_TYPES['race-future'].topSpeed);
+    for (const kind of racers) expect(VEHICLE_TYPES[kind].topSpeed).toBeGreaterThan(Math.max(...onTheRoads) * 1.4);
+    expect(VEHICLE_TYPES.sedan.topSpeed).toBeCloseTo(40.5, 0);
+    expect(VEHICLE_TYPES.sedan.topSpeed / VEHICLE_TYPES['sedan-sports'].topSpeed).toBeCloseTo(29 / 32);
   });
 });

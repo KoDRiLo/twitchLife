@@ -21,7 +21,8 @@ import {
   type Onlooker,
 } from './pedestrians';
 import { FIREARMS, PISTOL_DAMAGE } from './firearms';
-import { distanceToArea, inArea, type MilitaryBase, type Sentry } from './militaryBase';
+import { distanceToArea, inArea } from './designs';
+import type { MilitaryBase, Sentry } from './militaryBase';
 import type { Quarry } from './police';
 import type { Ragdoll, RagdollPose } from './ragdoll';
 import { seededRandom } from './random';

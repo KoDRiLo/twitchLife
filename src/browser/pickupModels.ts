@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { FIREARM_KINDS, type Firearm, type PickupKind, type PickupSnapshot } from '../game/game';
+import type { Vec3 } from '../game/geometry';
 import { childNamed } from './assets';
 import { glowMaterial } from './scenery/helpers';
 import { createFirearmModel } from './weaponModels';
@@ -85,7 +86,8 @@ export function createPickupModels(models: GLTF, weapons: { weapons: GLTF; armyG
 
   return {
     object,
-    update(snapshots: PickupSnapshot[], seconds: number) {
+    /** Draws the Pickups as they are now, but those too far off to show (see `showing`). */
+    update(snapshots: PickupSnapshot[], seconds: number, showing: (point: Vec3) => boolean) {
       time += seconds;
       const here = new Set<string>();
       for (const snapshot of snapshots) {
@@ -95,8 +97,8 @@ export function createPickupModels(models: GLTF, weapons: { weapons: GLTF; armyG
         const { pickup, spinning, phase } = view;
         // A Dropped Weapon about to go blinks.
         const blinking = snapshot.dropped !== undefined && snapshot.dropped.secondsLeft < BLINK.from && Math.floor(time * BLINK.rate * 2) % 2 === 1;
-        pickup.visible = snapshot.available && !blinking;
-        if (!snapshot.available) continue;
+        pickup.visible = snapshot.available && !blinking && showing(snapshot.position);
+        if (!pickup.visible) continue;
         spinning.rotation.y = time * LOOK.spin + phase;
         spinning.position.y = LOOK.hover + LOOK.bob * Math.sin(((time + phase) / LOOK.bobSeconds) * Math.PI * 2);
       }

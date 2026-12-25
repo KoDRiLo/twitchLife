@@ -1,6 +1,7 @@
 import { tileKindAt, type CityDefinition, type CityLayout, type DistrictDefinition, type DistrictLayout, type GroundPoint, type LandmarkDefinition, type PropKind, type SolidKind } from './district';
 import type { Box, Vec3 } from './geometry';
 import type { Fixture } from './fixtures';
+import { coralBay } from './coralBay';
 import { pointAlong, type RoadGraph } from './roads';
 import type { VehicleKind } from './vehicleTypes';
 import { NO_INPUT, STEP_SECONDS, type Game, type InputFrame, type PickupKind } from './game';
@@ -175,6 +176,12 @@ export const tilePoint = (layout: DistrictLayout, col: number, row: number): Gro
   x: layout.centre.x - layout.width / 2 + col * layout.grid.tileSize,
   z: layout.centre.z - layout.depth / 2 + row * layout.grid.tileSize,
 });
+
+/**
+ * Coral Bay without Flamingo Key: the street before the Mansion's gates is then a long straight one between houses, to
+ * chase and be chased along, and not the way onto the Sunset Bridge.
+ */
+export const coralBayAshore: CityDefinition = { ...coralBay, districts: coralBay.districts.filter(({ district }) => district.name !== 'Flamingo Key') };
 
 /** The longest straight road lane of `city` that Traffic drives along level ground: over no Bridge. */
 export const longestRoad = (city: Pick<CityLayout, 'districts'>, { lanes }: RoadGraph) =>

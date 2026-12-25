@@ -11,11 +11,11 @@ import { STEP_SECONDS } from './model';
 import { outOfSight, type Onlooker } from './pedestrians';
 import { createPolice, POLICE, SWAT_VAN, type PursuitKind, type Quarry } from './police';
 import { nearestLane, pointAlong, type RoadGraph } from './roads';
-import { hold, longestRoad, startingIn } from './testing';
+import { coralBayAshore, hold, longestRoad, startingIn } from './testing';
 import { createVehicleBody, type VehicleBody } from './vehicle';
 import { VEHICLE_TYPES } from './vehicleTypes';
 
-const city = buildCity(coralBay);
+const city = buildCity(coralBayAshore);
 const ground = (a: GroundPoint, b: GroundPoint) => Math.hypot(a.x - b.x, a.z - b.z);
 const STEPS_PER_SECOND = Math.round(1 / STEP_SECONDS);
 /** Somewhere in the middle of the City, roads all round (a building there: the road nearest it, for the Player). */

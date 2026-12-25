@@ -13,6 +13,7 @@ import {
   planPixel,
   playerOnPlan,
 } from './planImage';
+import { LIVERIES } from './livery';
 import { PALETTE } from './scenery/palette';
 
 /** How fast the Minimap zooms out on entering a Vehicle and back in on leaving it (1/s). */
@@ -21,6 +22,9 @@ const ZOOM_RATE = 2.5;
 const MARGIN = 0.085;
 /** The named places' icons on it, and the Destination's, as a share of its canvas (radius). */
 const ICON = { place: 0.05, destination: 0.068 };
+
+/** A Rival's dot on it, as a share of its canvas (radius). */
+const DOT = 0.024;
 
 /** The Minimap in the HUD. */
 export interface Minimap {
@@ -101,6 +105,19 @@ export function createMinimap(canvas: HTMLCanvasElement, caption: HTMLElement, c
       caption.hidden = !destination;
       if (destination) {
         caption.textContent = `${destination.label} · ${distanceText(groundDistance(position, destination.position))}`;
+      }
+
+      // The Rivals, each a dot of their livery's colour.
+      for (const { rival, position: theirs } of snapshot.race?.rivals ?? []) {
+        const at = toMinimap(theirs, view);
+        if (Math.hypot(at.x, at.y) > 1) continue;
+        context.beginPath();
+        context.arc(half + at.x * rim, half + at.y * rim, size * DOT, 0, Math.PI * 2);
+        context.fillStyle = LIVERIES[rival]!.body;
+        context.strokeStyle = PALETTE.plan.label;
+        context.lineWidth = size * 0.008;
+        context.fill();
+        context.stroke();
       }
 
       // The arrow shows which way the Player (or their Vehicle) faces, against the look.

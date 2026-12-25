@@ -270,7 +270,7 @@ describe('Star Pickups in the City', () => {
 
   it('one lies in each District', () => {
     expect(stars.map(districtOf).sort()).toEqual(city.districts.map(({ name }) => name).sort());
-    expect(city.districts).toHaveLength(6);
+    expect(city.districts).toHaveLength(7);
   });
 
   it('none lies on a road, nor by a trunk or a rock', () => {

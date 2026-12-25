@@ -4,7 +4,8 @@ import { buildCity, DistrictError, tileKindAt, type LandmarkDefinition } from '.
 import { fortHeron } from './districts/fortHeron';
 import { createGame, GARRISON, NO_INPUT, PLAYER_TANK_GUN, type Game, type GameEvent } from './game';
 import type { Vec3 } from './geometry';
-import { baseBuildingSolids, baseFootprint, inArea } from './militaryBase';
+import { inArea } from './designs';
+import { baseBuildingSolids, baseFootprint } from './militaryBase';
 import { buildRoadGraph } from './roads';
 import { driving, flatLayout, hold, startingIn, walking } from './testing';
 
@@ -40,7 +41,7 @@ describe('The Great Bridge', () => {
     }
     expect(car().position.x).toBeGreaterThan(-64.5);
     expect(highest).toBeGreaterThan(8.3);
-    expect(city.pylons).toHaveLength(2);
+    expect(city.pylons.filter(({ z }) => z > 0)).toHaveLength(2);
     for (const { box } of city.solids.filter(({ kind }) => kind === 'pylon')) {
       expect(tileKindAt(city, box.center)).toBe('deep-water');
     }

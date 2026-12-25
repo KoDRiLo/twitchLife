@@ -158,6 +158,10 @@ export const PALETTE = {
     hedge: '#2f6b34',
     militaryBase: '#5d6842',
     pylon: '#d8d4dc',
+    speedway: '#ff9ab8',
+    /** The Speedway's track, and its line. */
+    track: '#2b2838',
+    trackLine: '#ffffff',
     frame: '#ff2e88',
     glow: '#22e5ff',
     player: '#ffe14d',
@@ -282,6 +286,30 @@ export const PALETTE = {
     runwayStart: '#3dff8a',
     runwayEnd: '#ff4236',
     signs: { board: '#2f3a22', letters: '#f2efe0', border: '#c9b458', number: '#2b2f22' },
+  },
+  /**
+   * The Speedway: the light in its windows and its garages; the track's asphalt, its paint, its kerbs, the gravel outside its corners and the Player's
+   * box on the grid; its lamps, lit and dark; its signs; the spectators' clothes; and the liveries of the Rivals' cars,
+   * in their order.
+   */
+  speedway: {
+    windowLight: ['#ffe2a8', '#d8f3ff'],
+    garageLamps: '#f3f7ff',
+    asphalt: { ground: '#3b3a44', specks: ['#33323c', '#43424d', '#4a4955'] },
+    paint: '#f1efe8',
+    kerb: ['#e0303c', '#f3f1ea'],
+    gravel: '#cdb98d',
+    box: '#ff2e88',
+    lamps: { red: '#ff1a12', green: '#22ff66', dark: '#2a0b10', darkGreen: '#0b2414' },
+    signs: { board: '#150d26', letters: '#ffffff', pink: '#ff2e88', cyan: '#22e5ff', dim: '#b9a9d6' },
+    clothes: ['#e8485a', '#1f9c9a', '#f3f1ea', '#f4c430', '#3a6bd6', '#ff8ab0', '#5b4a86', '#2f2f3a', '#7fd6c2'],
+    liveries: [
+      { body: '#ff3d8b', stripe: '#fff3f8', trim: '#22e5ff' },
+      { body: '#ffc72e', stripe: '#1c1c24', trim: '#ff4b2b' },
+      { body: '#2459e0', stripe: '#ffffff', trim: '#ffd23f' },
+      { body: '#22c98a', stripe: '#0f2f4f', trim: '#f3f1ea' },
+      { body: '#24232e', stripe: '#ff7a1a', trim: '#ff7a1a' },
+    ],
   },
   checkpoint: {
     steel: '#a7b0bc',

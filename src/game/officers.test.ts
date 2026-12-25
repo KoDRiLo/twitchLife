@@ -14,9 +14,9 @@ import { PISTOL_DAMAGE } from './firearms';
 import { createPolice } from './police';
 import { pointAlong, type RoadGraph } from './roads';
 import { createPickups, DROPPED } from './pickups';
-import { flatLayout, hold, longestRoad, startingIn } from './testing';
+import { coralBayAshore, flatLayout, hold, longestRoad, startingIn } from './testing';
 
-const city = buildCity(coralBay);
+const city = buildCity(coralBayAshore);
 const ground = (a: GroundPoint, b: GroundPoint) => Math.hypot(a.x - b.x, a.z - b.z);
 const STEPS_PER_SECOND = Math.round(1 / STEP_SECONDS);
 

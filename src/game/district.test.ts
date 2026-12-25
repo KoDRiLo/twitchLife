@@ -302,7 +302,7 @@ describe('District', () => {
     expect(SURFACE_TOP['parking-lot']).toBe(SURFACE_TOP.road);
   });
 
-  it('Ocean Strip has a Mall, with every kind of Vehicle parked on the parking lot in front of it, but the Player’s own sedan and the army’s', () => {
+  it('Ocean Strip has a Mall, with every kind of Vehicle parked on the parking lot in front of it, but the Player’s own sedan, the army’s and the Speedway’s GT racer', () => {
     const layout = buildDistrict(oceanStrip);
     expect(layout.landmarks.map(({ name }) => name)).toEqual(expect.arrayContaining(['mall', 'mall-parking']));
     expect(layout.solids.some(({ kind }) => kind === 'mall')).toBe(true);
@@ -313,7 +313,7 @@ describe('District', () => {
       ];
     const onTheLot = vehicleParkings(layout).filter(({ position }) => tileKindAt(position) === 'parking-lot');
     const theArmys = new Set<string>(['army-jeep', 'army-truck', 'tank']);
-    expect(new Set(onTheLot.map(({ vehicle }) => vehicle))).toEqual(new Set(VEHICLE_KINDS.filter((kind) => kind !== 'sedan-classic' && !theArmys.has(kind))));
+    expect(new Set(onTheLot.map(({ vehicle }) => vehicle))).toEqual(new Set(VEHICLE_KINDS.filter((kind) => kind !== 'sedan-classic' && kind !== 'race-gt' && !theArmys.has(kind))));
   });
 
   it('every Vehicle in Ocean Strip stays parked where it stands: none overlaps another or a Fixture', async () => {

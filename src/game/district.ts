@@ -14,12 +14,24 @@ import {
 import {
   baseBuildingSolids,
   baseFootprint,
-  inArea,
   placeBaseBuilding,
   pylonSolids,
   type MilitaryBase,
   type MilitaryBaseDefinition,
 } from './militaryBase';
+import { inArea, type Area } from './designs';
+import {
+  barrierSolid,
+  layBarriers,
+  layGrid,
+  layTrack,
+  onTrack,
+  placeSpeedwayBuilding,
+  speedwayBuildingSolids,
+  speedwayFootprint,
+  type Speedway,
+  type SpeedwayDefinition,
+} from './speedway';
 import { PALM_KINDS, placeFixtures, type Fixture } from './fixtures';
 import { homeSolids, placeHome, type Home, type HomeDefinition } from './home';
 import { HOSPITAL, hospitalParts, placeHospital, type Hospital } from './hospital';
@@ -114,6 +126,8 @@ export type SolidKind =
   | 'hedge'
   | 'military-base'
   | 'pylon'
+  | 'speedway'
+  | 'race-barrier'
   | 'police-station'
   | 'town-building'
   | 'parking-garage'
@@ -182,7 +196,9 @@ export interface DistrictDefinition {
   townBuildings?: TownBuildingDefinition[];
   /** A Military Base inside its chain-link fence (see militaryBase.ts). */
   militaryBase?: MilitaryBaseDefinition;
-  /** Pylons of the Great Bridge, each over the middle of its deck, holding it up by their cables (see PYLON). */
+  /** A Speedway (see speedway.ts): its track laid over its Field's grass, its Barriers, its buildings on open ground. */
+  speedway?: SpeedwayDefinition;
+  /** Pylons of a Great Bridge, each over the middle of its deck, holding it up by their cables (see PYLON). */
   pylons?: { col: number; row: number }[];
   /** A Parking Garage over its parking lot (see PARKING_GARAGE). */
   parkingGarage?: ParkingGarageDefinition;
@@ -390,7 +406,9 @@ export interface WorldLayout {
   townBuildings: TownBuilding[];
   /** The Military Bases, inside their fences. */
   militaryBases: MilitaryBase[];
-  /** The Great Bridge's pylons: each one's middle, over the middle of its deck. */
+  /** The Speedway, if there is one. */
+  speedway?: Speedway;
+  /** The Great Bridges' pylons: each one's middle, over the middle of its deck. */
   pylons: GroundPoint[];
   /** The Parking Garages (see parkingGarageParts). */
   parkingGarages: ParkingGarage[];
@@ -533,6 +551,8 @@ export const CONCRETE_FENCE = { height: 2.4, thickness: 0.2 };
 export const WOODEN_FENCE = { height: 2.4, thickness: 0.12 };
 /** A terrace's steps (m): how high each rises, how deep each is. */
 export const TERRACE = { rise: 0.17, tread: 0.45 };
+/** How far from the middle of a Speedway’s track, from its buildings and before its big screens no palm grows (m). */
+const SPEEDWAY_CLEAR = { track: 18, building: 9, screen: 24 };
 /** A chain-link fence (m): too high to climb or jump, standing on the ground (its top's 0). */
 export const CHAIN_LINK_FENCE = { height: 2.8, thickness: 0.2 };
 /**
@@ -732,6 +752,9 @@ export function buildCity(definition: CityDefinition): CityLayout {
     throw new DistrictError(district, `Landmark "${landmark}": the City may have only one "${extra}" Landmark`);
   }
 
+  const speedways = districts.flatMap(({ speedway }) => speedway ?? []);
+  if (speedways.length > 1) cityFail('may have only one Speedway');
+
   // No palms grow near a concrete fence, whichever District they are in: round the hospital only its own trees grow.
   const fences = districts.flatMap(({ solids }) => solids.filter(({ kind }) => kind === 'concrete-fence').map(({ box }) => box));
   return {
@@ -760,6 +783,7 @@ export function buildCity(definition: CityDefinition): CityLayout {
     policeStations: districts.flatMap(({ policeStations }) => policeStations),
     townBuildings: districts.flatMap(({ townBuildings }) => townBuildings),
     militaryBases: districts.flatMap(({ militaryBases }) => militaryBases),
+    ...(speedways[0] && { speedway: speedways[0] }),
     pylons: districts.flatMap(({ pylons }) => pylons),
     parkingGarages: districts.flatMap(({ parkingGarages }) => parkingGarages),
     parkingBays: districts.flatMap(({ parkingBays }) => parkingBays),
@@ -972,6 +996,11 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
   solids.push(...townBuildings.flatMap(townBuildingSolids).map((box): Solid => ({ kind: 'town-building', box })));
   const militaryBases = definition.militaryBase ? [placeDistrictBase(definition.militaryBase, tiles, { toX, toZ }, fail)] : [];
   solids.push(...militaryBases.flatMap(({ solids }) => solids));
+  const speedway = definition.speedway && placeDistrictSpeedway(definition.speedway, tiles, { toX, toZ }, fail);
+  if (speedway) {
+    solids.push(...speedway.buildings.flatMap(speedwayBuildingSolids).map((solid): Solid => ({ kind: 'speedway', ...solid })));
+    solids.push(...speedway.barriers.map((barrier): Solid => ({ kind: 'race-barrier', ...barrierSolid(barrier) })));
+  }
   const pylons = (definition.pylons ?? []).map(({ col, row }): GroundPoint => ({ x: toX(col), z: toZ(row) }));
   solids.push(...pylons.flatMap(pylonSolids).map((box): Solid => ({ kind: 'pylon', box })));
   const parkingGarages = definition.parkingGarage ? [placeDistrictParkingGarage(definition.parkingGarage, tiles, { toX, toZ }, fail)] : [];
@@ -1081,6 +1110,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     policeStations,
     townBuildings,
     militaryBases: militaryBases.map(({ base }) => base),
+    ...(speedway && { speedway }),
     pylons,
     parkingGarages,
     parkingBays,
@@ -1114,8 +1144,13 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
   ];
   // Inside a concrete fence only the trees set by hand grow.
   const inGrounds = (point: GroundPoint) => [...fenced.map(({ area }) => area), ...militaryBases.map(({ base }) => base.area)].some((area) => inArea(area, point));
+  /** On the Speedway's track, by it, or by one of its buildings: nothing of the City's own grows there. */
+  const atSpeedway = (point: GroundPoint) =>
+    speedway !== undefined &&
+    (Math.abs(onTrack(speedway.track, point).left) < SPEEDWAY_CLEAR.track || speedway.buildings.some((building) => inArea(speedwayFootprint(building), point, building.design === 'big-screen' ? SPEEDWAY_CLEAR.screen : SPEEDWAY_CLEAR.building)));
   const fixtures = placeFixtures(layout).filter(
     ({ kind, position }) =>
+      !atSpeedway(position) &&
       inTheWay.every((box) => !nearBox(box, position, FIXTURE_CLEARANCE)) && !((PALM_KINDS as readonly string[]).includes(kind) && inGrounds(position)),
   );
   const trees = (definition.trees ?? []).map(({ at, scale }, index): Fixture => {
@@ -1408,6 +1443,74 @@ function placeDistrictPoliceStation(
   return placePoliceStation(west, east, north, south, floor);
 }
 
+/** The open ground of `tiles` for things to stand on: how high it is at a point; and a thing stood there, on ground all at one height under all of it. */
+function openFloor(tiles: Tile[][], { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number }, fail: (problem: string) => never) {
+  /** The ground at a point (tile units): open ground, how high; none (water, something standing), undefined. */
+  const floorAt = (col: number, row: number) => {
+    const tile = tiles[Math.floor(row)]?.[Math.floor(col)];
+    const ground = tile && groundOf(tile);
+    return ground && !ground.water && !ground.on ? ground : undefined;
+  };
+  const size = toX(1) - toX(0);
+  const stand = <T>(what: string, at: { col: number; row: number }, place: (floor: Vec3) => T, footprint: (placed: T) => Area): T => {
+    const floor = floorAt(at.col, at.row) ?? fail(`${what} must stand on open ground`);
+    const placed = place({ x: toX(at.col), y: floor.top, z: toZ(at.row) });
+    const { west, east, north, south } = footprint(placed);
+    const [c0, c1, r0, r1] = [(west - toX(0)) / size, (east - toX(0)) / size, (north - toZ(0)) / size, (south - toZ(0)) / size];
+    for (let row = Math.floor(r0 + EPSILON); row < r1 - EPSILON; row++) {
+      for (let col = Math.floor(c0 + EPSILON); col < c1 - EPSILON; col++) {
+        const under = floorAt(col, row);
+        if (!under || under.kind === 'road' || under.top !== floor.top) fail(`${what} must stand on open ground all at one height, off the road (row ${row}, column ${col})`);
+      }
+    }
+    return placed;
+  };
+  return { floorAt, stand };
+}
+
+/**
+ * The Speedway in `tiles`: its track laid over open ground at 0 m, all of it as far out as its Barriers; its Barriers,
+ * its starting grid; and its buildings, each on open ground all at one height.
+ */
+function placeDistrictSpeedway(
+  { name, track: { corners, width }, line, barriers, buildings }: SpeedwayDefinition,
+  tiles: Tile[][],
+  { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
+  fail: (problem: string) => never,
+): Speedway {
+  const point = ({ col, row }: { col: number; row: number }): GroundPoint => ({ x: toX(col), z: toZ(row) });
+  const track = layTrack(corners.map(({ radius, ...at }) => ({ ...point(at), radius })), width, point(line), fail);
+  const { floorAt, stand } = openFloor(tiles, { toX, toZ }, fail);
+  const size = toX(1) - toX(0);
+  for (const { x, z, dx, dz } of track.points) {
+    for (const left of [-barriers.off, 0, barriers.off]) {
+      const [col, row] = [(x + dz * left - toX(0)) / size, (z - dx * left - toZ(0)) / size];
+      const ground = floorAt(col, row);
+      if (!ground || ground.top !== 0) fail(`the track of the Speedway must lie on open ground at 0 m, out to its Barriers (row ${Math.floor(row)}, column ${Math.floor(col)})`);
+    }
+  }
+  const stretch = <T extends { side: 'left' | 'right'; from: { col: number; row: number }; to: { col: number; row: number } }>(given: T) => {
+    const [from, to] = [onTrack(track, point(given.from)).along, onTrack(track, point(given.to)).along];
+    return { given, has: (along: number, side: 'left' | 'right') => side === given.side && (from <= to ? along >= from && along <= to : along >= from || along <= to) };
+  };
+  const openings = barriers.openings.map(stretch);
+  const nearer = barriers.nearer.map(stretch);
+  const laid = layBarriers(track, (along, side) =>
+    openings.some(({ has }) => has(along, side)) ? undefined : (nearer.find(({ has }) => has(along, side))?.given.off ?? barriers.off),
+  );
+  const [xs, zs] = [track.points.map(({ x }) => x), track.points.map(({ z }) => z)];
+  return {
+    name,
+    track,
+    barriers: laid,
+    grid: layGrid(track),
+    buildings: buildings.map(({ design, at, facing }, index) =>
+      stand(`the ${design} (${index}) of the Speedway`, at, (floor) => placeSpeedwayBuilding(design, facing, floor), speedwayFootprint),
+    ),
+    area: { west: Math.min(...xs) - barriers.off, east: Math.max(...xs) + barriers.off, north: Math.min(...zs) - barriers.off, south: Math.max(...zs) + barriers.off },
+  };
+}
+
 /**
  * The Military Base in `tiles`, and what of it is solid: its chain-link fence just inside the block it runs round, open
  * where a road comes in, and all that stands in it, each on open ground all at one height; its garrison on their beats.
@@ -1419,27 +1522,10 @@ function placeDistrictBase(
   fail: (problem: string) => never,
 ): { base: MilitaryBase; solids: Solid[] } {
   const fenced = concreteFence(fence, 0, tiles, { toX, toZ }, fail, { kind: 'chain-link-fence', ...CHAIN_LINK_FENCE });
-  /** The ground at a point (tile units): open ground, how high; none (water, something standing), undefined. */
-  const floorAt = (col: number, row: number) => {
-    const tile = tiles[Math.floor(row)]?.[Math.floor(col)];
-    const ground = tile && groundOf(tile);
-    return ground && !ground.water && !ground.on ? ground : undefined;
-  };
-  const size = toX(1) - toX(0);
-  const placed = buildings.map(({ design, at, facing }, index) => {
-    const what = `the ${design} (${index}) of the Military Base`;
-    const floor = floorAt(at.col, at.row) ?? fail(`${what} must stand on open ground`);
-    const building = placeBaseBuilding(design, facing, { x: toX(at.col), y: floor.top, z: toZ(at.row) });
-    const { west, east, north, south } = baseFootprint(building);
-    const [c0, c1, r0, r1] = [(west - toX(0)) / size, (east - toX(0)) / size, (north - toZ(0)) / size, (south - toZ(0)) / size];
-    for (let row = Math.floor(r0 + EPSILON); row < r1 - EPSILON; row++) {
-      for (let col = Math.floor(c0 + EPSILON); col < c1 - EPSILON; col++) {
-        const under = floorAt(col, row);
-        if (!under || under.kind === 'road' || under.top !== floor.top) fail(`${what} must stand on open ground all at one height, off the road (row ${row}, column ${col})`);
-      }
-    }
-    return building;
-  });
+  const { floorAt, stand } = openFloor(tiles, { toX, toZ }, fail);
+  const placed = buildings.map(({ design, at, facing }, index) =>
+    stand(`the ${design} (${index}) of the Military Base`, at, (floor) => placeBaseBuilding(design, facing, floor), baseFootprint),
+  );
   const area = (from: { col: number; row: number }, to: { col: number; row: number }) => ({
     west: toX(Math.min(from.col, to.col)),
     east: toX(Math.max(from.col, to.col)),

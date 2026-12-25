@@ -5,6 +5,8 @@ import { PALETTE } from './palette';
 /** How far the sea reaches past the City on every side (m), and how finely it is cut for its waves (m). */
 const OCEAN_MARGIN = 700;
 const OCEAN_SEGMENT = 6;
+/** How many of those a tile of the sea is across: a tile out of sight is not drawn. */
+const OCEAN_TILE = 80;
 /**
  * Largest wave height above the still water level. Roads and the beach sit just 0.1 m above the water,
  * so crests must stay lower than that or the sea would show through them.
@@ -115,7 +117,30 @@ export function createOcean(waterLevel: number, bounds: Bounds, seabedAt: (point
     depths[i] = depthAt({ x: centre.x + position.getX(i), z: centre.z - position.getY(i) });
   }
   geometry.setAttribute('aDepth', new THREE.BufferAttribute(depths, 1));
-  const ocean = new THREE.Mesh(geometry, material);
+  // Cut into tiles, each a piece of the one plane, so that those out of sight are not drawn.
+  const ocean = new THREE.Group();
+  const index = geometry.getIndex()!;
+  const across = Math.ceil(segments / OCEAN_TILE);
+  for (let row = 0; row < across; row++) {
+    for (let column = 0; column < across; column++) {
+      const corners: number[] = [];
+      for (let r = row * OCEAN_TILE; r < Math.min(segments, (row + 1) * OCEAN_TILE); r++) {
+        for (let c = column * OCEAN_TILE; c < Math.min(segments, (column + 1) * OCEAN_TILE); c++) {
+          // PlaneGeometry's squares run row by row, six corners each.
+          for (let n = 0; n < 6; n++) corners.push(index.getX((r * segments + c) * 6 + n));
+        }
+      }
+      const tile = new THREE.BufferGeometry();
+      for (const [name, attribute] of Object.entries(geometry.attributes)) tile.setAttribute(name, attribute);
+      tile.setIndex(corners);
+      const bounds = new THREE.Box3();
+      const at = new THREE.Vector3();
+      for (const corner of corners) bounds.expandByPoint(at.fromBufferAttribute(position, corner));
+      tile.boundingBox = bounds.expandByScalar(WAVE_HEIGHT);
+      tile.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere());
+      ocean.add(new THREE.Mesh(tile, material));
+    }
+  }
   ocean.rotation.x = -Math.PI / 2;
   ocean.position.set(centre.x, waterLevel, centre.z);
 
