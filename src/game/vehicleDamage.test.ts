@@ -281,6 +281,37 @@ describe('The Player and a Burning Vehicle', () => {
     expect((damage[0]!.absorbed ?? 0) + damage[0]!.amount).toBeCloseTo(blastDamage(metres, BLAST.vehicle), 0);
   });
 
+  it('blown up with it, they stay wanted no more: neither a police car they set Burning that blows up while they are dead, nor one after their Respawn, brings a star back', async () => {
+    const game = await createGame(
+      flatLayout({
+        size: 200,
+        start: { x: -3, y: 0, z: 0 },
+        parking: { x: 90, y: 0, z: 90 },
+        vehicles: [
+          { at: { x: 0, y: 0, z: 0 }, vehicle: 'police' },
+          { at: { x: 3, y: 0, z: 0 }, vehicle: 'police' },
+          { at: { x: 40, y: 0, z: 0 }, vehicle: 'police' },
+        ],
+      }),
+    );
+    hold(game, NO_INPUT, 0.5);
+    step(game, { interact: true });
+    hold(game, NO_INPUT, 1.5);
+    expect(game.snapshot().player.mode).toBe('in-vehicle');
+    game.setWantedLevel(1);
+    game.drainEvents();
+    game.wearVehicle({ x: 0, y: 0.5, z: 0 }, Infinity);
+    const before = waitFor(game, 1.5);
+    // Two of the three seconds of Death after the first; the one beside it, set Burning by its Blast, only after them.
+    game.wearVehicle({ x: 40, y: 0.5, z: 0 }, Infinity);
+    const events = [...before, ...waitFor(game, 2 * VEHICLE_HEALTH.burning + 1)];
+    const told = typesOf(events.filter((event) => event.type === 'player-died' || event.type === 'vehicle-blown-up' || (event.type === 'respawn' && event.subject === 'player')));
+    expect(told).toEqual(['vehicle-blown-up', 'player-died', 'vehicle-blown-up', 'respawn', 'vehicle-blown-up']);
+    const died = events.findIndex(({ type }) => type === 'player-died');
+    expect(ofType(events.slice(died), 'wanted-level-changed')).toMatchObject([{ to: 0, cause: 'death' }]);
+    expect(game.snapshot().player).toMatchObject({ dead: false, wantedLevel: 0, crimePoints: 0 });
+  });
+
   it('nobody gets into a Wreck', async () => {
     const game = await inTheCar();
     game.wearVehicle({ x: 0, y: 0.5, z: 0 }, Infinity);
