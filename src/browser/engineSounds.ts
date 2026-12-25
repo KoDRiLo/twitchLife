@@ -18,6 +18,14 @@ const TRACTOR: RevvingEngine = { clip: 'engine-tractor', speed: [0.45, 1.4], gea
 const SUV: RevvingEngine = { clip: 'engine-suv', speed: [0.6, 1.8], gears: FIVE_GEARS };
 /** The vans', the trucks' and the Tank's. */
 const BIG: RevvingEngine = { clip: 'engine-big', speed: [0.6, 1.8], gears: FIVE_GEARS };
+/** The racing ones are recorded at high revs: slowed down at a standstill, and little faster than recorded flat out. */
+const RACING_SPEED = [0.4, 1.3] as const;
+/** The Speedway's GT racer's, the Rivals' too. */
+const GT: RevvingEngine = { clip: 'engine-gt', speed: RACING_SPEED, gears: FIVE_GEARS };
+/** The open-wheeled racers'. */
+const RACER: RevvingEngine = { clip: 'engine-racer', speed: RACING_SPEED, gears: FIVE_GEARS };
+/** The sports cars' of the City's roads. */
+const SPORTS: RevvingEngine = { clip: 'engine-sports', speed: RACING_SPEED, gears: FIVE_GEARS };
 
 /** The kinds of Vehicle with such an engine; the others have the common one (see audio.ts). */
 export const REVVING_ENGINES: Partial<Record<VehicleKind, RevvingEngine>> = {
@@ -39,6 +47,12 @@ export const REVVING_ENGINES: Partial<Record<VehicleKind, RevvingEngine>> = {
   truck: BIG,
   'truck-flat': BIG,
   van: BIG,
+  'race-gt': GT,
+  race: RACER,
+  'race-future': RACER,
+  'coupe-sports': SPORTS,
+  'hatchback-sports': SPORTS,
+  'sedan-sports': SPORTS,
 };
 
 /** The gearbox of a Vehicle of `kind` with that engine. */

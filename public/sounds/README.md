@@ -21,6 +21,22 @@ Each seed was one call with all five prompts in this order, on which the result 
 4. TrackType: SFX, car engine holding constant 2500 rpm, steady monotonous drone, onboard recording, no gear changes
 5. TrackType: SFX, vintage car exhaust note at steady idle, warm deep purr, tailpipe close-mic, constant
 
+The racing engines were made the same way, but 8 s of each cut out, from 0.5 s on (they die away towards their end):
+
+| File | Seed | Prompt |
+| --- | --- | --- |
+| `engine-gt.ogg` | 42 | (1) |
+| `engine-racer.ogg` | 11 | (1) |
+| `engine-sports.ogg` | 11 | (2) |
+
+Each seed was again one call with all five prompts in this order:
+
+1. TrackType: SFX, GT race car engine holding constant high rpm, onboard cockpit recording, steady aggressive drone, no gear changes
+2. TrackType: SFX, racing V8 engine at constant 6000 rpm, loud raw exhaust, steady monotonous roar, only the engine
+3. TrackType: SFX, race car straight-six engine at steady 5000 rpm, metallic howl, onboard recording, constant loop, no wind
+4. TrackType: SFX, 1980s touring car racing engine, constant rpm, deep growling exhaust note, tailpipe close-mic, steady
+5. TrackType: SFX, flat-plane race car engine at constant rpm, high-pitched steady scream, close-mic, dry
+
 ## AudioGen (older)
 
 Made with the model used before, AudioGen (`facebook/audiogen-medium`), through `../audioCraftModel/generate.py`; 16 kHz mono. One that is made anew is made with Stable Audio 3, and moves up.
