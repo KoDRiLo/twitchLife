@@ -21,13 +21,13 @@ Each seed was one call with all five prompts in this order, on which the result 
 4. TrackType: SFX, car engine holding constant 2500 rpm, steady monotonous drone, onboard recording, no gear changes
 5. TrackType: SFX, vintage car exhaust note at steady idle, warm deep purr, tailpipe close-mic, constant
 
-The racing engines were made the same way, but 8 s of each cut out, from 0.5 s on (they die away towards their end):
+The racing engines were generated the same way, but their revs rise and fall in the recordings, and the exhaust pops: only the short stretches where they hold one note are used. An 8 s loop is laid out of grains of them (0.35–0.6 s, picked at random, each laid over the last for 0.1 s where the two are most alike, so in phase), its end into its beginning too:
 
-| File | Seed | Prompt |
-| --- | --- | --- |
-| `engine-gt.ogg` | 42 | (1) |
-| `engine-racer.ogg` | 11 | (1) |
-| `engine-sports.ogg` | 11 | (2) |
+| File | Seed | Prompt | Stretches |
+| --- | --- | --- | --- |
+| `engine-gt.ogg` | 42 | (1) | 8.8–9.28 s, 9.43–10.08 s |
+| `engine-racer.ogg` | 11 | (1) | 8.7–10.3 s |
+| `engine-sports.ogg` | 11 | (2) | 5.7–7.1 s |
 
 Each seed was again one call with all five prompts in this order:
 

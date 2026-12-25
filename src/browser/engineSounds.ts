@@ -18,14 +18,12 @@ const TRACTOR: RevvingEngine = { clip: 'engine-tractor', speed: [0.45, 1.4], gea
 const SUV: RevvingEngine = { clip: 'engine-suv', speed: [0.6, 1.8], gears: FIVE_GEARS };
 /** The vans', the trucks' and the Tank's. */
 const BIG: RevvingEngine = { clip: 'engine-big', speed: [0.6, 1.8], gears: FIVE_GEARS };
-/** The racing ones are recorded at high revs: slowed down at a standstill, and little faster than recorded flat out. */
-const RACING_SPEED = [0.4, 1.3] as const;
-/** The Speedway's GT racer's, the Rivals' too. */
-const GT: RevvingEngine = { clip: 'engine-gt', speed: RACING_SPEED, gears: FIVE_GEARS };
+/** The Speedway's GT racer's, the Rivals' too. It and the two below are recorded at high revs: played slowed down at a standstill. */
+const GT: RevvingEngine = { clip: 'engine-gt', speed: [0.5, 1.6], gears: FIVE_GEARS };
 /** The open-wheeled racers'. */
-const RACER: RevvingEngine = { clip: 'engine-racer', speed: RACING_SPEED, gears: FIVE_GEARS };
+const RACER: RevvingEngine = { clip: 'engine-racer', speed: [0.45, 1.4], gears: FIVE_GEARS };
 /** The sports cars' of the City's roads. */
-const SPORTS: RevvingEngine = { clip: 'engine-sports', speed: RACING_SPEED, gears: FIVE_GEARS };
+const SPORTS: RevvingEngine = { clip: 'engine-sports', speed: [0.35, 1.1], gears: FIVE_GEARS };
 
 /** The kinds of Vehicle with such an engine; the others have the common one (see audio.ts). */
 export const REVVING_ENGINES: Partial<Record<VehicleKind, RevvingEngine>> = {
