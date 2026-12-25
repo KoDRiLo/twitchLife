@@ -131,6 +131,19 @@ export interface PropSnapshot {
   respawnIn: number;
 }
 
+/** A street lamp a Vehicle knocked down (see fallenLamps.ts), loose: falling, or lying where it fell. */
+export interface FallenLampSnapshot {
+  /** The street lamp's id (see fixtures.ts streetLamps). */
+  id: string;
+  /** Where its foot is now, and how it is turned from standing upright on it. */
+  foot: Vec3;
+  rotation: Quat;
+  /** Its globe is whole yet: it has struck nothing. */
+  globe: boolean;
+  /** How long (s) it lies there yet before it is gone. */
+  secondsLeft: number;
+}
+
 /** What a Pickup gives: a Firearm with Ammo, Health, Armor, or a star off the Wanted Level. */
 export type PickupKind = Firearm | 'health-pack' | 'armor' | 'star';
 
@@ -223,6 +236,8 @@ export interface GameSnapshot {
   vehicles: VehicleSnapshot[];
   dummies: DummySnapshot[];
   props: PropSnapshot[];
+  /** The street lamps knocked down, falling or lying where they fell. */
+  fallenLamps: FallenLampSnapshot[];
   pickups: PickupSnapshot[];
   /** How far each garage door is open, in the order of garageDoorways: 0 shut, 1 all the way up. */
   garageDoors: number[];
@@ -348,6 +363,11 @@ export type GameEvent =
   | { type: 'prop-destroyed'; tick: number; prop: LandmarkName; push: Vec3 }
   /** A Vehicle at speed knocked the street lamp `lamp` down (see fixtures.ts streetLamps), standing at `position`. */
   | { type: 'street-lamp-knocked-down'; tick: number; lamp: string; position: Vec3; push: Vec3 }
+  /**
+   * The globe of the knocked-down street lamp `lamp` smashed on the first thing it struck, its middle at `at`, going at
+   * `velocity` (m/s); `ground` is the height of the ground under it, which its shards fall to.
+   */
+  | { type: 'street-lamp-globe-smashed'; tick: number; lamp: string; at: Vec3; velocity: Vec3; ground: number }
   /**
    * The Player's `weapon` fired from `from` along `direction`; `impact` is where the bullet stopped (nothing within
    * range: none), `target` the Target Dummy or Breakable Prop it hit, if any, `pedestrian` the Pedestrian or `officer`

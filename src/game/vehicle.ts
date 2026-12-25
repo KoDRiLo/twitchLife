@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { PAST_LIMBS, VEHICLE_GROUPS } from './collisionGroups';
+import { VEHICLE_GROUPS, WHEEL_RAYS } from './collisionGroups';
 import { rotate, type Quat, type Vec3 } from './geometry';
 import { STEP_SECONDS } from './model';
 import { clamp } from './numbers';
@@ -210,8 +210,9 @@ export function createVehicleBody(world: RAPIER.World, type: VehicleType, at: Ve
       if (controls) chassis.wakeUp();
       else if (chassis.isSleeping()) return;
       drive(controls);
-      // Its wheels roll over a thrown Pedestrian's limbs as if they were not there (its chassis shoves them aside).
-      controller.updateVehicle(STEP_SECONDS, undefined, PAST_LIMBS);
+      // Its wheels roll over a thrown Pedestrian's limbs as if they were not there (its chassis shoves them aside), and
+      // bump over a fallen lamp.
+      controller.updateVehicle(STEP_SECONDS, undefined, WHEEL_RAYS);
     },
     toWorld,
     touching(offset, margin, visit) {

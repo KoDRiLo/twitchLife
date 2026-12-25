@@ -120,14 +120,22 @@ export function createPropModels(initial: PropSnapshot[]) {
 
   const burst = ({ prop, spot }: PropView, push: THREE.Vector3) => {
     const { debris: materials, longPieces } = PROP_LOOKS[prop];
-    scatter(spot, PROP_SHAPES[prop].height, push, materials, PIECES, longPieces);
+    scatter(spot, PROP_SHAPES[prop].height, push, materials, PIECES, { longPieces });
   };
 
   /**
    * `count` pieces of `materials` (the first `longPieces` of them long) flying off along `push` from between a fifth and
-   * four fifths of `height` above `spot`, which they fall back to; `size` scales the small ones.
+   * four fifths of `height` above `spot`, falling to `floor` (the spot's own height, unless given); `size` scales the
+   * small ones.
    */
-  const scatter = (spot: THREE.Vector3, height: number, push: THREE.Vector3, materials: THREE.Material[], count: number, longPieces = 0, size = 1) => {
+  const scatter = (
+    spot: THREE.Vector3,
+    height: number,
+    push: THREE.Vector3,
+    materials: THREE.Material[],
+    count: number,
+    { longPieces = 0, size = 1, floor = spot.y }: { longPieces?: number; size?: number; floor?: number } = {},
+  ) => {
     for (let i = 0; i < count; i++) {
       if (pieces.length >= MAX_PIECES) group.remove(pieces.shift()!.mesh);
       const long = i < longPieces;
@@ -142,7 +150,7 @@ export function createPropModels(initial: PropSnapshot[]) {
         2 * PIECE_SPIN,
       );
       group.add(mesh);
-      pieces.push({ mesh, velocity, spin, size: mesh.scale.clone(), floor: spot.y, age: 0 });
+      pieces.push({ mesh, velocity, spin, size: mesh.scale.clone(), floor, age: 0 });
     }
   };
 
@@ -150,9 +158,12 @@ export function createPropModels(initial: PropSnapshot[]) {
   return {
     object: group,
 
-    /** Shards of `material` bursting from `spot` (a street lamp's globe smashing on the ground), pushed along `by`. */
-    shards(spot: THREE.Vector3Like, by: THREE.Vector3Like, material: THREE.Material, count: number) {
-      scatter(new THREE.Vector3().copy(spot), 0, push.copy(by), [material], count, 0, 0.6);
+    /**
+     * `count` shards of `material` bursting from `spot` (a street lamp's globe smashing on what it struck), pushed along
+     * `by`, falling to the ground at height `floor`.
+     */
+    shards(spot: THREE.Vector3Like, by: THREE.Vector3Like, material: THREE.Material, count: number, floor: number) {
+      scatter(new THREE.Vector3().copy(spot), 0, push.copy(by), [material], count, { size: 0.6, floor });
     },
 
     handle(events: GameEvent[]) {

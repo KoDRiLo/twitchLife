@@ -39,7 +39,8 @@ export { PLAYER_SHAPE, RUN_SPEED, WALK_SPEED } from './player';
 export { MODEL_SCALE as VEHICLE_MODEL_SCALE, VEHICLE_KINDS, VEHICLE_TYPES, type VehicleKind, type VehicleType } from './vehicleTypes';
 export { DUMMY_SHAPE, PROP_SHAPES, type PropShape } from './targets';
 export type { PropKind } from './district';
-export { FIXTURE_SHAPES, fixtureRotation, type Fixture, type FixtureKind } from './fixtures';
+export { FIXTURE_SHAPES, STREET_LAMP, fixtureRotation, type Fixture, type FixtureKind } from './fixtures';
+export { FALLEN_LAMP } from './fallenLamps';
 export type { Vec3 } from './geometry';
 export { DROPPED, PICKUP } from './pickups';
 export { GARAGE_DOOR } from './garageDoor';
@@ -681,6 +682,7 @@ export async function createGame(layout: WorldLayout): Promise<Game> {
         })),
         dummies: targets.dummies(),
         props: targets.props(),
+        fallenLamps: targets.fallenLamps(),
         pickups: pickups.snapshot(),
         garageDoors: garageDoors.snapshot(),
         dockWork: dockWork.snapshot(),
