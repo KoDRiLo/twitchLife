@@ -46,7 +46,7 @@ describe('the road graph', () => {
     // Ocean Strip can stand alone (the Player starts there); the others only in the City.
     expect(buildRoadGraph(buildDistrict(oceanStrip)).lanes.length).toBeGreaterThan(0);
     for (const definition of [oceanStrip, coralHeights, palmGrove, pelicanDocks, sunsetHills]) {
-      expect(roadLanes.some((lane) => inDistrict(city, definition.name, lane.points[0]!)), definition.name).toBe(true);
+      expect(samples(graph, 10).some(({ point }) => inDistrict(city, definition.name, point)), definition.name).toBe(true);
     }
     expect(roadLanes.length).toBeGreaterThan(100);
   });

@@ -63,7 +63,7 @@ import { createPoliceStations } from './scenery/policeStation';
 import { createTownBuildings } from './scenery/townBuildings';
 import { createPickupModels } from './pickupModels';
 import { createHarbour } from './scenery/harbour';
-import { createHouses } from './scenery/houses';
+import { createGroveHouses } from './scenery/groveHouses';
 import { PAVING_METRES, pavingTexture } from './scenery/paving';
 import { GRANITE_METRES, graniteTexture, PLAZA_TILE_METRES, plazaTilesTexture } from './scenery/plazaTiles';
 import { SAND_METRES, sandTexture } from './scenery/sand';
@@ -236,9 +236,11 @@ export function createRenderer(
 
   const ground = createGround(city);
   const buildings = createBuildings(city);
-  const ocean = createOcean(city.waterLevel, city.bounds, (point) => seabedHeight(city, point));
+  const ocean = createOcean(city.waterLevel, city.bounds, (point) => seabedHeight(city, point), ({ x, z }) =>
+    city.districts.some(({ centre, width, depth }) => Math.abs(x - centre.x) <= width / 2 && Math.abs(z - centre.z) <= depth / 2),
+  );
   const harbour = createHarbour(city);
-  const houses = createHouses(city);
+  const houses = createGroveHouses(city, assets.palmGrove);
   const island = createIsland(city);
   const boulders = createBoulders(city);
   const seaRocks = createSeaRocks(city, assets.seaRocks);

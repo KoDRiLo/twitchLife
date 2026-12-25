@@ -32,13 +32,14 @@ import {
   type Speedway,
   type SpeedwayDefinition,
 } from './speedway';
-import { PALM_KINDS, placeFixtures, type Fixture } from './fixtures';
+import { gardenPalm, PALM_KINDS, placeFixtures, type Fixture } from './fixtures';
 import { homeSolids, placeHome, type Home, type HomeDefinition } from './home';
 import { HOSPITAL, hospitalParts, placeHospital, type Hospital } from './hospital';
 import { clubSolids, placeClub, type Club, type ClubDefinition } from './club';
 import { MALL, mallParts, mallSolids, placeMall, type Mall, type MallDefinition } from './mall';
 import { MANSION, mansionParts, mansionSolids, placeMansion, type Mansion, type MansionDefinition } from './mansion';
 import { placePoliceStation, policeStationParts, type PoliceStation, type PoliceStationDefinition } from './policeStation';
+import { gardenPalms, groveFootprint, groveSolids, inPool, isBoat, isHouseLot, placeGroveBuilding, waysOut, type GroveBuilding, type GroveBuildingDefinition } from './groveHouses';
 import { placeTownBuilding, townBuildingFootprint, townBuildingSolids, type TownBuilding, type TownBuildingDefinition } from './townBuildings';
 import { garageLevelTop, parkingGarageParts, placeParkingGarage, type ParkingGarage, type ParkingGarageDefinition } from './parkingGarage';
 import { cranesWorking, placeShip, shipSolids, type Ship, type ShipDefinition } from './ship';
@@ -97,7 +98,7 @@ export type SurfaceKind = (typeof SURFACE_BY_CODE)[keyof typeof SURFACE_BY_CODE]
 /** What the Bridge is made of: its roadway and sidewalks, the embankment under its ramps, and its railings. */
 export type BridgeKind = 'bridge-road' | 'bridge-sidewalk' | 'embankment' | 'railing';
 /** What stands solid on a tile, filling it: a building of some kind, or a stack of containers. */
-export type BlockKind = 'building' | 'warehouse' | 'containers' | 'house' | 'hangar' | 'hospital';
+export type BlockKind = 'building' | 'warehouse' | 'containers' | 'hangar' | 'hospital';
 export type SolidKind =
   | SurfaceKind
   | BridgeKind
@@ -130,6 +131,9 @@ export type SolidKind =
   | 'race-barrier'
   | 'police-station'
   | 'town-building'
+  | 'house'
+  | 'garden'
+  | 'boat'
   | 'parking-garage'
   | 'pier-railing'
   | 'bollard'
@@ -140,7 +144,7 @@ export type SolidKind =
   | 'ship-bridge'
   | 'ship-cargo'
   | 'edge';
-/** What a single tile of the grid is: warehouses', containers' and houses' tiles are 'building' too. */
+/** What a single tile of the grid is: warehouses' and containers' tiles are 'building' too. */
 export type TileKind = SurfaceKind | 'building' | 'crane' | 'fountain' | 'gate' | 'bridge-road' | 'bridge-sidewalk';
 
 export type LandmarkKind =
@@ -194,6 +198,8 @@ export interface DistrictDefinition {
   policeStation?: PoliceStationDefinition;
   /** Town Buildings, each on whole tiles of open ground, as big as its design's footprint (see TOWN_BUILDINGS). */
   townBuildings?: TownBuildingDefinition[];
+  /** What stands in Palm Grove (see groveHouses.ts): House Lots, each on whole tiles of lawn, its pool on pool tiles; what stands on the greens; boats on deep water. */
+  groveBuildings?: GroveBuildingDefinition[];
   /** A Military Base inside its chain-link fence (see militaryBase.ts). */
   militaryBase?: MilitaryBaseDefinition;
   /** A Speedway (see speedway.ts): its track laid over its Field's grass, its Barriers, its buildings on open ground. */
@@ -404,6 +410,8 @@ export interface WorldLayout {
   policeStations: PoliceStation[];
   /** The Town Buildings, a Shop on the ground floor of some (see townBuildingSolids). */
   townBuildings: TownBuilding[];
+  /** Palm Grove's House Lots, what stands on its greens, its boats (see groveSolids). */
+  groveBuildings: GroveBuilding[];
   /** The Military Bases, inside their fences. */
   militaryBases: MilitaryBase[];
   /** The Speedway, if there is one. */
@@ -582,8 +590,6 @@ export const CRANE = { height: 26, leg: 0.8, inset: 0.4 };
  * and back over the quay, how deep its girders are.
  */
 export const CRANE_BOOM = { height: 24, out: 28, back: 16, depth: 1.4 };
-/** One storey of a house in Palm Grove (m). */
-export const HOUSE_STOREY = 3.5;
 
 /** Height of the walkable top of each surface. Neighbouring walkable surfaces differ by less than a curb step. */
 export const SURFACE_TOP: Record<SurfaceKind, number> = {
@@ -630,8 +636,6 @@ const BLOCKS_BY_CODE: Record<string, { building: number; block: BlockKind }> = {
   w: { building: WAREHOUSE_HEIGHT, block: 'warehouse' },
   c: { building: 2 * CONTAINER_HEIGHT, block: 'containers' },
   k: { building: 3 * CONTAINER_HEIGHT, block: 'containers' },
-  h: { building: HOUSE_STOREY, block: 'house' },
-  n: { building: 2 * HOUSE_STOREY, block: 'house' },
   a: { building: HANGAR_HEIGHT, block: 'hangar' },
   x: { building: HOSPITAL.heights.tall, block: 'hospital' },
   u: { building: HOSPITAL.heights.middle, block: 'hospital' },
@@ -782,6 +786,7 @@ export function buildCity(definition: CityDefinition): CityLayout {
     mansions: districts.flatMap(({ mansions }) => mansions),
     policeStations: districts.flatMap(({ policeStations }) => policeStations),
     townBuildings: districts.flatMap(({ townBuildings }) => townBuildings),
+    groveBuildings: districts.flatMap(({ groveBuildings }) => groveBuildings),
     militaryBases: districts.flatMap(({ militaryBases }) => militaryBases),
     ...(speedways[0] && { speedway: speedways[0] }),
     pylons: districts.flatMap(({ pylons }) => pylons),
@@ -994,6 +999,8 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
   solids.push(...policeStations.flatMap(policeStationSolids));
   const townBuildings = (definition.townBuildings ?? []).map((town, index) => placeDistrictTownBuilding(town, index, tiles, { toX, toZ }, fail));
   solids.push(...townBuildings.flatMap(townBuildingSolids).map((box): Solid => ({ kind: 'town-building', box })));
+  const groveBuildings = (definition.groveBuildings ?? []).map((building, index) => placeDistrictGroveBuilding(building, index, tiles, { toX, toZ }, fail));
+  solids.push(...groveBuildings.flatMap(groveSolids));
   const militaryBases = definition.militaryBase ? [placeDistrictBase(definition.militaryBase, tiles, { toX, toZ }, fail)] : [];
   solids.push(...militaryBases.flatMap(({ solids }) => solids));
   const speedway = definition.speedway && placeDistrictSpeedway(definition.speedway, tiles, { toX, toZ }, fail);
@@ -1109,6 +1116,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     mansions,
     policeStations,
     townBuildings,
+    groveBuildings,
     militaryBases: militaryBases.map(({ base }) => base),
     ...(speedway && { speedway }),
     pylons,
@@ -1132,6 +1140,9 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     ...clubs.map(({ building }) => building),
     ...malls.flatMap((mall) => [mall.building, ...mallParts(mall).bollards]),
     ...townBuildings.map(({ building }) => building),
+    // Nor before a House Lot's drive or its path.
+    ...groveBuildings.flatMap((lot) => waysOut(lot, FIXTURE_CLEARANCE - WAY_OUT_CLEARANCE)),
+    ...solids.filter(({ kind }) => kind === 'house' || kind === 'garden').map(({ box }) => box),
     // Nothing of the street's stands in a Police Station's grounds.
     ...policeStations.map(({ grounds: { west, east, north, south } }) => ({
       center: { x: (west + east) / 2, y: 0, z: (north + south) / 2 },
@@ -1160,6 +1171,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
     const yaw = ((at.col * 5.7 + at.row * 2.3) % 1) * Math.PI * 2;
     return { kind: 'shade-tree', position: { x: toX(at.col), y: ground.top, z: toZ(at.row) }, yaw, tilt: 0, scale };
   });
+  const palms = groveBuildings.flatMap((lot) => gardenPalms(lot).map((at): Fixture => gardenPalm({ ...at, y: lot.centre.y })));
   const boulders = (definition.boulders ?? []).map(({ at, scale, sunk = 0 }, index): Fixture => {
     const tile = tiles[Math.floor(at.row)]?.[Math.floor(at.col)];
     const ground = tile && groundOf(tile);
@@ -1186,7 +1198,7 @@ function layDistrict(definition: DistrictDefinition, centre: GroundPoint): Distr
       [...standing, ...layout.landmarks.map(({ position }) => position)].some((at) => groundDistance(at, { ...point, y: 0 }) < clear),
   );
   solids.push(...bollards.map((foot): Solid => ({ kind: 'bollard', box: bollardBox(foot) })));
-  return { ...layout, fixtures: [...fixtures, ...boulders, ...trees] };
+  return { ...layout, fixtures: [...fixtures, ...boulders, ...trees, ...palms] };
 }
 
 /**
@@ -1391,6 +1403,36 @@ function placeDistrictTownBuilding(
     fail(`the ${what} must stand on ${footprint.x} × ${footprint.z} m facing ${definition.facing}`);
   }
   return placeTownBuilding(definition.design, definition.facing, west, east, north, south, floor);
+}
+
+/**
+ * One of Palm Grove's buildings: a House Lot on whole tiles, its pool on pool tiles and all the rest of it on lawn; a
+ * gazebo or a playground on open ground off the road; a boat on deep water, all of it.
+ */
+function placeDistrictGroveBuilding(
+  definition: GroveBuildingDefinition,
+  index: number,
+  tiles: Tile[][],
+  { toX, toZ }: { toX: (col: number) => number; toZ: (row: number) => number },
+  fail: (problem: string) => never,
+): GroveBuilding {
+  const { design, at } = definition;
+  const what = `the ${design} (${index})`;
+  if (!isBoat(definition) && !isHouseLot({ design })) return openFloor(tiles, { toX, toZ }, fail).stand(what, at, (floor) => placeGroveBuilding(definition, floor), groveFootprint);
+  const boat = isBoat(definition);
+  const placed = placeGroveBuilding(definition, { x: toX(at.col), y: boat ? WATER_LEVEL : SURFACE_TOP.lawn, z: toZ(at.row) });
+  const size = toX(1) - toX(0);
+  const { west, east, north, south } = groveFootprint(placed);
+  const [c0, c1, r0, r1] = [(west - toX(0)) / size, (east - toX(0)) / size, (north - toZ(0)) / size, (south - toZ(0)) / size];
+  if (!boat && [c0, c1, r0, r1].some((edge) => Math.abs(edge - Math.round(edge)) > EPSILON)) fail(`${what} must stand on whole tiles`);
+  for (let row = Math.floor(r0 + EPSILON); row < r1 - EPSILON; row++) {
+    for (let col = Math.floor(c0 + EPSILON); col < c1 - EPSILON; col++) {
+      const tile = tiles[row]?.[col];
+      const wanted = boat ? 'deep-water' : inPool(placed, { x: toX(col + 0.5), z: toZ(row + 0.5) }) ? 'pool' : 'lawn';
+      if (!tile || !('surface' in tile) || tile.surface !== wanted) fail(`${what} must have ${wanted} at row ${row}, column ${col}`);
+    }
+  }
+  return placed;
 }
 
 /** The Club on its tiles (see openGround). */
@@ -1864,6 +1906,8 @@ function lawnFences(
 
 /** How far (m) a Fixture's foot keeps from a guard booth or a barrier's post. */
 const FIXTURE_CLEARANCE = 1.5;
+/** …and this far off the ways out of a House Lot. */
+const WAY_OUT_CLEARANCE = 0.4;
 
 /** Whether `point` is within `margin` of `box`, on the ground. */
 const nearBox = ({ center, halfExtents: half }: Box, point: GroundPoint, margin: number) =>

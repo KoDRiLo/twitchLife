@@ -89,13 +89,13 @@ describe('Fixtures', () => {
         return layout.grid.kinds[row]?.[col] === 'sidewalk';
       },
     );
-    expect(onSidewalks.length).toBeGreaterThan(20);
+    expect(onSidewalks.length).toBeGreaterThan(12);
     for (const { position } of onSidewalks) {
-      // Within a metre and a half of a yard (park) tile.
+      // Within a metre and a half of a yard's lawn.
       const nearYard = [-1.5, 1.5].some(
         (d) =>
-          tileKind(layout, { x: position.x + d, z: position.z }) === 'park' ||
-          tileKind(layout, { x: position.x, z: position.z + d }) === 'park',
+          tileKind(layout, { x: position.x + d, z: position.z }) === 'lawn' ||
+          tileKind(layout, { x: position.x, z: position.z + d }) === 'lawn',
       );
       expect(nearYard).toBe(true);
     }

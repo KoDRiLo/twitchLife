@@ -69,6 +69,7 @@ export function flatLayout(options: {
     mansions: [],
     policeStations: [],
     townBuildings: [],
+    groveBuildings: [],
     militaryBases: [],
     pylons: [],
     parkingGarages: [],

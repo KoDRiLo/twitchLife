@@ -42,6 +42,8 @@ const ICONS: Record<LandmarkName, PlaceIcon> = {
   'police-station': 'police',
   'grove-canal': 'water',
   'grove-little-bridge': 'bridge',
+  'grove-lagoon': 'pier',
+  'grove-green': 'park',
   'grove-beach-place': 'beach',
   'grove-houses': 'houses',
   home: 'home',

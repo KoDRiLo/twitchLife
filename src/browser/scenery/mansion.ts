@@ -22,7 +22,7 @@ const PARAPET_WALL = 0.45;
 const PARQUET_METRES = 2.4;
 const MARBLE_METRES = 1.2;
 /** The Hedge's leaves: how many metres one repeat of their texture covers. */
-const HEDGE_METRES = 2;
+export const HEDGE_METRES = 2;
 /** The stone posts either side of each gate (m): how wide, how high, and the lamp on top. */
 const GATE_POST = { width: 0.7, height: 2.9 };
 /** How much of the light outside reaches in (see dimIndoors), and the white walls' own light against the sunset's tint. */
@@ -325,7 +325,7 @@ function worldUV(geometry: THREE.BufferGeometry, metres: number) {
 }
 
 /** The Hedge's leaves: dark green, thick with small leaves in lighter greens. */
-function hedgeTexture() {
+export function hedgeTexture() {
   const size = 256;
   const texture = canvasTexture(size, size, (c) => {
     c.fillStyle = COLOURS.hedge;

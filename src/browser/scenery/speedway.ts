@@ -6,9 +6,8 @@ import type { CityLayout, GroundPoint } from '../../game/district';
 import type { RaceSnapshot } from '../../game/game';
 import { pick, seededRandom } from '../../game/random';
 import { besideTrack, GRANDSTAND, GRID, onTrack, PIT_BUILDING, speedwayFootprint, type Barrier, type Speedway, type SpeedwayBuilding } from '../../game/speedway';
-import { childNamed } from '../assets';
 import { racerName, racerResult, raceTime } from '../raceText';
-import { bakedGeometry, bySquare, canvasTexture, glowMaterial, solidGeometry, type SolidScenery } from './helpers';
+import { bakedParts, bySquare, canvasTexture, glowMaterial, solidGeometry, type SolidScenery } from './helpers';
 import { dimIndoors } from './home';
 import { litWindow, windowPanes } from './litWindows';
 import { PALETTE } from './palette';
@@ -91,19 +90,6 @@ export function createSpeedway(city: CityLayout, model: GLTF): SpeedwayScenery {
 
 const placedAt = ({ centre, turn }: SpeedwayBuilding) => new THREE.Matrix4().makeRotationY(turn).setPosition(centre.x, centre.y, centre.z);
 
-/** Each mesh of the part called `name`, its shape moved by `placed` from the part's own frame (it is laid out in the model to be seen: its pieces, if it has several, each on its own). */
-function bakedParts(model: GLTF, name: string, placed: THREE.Matrix4) {
-  const part = childNamed(model.scene, name, MODEL);
-  model.scene.updateMatrixWorld(true);
-  const { x, y, z } = part.position.lengthSq() === 0 && part.children[0] ? part.children[0].position : part.position;
-  const own = placed.clone().multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z));
-  const found: { source: THREE.MeshStandardMaterial; geometry: THREE.BufferGeometry }[] = [];
-  part.traverse((node) => {
-    if (node instanceof THREE.Mesh) found.push({ source: node.material as THREE.MeshStandardMaterial, geometry: bakedGeometry(node.geometry, own.clone().multiply(node.matrixWorld)) });
-  });
-  return found;
-}
-
 /** The buildings, one mesh per material; the garages lit inside all day. The start gantry's lamps go on and off. */
 function createBuildings({ buildings }: Speedway, model: GLTF, random: () => number) {
   const parts = new Map<string, { material: THREE.Material; geometries: THREE.BufferGeometry[] }>();
@@ -113,7 +99,7 @@ function createBuildings({ buildings }: Speedway, model: GLTF, random: () => num
   };
   const glowing = (source: THREE.MeshStandardMaterial, intensity: number, cityLight = true) => glowMaterial(`#${source.color.getHexString()}`, intensity, { cityLight });
   for (const building of buildings) {
-    for (const { source, geometry } of bakedParts(model, building.design, placedAt(building))) {
+    for (const { source, geometry } of bakedParts(model, MODEL, building.design, placedAt(building))) {
       const { name } = source;
       if (name === 'glass') {
         const { lit, dark } = windowPanes(geometry, random, LIT_WINDOWS, COLOURS.windowLight);
@@ -337,7 +323,7 @@ function createBarriers({ track, barriers, buildings }: Speedway, model: GLTF): 
       // Along it is the part's x; its front, the part's +z, looks at the track.
       const turn = heading + (onTrack(track, barrier).left > 0 ? Math.PI / 2 : -Math.PI / 2);
       const placed = new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(half / 2, 1, 1)).setPosition(x, 0, z);
-      for (const { source, geometry } of bakedParts(model, name, placed)) {
+      for (const { source, geometry } of bakedParts(model, MODEL, name, placed)) {
         const material = materials.get(source.name) ?? materials.set(source.name, source.clone()).get(source.name)!;
         const list = parts.get(material) ?? parts.set(material, []).get(material)!;
         list.push(geometry);
@@ -364,7 +350,7 @@ function createCrowds({ buildings }: Speedway, model: GLTF, random: () => number
       }
     }
   }
-  const pieces = bakedParts(model, 'spectator', new THREE.Matrix4());
+  const pieces = bakedParts(model, MODEL, 'spectator', new THREE.Matrix4());
   const colour = new THREE.Color();
   const crowds = Array.from({ length: CROWD.crowds }, (_, crowd) => {
     const theirs = seats.filter((_, i) => i % CROWD.crowds === crowd);
